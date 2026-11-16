@@ -862,6 +862,7 @@ type Module struct {
 	prepareDispatchRecordFn           temporalutil.ExecuteActivityFunc[prepareDispatchRecordArgs, preparedDispatchRecord]
 	executeScreenTestWorkflowFn       temporalutil.ExecuteActivityFunc[executeScreenTestWorkflowArgs, executeScreenTestWorkflowResult]
 	executeScreenTestCanLaunchFn      temporalutil.ExecuteActivityFunc[executeScreenTestCanLaunchFnArgs, executeScreenTestCanLaunchFnResult]
+	launchScreenTestsFn               temporalutil.ExecuteActivityFunc[launchScreenTestsArgs, launchScreenTestsResult]
 	resolveScreenTestOptionsFn        temporalutil.ExecuteActivityFunc[resolveScreenTestOptionsArgs, screenTestOptions]
 	fetchCandidateNodesFn             temporalutil.ExecuteActivityFunc[fetchCandidateNodesArgs, fetchCandidateNodesResult]
 	listClaimedNodesFn                temporalutil.ExecuteActivityFunc[ListClaimedNodesArgs, ListClaimedNodesResult]
@@ -1500,6 +1501,8 @@ func NewModule(
 		ha.executeScreenTestCanLaunchFn, temporalutil.DefaultFastTimeout)
 	hm.resolveScreenTestOptionsFn = temporalutil.RegisterActivity(w, "screentest", "resolve_screen_test_options",
 		ha.resolveScreenTestOptions, temporalutil.DefaultFastTimeout)
+	hm.launchScreenTestsFn = temporalutil.RegisterActivity(w, "screentest", launchScreenTestsActivityName,
+		ha.launchScreenTests, launchScreenTestsTimeout(1, 0), launchScreenTestsRetryPolicy)
 	hm.updateScreenTestRunScriptIDFn = temporalutil.RegisterActivity(w, "screentest", "update_screen_test_run_script_id",
 		ha.UpdateScreenTestRunScriptID, temporalutil.DefaultFastTimeout)
 	hm.getScreentestRunSummaryFn = temporalutil.RegisterActivity(w, "screentest", "get_screentest_run_summary",
@@ -3771,27 +3774,7 @@ func (m *Module) startScreenTestInWorkflow(ctx workflow.Context, scriptName, wor
 		NodeLockMode:      NodeLockMode(nodeLockMode),
 	}
 
-	if err := options.NodeLockMode.validate(); err != nil {
-		return "", "", err
-	}
-
-	// Apply defaults if not specified
-	if options.MaxParallelTests <= 0 {
-		options.MaxParallelTests = m.config.MaxParallelTests
-	}
-
-	// Ensure we have at least one phase configuration
-	if len(options.FixedPhaseConfigs) == 0 {
-		// Default to a single group phase
-		options.FixedPhaseConfigs = []FixedPhaseConfig{
-			{
-				PhaseName: "Default Phase",
-				PhaseType: "single",
-			},
-		}
-	}
-
-	if err := validateDispatchSingleGroupOptions(options); err != nil {
+	if err := completeScreenTestOptions(&options, func() int { return m.config.MaxParallelTests }); err != nil {
 		return "", "", err
 	}
 
@@ -3894,6 +3877,32 @@ func (m *Module) startScreenTestInWorkflow(ctx workflow.Context, scriptName, wor
 	}
 
 	return childWorkflowID, childRunID, nil
+}
+
+// completeScreenTestOptions applies the start defaults and checks every
+// start path shares, so a batch launch cannot drift from a single one
+func completeScreenTestOptions(options *ScreenTestOptions, defaultMaxParallelTests func() int) error {
+	if err := options.NodeLockMode.validate(); err != nil {
+		return err
+	}
+
+	// Apply defaults if not specified
+	if options.MaxParallelTests <= 0 {
+		options.MaxParallelTests = defaultMaxParallelTests()
+	}
+
+	// Ensure we have at least one phase configuration
+	if len(options.FixedPhaseConfigs) == 0 {
+		// Default to a single group phase
+		options.FixedPhaseConfigs = []FixedPhaseConfig{
+			{
+				PhaseName: "Default Phase",
+				PhaseType: "single",
+			},
+		}
+	}
+
+	return validateDispatchSingleGroupOptions(*options)
 }
 
 func (m *Module) validateStartScreenTestEntrypoint(ctx workflow.Context, version workflow.Version, entrypointName, scriptName string) error {
@@ -5324,16 +5333,8 @@ func (m *Module) LaunchScreenTest(ctx workflow.Context, args LaunchScreenTestArg
 	// part), and the store enforces these rules at run insertion — checking
 	// them before the gate turns a late constraint error into a refusal that
 	// names the problem while nothing has started
-	if len(args.Tags) > MaxTagsPerRun {
-		return false, "", nil, fmt.Errorf("launch composes %d run tags (%s); at most %d fit a run", len(args.Tags), strings.Join(args.Tags, ","), MaxTagsPerRun)
-	}
-	for _, tag := range args.Tags {
-		if !isTagValid(tag) {
-			return false, "", nil, fmt.Errorf("launch run tag %q must be a word or key:value using only letters, numbers, '_' '.' '-' (max %d chars)", tag, tagMaxLength)
-		}
-	}
-	if args.MinLaunchable < 1 || args.MinLaunchable > len(args.Hostnames) {
-		return false, "", nil, fmt.Errorf("launch floor %d is outside 1..%d; a floor of zero would launch on nothing and one above the request can never be met", args.MinLaunchable, len(args.Hostnames))
+	if shapeErr := validateLaunchShape(args.Tags, len(args.Hostnames), args.MinLaunchable); shapeErr != nil {
+		return false, "", nil, shapeErr
 	}
 	gate, err := m.executeScreenTestCanLaunchFn(ctx, executeScreenTestCanLaunchFnArgs{
 		ScriptName:   scriptName,
@@ -5382,6 +5383,21 @@ func (m *Module) LaunchScreenTest(ctx workflow.Context, args LaunchScreenTestArg
 		return false, "", nil, fmt.Errorf("start %s/%s on %d launchable nodes: %w", scriptName, workflowName, len(launchable), err)
 	}
 	return true, workflowID, launchable, nil
+}
+
+func validateLaunchShape(tags []string, requested, minLaunchable int) error {
+	if len(tags) > MaxTagsPerRun {
+		return fmt.Errorf("launch composes %d run tags (%s); at most %d fit a run", len(tags), strings.Join(tags, ","), MaxTagsPerRun)
+	}
+	for _, tag := range tags {
+		if !isTagValid(tag) {
+			return fmt.Errorf("launch run tag %q must be a word or key:value using only letters, numbers, '_' '.' '-' (max %d chars)", tag, tagMaxLength)
+		}
+	}
+	if minLaunchable < 1 || minLaunchable > requested {
+		return fmt.Errorf("launch floor %d is outside 1..%d; a floor of zero would launch on nothing and one above the request can never be met", minLaunchable, requested)
+	}
+	return nil
 }
 
 func mergeLaunchArgs(defaults, overrides map[string]any) (map[string]any, error) {

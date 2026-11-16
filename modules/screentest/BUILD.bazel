@@ -10,6 +10,7 @@ go_library(
     name = "screentest",
     srcs = [
         "agent_classification_fanout_workflow.go",
+        "batch_launch.go",
         "claimed_nodes.go",
         "classification_agent_runner.go",
         "classification_agent_runner_shadow.go",
@@ -208,6 +209,7 @@ go_library(
         "@io_temporal_go_api//serviceerror",
         "@io_temporal_go_sdk//activity",
         "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//log",
         "@io_temporal_go_sdk//temporal",
         "@io_temporal_go_sdk//workflow",
         "@org_golang_x_text//cases",
@@ -241,6 +243,7 @@ go_test(
     timeout = "eternal",
     srcs = [
         "agent_classification_fanout_workflow_test.go",
+        "batch_launch_test.go",
         "claimed_nodes_test.go",
         "classification_agent_runner_test.go",
         "classification_corrections_test.go",
