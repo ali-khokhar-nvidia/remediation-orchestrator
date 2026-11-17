@@ -7,6 +7,8 @@ import (
 	"fmt"
 
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 )
 
 type ModuleConfig struct {
@@ -15,6 +17,29 @@ type ModuleConfig struct {
 
 func (mc ModuleConfig) Validate() error {
 	return nil
+}
+
+// ConfigDescriptor returns the featureflags onboarding form.
+func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
+	return modules.ModuleConfigDescriptor{
+		DisplayName: "Feature Flags Module",
+		Description: "Feature flag toggles for runtime behavior",
+		FieldGroups: []modules.FormFieldGroup{
+			{
+				Rows: []modules.FormRow{
+					{Fields: []modules.FormField{
+						{
+							ID:       "featureflags-use-ambient-featureflags",
+							JSONPath: "use_ambient_featureflags",
+							Label:    "Use Ambient Feature Flags",
+							Type:     "checkbox",
+							HelpText: "Read feature flags from the ambient workflow context instead of querying the store",
+						},
+					}},
+				},
+			},
+		},
+	}
 }
 
 // AutoLoad loads featureflags on every tenant, because several modules load it

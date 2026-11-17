@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/entrypointpoller"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
@@ -87,6 +88,69 @@ func (mc ModuleConfig) Validate() error {
 	}
 
 	return nil
+}
+
+// ConfigDescriptor returns the nebius onboarding form.
+func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
+	return modules.ModuleConfigDescriptor{
+		DisplayName: "Nebius Module",
+		Description: "Nebius cloud compute integration for instance lifecycle management and maintenance events.",
+		FieldGroups: []modules.FormFieldGroup{
+			{
+				Rows: []modules.FormRow{
+					{Fields: []modules.FormField{{
+						ID:          "nebius-private-key",
+						JSONPath:    "PrivateKey",
+						Label:       "Private Key",
+						Type:        "text",
+						Placeholder: "e.g. {env:NEBIUS_PRIVATE_KEY}",
+						HelpText:    "PEM-encoded RSA private key. Replace newlines with \\n when using an environment variable.",
+						Required:    true,
+					}}},
+					{Fields: []modules.FormField{{
+						ID:          "nebius-public-key-id",
+						JSONPath:    "PublicKeyId",
+						Label:       "Public Key ID",
+						Type:        "text",
+						Placeholder: "e.g. publickey-##################",
+						Required:    true,
+					}}},
+					{Fields: []modules.FormField{{
+						ID:          "nebius-service-account-id",
+						JSONPath:    "ServiceAccountId",
+						Label:       "Service Account ID",
+						Type:        "text",
+						Placeholder: "e.g. serviceaccount-##################",
+						Required:    true,
+					}}},
+					{Fields: []modules.FormField{{
+						ID:          "nebius-tenant-id",
+						JSONPath:    "TenantID",
+						Label:       "Tenant ID",
+						Type:        "text",
+						Placeholder: "e.g. project-######################",
+						HelpText:    "Nebius project ID.",
+						Required:    true,
+					}}},
+					{Fields: []modules.FormField{{
+						ID:          "nebius-domain",
+						JSONPath:    "Domain",
+						Label:       "Domain",
+						Type:        "text",
+						Placeholder: "Nebius API target, (hostname:port)",
+						Required:    true,
+					}}},
+					{Fields: []modules.FormField{{
+						ID:       "nebius-enable-knowledge-graph-sync",
+						JSONPath: "EnableKnowledgeGraphSync",
+						Label:    "Enable Knowledge Graph Sync",
+						Type:     "checkbox",
+						HelpText: "Periodically sync Nebius instance state into the knowledge graph.",
+					}}},
+				},
+			},
+		},
+	}
 }
 
 type module struct {

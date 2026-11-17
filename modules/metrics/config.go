@@ -3,6 +3,8 @@
 
 package metrics
 
+import "github.com/dsx-ai-factory/remediation-orchestrator/modules"
+
 // ModuleConfig is the per-tenant configuration parsed from the [metrics]
 // TOML table. The metrics module is always-loaded by moduleloader regardless
 // of whether this table is present, so the struct currently carries no
@@ -15,6 +17,15 @@ type ModuleConfig struct{}
 // construction; any future fields would gain real validation here.
 func (mc ModuleConfig) Validate() error {
 	return nil
+}
+
+// ConfigDescriptor returns the metrics onboarding form.
+func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
+	return modules.ModuleConfigDescriptor{
+		DisplayName: "Metrics Module",
+		Description: "OpenTelemetry workflow metrics emission. Loaded automatically for every tenant; the table exists so dependents can declare a dependency on it.",
+		FieldGroups: nil,
+	}
 }
 
 // AutoLoad marks metrics as present on every tenant, because dependents load

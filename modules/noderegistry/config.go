@@ -3,7 +3,11 @@
 
 package noderegistry
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
+)
 
 // ModuleConfig holds optional configuration for the noderegistry module.
 type ModuleConfig struct {
@@ -24,6 +28,44 @@ func (mc ModuleConfig) Validate() error {
 		return fmt.Errorf("invalid topology_provider %q: must be empty or %q", mc.TopologyProvider, TopologyProviderPerNode)
 	}
 	return nil
+}
+
+// ConfigDescriptor returns the noderegistry onboarding form.
+func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
+	return modules.ModuleConfigDescriptor{
+		DisplayName: "Node Registry Module",
+		Description: "Node registry sync behavior",
+		FieldGroups: []modules.FormFieldGroup{
+			{
+				Label: "Topology",
+				Rows: []modules.FormRow{
+					{Fields: []modules.FormField{
+						{ID: "noderegistry-topology-provider", JSONPath: "topology_provider", Label: "Topology Provider", Type: "text", Placeholder: `empty or "per_node"`, HelpText: "Leave blank when another module (slurm or nautobot) provides topology. Set to per_node to treat every node as its own domain and rack, for clusters with no topology source at all (e.g. single-node GPU architectures such as RTX PRO 6000). per_node is never a fallback: it only applies when set here."},
+					}},
+				},
+			},
+			{
+				Rows: []modules.FormRow{
+					{Fields: []modules.FormField{
+						{
+							ID:       "noderegistry-enable-knowledge-graph-sync",
+							JSONPath: "enable_knowledge_graph_sync",
+							Label:    "Enable Knowledge Graph Sync",
+							Type:     "checkbox",
+							HelpText: "Sync node registry facts to the knowledge graph",
+						},
+						{
+							ID:       "noderegistry-enable-atomic-sync",
+							JSONPath: "enable_atomic_sync",
+							Label:    "Enable Atomic Sync",
+							Type:     "checkbox",
+							HelpText: "Buffer batches in a Temporal session and commit them in a single transaction",
+						},
+					}},
+				},
+			},
+		},
+	}
 }
 
 // AutoLoad marks noderegistry as present on every tenant: ssh, slurm and

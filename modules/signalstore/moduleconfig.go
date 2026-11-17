@@ -3,6 +3,8 @@
 
 package signalstore
 
+import "github.com/dsx-ai-factory/remediation-orchestrator/modules"
+
 type ModuleConfig struct {
 	// DisableCleanup keeps the module from deleting signals for workflows that have stopped.
 	// Test that use MockDB will fail with out this being set.
@@ -11,4 +13,13 @@ type ModuleConfig struct {
 
 func (cfg ModuleConfig) Validate() error {
 	return nil
+}
+
+// ConfigDescriptor returns the signalstore onboarding form.
+func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
+	return modules.ModuleConfigDescriptor{
+		DisplayName: "Signal Store Module",
+		Description: "Durable workflow signal storage used by modules that poll external systems.",
+		FieldGroups: nil,
+	}
 }

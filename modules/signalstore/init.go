@@ -4,8 +4,6 @@
 package signalstore
 
 import (
-	"encoding/json"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -21,18 +19,7 @@ func init() {
 		}
 		return New(cfg, w, signalstore.New(infra.Pool), metricsMod, infra.Config.TemporalUIBaseURL), nil
 	})
-	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{
-		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
-			var c ModuleConfig
-			if err := json.Unmarshal(raw, &c); err != nil {
-				return nil, err
-			}
-			return &c, nil
-		},
-		ConfigDescriptor: &modules.ModuleConfigDescriptor{
-			DisplayName: "Signal Store Module",
-			Description: "Durable workflow signal storage used by modules that poll external systems.",
-			FieldGroups: nil,
-		},
-	})
+	// An empty registration offers signalstore in onboarding. The form comes
+	// from ModuleConfig and the parser from the constructor.
+	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{})
 }

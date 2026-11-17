@@ -11,6 +11,7 @@ import (
 
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 )
 
@@ -75,6 +76,50 @@ func (c ModuleConfig) Validate() error {
 	}
 
 	return nil
+}
+
+// ConfigDescriptor returns the syncnoderegistry onboarding form.
+func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
+	return modules.ModuleConfigDescriptor{
+		DisplayName: "Sync Node Registry Module",
+		Description: "Periodically syncs the node registry from a populator (e.g. a Starlark script)",
+		FieldGroups: []modules.FormFieldGroup{
+			{
+				Rows: []modules.FormRow{
+					{Fields: []modules.FormField{
+						{
+							ID:          "syncnoderegistry-sync-interval",
+							JSONPath:    "sync_interval",
+							Label:       "Sync Interval",
+							Type:        "duration",
+							Placeholder: "e.g. 300s, 5m, 1h",
+							HelpText:    "How often to run the populator and sync the node registry",
+							Required:    true,
+						},
+						{
+							ID:          "syncnoderegistry-populator",
+							JSONPath:    "populator",
+							Label:       "Populator",
+							Type:        "text",
+							Placeholder: "script",
+							HelpText:    "Source used to populate node registry rows; 'script' or 'kubernetes' are supported. Select that module too: script needs Script Node Registry Populator and kubernetes needs Kubernetes Module",
+							Required:    true,
+						},
+					}},
+					{Fields: []modules.FormField{
+						{
+							ID:          "syncnoderegistry-hostname-tag-patterns",
+							JSONPath:    "hostname_tag_patterns",
+							Label:       "Hostname Tag Patterns",
+							Type:        "key_value_map",
+							Placeholder: "scontrol-host = .*-login.*",
+							HelpText:    "One `tag = hostname_regex` pair per line; nodes whose hostname matches the regex get the tag",
+						},
+					}},
+				},
+			},
+		},
+	}
 }
 
 func (c *ModuleConfig) GetHardcodedNodes(ctx workflow.Context) ([]*noderegistry.DatacenterNode, error) {

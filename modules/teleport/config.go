@@ -9,6 +9,8 @@ import (
 	"net"
 
 	"github.com/gravitational/teleport/api/client"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 )
 
 // ModuleConfig defines the configuration for the Teleport module.
@@ -102,4 +104,62 @@ func (c ModuleConfig) Validate() error {
 		return fmt.Errorf("teleport config: knowledge_graph_labels or labels must be set when enable_knowledge_graph_sync is true")
 	}
 	return nil
+}
+
+// ConfigDescriptor returns the teleport onboarding form.
+func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
+	return modules.ModuleConfigDescriptor{
+		DisplayName: "Teleport Module",
+		Description: "Lists Teleport nodes for scripts and optionally syncs them into the knowledge graph",
+		FieldGroups: []modules.FormFieldGroup{
+			{
+				Rows: []modules.FormRow{
+					{Fields: []modules.FormField{
+						{
+							ID:          "teleport-identity-path",
+							JSONPath:    "identity_path",
+							Label:       "Identity Path",
+							Type:        "text",
+							Placeholder: "e.g. /etc/tbot/identity/identity",
+							HelpText:    "Path to a Teleport identity file, such as one written by tbot. The module rereads it on every call, so renewals need no restart",
+							Required:    true,
+						},
+						{
+							ID:          "teleport-proxy-address",
+							JSONPath:    "proxy_address",
+							Label:       "Proxy Address",
+							Type:        "text",
+							Placeholder: "e.g. teleport.example.com:443",
+							HelpText:    "Teleport proxy address including port",
+							Required:    true,
+						},
+					}},
+				},
+			},
+			{
+				Label: "Knowledge Graph Sync",
+				Rows: []modules.FormRow{
+					{Fields: []modules.FormField{
+						{
+							ID:       "teleport-enable-knowledge-graph-sync",
+							JSONPath: "enable_knowledge_graph_sync",
+							Label:    "Enable Knowledge Graph Sync",
+							Type:     "checkbox",
+							HelpText: "Periodically sync Teleport node state into the knowledge graph (requires labels or knowledge_graph_labels to be set via advanced config)",
+						},
+					}},
+					{Fields: []modules.FormField{
+						{
+							ID:          "teleport-knowledge-graph-property-labels",
+							JSONPath:    "knowledge_graph_property_labels",
+							Label:       "Knowledge Graph Property Labels",
+							Type:        "text_list",
+							Placeholder: "e.g. cluster, environment, site",
+							HelpText:    "Comma-separated allow-list of Teleport label keys promoted to knowledge graph properties (defaults apply when unset)",
+						},
+					}},
+				},
+			},
+		},
+	}
 }

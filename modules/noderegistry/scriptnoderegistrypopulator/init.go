@@ -4,8 +4,6 @@
 package scriptnoderegistrypopulator
 
 import (
-	"encoding/json"
-
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
@@ -36,17 +34,7 @@ func init() {
 			core.RegisterEntrypoint,
 		)
 	})
-	modules.RegisterModuleDescriptor("scriptnoderegistrypopulator", modules.ModuleRegistration{
-		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
-			var c ModuleConfig
-			if err := json.Unmarshal(raw, &c); err != nil {
-				return nil, err
-			}
-			return &c, nil
-		},
-		ConfigDescriptor: &modules.ModuleConfigDescriptor{
-			DisplayName: "Script Node Registry Populator",
-			Description: "Populates the node registry from a Starlark script entrypoint; no additional configuration required",
-		},
-	})
+	// An empty registration offers scriptnoderegistrypopulator in onboarding.
+	// The form comes from ModuleConfig and the parser from the constructor.
+	modules.RegisterModuleDescriptor("scriptnoderegistrypopulator", modules.ModuleRegistration{})
 }
