@@ -346,6 +346,16 @@ func TestGenerateRejectsBrokenRules(t *testing.T) {
 			line: 8,
 			want: "Policy is a table inside ModuleConfig, and onboarding reads the form of the module's config only. Remove the title and keep this table in a hand-written form.",
 		},
+		"a title on a table embedded": {
+			src:  "package alpha\n\ntype ModuleConfig struct {\n\tPolicy\n}\n\n//moduleforms:title Policy\ntype Policy struct{}\n",
+			line: 8,
+			want: "Policy is a table inside ModuleConfig, and onboarding reads the form of the module's config only. Remove the title and keep this table in a hand-written form.",
+		},
+		"a title on a table one of whose field names is exported": {
+			src:  "package alpha\n\ntype ModuleConfig struct {\n\tlocal, Shared Policy\n}\n\n//moduleforms:title Policy\ntype Policy struct{}\n",
+			line: 8,
+			want: "Policy is a table inside ModuleConfig, and onboarding reads the form of the module's config only. Remove the title and keep this table in a hand-written form.",
+		},
 		"a form tag that no titled config reaches": {
 			src:  configSrc("", "type Other struct {\n\tHost string `form:\"required\"`\n}\n"),
 			line: 12,
@@ -358,6 +368,15 @@ func TestGenerateRejectsBrokenRules(t *testing.T) {
 				t.Fatalf("finding = %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// A module's runtime struct keeps its config in an unexported field, which
+// TOML never decodes, so the config is not a nested table.
+func TestGenerateAcceptsAConfigHeldInAnUnexportedField(t *testing.T) {
+	src := "package alpha\n\n//moduleforms:title Alpha\ntype ModuleConfig struct{}\n\ntype runtime struct {\n\tcfg, other *ModuleConfig\n}\n"
+	if f := alphaForm(t, src); f.title != "Alpha" {
+		t.Fatalf("title = %q, want Alpha", f.title)
 	}
 }
 

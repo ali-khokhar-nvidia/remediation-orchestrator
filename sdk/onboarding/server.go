@@ -308,7 +308,6 @@ func (s *Server) handleOnboardingEditPage(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) renderOnboardingPage(w http.ResponseWriter, r *http.Request, resume *onboardingResumeData) {
-	// TODO: Build linter to ensure configs and forms don't deviate from each other.
 	// Render stages in declared-dependency order: every smoke test the wizard
 	// fires for module A needs A's dependencies present in the cumulative TOML,
 	// which in turn requires their stages to have run earlier.

@@ -143,7 +143,9 @@ func (g *generator) form(name string, decl typeDecl, title, summary string) (for
 }
 
 // nestingStruct returns the first struct in the package, by name, with a field
-// of type name, directly or through a pointer, slice or map value.
+// of type name, directly or through a pointer, slice or map value. Unexported
+// fields are skipped: TOML never decodes them, and a module's runtime struct
+// keeps its config in one.
 func (g *generator) nestingStruct(name string) string {
 	for _, parent := range slices.Sorted(maps.Keys(g.pkg.types)) {
 		st, ok := g.pkg.types[parent].spec.Type.(*ast.StructType)
@@ -151,7 +153,7 @@ func (g *generator) nestingStruct(name string) string {
 			continue
 		}
 		for _, f := range st.Fields.List {
-			if isIdent(elemType(f.Type), name) {
+			if decodable(f) && isIdent(elemType(f.Type), name) {
 				return parent
 			}
 		}
@@ -173,6 +175,15 @@ func elemType(expr ast.Expr) ast.Expr {
 			return expr
 		}
 	}
+}
+
+// decodable reports whether TOML can decode into the field: it is embedded or
+// has an exported name.
+func decodable(f *ast.Field) bool {
+	if len(f.Names) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(f.Names, (*ast.Ident).IsExported)
 }
 
 // checkUnreachedTags reports form tags on structs that no titled config

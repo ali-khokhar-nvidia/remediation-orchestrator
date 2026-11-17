@@ -1403,6 +1403,7 @@ func TestHandleCreateNewTenant_DependencySatisfied(t *testing.T) {
 				"populator":     "script",
 			}},
 			{"module": "noderegistry", "config": map[string]any{}},
+			{"module": "scriptnoderegistrypopulator", "config": map[string]any{}},
 		},
 	}
 	bodyBytes, _ := json.Marshal(body)

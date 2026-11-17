@@ -346,6 +346,125 @@
     "Dependencies": null
   },
   {
+    "ModuleName": "mqtt",
+    "DisplayName": "MQTT",
+    "Description": "Starts workflows from messages on an MQTT broker",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-broker-url",
+                "JSONPath": "broker_url",
+                "Label": "Broker URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The broker address, such as tcp://broker:1883 or ssl://broker:8883. An ssl:// or tls:// address connects over TLS.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-mqtt-client-id",
+                "JSONPath": "mqtt_client_id",
+                "Label": "MQTT Client ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Identifies the broker session. When empty, the connection uses maestro-mqtt for the default tenant or maestro-mqtt-\u003cUUID\u003e for other tenants.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-auth-method",
+                "JSONPath": "auth_method",
+                "Label": "Auth Method",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Controls broker authentication. Supported values are \"none\" and \"oauth2\". When unset, TLS broker URLs default to OAuth2 and plaintext broker URLs default to none.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-ssa-token-url",
+                "JSONPath": "ssa_token_url",
+                "Label": "SSA Token URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The token endpoint that mints OAuth2 access tokens. Required for OAuth2.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-client-id",
+                "JSONPath": "client_id",
+                "Label": "OAuth2 Client ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OAuth2 client the token is minted for. Required for OAuth2.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-scope",
+                "JSONPath": "scope",
+                "Label": "Scope",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OAuth2 scope to request. The default is mqtt.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-client-secret-path",
+                "JSONPath": "client_secret_path",
+                "Label": "Client Secret Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path to a file holding the OAuth2 client secret. Required for OAuth2. The file is read on each token mint, so a rotated secret needs no restart.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-root-ca-path",
+                "JSONPath": "root_ca_path",
+                "Label": "Root CA Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path to the CA bundle that signs the broker's certificate. Required for TLS brokers. The file is read when the client is built, and automatic reconnects reuse it, so a rotated CA needs a restart.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "signalstore"
+    ]
+  },
+  {
     "ModuleName": "scriptnoderegistrypopulator",
     "DisplayName": "Script Node Registry Populator",
     "Description": "Populates the node registry from a Starlark script entrypoint; no additional configuration required",
@@ -377,7 +496,7 @@
                 "Label": "Populator",
                 "Type": "text",
                 "Placeholder": "script",
-                "HelpText": "Source used to populate node registry rows; 'script' or 'kubernetes' are supported",
+                "HelpText": "Source used to populate node registry rows; 'script' or 'kubernetes' are supported. Select that module too: script needs Script Node Registry Populator and kubernetes needs Kubernetes Module",
                 "Required": true
               }
             ]

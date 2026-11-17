@@ -88,7 +88,7 @@ func init() {
 								Label:       "Populator",
 								Type:        "text",
 								Placeholder: "script",
-								HelpText:    "Source used to populate node registry rows; 'script' or 'kubernetes' are supported",
+								HelpText:    "Source used to populate node registry rows; 'script' or 'kubernetes' are supported. Select that module too: script needs Script Node Registry Populator and kubernetes needs Kubernetes Module",
 								Required:    true,
 							},
 						}},

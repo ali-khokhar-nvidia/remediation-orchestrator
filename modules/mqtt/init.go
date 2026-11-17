@@ -38,7 +38,8 @@ func init() {
 		}
 		return NewModule(cfg, w, ss, infra.Logger, opts...)
 	})
-	// Tenant creation needs the parser even though the wizard has no MQTT form.
+	// The form comes from ModuleConfig. MQTT's json tags match its toml keys,
+	// so JSON input decodes straight into the config.
 	modules.RegisterModuleDescriptor(moduleName, modules.ModuleRegistration{
 		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
 			var config ModuleConfig

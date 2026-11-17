@@ -6,7 +6,10 @@ load("//rules/go:defs.bzl", "go_test")
 
 go_library(
     name = "onboardingtest",
-    srcs = ["decode.go"],
+    srcs = [
+        "decode.go",
+        "forms.go",
+    ],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/sdk/onboarding/onboardingtest",
     visibility = ["//visibility:public"],
     deps = [
@@ -17,7 +20,10 @@ go_library(
 
 go_test(
     name = "onboardingtest_test",
-    srcs = ["decode_test.go"],
+    srcs = [
+        "decode_test.go",
+        "forms_test.go",
+    ],
     embed = [":onboardingtest"],
     deps = [
         "//modules",

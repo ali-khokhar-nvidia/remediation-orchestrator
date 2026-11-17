@@ -49,6 +49,7 @@ go_test(
     srcs = [
         "forms_decode_test.go",
         "forms_recording_test.go",
+        "forms_test.go",
         "onboarding_resume_test.go",
         "server_test.go",
         "smoketest_runner_test.go",
