@@ -52,6 +52,136 @@
     "Dependencies": null
   },
   {
+    "ModuleName": "datainsight",
+    "DisplayName": "Data Insight",
+    "Description": "Copies selected PostgreSQL tables to Databricks Delta tables once a day",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-zerobus-endpoint",
+                "JSONPath": "zerobus_endpoint",
+                "Label": "Zerobus Endpoint",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The Databricks Zerobus REST endpoint that receives the rows. Snapshots run only when zerobus_endpoint, databricks_http_path and databricks_pat are all set, and the tables to copy are listed in snapshot_tables in TOML.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-databricks-workspace-url",
+                "JSONPath": "databricks_workspace_url",
+                "Label": "Databricks Workspace URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The Databricks workspace URL. Required with zerobus_endpoint.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-databricks-workspace-id",
+                "JSONPath": "databricks_workspace_id",
+                "Label": "Databricks Workspace ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The numeric workspace ID. Required with zerobus_endpoint.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-databricks-catalog",
+                "JSONPath": "databricks_catalog",
+                "Label": "Databricks Catalog",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The Databricks catalog that holds the Delta tables. Required with zerobus_endpoint.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-databricks-schema",
+                "JSONPath": "databricks_schema",
+                "Label": "Databricks Schema",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The schema in databricks_catalog that holds the Delta tables. Required with zerobus_endpoint.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-databricks-client-id",
+                "JSONPath": "databricks_client_id",
+                "Label": "Databricks Client ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The service principal's OAuth client ID, used to ingest rows and granted access to each table. Required with zerobus_endpoint.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-databricks-client-secret",
+                "JSONPath": "databricks_client_secret",
+                "Label": "Databricks Client Secret",
+                "Type": "text",
+                "Placeholder": "e.g. {env:DATAINSIGHT_DATABRICKS_CLIENT_SECRET}",
+                "HelpText": "The OAuth secret for databricks_client_id. Required with zerobus_endpoint.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-databricks-http-path",
+                "JSONPath": "databricks_http_path",
+                "Label": "Databricks HTTP Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The SQL warehouse HTTP path, such as /sql/1.0/warehouses/\u003cid\u003e, used to create the Delta tables. Snapshots need it.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "datainsight-databricks-pat",
+                "JSONPath": "databricks_pat",
+                "Label": "Databricks PAT",
+                "Type": "text",
+                "Placeholder": "e.g. {env:DATAINSIGHT_DATABRICKS_PAT}",
+                "HelpText": "The personal access token for the SQL warehouse. Snapshots need it.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
     "ModuleName": "history",
     "DisplayName": "History Module",
     "Description": "Issue tracking links for provider and Jira tickets",

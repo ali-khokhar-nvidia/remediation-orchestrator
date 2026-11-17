@@ -27,6 +27,7 @@ go_library(
     srcs = [
         "config.go",
         "databricks.go",
+        "form_generated.go",
         "init.go",
         "module.go",
         "snapshot.go",

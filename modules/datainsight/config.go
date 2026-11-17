@@ -6,26 +6,49 @@ package datainsight
 import "fmt"
 
 // ModuleConfig contains configuration for the datainsight module.
+//
+//moduleforms:title Data Insight
+//moduleforms:summary Copies selected PostgreSQL tables to Databricks Delta tables once a day
 type ModuleConfig struct {
 	// Enabled remains for legacy configuration compatibility; snapshot registration
 	// depends on the integration settings, so false does not disable snapshots.
-	Enabled bool `toml:"enabled"`
+	Enabled bool `toml:"enabled" form:"-"`
 
-	// Databricks snapshot configuration. The schedule itself is a code constant
-	// (lakehouseSyncCron in module.go), not a TOML field.
-	ZerobusEndpoint        string `toml:"zerobus_endpoint"`
-	DatabricksWorkspace    string `toml:"databricks_workspace_url"`
-	DatabricksWorkspaceID  string `toml:"databricks_workspace_id"`
-	DatabricksCatalog      string `toml:"databricks_catalog"`
-	DatabricksSchema       string `toml:"databricks_schema"`
-	DatabricksClientID     string `toml:"databricks_client_id"`
-	DatabricksClientSecret string `toml:"databricks_client_secret"`
-	DatabricksHTTPPath     string `toml:"databricks_http_path"`
-	DatabricksPAT          string `toml:"databricks_pat"`
+	// ZerobusEndpoint is the Databricks Zerobus REST endpoint that receives the
+	// rows. Snapshots run only when zerobus_endpoint, databricks_http_path and
+	// databricks_pat are all set, and the tables to copy are listed in
+	// snapshot_tables in TOML.
+	ZerobusEndpoint string `toml:"zerobus_endpoint"`
+	// DatabricksWorkspace is the Databricks workspace URL. Required with
+	// zerobus_endpoint.
+	DatabricksWorkspace string `toml:"databricks_workspace_url" form:"label=Databricks Workspace URL"`
+	// DatabricksWorkspaceID is the numeric workspace ID. Required with
+	// zerobus_endpoint.
+	DatabricksWorkspaceID string `toml:"databricks_workspace_id"`
+	// DatabricksCatalog is the Databricks catalog that holds the Delta
+	// tables. Required with zerobus_endpoint.
+	DatabricksCatalog string `toml:"databricks_catalog"`
+	// DatabricksSchema is the schema in databricks_catalog that holds the
+	// Delta tables. Required with zerobus_endpoint.
+	DatabricksSchema string `toml:"databricks_schema"`
+	// DatabricksClientID is the service principal's OAuth client ID, used to
+	// ingest rows and granted access to each table. Required with
+	// zerobus_endpoint.
+	DatabricksClientID string `toml:"databricks_client_id"`
+	// DatabricksClientSecret is the OAuth secret for databricks_client_id.
+	// Required with zerobus_endpoint.
+	DatabricksClientSecret string `toml:"databricks_client_secret" form:"secret"`
+	// DatabricksHTTPPath is the SQL warehouse HTTP path, such as
+	// /sql/1.0/warehouses/<id>, used to create the Delta tables. Snapshots
+	// need it.
+	DatabricksHTTPPath string `toml:"databricks_http_path"`
+	// DatabricksPAT is the personal access token for the SQL warehouse.
+	// Snapshots need it.
+	DatabricksPAT string `toml:"databricks_pat" form:"secret"`
 
 	// SnapshotTargets keeps exports opt-in so enabling the integration
 	// does not automatically copy every PostgreSQL table.
-	SnapshotTargets []SnapshotTarget `toml:"snapshot_tables"`
+	SnapshotTargets []SnapshotTarget `toml:"snapshot_tables" form:"-"`
 }
 
 // SnapshotTarget is one row of the [[modules.datainsight.snapshot_tables]]
