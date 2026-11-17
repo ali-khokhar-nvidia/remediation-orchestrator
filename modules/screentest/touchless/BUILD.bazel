@@ -29,6 +29,7 @@ go_library(
         "evidence.go",
         "fitness.go",
         "fitness_store.go",
+        "form_generated.go",
         "gate_conditions.go",
         "gates.go",
         "graph.go",
@@ -72,6 +73,7 @@ go_library(
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/touchless",
     visibility = ["//visibility:public"],
     deps = [
+        "//modules",
         "//modules/bcm",
         "//modules/command",
         "//modules/history",
@@ -284,6 +286,7 @@ go_test(
         "nico_classification_test.go",
         "nico_placement.go",
         "nico_placement_test.go",
+        "form_generated.go",
         "fitness.go",
         "fitness_store.go",
         "fitness_test.go",

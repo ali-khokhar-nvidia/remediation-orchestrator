@@ -1493,5 +1493,47 @@
     "Dependencies": [
       "noderegistry"
     ]
+  },
+  {
+    "ModuleName": "touchless",
+    "DisplayName": "Touchless",
+    "Description": "Runs spec-defined screen test pipelines on a Slurm or NICo cluster",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "touchless-platform",
+                "JSONPath": "platform",
+                "Label": "Platform",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Names the scheduler this pipeline drives: slurm or nico. Its module must be configured too.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "touchless-bcm-module",
+                "JSONPath": "bcm_module",
+                "Label": "BCM Module",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Names the bcm module instance, such as bcm, that backs the cluster-manager health check. Leave it blank when the cluster runs none. A pipeline uses it only when its spec sets check_bcm.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "screentest",
+      "history"
+    ]
   }
 ]

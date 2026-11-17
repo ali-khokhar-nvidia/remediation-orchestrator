@@ -129,7 +129,7 @@ var nonPlannerFiles = []string{
 	"engine_execute.go", "engine_execute_judge.go", "engine_execute_pairs.go",
 	"engine_execute_perform.go", "engine_flush.go", "engine_print.go", "engine_reconcile.go",
 	"engine_reconcile_marked.go", "engine_reconcile_strays.go",
-	"engine_select.go", "engine_walk.go", "fitness_store.go",
+	"engine_select.go", "engine_walk.go", "fitness_store.go", "form_generated.go",
 	"launcher.go", "mechanics.go", "metrics.go",
 	"kubernetes_adapter.go", "kubernetes_bindings.go", "kubernetes_classification.go", "kubernetes_placement.go",
 	"module.go", "nico_adapter.go", "nico_bindings.go", "nico_classification.go", "nico_placement.go", "notifier.go", "printer.go", "recorder.go", "registry.go",

@@ -69,16 +69,32 @@ var platforms = map[string]platformEntry{
 }
 
 // ModuleConfig carries the touchless module's per-cluster wiring choices
+//
+//moduleforms:title Touchless
+//moduleforms:summary Runs spec-defined screen test pipelines on a Slurm or NICo cluster
 type ModuleConfig struct {
-	// Platform selects which wrapper set backs the capability interfaces
-	// platforms own node membership, readiness and exits for this pipeline
-	Platform string `toml:"platform"`
+	// Platform names the scheduler this pipeline drives: slurm or nico. Its
+	// module must be configured too.
+	Platform string `toml:"platform" form:"required"`
 
-	// BCMModule names the module instance backing the cluster-manager
-	// health check, when this cluster runs one. Whether a spec's check_bcm
-	// asks for it is decided at spec assembly, not here — a cluster may
-	// name an instance no spec currently enables
+	// BCMModule names the bcm module instance, such as bcm, that backs the
+	// cluster-manager health check. Leave it blank when the cluster runs
+	// none. A pipeline uses it only when its spec sets check_bcm.
 	BCMModule string `toml:"bcm_module"`
+}
+
+// Dependencies lists the modules the touchless constructor loads, beside
+// metrics and noderegistry, which load on every tenant. The platform's
+// module and the bcm instance count only when set.
+func (mc ModuleConfig) Dependencies() []string {
+	deps := []string{"screentest", "history"}
+	if platform, ok := platforms[mc.Platform]; ok {
+		deps = append(deps, platform.module)
+	}
+	if mc.BCMModule != "" {
+		deps = append(deps, mc.BCMModule)
+	}
+	return deps
 }
 
 // defaultMaxParallelTests matches the template's launch parallelism
