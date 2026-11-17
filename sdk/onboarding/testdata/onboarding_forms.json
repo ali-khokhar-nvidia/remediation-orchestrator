@@ -1,0 +1,1378 @@
+[
+  {
+    "ModuleName": "akamai",
+    "DisplayName": "Akamai",
+    "Description": "Linode breakfix power, managed-node recycling, and support-ticket operations",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "akamai-base-url",
+                "JSONPath": "base_url",
+                "Label": "API Base URL",
+                "Type": "text",
+                "Placeholder": "https://api.linode.com/v4",
+                "HelpText": "Include the API version path. HTTPS required except loopback test servers; credentials are sent to this endpoint.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "akamai-token",
+                "JSONPath": "token",
+                "Label": "API Token",
+                "Type": "text",
+                "Placeholder": "{env:AKAMAI_API_TOKEN}",
+                "HelpText": "Bearer token; provider IAM controls accessible resources and actions.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "akamai-request-timeout",
+                "JSONPath": "request_timeout",
+                "Label": "Request Timeout",
+                "Type": "text",
+                "Placeholder": "30s",
+                "HelpText": "Positive duration below 1m.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "history",
+    "DisplayName": "History Module",
+    "Description": "Issue tracking links for provider and Jira tickets",
+    "FieldGroups": [
+      {
+        "Label": "Provider Issues",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "history-provider-issue-base-url",
+                "JSONPath": "provider_issue_base_url",
+                "Label": "Provider Issue Base URL",
+                "Type": "text",
+                "Placeholder": "e.g. https://provider.example.com/issues/",
+                "HelpText": "Base URL for linking to provider issue tickets",
+                "Required": false
+              },
+              {
+                "ID": "history-provider-issue-prefix",
+                "JSONPath": "provider_issue_prefix",
+                "Label": "Provider Issue Prefix",
+                "Type": "text",
+                "Placeholder": "e.g. SDO-",
+                "HelpText": "Optional ticket prefix; leave blank for numeric or UUID provider ticket IDs",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Jira Issues",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "history-jira-issue-base-url",
+                "JSONPath": "jira_issue_base_url",
+                "Label": "Jira Issue Base URL",
+                "Type": "text",
+                "Placeholder": "e.g. https://jira.example.com/browse/",
+                "HelpText": "Base URL for linking to Jira issue tickets",
+                "Required": false
+              },
+              {
+                "ID": "history-jira-issue-projects",
+                "JSONPath": "jira_issue_projects",
+                "Label": "Jira Issue Projects",
+                "Type": "text_list",
+                "Placeholder": "e.g. PROJ1, PROJ2",
+                "HelpText": "Comma-separated list of Jira project keys to surface in node history",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "metrics",
+    "DisplayName": "Metrics Module",
+    "Description": "OpenTelemetry workflow metrics emission. Loaded automatically for every tenant; the table exists so dependents can declare a dependency on it.",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "noderegistry",
+    "DisplayName": "Node Registry Module",
+    "Description": "Node registry sync behavior",
+    "FieldGroups": [
+      {
+        "Label": "Topology",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "noderegistry-topology-provider",
+                "JSONPath": "topology_provider",
+                "Label": "Topology Provider",
+                "Type": "text",
+                "Placeholder": "empty or \"per_node\"",
+                "HelpText": "Leave blank when another module (slurm or nautobot) provides topology. Set to per_node to treat every node as its own domain and rack, for clusters with no topology source at all (e.g. single-node GPU architectures such as RTX PRO 6000). per_node is never a fallback: it only applies when set here.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "noderegistry-enable-knowledge-graph-sync",
+                "JSONPath": "enable_knowledge_graph_sync",
+                "Label": "Enable Knowledge Graph Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Sync node registry facts to the knowledge graph",
+                "Required": false
+              },
+              {
+                "ID": "noderegistry-enable-atomic-sync",
+                "JSONPath": "enable_atomic_sync",
+                "Label": "Enable Atomic Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Buffer batches in a Temporal session and commit them in a single transaction",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "screentest_results",
+    "DisplayName": "Screentest Results Module",
+    "Description": "Parses and stores screentest result files. A hard dependency of screentest; the table exists so screentest can declare a dependency on it and so tenants can be onboarded with it configured.",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "signalstore",
+    "DisplayName": "Signal Store Module",
+    "Description": "Durable workflow signal storage used by modules that poll external systems.",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "teleport",
+    "DisplayName": "Teleport Module",
+    "Description": "Lists Teleport nodes for scripts and optionally syncs them into the knowledge graph",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "teleport-identity-path",
+                "JSONPath": "identity_path",
+                "Label": "Identity Path",
+                "Type": "text",
+                "Placeholder": "e.g. /etc/tbot/identity/identity",
+                "HelpText": "Path to a Teleport identity file, such as one written by tbot. The module rereads it on every call, so renewals need no restart",
+                "Required": true
+              },
+              {
+                "ID": "teleport-proxy-address",
+                "JSONPath": "proxy_address",
+                "Label": "Proxy Address",
+                "Type": "text",
+                "Placeholder": "e.g. teleport.example.com:443",
+                "HelpText": "Teleport proxy address including port",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Knowledge Graph Sync",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "teleport-enable-knowledge-graph-sync",
+                "JSONPath": "enable_knowledge_graph_sync",
+                "Label": "Enable Knowledge Graph Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Periodically sync Teleport node state into the knowledge graph (requires labels or knowledge_graph_labels to be set via advanced config)",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "teleport-knowledge-graph-property-labels",
+                "JSONPath": "knowledge_graph_property_labels",
+                "Label": "Knowledge Graph Property Labels",
+                "Type": "text_list",
+                "Placeholder": "e.g. cluster, environment, site",
+                "HelpText": "Comma-separated allow-list of Teleport label keys promoted to knowledge graph properties (defaults apply when unset)",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "kubernetes",
+    "DisplayName": "Kubernetes Module",
+    "Description": "Kubernetes cluster connection and node sync settings. Pair with noderegistry and syncnoderegistry (populator = \"kubernetes\") to populate the Node Registry from cluster nodes.",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "k8s-kube-config-path",
+                "JSONPath": "kube_config_path",
+                "Label": "Kube Config Path",
+                "Type": "text",
+                "Placeholder": "e.g. /etc/maestro/kubeconfig",
+                "HelpText": "Path to the kubeconfig file for cluster authentication",
+                "Required": true
+              },
+              {
+                "ID": "k8s-sync-nodes-interval",
+                "JSONPath": "sync_nodes_interval",
+                "Label": "Sync Nodes Interval",
+                "Type": "text",
+                "Placeholder": "e.g. 5m",
+                "HelpText": "How often to sync node state from the cluster (Go duration)",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "k8s-cr-status-polling-interval",
+                "JSONPath": "cr_status_polling_interval",
+                "Label": "CR Status Polling Interval",
+                "Type": "text",
+                "Placeholder": "e.g. 30s",
+                "HelpText": "How often to poll custom resource status (Go duration, optional)",
+                "Required": false
+              },
+              {
+                "ID": "k8s-domain-label-key",
+                "JSONPath": "domain_label_key",
+                "Label": "Domain Label Key",
+                "Type": "text",
+                "Placeholder": "e.g. nvidia.com/domain",
+                "HelpText": "Kubernetes node label key used to identify domains",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "k8s-cluster-names",
+                "JSONPath": "cluster_names",
+                "Label": "Cluster Names",
+                "Type": "text_list",
+                "Placeholder": "e.g. alpha,beta",
+                "HelpText": "Optional kubeconfig context names to sync. Empty syncs all contexts.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "k8s-idle-blocker-enabled",
+                "JSONPath": "idle_blocker_enabled",
+                "Label": "Idle Blocker Enabled",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "When enabled, Remediation Orchestrator maintains idle-blocker pods on cluster nodes until explicitly released via delete_idle_blocker_pod. Release is keyed to the node's Kubernetes UID; sync does not recreate a released pod for that UID. A replacement node reusing the hostname but with a new UID is treated as newly ingested. Disabling stops reconciliation but does not remove existing pods.",
+                "Required": false
+              },
+              {
+                "ID": "k8s-idle-blocker-namespace",
+                "JSONPath": "idle_blocker_namespace",
+                "Label": "Idle Blocker Namespace",
+                "Type": "text",
+                "Placeholder": "default",
+                "HelpText": "Optional. Defaults to \"default\". Overrides the default namespace for idle-blocker pods during sync auto-activation and when Starlark calls omit namespace.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "scriptnoderegistrypopulator",
+    "DisplayName": "Script Node Registry Populator",
+    "Description": "Populates the node registry from a Starlark script entrypoint; no additional configuration required",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "syncnoderegistry",
+    "DisplayName": "Sync Node Registry Module",
+    "Description": "Periodically syncs the node registry from a populator (e.g. a Starlark script)",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "syncnoderegistry-sync-interval",
+                "JSONPath": "sync_interval",
+                "Label": "Sync Interval",
+                "Type": "duration",
+                "Placeholder": "e.g. 300s, 5m, 1h",
+                "HelpText": "How often to run the populator and sync the node registry",
+                "Required": true
+              },
+              {
+                "ID": "syncnoderegistry-populator",
+                "JSONPath": "populator",
+                "Label": "Populator",
+                "Type": "text",
+                "Placeholder": "script",
+                "HelpText": "Source used to populate node registry rows; 'script' or 'kubernetes' are supported",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "syncnoderegistry-hostname-tag-patterns",
+                "JSONPath": "hostname_tag_patterns",
+                "Label": "Hostname Tag Patterns",
+                "Type": "key_value_map",
+                "Placeholder": "scontrol-host = .*-login.*",
+                "HelpText": "One `tag = hostname_regex` pair per line; nodes whose hostname matches the regex get the tag",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "noderegistry"
+    ]
+  },
+  {
+    "ModuleName": "firebird",
+    "DisplayName": "Firebird Module",
+    "Description": "Firebird bare-metal power operations and maintenance events",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "firebird-client-id",
+                "JSONPath": "client_id",
+                "Label": "Client ID",
+                "Type": "text",
+                "Placeholder": "{env:FIREBIRD_CLIENT_ID}",
+                "HelpText": "Firebird service-account client ID or placeholder",
+                "Required": true
+              },
+              {
+                "ID": "firebird-client-secret",
+                "JSONPath": "client_secret",
+                "Label": "Client Secret",
+                "Type": "text",
+                "Placeholder": "{env:FIREBIRD_CLIENT_SECRET}",
+                "HelpText": "Firebird service-account client secret placeholder",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Endpoints and Project",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "firebird-grpc-endpoint",
+                "JSONPath": "grpc_endpoint",
+                "Label": "gRPC Endpoint",
+                "Type": "text",
+                "Placeholder": "{env:FIREBIRD_GRPC_ENDPOINT}",
+                "HelpText": "HTTPS Firebird gRPC endpoint",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "firebird-default-project",
+                "JSONPath": "default_project",
+                "Label": "Default Project",
+                "Type": "text",
+                "Placeholder": "default",
+                "HelpText": "Default Firebird project name or ID",
+                "Required": false
+              },
+              {
+                "ID": "firebird-hostname-tag",
+                "JSONPath": "hostname_tag",
+                "Label": "Hostname Tag",
+                "Type": "text",
+                "Placeholder": "e.g. hostname",
+                "HelpText": "Firebird tag containing the canonical hostname; omitted when unset",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Reliability",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "firebird-request-timeout",
+                "JSONPath": "request_timeout",
+                "Label": "Request Timeout",
+                "Type": "duration",
+                "Placeholder": "30s",
+                "HelpText": "Per-RPC timeout; must be less than one minute",
+                "Required": false
+              },
+              {
+                "ID": "firebird-operation-wait-timeout",
+                "JSONPath": "operation_wait_timeout",
+                "Label": "Operation Wait Timeout",
+                "Type": "duration",
+                "Placeholder": "10m0s",
+                "HelpText": "",
+                "Required": false
+              },
+              {
+                "ID": "firebird-retry-count",
+                "JSONPath": "retry_count",
+                "Label": "Retry Count",
+                "Type": "number",
+                "Placeholder": "5",
+                "HelpText": "",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Knowledge Graph Sync",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "firebird-enable-knowledge-graph-sync",
+                "JSONPath": "enable_knowledge_graph_sync",
+                "Label": "Enable Knowledge Graph Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Sync a full tenant BM snapshot every five minutes",
+                "Required": false
+              },
+              {
+                "ID": "firebird-knowledge-graph-tags",
+                "JSONPath": "knowledge_graph_tags",
+                "Label": "Allowlisted Tags",
+                "Type": "text_list",
+                "Placeholder": "e.g. role, environment",
+                "HelpText": "Only these Firebird tags are copied into the knowledge graph",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "signalstore"
+    ]
+  },
+  {
+    "ModuleName": "nebius",
+    "DisplayName": "Nebius Module",
+    "Description": "Nebius cloud compute integration for instance lifecycle management and maintenance events.",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "nebius-private-key",
+                "JSONPath": "PrivateKey",
+                "Label": "Private Key",
+                "Type": "text",
+                "Placeholder": "e.g. {env:NEBIUS_PRIVATE_KEY}",
+                "HelpText": "PEM-encoded RSA private key. Replace newlines with \\n when using an environment variable.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-public-key-id",
+                "JSONPath": "PublicKeyId",
+                "Label": "Public Key ID",
+                "Type": "text",
+                "Placeholder": "e.g. publickey-##################",
+                "HelpText": "",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-service-account-id",
+                "JSONPath": "ServiceAccountId",
+                "Label": "Service Account ID",
+                "Type": "text",
+                "Placeholder": "e.g. serviceaccount-##################",
+                "HelpText": "",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-tenant-id",
+                "JSONPath": "TenantID",
+                "Label": "Tenant ID",
+                "Type": "text",
+                "Placeholder": "e.g. project-######################",
+                "HelpText": "Nebius project ID.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-domain",
+                "JSONPath": "Domain",
+                "Label": "Domain",
+                "Type": "text",
+                "Placeholder": "Nebius API target, (hostname:port)",
+                "HelpText": "",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-enable-knowledge-graph-sync",
+                "JSONPath": "EnableKnowledgeGraphSync",
+                "Label": "Enable Knowledge Graph Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Periodically sync Nebius instance state into the knowledge graph.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "signalstore"
+    ]
+  },
+  {
+    "ModuleName": "featureflags",
+    "DisplayName": "Feature Flags Module",
+    "Description": "Feature flag toggles for runtime behavior",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "featureflags-use-ambient-featureflags",
+                "JSONPath": "use_ambient_featureflags",
+                "Label": "Use Ambient Feature Flags",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Read feature flags from the ambient workflow context instead of querying the store",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "command",
+    "DisplayName": "Command Module",
+    "Description": "Settings for executing shell commands on remote nodes",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "command-default-timeout",
+                "JSONPath": "default_timeout",
+                "Label": "Default Timeout",
+                "Type": "duration",
+                "Placeholder": "e.g. 30s",
+                "HelpText": "Default timeout for a single command (Go duration, must be \u003e= 1s)",
+                "Required": true
+              },
+              {
+                "ID": "command-execution-method",
+                "JSONPath": "execution_method",
+                "Label": "Execution Method",
+                "Type": "text",
+                "Placeholder": "ssh",
+                "HelpText": "Transport used to run commands; only 'ssh' is supported",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "ssh",
+    "DisplayName": "SSH Module",
+    "Description": "SSH user, keys, host verification, and Teleport",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ssh-user",
+                "JSONPath": "user",
+                "Label": "SSH User",
+                "Type": "text",
+                "Placeholder": "e.g. svc-automation",
+                "HelpText": "The username used to authenticate SSH connections to nodes",
+                "Required": true
+              },
+              {
+                "ID": "ssh-group-name",
+                "JSONPath": "group_name",
+                "Label": "Group Name",
+                "Type": "text",
+                "Placeholder": "maestro-svc-users",
+                "HelpText": "Default group used when executing commands; leave blank to use the displayed default",
+                "Required": false
+              },
+              {
+                "ID": "ssh-private-key-path",
+                "JSONPath": "private_key_path",
+                "Label": "Private Key Path",
+                "Type": "text",
+                "Placeholder": "e.g. /home/user/.ssh/id_rsa",
+                "HelpText": "Absolute path to the SSH private key file on the Remediation Orchestrator host",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-known-hosts",
+                "JSONPath": "known_hosts_file",
+                "Label": "Known Hosts File",
+                "Type": "text",
+                "Placeholder": "e.g. /home/user/.ssh/known_hosts",
+                "HelpText": "Path to the known_hosts file for host key verification; required unless insecure host keys are allowed or Client Options supplies the value",
+                "Required": false
+              },
+              {
+                "ID": "ssh-allow-insecure",
+                "JSONPath": "allow_insecure_host_key",
+                "Label": "Allow Insecure Host Key",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Skip host key verification (not recommended for production)",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-execution-management-directory",
+                "JSONPath": "execution_management_directory",
+                "Label": "Execution Management Directory",
+                "Type": "text",
+                "Placeholder": "e.g. /tmp/maestro-svc-automation",
+                "HelpText": "Directory on the remote host where Remediation Orchestrator stores execution-management files",
+                "Required": false
+              },
+              {
+                "ID": "ssh-jumpbox",
+                "JSONPath": "jumpbox",
+                "Label": "Jumpbox",
+                "Type": "text",
+                "Placeholder": "e.g. cluster-login-01",
+                "HelpText": "If set, route SSH connections through this jumpbox host",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-smoke-test-host",
+                "JSONPath": "smoke_test_host",
+                "Label": "Smoke Test Host",
+                "Type": "text",
+                "Placeholder": "e.g. cluster-login-01",
+                "HelpText": "Hostname the SSH connectivity smoke test connects to when verifying this config. Not used by workflows.",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Client Options",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ssh-client-options-default-user",
+                "JSONPath": "client_options.default.user",
+                "Label": "User",
+                "Type": "text",
+                "Placeholder": "e.g. root",
+                "HelpText": "SSH username for the default connection profile; leave blank to use the top-level SSH user",
+                "Required": false
+              },
+              {
+                "ID": "ssh-client-options-default-identity-file",
+                "JSONPath": "client_options.default.identity_file",
+                "Label": "Identity File",
+                "Type": "text",
+                "Placeholder": "e.g. {jsonfile_as_file:/etc/secrets/...:svc-automation.privatekey}",
+                "HelpText": "Private key (or secret reference) for the default SSH connection profile; overrides the top-level private key for this profile",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-client-options-default-port",
+                "JSONPath": "client_options.default.port",
+                "Label": "Port",
+                "Type": "number",
+                "Placeholder": "e.g. 2223",
+                "HelpText": "SSH port for the default connection profile",
+                "Required": false
+              },
+              {
+                "ID": "ssh-client-options-default-known-hosts",
+                "JSONPath": "client_options.default.known_hosts_file",
+                "Label": "Known Hosts File",
+                "Type": "text",
+                "Placeholder": "e.g. /etc/maestro/ssh/known_hosts",
+                "HelpText": "known_hosts file for the default connection profile; leave blank to use the top-level known_hosts file",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Teleport",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ssh-use-teleport",
+                "JSONPath": "use_teleport",
+                "Label": "Use Teleport",
+                "Type": "tristate",
+                "Placeholder": "",
+                "HelpText": "Route SSH connections through Teleport. Unset follows the ssh_use_teleport feature flag",
+                "Required": false
+              },
+              {
+                "ID": "ssh-use-teleport-direct",
+                "JSONPath": "use_teleport_direct",
+                "Label": "Use Teleport Direct Client Options",
+                "Type": "tristate",
+                "Placeholder": "",
+                "HelpText": "Use the Teleport direct client options. Unset follows the ssh_use_teleport_direct feature flag",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-tunnel-use-teleport",
+                "JSONPath": "tunnel_use_teleport",
+                "Label": "Use Teleport For Tunnels",
+                "Type": "tristate",
+                "Placeholder": "",
+                "HelpText": "Route SSH tunnels through Teleport. Unset follows the ssh_tunnel_use_teleport feature flag",
+                "Required": false
+              },
+              {
+                "ID": "ssh-teleport-skip-jumpbox",
+                "JSONPath": "teleport_skip_jumpbox",
+                "Label": "Skip Teleport Jumpbox",
+                "Type": "tristate",
+                "Placeholder": "",
+                "HelpText": "Connect Teleport directly to the target. Unset follows the ssh_teleport_skip_jumpbox feature flag",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-teleport-identity",
+                "JSONPath": "teleport.identity_path",
+                "Label": "Identity Path",
+                "Type": "text",
+                "Placeholder": "e.g. /etc/teleport/identity",
+                "HelpText": "Path to the Teleport identity file for authentication",
+                "Required": false
+              },
+              {
+                "ID": "ssh-teleport-proxy",
+                "JSONPath": "teleport.proxy_address",
+                "Label": "Proxy Address",
+                "Type": "text",
+                "Placeholder": "e.g. teleport.example.com:443",
+                "HelpText": "Address of the Teleport proxy server including port",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-teleport-jumpbox",
+                "JSONPath": "teleport.jumpbox",
+                "Label": "Teleport Jumpbox",
+                "Type": "text",
+                "Placeholder": "e.g. cluster-login-01",
+                "HelpText": "Hostname of the Teleport jumpbox; setting it enables the Teleport jumpbox path even when the SSH jumpbox is unset. With configured labels, it must exactly match the node's hostname label or real hostname field. If unset, uses the SSH jumpbox value before the first dot",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "command",
+      "noderegistry"
+    ]
+  },
+  {
+    "ModuleName": "slurm",
+    "DisplayName": "Slurm Module",
+    "Description": "Slurm cluster sync, scontrol, and reservation filtering",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "slurm-cluster-id",
+                "JSONPath": "cluster_id",
+                "Label": "Cluster ID",
+                "Type": "text",
+                "Placeholder": "e.g. pdx-cluster-01",
+                "HelpText": "Identifier of the Slurm cluster this tenant manages",
+                "Required": true
+              },
+              {
+                "ID": "slurm-scontrol-node-tag",
+                "JSONPath": "scontrol_node_tag",
+                "Label": "Scontrol Node Tag",
+                "Type": "text",
+                "Placeholder": "e.g. scontrol",
+                "HelpText": "Node tag used to select nodes that can run scontrol",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-sync-interval",
+                "JSONPath": "sync_interval",
+                "Label": "Sync Interval",
+                "Type": "duration",
+                "Placeholder": "e.g. 5m",
+                "HelpText": "How often to sync node state from Slurm (Go duration)",
+                "Required": true
+              },
+              {
+                "ID": "slurm-breakfix-batch-size",
+                "JSONPath": "breakfix_batch_size",
+                "Label": "Breakfix Batch Size",
+                "Type": "number",
+                "Placeholder": "e.g. 25",
+                "HelpText": "Maximum number of nodes processed per breakfix batch (must be \u003e 0)",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Advanced",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "slurm-sync-enabled",
+                "JSONPath": "sync_enabled",
+                "Label": "Sync Enabled",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Enable the periodic Slurm node-state sync workflow",
+                "Required": false
+              },
+              {
+                "ID": "slurm-exclude-from-sync-regex",
+                "JSONPath": "exclude_from_sync_node_id_regex",
+                "Label": "Exclude From Sync Regex",
+                "Type": "text",
+                "Placeholder": "e.g. ^test-.*",
+                "HelpText": "Regex of node IDs to exclude when populating the Slurm table",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-topology-enabled",
+                "JSONPath": "topology_enabled",
+                "Label": "Topology Enabled",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Sync the cluster topology in addition to node state",
+                "Required": false
+              },
+              {
+                "ID": "slurm-topology-source",
+                "JSONPath": "topology_source",
+                "Label": "Topology Source",
+                "Type": "text",
+                "Placeholder": "slurm",
+                "HelpText": "slurm reads domains from the synced Slurm topology; rack_naming derives them from synced node names with the rack naming pattern. Use rack_naming when Slurm has no block topology.",
+                "Required": false
+              },
+              {
+                "ID": "slurm-topology-name",
+                "JSONPath": "topology_name",
+                "Label": "Topology Name",
+                "Type": "text",
+                "Placeholder": "e.g. batch",
+                "HelpText": "Optional topology name passed to scontrol show topology; set this when the cluster defines multiple topologies",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-filter-available-by-reservation",
+                "JSONPath": "filter_available_nodes_by_reservation",
+                "Label": "Filter Available Nodes By Reservation",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Only treat nodes in allowed reservations as available",
+                "Required": false
+              },
+              {
+                "ID": "slurm-allowed-reservations",
+                "JSONPath": "allowed_reservations_for_available_nodes",
+                "Label": "Allowed Reservations",
+                "Type": "text_list",
+                "Placeholder": "e.g. res1, res2",
+                "HelpText": "Comma-separated reservations that count as available when filtering is enabled",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Breakfix Policies",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "slurm-breakfix-reservation",
+                "JSONPath": "breakfix_policies.breakfix_reservation",
+                "Label": "Breakfix Reservation",
+                "Type": "text",
+                "Placeholder": "e.g. oos_triage_breakfix",
+                "HelpText": "Reservation assigned to nodes while they undergo breakfix remediation",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-breakfix-allowed-ingest-reservations",
+                "JSONPath": "breakfix_policies.allowed_ingest_reservations",
+                "Label": "Allowed Ingest Reservations",
+                "Type": "text_list",
+                "Placeholder": "e.g. res_1, res_2",
+                "HelpText": "Reservations from which nodes may enter a breakfix workflow; nodes without a reservation are also allowed",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Rack Naming",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "slurm-rack-node-id-pattern",
+                "JSONPath": "rack_naming_pattern.node_id_pattern",
+                "Label": "Node ID Pattern",
+                "Type": "text",
+                "Placeholder": "e.g. (nvl72\\d+)-T(\\d+)",
+                "HelpText": "Regular expression used to extract rack and node information from Slurm node IDs",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-rack-name-match-group",
+                "JSONPath": "rack_naming_pattern.rack_name_match_group",
+                "Label": "Rack Name Match Group",
+                "Type": "number",
+                "Placeholder": "e.g. 1",
+                "HelpText": "Capture group number containing the rack name",
+                "Required": false
+              },
+              {
+                "ID": "slurm-rack-domain-name-match-group",
+                "JSONPath": "rack_naming_pattern.domain_name_match_group",
+                "Label": "Domain Name Match Group",
+                "Type": "number",
+                "Placeholder": "e.g. 0",
+                "HelpText": "Optional capture group number containing the domain name; leave blank for flat topologies",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-rack-node-index-match-group",
+                "JSONPath": "rack_naming_pattern.node_index_match_group",
+                "Label": "Node Index Match Group",
+                "Type": "number",
+                "Placeholder": "e.g. 2",
+                "HelpText": "Capture group number containing the node index within the rack",
+                "Required": false
+              },
+              {
+                "ID": "slurm-rack-nodes-per-rack",
+                "JSONPath": "rack_naming_pattern.nodes_per_rack",
+                "Label": "Nodes Per Rack",
+                "Type": "number",
+                "Placeholder": "e.g. 18",
+                "HelpText": "Expected number of nodes in each rack",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "history",
+      "command",
+      "noderegistry",
+      "ssh",
+      "metrics"
+    ]
+  },
+  {
+    "ModuleName": "screentest",
+    "DisplayName": "Screen Test Module",
+    "Description": "Screen testing execution, node-health-history sync, threshold generation, and completion notifications. Default values are shown as placeholder hints; leave a field blank to keep the default.",
+    "FieldGroups": [
+      {
+        "Label": "Execution",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-max-parallel-tests",
+                "JSONPath": "max_parallel_tests",
+                "Label": "Max Parallel Tests",
+                "Type": "number",
+                "Placeholder": "50",
+                "HelpText": "Default maximum number of parallel test executions.",
+                "Required": false
+              },
+              {
+                "ID": "screentest-max-parallel-tests-cap",
+                "JSONPath": "max_parallel_tests_cap",
+                "Label": "Max Parallel Tests Cap",
+                "Type": "number",
+                "Placeholder": "5000",
+                "HelpText": "Upper bound a user may set for parallel test executions.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "screentest-retry-attempts",
+                "JSONPath": "retry_attempts",
+                "Label": "Retry Attempts",
+                "Type": "number",
+                "Placeholder": "3",
+                "HelpText": "Default number of retry attempts for failed tests.",
+                "Required": false
+              },
+              {
+                "ID": "screentest-node-lock-cleanup-interval",
+                "JSONPath": "node_lock_cleanup_interval",
+                "Label": "Node Lock Cleanup Interval",
+                "Type": "duration",
+                "Placeholder": "10m",
+                "HelpText": "How often to clean up stale node locks (Go duration).",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Shared Result Store Publisher",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-shared-store-base-url",
+                "JSONPath": "shared_result_store_publisher.base_url",
+                "Label": "Posting URL",
+                "Type": "text",
+                "Placeholder": "e.g. https://ingest.example.com/documents",
+                "HelpText": "Complete HTTPS posting URL for dispatch and result documents. No API path is appended. Leave the entire publisher section unset to disable uploads. This posting URL must not be used with a touchless on_pass fitness_policy.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "screentest-shared-store-auth-profile",
+                "JSONPath": "shared_result_store_publisher.auth_profile",
+                "Label": "Optional Auth Profile",
+                "Type": "text",
+                "Placeholder": "e.g. shared_result_store",
+                "HelpText": "Existing modules.http.auth profile for posting requests. Leave blank to send without a bearer token.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "screentest-publication-format",
+                "JSONPath": "shared_result_store_publisher.format",
+                "Label": "Publication Format",
+                "Type": "text",
+                "Placeholder": "raw",
+                "HelpText": "raw (default) sends the original JSON unchanged and accepts any HTTP 2xx response. envelope adds indexed metadata and requires HTTP 201 with status Created. HTTP acceptance does not confirm downstream storage.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Node Health History Sync",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-sync-node-health-history-enabled",
+                "JSONPath": "sync_node_health_history_enabled",
+                "Label": "Enable Node Health History Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Periodically sync node health history from another Remediation Orchestrator instance.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "screentest-sync-node-health-history-interval",
+                "JSONPath": "sync_node_health_history_interval",
+                "Label": "Sync Interval",
+                "Type": "duration",
+                "Placeholder": "30m",
+                "HelpText": "How often to sync node health history (Go duration). Only used when sync is enabled.",
+                "Required": false
+              },
+              {
+                "ID": "screentest-sync-node-health-history-base-url",
+                "JSONPath": "sync_node_health_history_base_url",
+                "Label": "Source Base URL",
+                "Type": "text",
+                "Placeholder": "e.g. http://maestro:8080",
+                "HelpText": "Base URL of the Remediation Orchestrator instance serving node health history. Required when sync is enabled.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Node Selection",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-claim-scoped-selection-enabled",
+                "JSONPath": "claim_scoped_selection_enabled",
+                "Label": "Claim-Scoped Node Selection",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Scope every node selection to nodes claimed through NICo external validation (DSX-class deployments). Requires the nico module; loading nico alone does not enable this.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Thresholds",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-min-samples-for-threshold",
+                "JSONPath": "min_samples_for_threshold",
+                "Label": "Min Samples For Threshold",
+                "Type": "number",
+                "Placeholder": "50",
+                "HelpText": "Minimum sample count for an aggregate to be eligible for threshold generation.",
+                "Required": false
+              },
+              {
+                "ID": "screentest-threshold-generation-cron",
+                "JSONPath": "threshold_generation_cron",
+                "Label": "Threshold Generation Cron",
+                "Type": "text",
+                "Placeholder": "e.g. 0 2 * * *",
+                "HelpText": "Cron expression driving daily threshold regeneration. Leave blank to disable the schedule.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Notifications",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-notification-slack-channel-v2",
+                "JSONPath": "notification_slack_channel_v2",
+                "Label": "Slack Notification Channel",
+                "Type": "text",
+                "Placeholder": "e.g. #dca-screentest-alerts",
+                "HelpText": "Slack channel for run-completion notifications. Only set this on an instance whose Slack integration supports direct sends; setting it otherwise fails this module's load for the tenant. Leave blank to disable.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "noderegistry"
+    ]
+  }
+]

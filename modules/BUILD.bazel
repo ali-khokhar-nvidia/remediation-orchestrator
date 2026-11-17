@@ -7,6 +7,7 @@ load("//rules/go:defs.bzl", "go_test")
 go_library(
     name = "modules",
     srcs = [
+        "config_decode.go",
         "config_encode.go",
         "construct.go",
         "family.go",
@@ -35,6 +36,7 @@ go_library(
 go_test(
     name = "modules_test",
     srcs = [
+        "config_decode_test.go",
         "config_encode_test.go",
         "construct_test.go",
         "family_test.go",

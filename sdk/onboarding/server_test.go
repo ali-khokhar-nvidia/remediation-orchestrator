@@ -694,6 +694,32 @@ target_hosts = ["host1", "host2"]
 		}
 	})
 
+	t.Run("module_configs and module_configs_toml together", func(t *testing.T) {
+		body := map[string]any{
+			"id":                  "tenant-ssh-both-inputs",
+			"display_name":        "SSH Tenant",
+			"cluster_name":        "ssh-cluster",
+			"csp":                 "on-prem",
+			"cluster_type":        "ssh",
+			"created_by":          "ops@example.com",
+			"module_configs":      []map[string]any{{"module": "ssh", "config": map[string]any{"user": "root"}}},
+			"module_configs_toml": "[ssh]\nuser = \"root\"\n",
+		}
+		bodyBytes, _ := json.Marshal(body)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/tenant", bytes.NewReader(bodyBytes))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+
+		srv.handleCreateNewTenant(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("got status %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+		}
+		if !bytes.Contains(rec.Body.Bytes(), []byte("set module_configs or module_configs_toml, not both")) {
+			t.Errorf("response body %q should name the two inputs", rec.Body.String())
+		}
+	})
+
 	t.Run("module_configs_toml with scalar top-level key", func(t *testing.T) {
 		body := map[string]any{
 			"id":           "tenant-ssh-toml-scalar",

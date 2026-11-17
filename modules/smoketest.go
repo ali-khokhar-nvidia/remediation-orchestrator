@@ -81,7 +81,7 @@ type SmokeTestContext struct {
 //     same module bindings (ssh, slurm, ...) that serve real tenant
 //     traffic.
 //
-// Inputs come from the module's own onboarding form (see ModuleFormDescriptor);
+// Inputs come from the module's own onboarding form (see GetModuleConfigDescriptor);
 // smoke tests do NOT define their own separate input form. If a smoke test
 // needs a field, the owning module's form must collect it.
 type SmokeTest interface {

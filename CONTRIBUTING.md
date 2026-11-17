@@ -63,9 +63,12 @@ a new backend or extending an integration:
   functions through `scriptrt.Module`. Keep module constructors free of external
   I/O and goroutines.
 - Register the constructor with `modules.RegisterConstruct` and ensure the
-  module is linked into the binary. If it participates in onboarding, register
-  its configuration descriptor with `modules.RegisterModuleDescriptor`; see
-  [the SSH registration](modules/ssh/init.go).
+  module is linked into the binary. If it participates in onboarding, also call
+  `modules.RegisterModuleDescriptor`, and put its form in a `ConfigDescriptor`
+  method on the config, as [firebird does](modules/firebird/config.go). To
+  generate that method instead, give the config a `//moduleforms:title`
+  directive and run `bazel run //tools/moduleforms`, then
+  `bazel run //tools/gazelle`.
 - Add tests for configuration validation, successful operations, and failure
   handling. Update the module's documentation and examples, then run the
   relevant [tests and checks](#tests-and-checks).

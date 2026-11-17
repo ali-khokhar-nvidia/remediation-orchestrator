@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 
@@ -29,14 +31,10 @@ type DependencyDeclarer interface {
 // does not implement DependencyDeclarer.
 func ModuleDependencies(name string) []string {
 	reg, ok := moduleRegistry[name]
-	if !ok || reg.ParseConfig == nil {
+	if !ok {
 		return nil
 	}
-	cfg, err := reg.ParseConfig(json.RawMessage("null"))
-	if err != nil || cfg == nil {
-		return nil
-	}
-	dep, ok := cfg.(DependencyDeclarer)
+	dep, ok := prototypeConfig(name, reg).(DependencyDeclarer)
 	if !ok {
 		return nil
 	}
@@ -46,11 +44,17 @@ func ModuleDependencies(name string) []string {
 // ModuleRegistration bundles what a module registers: an onboarding parser and
 // form descriptor, and a constructor for the loaders. Each part is optional.
 type ModuleRegistration struct {
-	// ParseConfig decodes the module's config for tenant onboarding. A module
-	// without one is unknown to onboarding, even when it registered a
-	// constructor.
-	ParseConfig      ModuleInputParser
-	ConfigDescriptor *ModuleConfigDescriptor // nil for modules without an onboarding form
+	// ParseConfig decodes the module's config for tenant onboarding. When it
+	// is nil and the module registered a constructor, the registry decodes
+	// into the constructor's config type through its toml tags. It must turn
+	// a JSON null into the empty config, which the registry reads the form
+	// and dependencies from, and registration panics when it cannot.
+	ParseConfig ModuleInputParser
+	// ConfigDescriptor is a hand-written form. A config with a
+	// ConfigDescriptor method carries its form there instead, and setting
+	// both panics.
+	// TODO: delete once every hand-written form is a ConfigDescriptor method on its config.
+	ConfigDescriptor *ModuleConfigDescriptor
 
 	// GlobalPersistentWorkflows are process resources that do not depend on
 	// tenant configuration. They start even when this module is tenant-only.
@@ -61,6 +65,11 @@ type ModuleRegistration struct {
 	// them, together, so the config type is checked.
 	construct Constructor
 	newConfig func() ModuleConfig
+
+	// onboard records a RegisterModuleDescriptor call, the one opt-in to
+	// onboarding, so a constructor alone never puts a module, single-tenant
+	// ones included, in the wizard.
+	onboard bool
 }
 
 var (
@@ -71,28 +80,83 @@ var (
 	moduleOrder []string
 )
 
-// RegisterModuleDescriptor registers a module's config parser and optional form descriptor.
-// Each module calls this in its init() function. A constructor already
-// registered for the name is kept, so RegisterConstruct and this call can
-// appear in either order within a module's init.
+// RegisterModuleDescriptor offers a module in tenant onboarding. Each module
+// calls this in its init() function. A registration may leave ParseConfig
+// nil, and the registry then derives one from the module's constructor, and
+// may leave ConfigDescriptor nil when the config has a ConfigDescriptor
+// method. A constructor already registered for the name is kept, so
+// RegisterConstruct and this call can appear in either order within a
+// module's init.
 func RegisterModuleDescriptor(name string, reg ModuleRegistration) {
-	existing, exists := moduleRegistry[name]
-	if !exists {
+	existing := moduleRegistry[name]
+	reg.construct, reg.newConfig = existing.construct, existing.newConfig
+	reg.onboard = true
+	putRegistration(name, reg)
+}
+
+func putRegistration(name string, reg ModuleRegistration) {
+	prototypeConfig(name, reg)
+	checkOneForm(name, reg)
+	if _, exists := moduleRegistry[name]; !exists {
 		moduleOrder = append(moduleOrder, name)
-	}
-	if reg.construct == nil {
-		reg.construct, reg.newConfig = existing.construct, existing.newConfig
 	}
 	moduleRegistry[name] = reg
 }
 
+// checkOneForm panics when a module has a hand-written form and its config
+// also has a ConfigDescriptor method, since the registry could only show one
+// of them and the other would drift unseen.
+func checkOneForm(name string, reg ModuleRegistration) {
+	if reg.ConfigDescriptor == nil {
+		return
+	}
+	if _, ok := prototypeConfig(name, reg).(ConfigDescriber); ok {
+		panic(fmt.Sprintf("modules: %q sets ConfigDescriptor and its config has a ConfigDescriptor method", name))
+	}
+}
+
+// parserOf returns the module's onboarding parser: its ParseConfig, else one
+// that decodes into the constructor's config through toml tags. A module
+// that never called RegisterModuleDescriptor has none.
+func parserOf(reg ModuleRegistration) ModuleInputParser {
+	switch {
+	case reg.ParseConfig != nil:
+		return reg.ParseConfig
+	case reg.onboard && reg.newConfig != nil:
+		return parseThroughTOML(reg.newConfig)
+	}
+	return nil
+}
+
+// prototypeConfig returns the module's empty config, or nil when the module
+// has no parser. putRegistration calls it for every registration, so a parser
+// that rejects null panics at init and never reaches a later caller.
+func prototypeConfig(name string, reg ModuleRegistration) ModuleConfig {
+	parse := parserOf(reg)
+	if parse == nil {
+		return nil
+	}
+	cfg, err := parse(json.RawMessage("null"))
+	if err != nil {
+		panic(fmt.Sprintf("modules: %q ParseConfig rejects null, so the registry has no empty config to read its form from: %v", name, err))
+	}
+	return cfg
+}
+
 // ParseModuleInput dispatches to the registered parser for the named module.
 func ParseModuleInput(name string, raw json.RawMessage) (ModuleConfig, error) {
-	reg, ok := moduleRegistry[name]
-	if !ok || reg.ParseConfig == nil {
+	parse := parserOf(moduleRegistry[name])
+	if parse == nil {
 		return nil, fmt.Errorf("unknown module: %s", name)
 	}
-	return reg.ParseConfig(raw)
+	return parse(raw)
+}
+
+// HasParseConfig reports whether the named module registered its own
+// ParseConfig, which decodes JSON input itself. Without one, JSON input
+// decodes through the toml tags of the constructor's config.
+func HasParseConfig(name string) bool {
+	return moduleRegistry[name].ParseConfig != nil
 }
 
 // ParseModuleTOMLInput decodes a module's TOML table body into the same
@@ -100,11 +164,11 @@ func ParseModuleInput(name string, raw json.RawMessage) (ModuleConfig, error) {
 // values such as time.Duration strings typed correctly instead of routing
 // them through JSON, where a value like "5s" cannot unmarshal into an int64.
 func ParseModuleTOMLInput(name, raw string) (ModuleConfig, error) {
-	reg, ok := moduleRegistry[name]
-	if !ok || reg.ParseConfig == nil {
+	parse := parserOf(moduleRegistry[name])
+	if parse == nil {
 		return nil, fmt.Errorf("unknown module: %s", name)
 	}
-	prototype, err := reg.ParseConfig(json.RawMessage(`{}`))
+	prototype, err := parse(json.RawMessage(`{}`))
 	if err != nil {
 		return nil, fmt.Errorf("create module config %s: %w", name, err)
 	}
@@ -136,22 +200,56 @@ func ParseModuleTOMLInput(name, raw string) (ModuleConfig, error) {
 	return nil, fmt.Errorf("decoded module config %s does not implement ModuleConfig", name)
 }
 
-// GetModuleConfigDescriptor returns the onboarding form descriptor for the named module.
+// GetModuleConfigDescriptor returns the onboarding form descriptor for the
+// named module: the config's ConfigDescriptor method, else the registered
+// ConfigDescriptor field.
 func GetModuleConfigDescriptor(name string) (ModuleConfigDescriptor, bool) {
 	reg, ok := moduleRegistry[name]
-	if !ok || reg.ConfigDescriptor == nil {
+	if !ok {
 		return ModuleConfigDescriptor{}, false
 	}
-	desc := *reg.ConfigDescriptor
+	var desc ModuleConfigDescriptor
+	if d, ok := prototypeConfig(name, reg).(ConfigDescriber); ok {
+		desc = d.ConfigDescriptor()
+	} else if reg.ConfigDescriptor != nil {
+		desc = *reg.ConfigDescriptor
+	} else {
+		return ModuleConfigDescriptor{}, false
+	}
 	desc.ModuleName = name
+	desc.FieldGroups = withFieldIDs(name, desc.FieldGroups)
 	if deps := ModuleDependencies(name); len(deps) > 0 {
 		desc.Dependencies = append([]string(nil), deps...)
 	}
 	return desc, true
 }
 
-// ListModuleConfigDescriptors returns all registered onboarding form descriptors
-// in registration order. Modules that did not supply a ConfigDescriptor are skipped.
+// withFieldIDs returns a copy of groups with each empty field ID set to
+// "<module>-<path>", the shape hand-written forms use, since the wizard keys
+// inputs and labels on it. The copy keeps a registered form unchanged, and
+// copies each group and row whole so a field added to them later survives.
+func withFieldIDs(module string, groups []FormFieldGroup) []FormFieldGroup {
+	ids := strings.NewReplacer(".", "-", "_", "-")
+	prefix := ids.Replace(module) + "-"
+	out := slices.Clone(groups)
+	for i := range out {
+		out[i].Rows = slices.Clone(out[i].Rows)
+		for j := range out[i].Rows {
+			fields := slices.Clone(out[i].Rows[j].Fields)
+			for k := range fields {
+				if fields[k].ID == "" {
+					fields[k].ID = prefix + ids.Replace(fields[k].JSONPath)
+				}
+			}
+			out[i].Rows[j].Fields = fields
+		}
+	}
+	return out
+}
+
+// ListModuleConfigDescriptors returns the form GetModuleConfigDescriptor finds
+// for each registered module, in registration order, and skips a module
+// without one.
 func ListModuleConfigDescriptors() []ModuleConfigDescriptor {
 	descriptors := make([]ModuleConfigDescriptor, 0, len(moduleOrder))
 	for _, name := range moduleOrder {

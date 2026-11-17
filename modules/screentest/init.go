@@ -50,6 +50,9 @@ func init() {
 	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{
 		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
 			// ModuleConfig.UnmarshalJSON bridges the two time.Duration fields.
+			// TODO: move its negative-interval check into Validate.
+			// UnmarshalJSON is the only place that check runs, so wizard and
+			// loader input, which decode TOML through toml tags, skip it today.
 			var c ModuleConfig
 			if err := json.Unmarshal(raw, &c); err != nil {
 				return nil, err
