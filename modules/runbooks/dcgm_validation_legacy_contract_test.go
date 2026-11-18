@@ -42,7 +42,7 @@ func TestDCGMValidationLegacyPreservesExactWfrunContractAndReportPointer(t *test
 
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()
-	env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 3).Return(workflow.DefaultVersion)
+	env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2).Return(workflow.DefaultVersion)
 	var got *DcgmValidationResult
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		var err error

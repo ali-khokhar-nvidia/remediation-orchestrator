@@ -1,0 +1,771 @@
+---
+title: "runbooks"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+Host remediation and diagnostic suites using operator-installed tools.
+
+The public and private distributions share the cluster_config arguments, suite
+selection, result envelopes and historical workflow behavior. Private executable
+availability is independent of this module's build: Hobbits, wfrun, field diagnostic
+binaries, diagnostic images and health-check scripts are not distributed here and
+must be installed or supplied by the operator. Maestro does not reimplement them.
+
+Configuration belongs under [modules.runbooks]. maestro_group defaults to
+maestro-svc-users and can be set to the existing node-side group used for log and
+runner directory creation. The BIOS POST query uses IPMI raw 0x30 0x9a. GPU reset
+uses the historical ordered service list, including Fleet Intelligence and the
+cluster manager; additional_services adds operator-specified services to that list.
+Internal and public binaries use the same constructor and defaults.
+
+These optional module fields fall back to the corresponding process environment
+variable only when the TOML value is empty:
+
+- healthcheck_script_path: RUNBOOKS_HEALTH_CHECK_SCRIPT_PATH
+- wfrun_resource_base_url: RUNBOOKS_WFRUN_RESOURCE_BASE_URL
+- gpu_field_diag_source: RUNBOOKS_GPU_FIELD_DIAG_SOURCE
+- nvssvt_profile: RUNBOOKS_NVSSVT_PROFILE
+- snst_prolog_script: RUNBOOKS_SNST_PROLOG_SCRIPT
+- snst_llmb_nemotron_script: RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT
+- registry_credentials_template: RUNBOOKS_REGISTRY_CREDENTIALS_TEMPLATE
+
+Defaults are captured when the module is constructed. A per-call cluster_config
+healthcheck_script_path or nvssvt_profile takes precedence over its module default.
+Workers and replayers must receive the same stable operator defaults,
+including when reconstructing old saved TOML that omitted those fields. The loader's
+existing configuration/history boundary is retained; these runbooks add no new
+per-operation configuration snapshot. Keep secrets as named secret references;
+credential values are resolved at the activity boundary, not embedded in workflow
+configuration. Registry credential templates should reference the provided token
+environment variables rather than contain literal credentials.
+
+command, noderegistry and featureflags are required dependencies. Direct host/DCGM
+and Hobbits paths require ssh; Hobbits uploads and publish_eud_results require
+objectstore; diagnostic artifact uploads require filetransfer. Health checks require
+the installed script. SNST and NVSSVT require their selected images, profiles and
+runner configuration; Hobbits features additionally require the control node,
+repository path and any reservation selected in cluster_config. MNST defaults are
+under multinode_screen_test and require the configured orchestrator, images and
+runtime mounts. A selected operation fails when its required inputs or dependencies
+are unavailable; successful module construction alone does not validate the host.
+
+Start with health_check(cluster_config, node_id). Configure the selected feature_flags
+before single_node_validation(cluster_config, node_id), and inspect its success and
+test_outputs. Tool-specific suites may be unavailable outside the operator's own
+environment even though their orchestration and callable interfaces are public.
+
+## Members
+
+- [bmc_reset](#bmc_reset)
+- [cluster_config](#cluster_config)
+- [collect_node_diagnostics](#collect_node_diagnostics)
+- [dcgm_validation](#dcgm_validation)
+- [enhanced_power_cycle](#enhanced_power_cycle)
+- [ensure_boot](#ensure_boot)
+- [get_post_code](#get_post_code)
+- [get_power_state](#get_power_state)
+- [gpu_reset](#gpu_reset)
+- [graceful_shutdown](#graceful_shutdown)
+- [health_check](#health_check)
+- [image_config](#image_config)
+- [make_test_output](#make_test_output)
+- [mnst_iperf](#mnst_iperf)
+- [mnst_megatron](#mnst_megatron)
+- [mnst_nvlink](#mnst_nvlink)
+- [power_cycle_node](#power_cycle_node)
+- [power_reset_node](#power_reset_node)
+- [set_power_state](#set_power_state)
+- [single_node_validation](#single_node_validation)
+- [test_suite_field_diags](#test_suite_field_diags)
+- [test_suite_gb200](#test_suite_gb200)
+- [test_suite_health_validation](#test_suite_health_validation)
+- [test_suite_nccl_eud](#test_suite_nccl_eud)
+- [triage_attempt_healthcheck](#triage_attempt_healthcheck)
+- [triage_attempt_power_cycle](#triage_attempt_power_cycle)
+- [triage_bmc_reset](#triage_bmc_reset)
+- [triage_default](#triage_default)
+- [triage_gpu_temp_history](#triage_gpu_temp_history)
+- [triage_ib_interface](#triage_ib_interface)
+- [triage_kill_task](#triage_kill_task)
+- [triage_mlx_fw_reset](#triage_mlx_fw_reset)
+- [validate_host_present](#validate_host_present)
+- [verify_bmc_offline](#verify_bmc_offline)
+- [verify_bmc_online](#verify_bmc_online)
+- [wait_boot](#wait_boot)
+
+## bmc_reset
+
+<StarlarkMember signature="runbooks.bmc_reset(cluster_config, node_id)">
+Reset BMC on a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node whose BMC to reset.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.OperationResult">The operation result.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## cluster_config
+
+<StarlarkMember signature="runbooks.cluster_config(cluster_id, artifactory_user?, new_artifactory_user?, bmc_redfish_user?, bmc_network?, bmc_route?, hardware_model?, datacenter?, dcgm_eud_restrictions?, mellanox_visible_devices?, wfrun_artifact_name?, wfrun_artifact_version?, wfrun_output_path?, wfrun_image_download_timeout?, feature_flags?, provider_log_url?, log_output_base_path?, safe_host_slurm_reservations?, safe_host_slurm_states?, safe_host_slurm_partitions?, dca_host_slurm_reservations?, control_hostnames?, nvssvt_profile?, nvssvt_tests?, ist_tar?, fieldiag_src?, gpus_per_node?, bmc_recovery_wait?, bmc_operation_wait?, gpu_driver_unload_wait?, reboot_poll_interval?, reboot_poll_count?, eud_cleanup_wait?, health_image?, screen_test_image?, dcgm_image?, snst_nccl_loopback_image?, snst_nccl_image?, snst_nemotron_image?, snst_config_file?, dcgm_run_level?, wfrun_retry_max_attempts?, wfrun_retry_initial_delay?, wfrun_retry_backoff_factor?, scontrol_node_id?, sdl_test_duration_seconds?, hobbits_path?, snst_slurm_reservation?, healthcheck_script_path?, hobbits_slurm_account?)">
+Construct a cluster configuration.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="string">The cluster ID.</StarlarkParam>
+<StarlarkParam name="artifactory_user" type="string" optional>The legacy Artifactory user.</StarlarkParam>
+<StarlarkParam name="new_artifactory_user" type="string" optional>The current Artifactory user.</StarlarkParam>
+<StarlarkParam name="bmc_redfish_user" type="string" optional>The BMC Redfish user.</StarlarkParam>
+<StarlarkParam name="bmc_network" type="string" optional>The BMC network.</StarlarkParam>
+<StarlarkParam name="bmc_route" type="string" optional>The BMC route.</StarlarkParam>
+<StarlarkParam name="hardware_model" type="string" optional>The hardware model.</StarlarkParam>
+<StarlarkParam name="datacenter" type="string" optional>The datacenter name.</StarlarkParam>
+<StarlarkParam name="dcgm_eud_restrictions" type="string" optional>DCGM EUD test restrictions for cloud/virtualized environments (e.g., 'run\_tests=compute,high\_vf,memory,misc').</StarlarkParam>
+<StarlarkParam name="mellanox_visible_devices" type="string" optional>The Mellanox visible devices.</StarlarkParam>
+<StarlarkParam name="wfrun_artifact_name" type="string" optional>The WFRUN artifact name.</StarlarkParam>
+<StarlarkParam name="wfrun_artifact_version" type="string" optional>The WFRUN artifact version.</StarlarkParam>
+<StarlarkParam name="wfrun_output_path" type="string" optional>The WFRUN output path.</StarlarkParam>
+<StarlarkParam name="wfrun_image_download_timeout" type="string" optional>The WFRUN image download timeout.</StarlarkParam>
+<StarlarkParam name="feature_flags" type="list[string]" optional>The feature flags.</StarlarkParam>
+<StarlarkParam name="provider_log_url" type="string" optional>The provider log URL.</StarlarkParam>
+<StarlarkParam name="log_output_base_path" type="string" optional>The log output base path.</StarlarkParam>
+<StarlarkParam name="safe_host_slurm_reservations" type="list[string]" optional>The safe host Slurm reservations.</StarlarkParam>
+<StarlarkParam name="safe_host_slurm_states" type="list[string]" optional>The safe host Slurm states.</StarlarkParam>
+<StarlarkParam name="safe_host_slurm_partitions" type="list[string]" optional>The safe host Slurm partitions.</StarlarkParam>
+<StarlarkParam name="dca_host_slurm_reservations" type="list[string]" optional>The DCA host Slurm reservations.</StarlarkParam>
+<StarlarkParam name="control_hostnames" type="list[runbooks.NodeHostname]" optional>The control hostnames.</StarlarkParam>
+<StarlarkParam name="nvssvt_profile" type="string" optional>The NVSSVT profile to use.</StarlarkParam>
+<StarlarkParam name="nvssvt_tests" type="list[string]" optional>List of NVSSVT tests to run (e.g., \['nccl', 'fma'\]). If empty, runs all tests.</StarlarkParam>
+<StarlarkParam name="ist_tar" type="string" optional>The IST tarball name.</StarlarkParam>
+<StarlarkParam name="fieldiag_src" type="string" optional>The source path for field diagnostics.</StarlarkParam>
+<StarlarkParam name="gpus_per_node" type="string" optional>The number of GPUs per node.</StarlarkParam>
+<StarlarkParam name="bmc_recovery_wait" type="string" optional>Time to wait after BMC reset for devices to come online (e.g., '10m').</StarlarkParam>
+<StarlarkParam name="bmc_operation_wait" type="string" optional>Time to wait between BMC operations like power off/on (e.g., '5m').</StarlarkParam>
+<StarlarkParam name="gpu_driver_unload_wait" type="string" optional>Time to wait between GPU driver unload attempts (e.g., '100ms').</StarlarkParam>
+<StarlarkParam name="reboot_poll_interval" type="string" optional>Time to wait between reboot polling attempts (e.g., '1m').</StarlarkParam>
+<StarlarkParam name="reboot_poll_count" type="int" optional>Number of polling attempts before timing out (default: 60).</StarlarkParam>
+<StarlarkParam name="eud_cleanup_wait" type="string" optional>Time to wait after EUD cleanup and GPU stabilization (default: '120s').</StarlarkParam>
+<StarlarkParam name="health_image" type="runbooks.ImageConfig" optional>The health image.</StarlarkParam>
+<StarlarkParam name="screen_test_image" type="runbooks.ImageConfig" optional>The screen test image.</StarlarkParam>
+<StarlarkParam name="dcgm_image" type="runbooks.ImageConfig" optional>The DCGM validation image.</StarlarkParam>
+<StarlarkParam name="snst_nccl_loopback_image" type="runbooks.ImageConfig" optional>The SNST NCCL loopback test image (overrides screen\_test\_image).</StarlarkParam>
+<StarlarkParam name="snst_nccl_image" type="runbooks.ImageConfig" optional>The SNST NCCL test image (overrides screen\_test\_image).</StarlarkParam>
+<StarlarkParam name="snst_nemotron_image" type="runbooks.ImageConfig" optional>The SNST Nemotron test image (overrides screen\_test\_image).</StarlarkParam>
+<StarlarkParam name="snst_config_file" type="string" optional>The SNST configuration file.</StarlarkParam>
+<StarlarkParam name="dcgm_run_level" type="int" optional>The DCGM validation run level (default: 4).</StarlarkParam>
+<StarlarkParam name="wfrun_retry_max_attempts" type="int" optional>Maximum retry attempts for infra errors (default: 3).</StarlarkParam>
+<StarlarkParam name="wfrun_retry_initial_delay" type="string" optional>Initial delay between retries e.g. '15m', '30s' (default: '15m').</StarlarkParam>
+<StarlarkParam name="wfrun_retry_backoff_factor" type="float" optional>Backoff multiplier for exponential delay (default: 2.0).</StarlarkParam>
+<StarlarkParam name="scontrol_node_id" type="string" optional>Datacenter node ID of the scontrol node for hobbits-based SNST tests (required when a hobbits SNST feature flag is in feature\_flags).</StarlarkParam>
+<StarlarkParam name="sdl_test_duration_seconds" type="int" optional>SDL test duration in seconds (default: 900).</StarlarkParam>
+<StarlarkParam name="hobbits_path" type="string" optional>Path to hobbits repo on scontrol node (required when a hobbits SNST feature flag is in feature\_flags).</StarlarkParam>
+<StarlarkParam name="snst_slurm_reservation" type="string" optional>Slurm reservation for hobbits SNST tests (passed as --slurm-reservation).</StarlarkParam>
+<StarlarkParam name="healthcheck_script_path" type="string" optional>Path to healthcheck.py on the node; empty uses the configured module default.</StarlarkParam>
+<StarlarkParam name="hobbits_slurm_account" type="string" optional>Slurm account for hobbits SNST tests (passed as --slurm-account when set).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## collect_node_diagnostics
+
+<StarlarkMember signature="runbooks.collect_node_diagnostics(cluster_config, node_hostname)">
+Collect diagnostic logs from a node, written to return nodes to OCI.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">Dictionary of cluster configuration values including feature\_flags.</StarlarkParam>
+<StarlarkParam name="node_hostname" type="string">The hostname of the node to collect diagnostics from.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="storage_prefix" type="string">A prefix for the object store path to which the results were written</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## dcgm_validation
+
+<StarlarkMember signature="runbooks.dcgm_validation(cluster_config, node_id, run_level?)">
+Run DCGM validation on a node. Calls dcgmi diag directly without any wrapper test suites.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration. Replayed legacy workflows require dcgm\_image.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to validate.</StarlarkParam>
+<StarlarkParam name="run_level" type="int" optional>DCGM diagnostic run level (1=quick, 2=medium, 3=extended, 4=full). Defaults to cluster config value or 4.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="results" type="runbooks.ResultsReport">The DCGM validation results report.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## enhanced_power_cycle
+
+<StarlarkMember signature="runbooks.enhanced_power_cycle(cluster_config, node_id, wait_for_login?)">
+Perform a complete power cycle with comprehensive status reporting. Returns detailed outcome for agent decision-making.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to power cycle.</StarlarkParam>
+<StarlarkParam name="wait_for_login" type="bool" optional>Whether to wait for SSH login availability after boot.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.EnhancedPowerCycleResult">Comprehensive result with outcome, failure\_reason, and observable state.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## ensure_boot
+
+<StarlarkMember signature="runbooks.ensure_boot(cluster_config, node_id)">
+Ensure a node boots successfully, retrying with ForceRestart if stuck.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to boot.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.EnsureBootResult">The result containing boot status and attempt count.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_post_code
+
+<StarlarkMember signature="runbooks.get_post_code(cluster_config, node_id)">
+Get the current BIOS POST code of a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to query.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.GetPostCodeResult">The POST code result. Code 'e3' indicates OS is loading.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_power_state
+
+<StarlarkMember signature="runbooks.get_power_state(cluster_config, node_id)">
+Get the current chassis power state of a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to query.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.GetPowerStateResult">The power state result containing the current state (On/Off).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## gpu_reset
+
+<StarlarkMember signature="runbooks.gpu_reset(cluster_config, node_id, fail_on_error?, additional_services?)">
+Reset GPUs on a node after safely quiescing GPU services. Example: result = runbooks.gpu\_reset(config, node\_id, fail\_on\_error=False, additional\_services=\['provider-collector'\]).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node whose GPUs to reset.</StarlarkParam>
+<StarlarkParam name="fail_on_error" type="bool" optional>Whether to treat underlying errors as fatal (default true). When false, returns success=false with message and category.</StarlarkParam>
+<StarlarkParam name="additional_services" type="list[string]" optional>Provider-specific services to quiesce in addition to the default GPU services.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.OperationResult">The result of the GPU reset operation.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## graceful_shutdown
+
+<StarlarkMember signature="runbooks.graceful_shutdown(cluster_config, node_id)">
+Attempt a graceful OS-level shutdown on a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to shut down.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.GracefulShutdownResult">The result indicating if shutdown was initiated.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## health_check
+
+<StarlarkMember signature="runbooks.health_check(cluster_config, node_id, direct_ssh?)">
+Run health check on a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to health check.</StarlarkParam>
+<StarlarkParam name="direct_ssh" type="bool" optional>Deprecated: Whether to use the direct ssh connection to run the health check. Healthcheck always runs via SSH.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="results" type="runbooks.ResultsReport">The health check results report.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## image_config
+
+<StarlarkMember signature="runbooks.image_config(host, org, team, name, tag)">
+Construct an image configuration.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="host" type="string">The container registry host.</StarlarkParam>
+<StarlarkParam name="org" type="string">The organization in the container registry.</StarlarkParam>
+<StarlarkParam name="team" type="string">The team in the container registry.</StarlarkParam>
+<StarlarkParam name="name" type="string">The name of the container image.</StarlarkParam>
+<StarlarkParam name="tag" type="string">The tag of the container image.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="image_config" type="runbooks.ImageConfig">The image configuration.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## make_test_output
+
+<StarlarkMember signature="runbooks.make_test_output(result_type, result_json)">
+Create a test output for testing purposes. This is a helper function for creating fake test outputs.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="result_type" type="string">The type of test output (e.g., 'health\_check').</StarlarkParam>
+<StarlarkParam name="result_json" type="string">The result data as a JSON string.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_output" type="runbooks.TestOutput">The created test output.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mnst_iperf
+
+<StarlarkMember signature="runbooks.mnst_iperf(cluster_config, hosts, orchestrator_hostname?, orchestrator_image?, iperf_image?, tests?, wfrun_timeout?)">
+Multi-node screen test for N/S IP network throughput via iperf
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="hosts" type="list[runbooks.DatacenterNode]">List of DatacenterNodes participating in the test.</StarlarkParam>
+<StarlarkParam name="orchestrator_hostname" type="string" optional>The hostname of the orchestrator node.</StarlarkParam>
+<StarlarkParam name="orchestrator_image" type="string" optional>The image URI containing multiperf.</StarlarkParam>
+<StarlarkParam name="iperf_image" type="string" optional>The image URI containing an iperf binary.</StarlarkParam>
+<StarlarkParam name="tests" type="string" optional>The tests to run.</StarlarkParam>
+<StarlarkParam name="wfrun_timeout" type="string" optional>Timeout for Wfrun.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="results" type="runbooks.Results">The results of the test.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mnst_megatron
+
+<StarlarkMember signature="runbooks.mnst_megatron(cluster_config, hosts, orchestrator_hostname?, orchestrator_image?, pytorch_image?, megatron_args?, pretrain_gpt?, throughput?, slurm_reservation?, slurm_timeout?, wfrun_timeout?)">
+Generic wrapper around arbitrary megatron-lm pretrain\_gpt.py tests.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="hosts" type="list[runbooks.DatacenterNode]">List of DatacenterNodes participating in the test.</StarlarkParam>
+<StarlarkParam name="orchestrator_hostname" type="string" optional>The hostname of the orchestrator node.</StarlarkParam>
+<StarlarkParam name="orchestrator_image" type="string" optional>The image URI containing multimegatron.</StarlarkParam>
+<StarlarkParam name="pytorch_image" type="string" optional>The image URI containing the necessary CUDA drivers to run megatron-lm.</StarlarkParam>
+<StarlarkParam name="megatron_args" type="string" optional>Arguments to pass to `pretrain_gpt.py`.</StarlarkParam>
+<StarlarkParam name="pretrain_gpt" type="string" optional>Path to pretrain\_gpt.py, inclusive, from megatron-lm within a shared filesystem accessible to all nodes.</StarlarkParam>
+<StarlarkParam name="throughput" type="string" optional>Average TFLOP/s that must be reached by each GPU to be considered passing. This is checked for every evaluation interval.</StarlarkParam>
+<StarlarkParam name="slurm_reservation" type="string" optional>Slurm reservation to run the tests within.</StarlarkParam>
+<StarlarkParam name="slurm_timeout" type="string" optional>Timeout for Slurm.</StarlarkParam>
+<StarlarkParam name="wfrun_timeout" type="string" optional>Timeout for Wfrun.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="results" type="runbooks.Results">The results of the test.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mnst_nvlink
+
+<StarlarkMember signature="runbooks.mnst_nvlink(cluster_config, hosts, orchestrator_hostname?, orchestrator_image?, pytorch_image?, nccl_tests?, nccl_tests_args?, constraints?, slurm_reservation?, slurm_timeout?, wfrun_timeout?)">
+Multi-node network test for NVLink connectivity via nccl-tests.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="hosts" type="list[runbooks.DatacenterNode]">List of DatacenterNodes participating in the test.</StarlarkParam>
+<StarlarkParam name="orchestrator_hostname" type="string" optional>The hostname of the orchestrator node.</StarlarkParam>
+<StarlarkParam name="orchestrator_image" type="string" optional>The image URI containing multiperf.</StarlarkParam>
+<StarlarkParam name="pytorch_image" type="string" optional>The image URI containing an iperf binary.</StarlarkParam>
+<StarlarkParam name="nccl_tests" type="string" optional>The NCCL tests to run.</StarlarkParam>
+<StarlarkParam name="nccl_tests_args" type="string" optional>Arguments for the NCCL tests.</StarlarkParam>
+<StarlarkParam name="constraints" type="string" optional>Constraints for the tests.</StarlarkParam>
+<StarlarkParam name="slurm_reservation" type="string" optional>Slurm reservation to run the tests within.</StarlarkParam>
+<StarlarkParam name="slurm_timeout" type="string" optional>Timeout for Slurm.</StarlarkParam>
+<StarlarkParam name="wfrun_timeout" type="string" optional>Timeout for Wfrun.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="results" type="runbooks.Results">The results of the test.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## power_cycle_node
+
+<StarlarkMember signature="runbooks.power_cycle_node(cluster_config, node_id, fail_on_error?)">
+Power cycle a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to power cycle.</StarlarkParam>
+<StarlarkParam name="fail_on_error" type="bool" optional>Whether to treat underlying errors as fatal (default true). When false, returns Success=false and message.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="operation_result" type="runbooks.OperationResult">Whether the node was successfully power cycled.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## power_reset_node
+
+<StarlarkMember signature="runbooks.power_reset_node(cluster_config, node_id, fail_on_error?)">
+Power reset a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to power reset.</StarlarkParam>
+<StarlarkParam name="fail_on_error" type="bool" optional>Whether to treat underlying errors as fatal (default true). When false, returns Success=false and message.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="operation_result" type="runbooks.OperationResult">Whether the node was successfully power reset.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_power_state
+
+<StarlarkMember signature="runbooks.set_power_state(cluster_config, node_id, state)">
+Set the chassis power state of a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to control.</StarlarkParam>
+<StarlarkParam name="state" type="string">The desired power state: On, Off, ForceOff, GracefulShutdown, or ForceRestart.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.SetPowerStateResult">The result indicating if the state was set.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## single_node_validation
+
+<StarlarkMember signature="runbooks.single_node_validation(cluster_config, node_id, fail_fast?, perform_snst?, publish_eud_results?)">
+Run validation tests on a single node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to validate.</StarlarkParam>
+<StarlarkParam name="fail_fast" type="bool" optional>Whether to fail on the first failure.</StarlarkParam>
+<StarlarkParam name="perform_snst" type="bool" optional>Whether to run SNST tests (when feature flag enabled).</StarlarkParam>
+<StarlarkParam name="publish_eud_results" type="bool" optional>Require a durable direct-SSH EUD report for artifact-based reporting. Allows at most one eud feature per invocation. Requires objectstore; publication failures return an infrastructure error even when fail\_fast is false. Legacy wfrun execution is unchanged.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Single node validation results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## test_suite_field_diags
+
+<StarlarkMember signature="runbooks.test_suite_field_diags(cluster_config, node_id, fail_fast?)">
+Run field diagnostics on a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to run diagnostics on.</StarlarkParam>
+<StarlarkParam name="fail_fast" type="bool" optional>Whether to fail on the first failure.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="healthy" type="runbooks.TestSuiteFieldDiagsStarlarkResult">Whether the node is healthy.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## test_suite_gb200
+
+<StarlarkMember signature="runbooks.test_suite_gb200(cluster_config, node_id, fail_fast?)">
+Run the GB200 test suite on a node. Deprecated: Use test\_suite\_nccl\_eud instead for consistent return type.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to run the GB200 test suite on.</StarlarkParam>
+<StarlarkParam name="fail_fast" type="bool" optional>Whether to fail on the first failure. To do a screen test, set this to false.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="healthy" type="runbooks.TestSuiteGb200Result">Whether the node is healthy.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## test_suite_health_validation
+
+<StarlarkMember signature="runbooks.test_suite_health_validation(cluster_config, node_id)">
+Validate health of test suite for a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to validate.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## test_suite_nccl_eud
+
+<StarlarkMember signature="runbooks.test_suite_nccl_eud(cluster_config, node_id, fail_fast?)">
+Run the GB200 test suite on a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to run the GB200 test suite on.</StarlarkParam>
+<StarlarkParam name="fail_fast" type="bool" optional>Whether to fail on the first failure. To do a screen test, set this to false.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Single node validation results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## triage_attempt_healthcheck
+
+<StarlarkMember signature="runbooks.triage_attempt_healthcheck(cluster_config, node_id)">
+Attempt to run a healthcheck for triage on a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to run healthcheck on.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Triage results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## triage_attempt_power_cycle
+
+<StarlarkMember signature="runbooks.triage_attempt_power_cycle(cluster_config, node_id)">
+Attempt to power cycle a node as part of triage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to power cycle.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Triage results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## triage_bmc_reset
+
+<StarlarkMember signature="runbooks.triage_bmc_reset(cluster_config, node_id)">
+Reset the BMC of a node as part of triage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node whose BMC to reset.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Triage results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## triage_default
+
+<StarlarkMember signature="runbooks.triage_default(cluster_config, node_id)">
+Run default triage operations on a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to run default triage on.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Triage results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## triage_gpu_temp_history
+
+<StarlarkMember signature="runbooks.triage_gpu_temp_history(cluster_config, node_id)">
+Check GPU temperature history on a node as part of triage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to check GPU temperature history on.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Triage results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## triage_ib_interface
+
+<StarlarkMember signature="runbooks.triage_ib_interface(cluster_config, node_id)">
+Run IB interface triage on a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to run IB interface triage on.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Triage results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## triage_kill_task
+
+<StarlarkMember signature="runbooks.triage_kill_task(cluster_config, node_id)">
+Check whether a node drained with 'Kill task failed' is safe to return, without changing it.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to run kill task triage on.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Triage results. Success means the node has no stuck processes, no GPU holders, enough disk space and a passing health check.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## triage_mlx_fw_reset
+
+<StarlarkMember signature="runbooks.triage_mlx_fw_reset(cluster_config, node_id)">
+Reset Mellanox firmware on a node as part of triage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to reset MLX firmware on.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="test_results" type="runbooks.Results">Triage results.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## validate_host_present
+
+<StarlarkMember signature="runbooks.validate_host_present(cluster_config, node_id, fail_on_error?)">
+Validate that a host is present.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to validate.</StarlarkParam>
+<StarlarkParam name="fail_on_error" type="bool" optional>Whether to fail on error.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.OperationResult">The result of the validation.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## verify_bmc_offline
+
+<StarlarkMember signature="runbooks.verify_bmc_offline(cluster_config, node_id)">
+Verify that a node's BMC is offline (not responding).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to check.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.VerifyBmcOfflineResult">The result indicating if BMC is offline.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## verify_bmc_online
+
+<StarlarkMember signature="runbooks.verify_bmc_online(cluster_config, node_id)">
+Verify that a node's BMC is online (responding).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to check.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.VerifyBmcOnlineResult">The result indicating if BMC is online.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_boot
+
+<StarlarkMember signature="runbooks.wait_boot(cluster_config, node_id)">
+Wait for a node to boot by monitoring POST codes.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_config" type="runbooks.ClusterConfig">The cluster configuration.</StarlarkParam>
+<StarlarkParam name="node_id" type="runbooks.NodeID">The ID of the node to monitor.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="runbooks.WaitBootResult">The result containing boot status and POST code.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

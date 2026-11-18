@@ -1,0 +1,99 @@
+---
+title: "signalstore"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+Provides access to durable storage of workflow signals
+
+## Members
+
+- [cleanup](#cleanup)
+- [deliver](#deliver)
+- [query](#query)
+- [register](#register)
+- [wait](#wait)
+
+## cleanup
+
+<StarlarkMember signature="signalstore.cleanup(signals)">
+Remove up to 50 queried waiters in one signalstore activity.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="signals" type="list[signalstore.WorkflowSignal]">Waiters returned by query.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## deliver
+
+<StarlarkMember signature="signalstore.deliver(signal)">
+Send a payload-free Temporal signal to one waiter. Returns false when its workflow no longer exists.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="signal" type="signalstore.WorkflowSignal">A waiter returned by query.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="delivered" type="bool">Whether Temporal accepted the signal for a live workflow.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## query
+
+<StarlarkMember signature="signalstore.query(kind)">
+Query one ordered waiter set. The operation fails explicitly when more than 50 waiters exist for the kind.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="kind" type="string">Waiter kind.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="signals" type="list[signalstore.WorkflowSignal]">At most 50 durable waiters, oldest first.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## register
+
+<StarlarkMember signature="signalstore.register(kind, metadata?)">
+Register a durable waiter for the current workflow run without creating a schedule, polling workflow, request, or timer.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="kind" type="string">Waiter kind.</StarlarkParam>
+<StarlarkParam name="metadata" type="dict[string:any]" optional>Private matching metadata.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="signal_name" type="string">The durable waiter ID and Temporal signal name.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait
+
+<StarlarkMember signature="signalstore.wait(signal_name, timeout?)">
+Wait for a registered signal without a payload, then remove its durable row. An optional positive timeout and cancellation also remove the row.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="signal_name" type="string">Signal name returned by register.</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Optional positive duration; an empty value waits indefinitely.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

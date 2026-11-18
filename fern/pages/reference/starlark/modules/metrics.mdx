@@ -1,0 +1,115 @@
+---
+title: "metrics"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+This module provides utilities for recording workflow metrics.
+
+## Members
+
+- [define_float_histogram](#define_float_histogram)
+- [define_int_counter](#define_int_counter)
+- [define_int_gauge](#define_int_gauge)
+- [increment_int_counter](#increment_int_counter)
+- [record_float_histogram](#record_float_histogram)
+- [set_int_gauge](#set_int_gauge)
+
+## define_float_histogram
+
+<StarlarkMember signature="metrics.define_float_histogram(name, description, boundaries)">
+Defines a new float histogram metric.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
+<StarlarkParam name="description" type="string">The description of the metric.</StarlarkParam>
+<StarlarkParam name="boundaries" type="list[float]">The boundaries of the histogram.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## define_int_counter
+
+<StarlarkMember signature="metrics.define_int_counter(name, description)">
+Defines a new integer counter metric.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
+<StarlarkParam name="description" type="string">The description of the metric.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## define_int_gauge
+
+<StarlarkMember signature="metrics.define_int_gauge(name, description)">
+Defines a new integer gauge metric.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
+<StarlarkParam name="description" type="string">The description of the metric.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## increment_int_counter
+
+<StarlarkMember signature="metrics.increment_int_counter(name, value, attrs?)">
+Increments an integer counter metric.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
+<StarlarkParam name="value" type="int">The value to increment the metric by.</StarlarkParam>
+<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="count" type="int">The count value of the metric.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## record_float_histogram
+
+<StarlarkMember signature="metrics.record_float_histogram(name, value, attrs?)">
+Records a value in a float histogram metric.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
+<StarlarkParam name="value" type="float">The value to record.</StarlarkParam>
+<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="float">The recorded value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_int_gauge
+
+<StarlarkMember signature="metrics.set_int_gauge(name, value, attrs?)">
+Sets the value of an integer gauge metric.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
+<StarlarkParam name="value" type="int">The value to set.</StarlarkParam>
+<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="count" type="int">The value of the metric.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

@@ -2,121 +2,145 @@
     {
         "source": "README.md",
         "page": "index",
-        "title": "Helm overview"
+        "title": "Helm overview",
+        "audience": "operator"
     },
     {
         "source": "docs/quick-start/local-k8s.md",
         "page": "quick-start/local-k8s",
-        "title": "Local K8s"
+        "title": "Local K8s",
+        "audience": "operator"
     },
     {
         "source": "docs/quick-start/shared-k8s.md",
         "page": "quick-start/shared-k8s",
-        "title": "Shared K8s"
+        "title": "Shared K8s",
+        "audience": "operator"
     },
     {
         "source": "docs/configuration/environments.md",
         "page": "configuration/environments",
-        "title": "Environments and state"
+        "title": "Environments and state",
+        "audience": "operator"
     },
     {
         "source": "docs/configuration/access.md",
         "page": "configuration/access",
-        "title": "Authentication and access"
+        "title": "Authentication and access",
+        "audience": "operator"
     },
     {
         "source": "docs/configuration/services.md",
         "page": "configuration/services",
-        "title": "Databases, Temporal, and telemetry"
+        "title": "Databases, Temporal, and telemetry",
+        "audience": "operator"
     },
     {
         "source": "docs/operations/artifacts.md",
         "page": "operations/artifacts",
-        "title": "Build and consume artifacts"
+        "title": "Build and consume artifacts",
+        "audience": "developer"
     },
     {
         "source": "docs/operations/artifacts-build.md",
         "page": "operations/artifacts-build",
-        "title": "Build artifacts"
+        "title": "Build artifacts",
+        "audience": "developer"
     },
     {
         "source": "docs/operations/artifacts-publish.md",
         "page": "operations/artifacts-publish",
-        "title": "Publish artifacts to a registry"
+        "title": "Publish artifacts to a registry",
+        "audience": "developer"
     },
     {
         "source": "docs/operations/artifacts-sign.md",
         "page": "operations/artifacts-sign",
-        "title": "Sign and verify provenance"
+        "title": "Sign and verify provenance",
+        "audience": "developer"
     },
     {
         "source": "docs/operations/artifacts-move.md",
         "page": "operations/artifacts-move",
-        "title": "Move a bundle to another machine"
+        "title": "Move a bundle to another machine",
+        "audience": "developer"
     },
     {
         "source": "docs/operations/artifacts-troubleshooting.md",
         "page": "operations/artifacts-troubleshooting",
-        "title": "Troubleshoot artifacts"
+        "title": "Troubleshoot artifacts",
+        "audience": "developer"
     },
     {
         "source": "docs/operations/maintenance.md",
         "page": "operations/maintenance",
-        "title": "Update and remove deployments"
+        "title": "Update and remove deployments",
+        "audience": "operator"
     },
     {
         "source": "docs/operations/troubleshooting.md",
         "page": "operations/troubleshooting",
-        "title": "Troubleshooting"
+        "title": "Troubleshooting",
+        "audience": "operator"
     },
     {
         "source": "docs/reference/tools.md",
         "page": "reference/tools",
-        "title": "Tools and compatibility"
+        "title": "Tools and compatibility",
+        "audience": "developer"
     },
     {
         "source": "docs/reference/stack.md",
         "page": "reference/stack",
-        "title": "Stack reference"
+        "title": "Stack reference",
+        "audience": "operator"
     },
     {
         "source": "DESIGN.md",
         "page": "reference/design",
-        "title": "Design"
+        "title": "Design",
+        "audience": "developer"
     },
     {
         "source": "charts/remediation-orchestrator/README.md",
         "page": "reference/application-chart",
-        "title": "Application chart"
+        "title": "Application chart",
+        "audience": "operator"
     },
     {
         "source": "charts/remediation-orchestrator-bootstrap/README.md",
         "page": "reference/bootstrap-chart",
-        "title": "Bootstrap chart"
+        "title": "Bootstrap chart",
+        "audience": "operator"
     },
     {
         "source": "BAZEL.md",
         "page": "reference/bazel",
-        "title": "Bazel integration"
+        "title": "Bazel integration",
+        "audience": "developer"
     },
     {
         "source": "docs/reference/bazel-rules.md",
         "page": "reference/bazel-rules",
-        "title": "Bazel artifact rules"
+        "title": "Bazel artifact rules",
+        "audience": "developer"
     },
     {
         "source": "docs/reference/bundle-format.md",
         "page": "reference/bundle-format",
-        "title": "Bundle and provenance formats"
+        "title": "Bundle and provenance formats",
+        "audience": "developer"
     },
     {
         "source": "docs/reference/bazel-network.md",
         "page": "reference/bazel-network",
-        "title": "Bazel network use"
+        "title": "Bazel network use",
+        "audience": "developer"
     },
     {
         "source": "VALIDATION.md",
         "page": "reference/validation",
-        "title": "Validation"
+        "title": "Validation",
+        "audience": "developer"
     }
 ]

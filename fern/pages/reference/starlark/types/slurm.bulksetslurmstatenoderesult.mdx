@@ -1,0 +1,57 @@
+---
+title: "slurm.BulkSetSlurmStateNodeResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Per-node result for a bulk Slurm state update.
+
+## Members
+
+- [current_state](#current_state)
+- [node_id](#node_id)
+- [previous_state](#previous_state)
+- [reason](#reason)
+- [requested_state](#requested_state)
+- [success](#success)
+
+## current_state
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateNodeResult.current_state" type="string">
+State after the bulk update readback.
+</StarlarkMember>
+
+## node_id
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateNodeResult.node_id" type="string">
+Slurm node ID.
+</StarlarkMember>
+
+## previous_state
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateNodeResult.previous_state" type="string">
+State before the bulk update.
+</StarlarkMember>
+
+## reason
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateNodeResult.reason" type="string">
+Current Slurm reason after readback.
+</StarlarkMember>
+
+## requested_state
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateNodeResult.requested_state" type="string">
+Requested Slurm state.
+</StarlarkMember>
+
+## success
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateNodeResult.success" type="bool">
+Whether this node satisfies the requested state after readback.
+</StarlarkMember>

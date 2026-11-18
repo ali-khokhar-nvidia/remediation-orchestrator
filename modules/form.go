@@ -10,6 +10,7 @@ type FormField struct {
 	// module's table (e.g., "user", "teleport.identity_path"). Each key is a
 	// toml tag, or the Go name of a field without one. The wizard submits
 	// the form as TOML and restores it from the stored TOML by this path.
+	// TODO: rename to TOMLPath once the template reads the new name.
 	JSONPath string
 	Label    string
 	// Type is one of:
@@ -61,7 +62,8 @@ type FormFieldGroup struct {
 }
 
 // ConfigDescriber is an optional interface a ModuleConfig implements to carry
-// its onboarding form beside its settings.
+// its onboarding form beside its settings. Implement it on the value
+// receiver, since a parser may return T or *T.
 type ConfigDescriber interface {
 	ConfigDescriptor() ModuleConfigDescriptor
 }

@@ -1,0 +1,71 @@
+---
+title: "screentest.NodeSelectionConfig"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Configuration for selecting nodes to test
+
+## Members
+
+- [categories](#categories)
+- [data_hall](#data_hall)
+- [explicit_nodes](#explicit_nodes)
+- [hostname_regex](#hostname_regex)
+- [node_states](#node_states)
+- [regex_group_index](#regex_group_index)
+- [slurm_reservation](#slurm_reservation)
+- [target_groups](#target_groups)
+
+## categories
+
+<StarlarkMember signature="screentest.NodeSelectionConfig.categories" type="list[string]">
+noderegistry categories to select nodes from (OR logic)
+</StarlarkMember>
+
+## data_hall
+
+<StarlarkMember signature="screentest.NodeSelectionConfig.data_hall" type="string">
+data hall whose claimed break-fix VPC nodes are selected
+</StarlarkMember>
+
+## explicit_nodes
+
+<StarlarkMember signature="screentest.NodeSelectionConfig.explicit_nodes" type="list[string]">
+the explicit nodes to use
+</StarlarkMember>
+
+## hostname_regex
+
+<StarlarkMember signature="screentest.NodeSelectionConfig.hostname_regex" type="string">
+the hostname regex to use
+</StarlarkMember>
+
+## node_states
+
+<StarlarkMember signature="screentest.NodeSelectionConfig.node_states" type="list[string]">
+the node states to use
+</StarlarkMember>
+
+## regex_group_index
+
+<StarlarkMember signature="screentest.NodeSelectionConfig.regex_group_index" type="int">
+the regex group index to use
+</StarlarkMember>
+
+## slurm_reservation
+
+<StarlarkMember signature="screentest.NodeSelectionConfig.slurm_reservation" type="string">
+the SLURM reservation to use
+</StarlarkMember>
+
+## target_groups
+
+<StarlarkMember signature="screentest.NodeSelectionConfig.target_groups" type="list[string]">
+the target groups to use
+</StarlarkMember>

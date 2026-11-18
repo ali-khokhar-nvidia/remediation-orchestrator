@@ -81,7 +81,8 @@ func TestParseThroughTOMLNullIsTheZeroConfig(t *testing.T) {
 	}
 }
 
-// Module input can hold credentials, so no rejection may echo the value.
+// Module input can hold credentials, so no rejection before the final TOML
+// decode may echo the value.
 func TestParseThroughTOMLRejectsBadInputWithoutEchoingIt(t *testing.T) {
 	const secret = "s3cr3t-token"
 	tests := []struct {

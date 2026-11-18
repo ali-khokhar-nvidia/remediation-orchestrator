@@ -3,6 +3,8 @@
 
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
+exports_files(["check-docs-paths"])
+
 # workspace_status.sh's STABLE_NRO_VERSION release tag selection and clean
 # STABLE_NRO_REVISION, in throwaway git repositories with the host's git.
 sh_test(

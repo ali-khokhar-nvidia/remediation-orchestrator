@@ -1,0 +1,78 @@
+---
+title: "kubernetes.SessionPodDetail"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Details about a Remediation Orchestrator session pod
+
+## Members
+
+- [created_at](#created_at)
+- [image](#image)
+- [name](#name)
+- [namespace](#namespace)
+- [node_name](#node_name)
+- [phase](#phase)
+- [run_id](#run_id)
+- [session](#session)
+- [workflow_id](#workflow_id)
+
+## created_at
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.created_at" type="time">
+Pod creation timestamp.
+</StarlarkMember>
+
+## image
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.image" type="string">
+Container image.
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.name" type="string">
+Pod name.
+</StarlarkMember>
+
+## namespace
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.namespace" type="string">
+Pod namespace.
+</StarlarkMember>
+
+## node_name
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.node_name" type="string">
+Node the pod is running on.
+</StarlarkMember>
+
+## phase
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.phase" type="string">
+Pod phase (Pending, Running, Succeeded, Failed).
+</StarlarkMember>
+
+## run_id
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.run_id" type="string">
+Temporal workflow run ID.
+</StarlarkMember>
+
+## session
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.session" type="string">
+Session name passed to create\_pod.
+</StarlarkMember>
+
+## workflow_id
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.workflow_id" type="string">
+Temporal workflow ID that created this pod.
+</StarlarkMember>

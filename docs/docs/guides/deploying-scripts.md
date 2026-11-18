@@ -614,7 +614,7 @@ discover:
   script:
     - |
       set -eu
-      base="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-${CI_COMMIT_BEFORE_SHA:-}}"
+      base="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}"
       if [ -n "${base}" ] && git cat-file -e "${base}^{commit}" 2>/dev/null &&
         git diff --quiet "${base}" HEAD -- ci/ .gitlab-ci.yml; then
         set --
@@ -709,9 +709,12 @@ deploy:
    the scripts that were uploaded another way. If the tenant config sets
    `uploads_remove_omitted_scripts = true`, a deploy removes those scripts
    instead. Review a tenant's first plan before merging.
-2. Merge the merge request. The `deploy` job on the default branch deploys the
-   changed bundles and keeps each tenant's `deploy.json` in its `results/`
+2. Merge the merge request. The `deploy` job on the default branch reconciles
+   every tenant and keeps each tenant's `deploy.json` in its `results/`
    artifact.
+   Every default-branch pipeline prepares every tenant so a later deployment
+   also retries changes missed by an earlier failed or partially successful
+   deployment. Merge request pipelines select only tenants affected by their diff.
 3. The first default-branch pipeline creates the `maestro-script-bundles`
    resource group. Only one deploy runs at a time. Set the group's process mode
    to `oldest_first` so deploys also run in commit order:
@@ -767,16 +770,16 @@ such as `deployments/*/deployment.yaml`. Each match must be
 
 ### 9.2 Jobs
 
-- `discover` pipes the files changed since the merge request base, or since
-  the previous commit on the default branch, to `maestroctl scripts discover`,
+- `discover` pipes the files changed since the merge request base to `maestroctl scripts discover`,
   with the base commit's `template_registry.bzl` when it has one.
-  When `ci/` or `.gitlab-ci.yml` changed, or the base commit is not usable, it
-  selects every tenant instead. `maestroctl scripts prepare` then stages the
+  Default-branch pipelines select every tenant. A merge request also selects
+  every tenant when `ci/` or `.gitlab-ci.yml` changed, or its base is not usable.
+  `maestroctl scripts prepare` then stages the
   selected tenants in `.prepared-bundles/` for the later jobs.
 - `validate` checks each prepared bundle offline.
 - `plan` runs in merge requests and shows what a deploy would change on each
   server.
-- `deploy` runs on the default branch and deploys each changed bundle, one
+- `deploy` runs on the default branch and reconciles every tenant, one
   deploy at a time.
 
 The server validates each bundle and applies it as a unit, and deploying a

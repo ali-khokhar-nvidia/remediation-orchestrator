@@ -127,7 +127,7 @@ func init() {
 					Label: "Notifications",
 					Rows: []modules.FormRow{
 						{Fields: []modules.FormField{
-							{ID: "screentest-notification-slack-channel-v2", JSONPath: "notification_slack_channel_v2", Label: "Slack Notification Channel", Type: "text", Placeholder: "e.g. #dca-screentest-alerts", HelpText: "Slack channel for run-completion notifications. Only set this on an instance whose Slack integration supports direct sends; setting it otherwise fails this module's load for the tenant. Leave blank to disable."},
+							{ID: "screentest-notification-slack-channel-v2", JSONPath: "notification_slack_channel_v2", Label: "Slack Notification Channel", Type: "text", Placeholder: "e.g. #screentest-alerts", HelpText: "Slack channel for run-completion notifications. Only set this on an instance whose Slack integration supports direct sends; setting it otherwise fails this module's load for the tenant. Leave blank to disable."},
 						}},
 					},
 				},

@@ -1,0 +1,36 @@
+---
+title: "objectstore.PresignedRequest"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A presigned request for a file in object storage.
+
+## Members
+
+- [method](#method)
+- [signed_header](#signed_header)
+- [url](#url)
+
+## method
+
+<StarlarkMember signature="objectstore.PresignedRequest.method" type="string">
+The method of the presigned URL.
+</StarlarkMember>
+
+## signed_header
+
+<StarlarkMember signature="objectstore.PresignedRequest.signed_header" type="dict[string:list[string]]">
+The signed header of the presigned URL.
+</StarlarkMember>
+
+## url
+
+<StarlarkMember signature="objectstore.PresignedRequest.url" type="string">
+The presigned URL.
+</StarlarkMember>

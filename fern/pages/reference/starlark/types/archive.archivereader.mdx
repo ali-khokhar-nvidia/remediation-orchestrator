@@ -1,0 +1,61 @@
+---
+title: "archive.ArchiveReader"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A file archive reader and extractor.
+
+## Members
+
+- [extract_file](#extract_file)
+- [extract_files](#extract_files)
+- [list_files](#list_files)
+
+## extract_file
+
+<StarlarkMember signature="archive.ArchiveReader.extract_file(path)">
+Extract a file from the archive.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="path" type="string">The file path in the archive.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">The extracted file.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## extract_files
+
+<StarlarkMember signature="archive.ArchiveReader.extract_files(pattern)">
+Extract all files from the archive.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pattern" type="string">The pattern to match against the file names.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="files" type="list[scriptrt.File]">A list of extracted files.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_files
+
+<StarlarkMember signature="archive.ArchiveReader.list_files()">
+List all file names in the archive.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="files" type="list[string]">A list of file names in the archive.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

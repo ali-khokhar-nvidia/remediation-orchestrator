@@ -1,0 +1,99 @@
+---
+title: "jira.ServiceManagementLegacyConnection"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+DEPRECATED: jirasm-compatible connection. Use jira.Connection for new code.
+
+## Members
+
+- [name](#name)
+- [create_request](#create_request)
+- [get_request](#get_request)
+- [query_requests](#query_requests)
+- [start_workflow_when](#start_workflow_when)
+- [transition_graph](#transition_graph)
+
+## name
+
+<StarlarkMember signature="jira.ServiceManagementLegacyConnection.name" type="string">
+The connection name.
+</StarlarkMember>
+
+## create_request
+
+<StarlarkMember signature="jira.ServiceManagementLegacyConnection.create_request(summary, fields?)">
+Create a new work item (jirasm-compatible).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="summary" type="string">The summary/title of the work item.</StarlarkParam>
+<StarlarkParam name="fields" type="dict[string:any]" optional>Dict of field name/value pairs.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="request" type="jira.LegacyRequest">The created work item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_request
+
+<StarlarkMember signature="jira.ServiceManagementLegacyConnection.get_request(issue_key)">
+Get a work item by key or ID (jirasm-compatible).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="issue_key" type="string">The work item key or ID.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="request" type="jira.LegacyRequest">The work item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## query_requests
+
+<StarlarkMember signature="jira.ServiceManagementLegacyConnection.query_requests(query)">
+Query work items using JQL (jirasm-compatible).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="query" type="string">The JQL query string.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="requests" type="list[jira.LegacyRequest]">List of matching work items.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## start_workflow_when
+
+<StarlarkMember signature="jira.ServiceManagementLegacyConnection.start_workflow_when(callback_name, workflow, query)">
+Register callback for JQL matches (jirasm-compatible).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="callback_name" type="string">The name of the callback to register.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow to launch when a work item matches the query.</StarlarkParam>
+<StarlarkParam name="query" type="string">The JQL query to check.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## transition_graph
+
+<StarlarkMember signature="jira.ServiceManagementLegacyConnection.transition_graph()">
+Map each status in the workflow for this project and issue type to the statuses reachable from it in one transition. Costly: do not call it on a workflow's hot path. On Jira Cloud, it reads the workflow definition in one request when the connection has permission to view workflows. Otherwise, and always on Server and Data Center, it probes one work item per status, two requests per status, and the result only shows transitions the connection's account is allowed to take.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="graph" type="dict[string:list[string]]">A dict of status name to a sorted list of reachable status names. Workflow conditions can still refuse a listed transition on a given work item. An empty list means no transition leaves that status, or, when probed, that conditions hid every transition. A status missing from the dict had no work item to probe.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

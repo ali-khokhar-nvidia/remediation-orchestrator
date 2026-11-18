@@ -1,0 +1,68 @@
+---
+title: "jira.AssetsWorkspace"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+An Atlassian Assets workspace scope. Returned by connection.assets(workspace_id).
+
+## Members
+
+- [workspace_id](#workspace_id)
+- [connection](#connection)
+- [object](#object)
+- [objects](#objects)
+
+## workspace_id
+
+<StarlarkMember signature="jira.AssetsWorkspace.workspace_id" type="string">
+The Assets workspace id.
+</StarlarkMember>
+
+## connection
+
+<StarlarkMember signature="jira.AssetsWorkspace.connection()">
+Get the Jira connection backing this scope.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.Connection">A Jira connection handle.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## object
+
+<StarlarkMember signature="jira.AssetsWorkspace.object(id)">
+Fetch a single asset object by id.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="id" type="string">The numeric object id.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="asset" type="jira.Asset">The Asset object.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## objects
+
+<StarlarkMember signature="jira.AssetsWorkspace.objects(aql)">
+Query asset objects using AQL.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="aql" type="string">An AQL query string.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="assets" type="list[jira.Asset]">A list of matching Asset objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

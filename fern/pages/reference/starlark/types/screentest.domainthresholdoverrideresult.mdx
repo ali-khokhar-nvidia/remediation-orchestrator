@@ -1,0 +1,99 @@
+---
+title: "screentest.DomainThresholdOverrideResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Pipeline domain-threshold override row
+
+## Members
+
+- [created_at](#created_at)
+- [created_by](#created_by)
+- [dangling](#dangling)
+- [domain_name](#domain_name)
+- [id](#id)
+- [invalidated_at](#invalidated_at)
+- [invalidated_reason](#invalidated_reason)
+- [min_nodes](#min_nodes)
+- [override_reason](#override_reason)
+- [phase](#phase)
+- [scope_level](#scope_level)
+- [used_at](#used_at)
+
+## created_at
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.created_at" type="string">
+threshold-override creation timestamp
+</StarlarkMember>
+
+## created_by
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.created_by" type="string">
+actor that created this threshold override
+</StarlarkMember>
+
+## dangling
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.dangling" type="bool">
+true when the stored phase or scope\_level no longer matches the registry -- surfaced, never matched or deleted
+</StarlarkMember>
+
+## domain_name
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.domain_name" type="string">
+domain this threshold override applies to
+</StarlarkMember>
+
+## id
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.id" type="int">
+override ID
+</StarlarkMember>
+
+## invalidated_at
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.invalidated_at" type="string">
+timestamp when this threshold override was invalidated without use; empty when active
+</StarlarkMember>
+
+## invalidated_reason
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.invalidated_reason" type="string">
+reason this threshold override was invalidated
+</StarlarkMember>
+
+## min_nodes
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.min_nodes" type="int">
+the threshold override's minimum viable node count
+</StarlarkMember>
+
+## override_reason
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.override_reason" type="string">
+operator-supplied threshold-override reason
+</StarlarkMember>
+
+## phase
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.phase" type="string">
+phase this threshold override applies to
+</StarlarkMember>
+
+## scope_level
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.scope_level" type="string">
+the phase's grouping unit this threshold override was filed at
+</StarlarkMember>
+
+## used_at
+
+<StarlarkMember signature="screentest.DomainThresholdOverrideResult.used_at" type="string">
+timestamp when the pipeline consumed this threshold override; empty when active
+</StarlarkMember>

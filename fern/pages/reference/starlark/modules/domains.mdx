@@ -1,0 +1,158 @@
+---
+title: "domains"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+Domain-level operations for managing groups of nodes that share infrastructure (e.g., NVSwitch domains).
+
+## Members
+
+- [cancel_workflows](#cancel_workflows)
+- [get](#get)
+- [get_nodes](#get_nodes)
+- [get_racks](#get_racks)
+- [join_domain_coordinator](#join_domain_coordinator)
+- [list](#list)
+- [perform](#perform)
+- [set](#set)
+
+## cancel_workflows
+
+<StarlarkMember signature="domains.cancel_workflows(hostname, script_name?, exclude_triggering?)">
+Cancel running workflows for nodes in a domain. Matches workflows whose ID contains the hostname as a '-'-delimited segment (e.g., on\_taint, on\_cordon, on\_drain workflows). Optionally filter by script\_name to cancel only workflows from a specific script. Blocks until each workflow's cancel handler completes.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">Any hostname in the target domain.</StarlarkParam>
+<StarlarkParam name="script_name" type="string" optional>Only cancel workflows from this script (e.g., 'breakfix.star'). If empty, cancels all matching workflows.</StarlarkParam>
+<StarlarkParam name="exclude_triggering" type="bool" optional>If true, skip cancelling the workflow for the triggering hostname.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="cancelled_count" type="int">Number of workflows cancelled.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get
+
+<StarlarkMember signature="domains.get(name)">
+Read a domain row (state + metadata) from the domains table. Returns a DomainResult with name, state, and metadata. Errors if the row does not exist.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">Domain name (e.g., 'nvl72D008').</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="domain" type="domains.DomainResult">DomainResult with name, state, and metadata.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_nodes
+
+<StarlarkMember signature="domains.get_nodes(hostname)">
+Get all node hostnames in the same domain as the given hostname.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">Any hostname in the target domain.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="hostnames" type="list[string]">List of all hostnames in the domain.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_racks
+
+<StarlarkMember signature="domains.get_racks(domain_name)">
+Get the racks and their node membership within a domain from one topology snapshot.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="domain_name" type="string">Domain whose direct Rack children should be returned.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="racks" type="list[domains.RackResult]">RackResult values sorted by Rack name.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## join_domain_coordinator
+
+<StarlarkMember signature="domains.join_domain_coordinator(domain_key, expected_acks, member_key?, coordinator_script_name?, coordinator_function_name?, ack_timeout?, proceed_timeout?)">
+Join the workflow coordinator for a domain at fixed id domain-coordinator-\{domain\_key\}: the first member starts that coordinator if needed, every member sends an ACK, then each blocks until the coordinator signals proceed.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="domain_key" type="string">Domain identifier; same for all members. Workflow id is domain-coordinator-\{domain\_key\}.</StarlarkParam>
+<StarlarkParam name="expected_acks" type="int">Members that must ACK (e.g. len(domains.get\_nodes(h))).</StarlarkParam>
+<StarlarkParam name="member_key" type="string" optional>Dedupe key, usually hostname. Empty uses this workflow run id.</StarlarkParam>
+<StarlarkParam name="coordinator_script_name" type="string" optional>Script that defines the coordinator-side Starlark function (e.g. breakfix.star). Empty disables coordinator Starlark.</StarlarkParam>
+<StarlarkParam name="coordinator_function_name" type="string" optional>Top-level function run on the coordinator; Args doc must use the Remediation Orchestrator argument format ``name: dict\[string:any\], ...`` (not ``name (type):``). Empty disables.</StarlarkParam>
+<StarlarkParam name="ack_timeout" type="string" optional>Max time the coordinator waits for ACKs (e.g. '2h'). Defaults to '' (wait forever). On timeout it proceeds with whoever acked.</StarlarkParam>
+<StarlarkParam name="proceed_timeout" type="string" optional>Max time this member waits for the coordinator's proceed signal (e.g. '4h'). Defaults to '' (wait forever). On timeout this member proceeds without it.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="domains.JoinCoordinatorResult">JoinCoordinatorResult with acked\_count and timed\_out.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list
+
+<StarlarkMember signature="domains.list()">
+List all domain names persisted in the domains table for a cluster.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="names" type="list[string]">Domain names, sorted ascending.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## perform
+
+<StarlarkMember signature="domains.perform(hostname, fn, exclude_triggering?, timeout?)">
+Apply a function to each node in a domain. Retries failed nodes with exponential backoff until all succeed or the timeout is reached. Returns a PerformResult with succeeded/failed lists on success. Raises an error if the timeout is reached with nodes still failing. Example: domains.perform(node.node\_id, lambda node\_id: slurm.drain\_node(node\_id, reason), timeout='10m')
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">Any hostname in the target domain. Used to look up which domain to operate on.</StarlarkParam>
+<StarlarkParam name="fn" type="callable">Function to apply to each node in the domain. Called once per node with the node's hostname.</StarlarkParam>
+<StarlarkParam name="exclude_triggering" type="bool" optional>If true, skip the triggering hostname.</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Max time to retry failed nodes (e.g., '10m', '30m'). Defaults to '10m'.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="domains.PerformResult">PerformResult with succeeded and failed hostname lists.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set
+
+<StarlarkMember signature="domains.set(name, state?, metadata?)">
+Upsert a domain's state and/or metadata. An empty state leaves the existing state unchanged; an empty metadata dict leaves existing metadata unchanged. Example: domains.set('nvl72D008', state='draining', metadata=\{'reason': 'NVSwitch failure'\})
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">Domain name (e.g., 'nvl72D008').</StarlarkParam>
+<StarlarkParam name="state" type="string" optional>New state. Valid values: degraded, draining, healthy, with\_provider. Empty string leaves it unchanged.</StarlarkParam>
+<StarlarkParam name="metadata" type="dict[string:any]" optional>Metadata dict. Empty dict leaves existing metadata unchanged.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="ok" type="bool">True on success.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

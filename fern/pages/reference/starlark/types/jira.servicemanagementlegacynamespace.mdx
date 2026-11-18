@@ -1,0 +1,37 @@
+---
+title: "jira.ServiceManagementLegacyNamespace"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+DEPRECATED: jirasm-compatible namespace for Jira Service Management. Use jira.open() for new code.
+
+## Members
+
+- [open](#open)
+
+## open
+
+<StarlarkMember signature="jira.ServiceManagementLegacyNamespace.open(name, service_desk_id, request_type_id, default_create_fields?, default_query_fields?)">
+Open a Jira Service Management connection with jirasm-compatible interface. DEPRECATED: Use jira.open() for new code.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The connection name configured in the jira module.</StarlarkParam>
+<StarlarkParam name="service_desk_id" type="int">JSM service desk ID. Resolved to project key via the SM API at request time.</StarlarkParam>
+<StarlarkParam name="request_type_id" type="int">JSM request type ID. Resolved to issue type ID via the SM API at request time.</StarlarkParam>
+<StarlarkParam name="default_create_fields" type="dict[string:any]" optional>Additional default fields for create\_request(). Merged with resolved project/issuetype; explicit fields= override these.</StarlarkParam>
+<StarlarkParam name="default_query_fields" type="dict[string:any]" optional>Additional JQL fields prepended to query\_requests(). Merged with resolved project/issuetype.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.ServiceManagementLegacyConnection">A connection with jirasm-compatible methods.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

@@ -1,0 +1,365 @@
+---
+title: "runbooks.ClusterConfig"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents cluster configuration settings.
+
+## Members
+
+- [artifactory_user](#artifactory_user)
+- [bmc_network](#bmc_network)
+- [bmc_operation_wait](#bmc_operation_wait)
+- [bmc_recovery_wait](#bmc_recovery_wait)
+- [bmc_redfish_user](#bmc_redfish_user)
+- [bmc_route](#bmc_route)
+- [cluster_id](#cluster_id)
+- [control_hostnames](#control_hostnames)
+- [datacenter](#datacenter)
+- [dca_host_slurm_reservations](#dca_host_slurm_reservations)
+- [dcgm_eud_restrictions](#dcgm_eud_restrictions)
+- [dcgm_image](#dcgm_image)
+- [dcgm_run_level](#dcgm_run_level)
+- [eud_cleanup_wait](#eud_cleanup_wait)
+- [feature_flags](#feature_flags)
+- [fieldiag_src](#fieldiag_src)
+- [gpu_driver_unload_wait](#gpu_driver_unload_wait)
+- [gpus_per_node](#gpus_per_node)
+- [hardware_model](#hardware_model)
+- [health_image](#health_image)
+- [healthcheck_script_path](#healthcheck_script_path)
+- [hobbits_path](#hobbits_path)
+- [hobbits_slurm_account](#hobbits_slurm_account)
+- [ist_tar](#ist_tar)
+- [log_output_base_path](#log_output_base_path)
+- [mellanox_visible_devices](#mellanox_visible_devices)
+- [new_artifactory_user](#new_artifactory_user)
+- [nvssvt_profile](#nvssvt_profile)
+- [nvssvt_tests](#nvssvt_tests)
+- [provider_log_url](#provider_log_url)
+- [reboot_poll_count](#reboot_poll_count)
+- [reboot_poll_interval](#reboot_poll_interval)
+- [safe_host_slurm_partitions](#safe_host_slurm_partitions)
+- [safe_host_slurm_reservations](#safe_host_slurm_reservations)
+- [safe_host_slurm_states](#safe_host_slurm_states)
+- [scontrol_node_id](#scontrol_node_id)
+- [screen_test_image](#screen_test_image)
+- [sdl_test_duration_seconds](#sdl_test_duration_seconds)
+- [snst_config_file](#snst_config_file)
+- [snst_nccl_image](#snst_nccl_image)
+- [snst_nccl_loopback_image](#snst_nccl_loopback_image)
+- [snst_nemotron_image](#snst_nemotron_image)
+- [snst_slurm_reservation](#snst_slurm_reservation)
+- [wfrun_artifact_name](#wfrun_artifact_name)
+- [wfrun_artifact_version](#wfrun_artifact_version)
+- [wfrun_image_download_timeout](#wfrun_image_download_timeout)
+- [wfrun_output_path](#wfrun_output_path)
+- [wfrun_retry_backoff_factor](#wfrun_retry_backoff_factor)
+- [wfrun_retry_initial_delay](#wfrun_retry_initial_delay)
+- [wfrun_retry_max_attempts](#wfrun_retry_max_attempts)
+
+## artifactory_user
+
+<StarlarkMember signature="runbooks.ClusterConfig.artifactory_user" type="string">
+The legacy Artifactory user.
+</StarlarkMember>
+
+## bmc_network
+
+<StarlarkMember signature="runbooks.ClusterConfig.bmc_network" type="string">
+The BMC network.
+</StarlarkMember>
+
+## bmc_operation_wait
+
+<StarlarkMember signature="runbooks.ClusterConfig.bmc_operation_wait" type="string">
+Time to wait between BMC operations like power off/on (e.g., '5m').
+</StarlarkMember>
+
+## bmc_recovery_wait
+
+<StarlarkMember signature="runbooks.ClusterConfig.bmc_recovery_wait" type="string">
+Time to wait after BMC reset for devices to come online (e.g., '10m').
+</StarlarkMember>
+
+## bmc_redfish_user
+
+<StarlarkMember signature="runbooks.ClusterConfig.bmc_redfish_user" type="string">
+The BMC Redfish user.
+</StarlarkMember>
+
+## bmc_route
+
+<StarlarkMember signature="runbooks.ClusterConfig.bmc_route" type="string">
+The BMC route.
+</StarlarkMember>
+
+## cluster_id
+
+<StarlarkMember signature="runbooks.ClusterConfig.cluster_id" type="string">
+The cluster ID.
+</StarlarkMember>
+
+## control_hostnames
+
+<StarlarkMember signature="runbooks.ClusterConfig.control_hostnames" type="list[runbooks.NodeHostname]">
+The control hostnames
+</StarlarkMember>
+
+## datacenter
+
+<StarlarkMember signature="runbooks.ClusterConfig.datacenter" type="string">
+The datacenter name.
+</StarlarkMember>
+
+## dca_host_slurm_reservations
+
+<StarlarkMember signature="runbooks.ClusterConfig.dca_host_slurm_reservations" type="list[string]">
+DEPRECATED: The SLURM reservations a DCA host can be in.
+</StarlarkMember>
+
+## dcgm_eud_restrictions
+
+<StarlarkMember signature="runbooks.ClusterConfig.dcgm_eud_restrictions" type="string">
+DCGM EUD test restrictions for cloud/virtualized environments. Example: 'run\_tests=compute,high\_vf,memory,misc'.
+</StarlarkMember>
+
+## dcgm_image
+
+<StarlarkMember signature="runbooks.ClusterConfig.dcgm_image" type="runbooks.ImageConfig">
+Legacy DCGM validation image configuration retained for workflow replay.
+</StarlarkMember>
+
+## dcgm_run_level
+
+<StarlarkMember signature="runbooks.ClusterConfig.dcgm_run_level" type="int">
+The DCGM validation run level (default: 4).
+</StarlarkMember>
+
+## eud_cleanup_wait
+
+<StarlarkMember signature="runbooks.ClusterConfig.eud_cleanup_wait" type="string">
+Wait duration after EUD test completion to allow cleanup and GPU stabilization.
+</StarlarkMember>
+
+## feature_flags
+
+<StarlarkMember signature="runbooks.ClusterConfig.feature_flags" type="list[string]">
+List of enabled feature flags.
+</StarlarkMember>
+
+## fieldiag_src
+
+<StarlarkMember signature="runbooks.ClusterConfig.fieldiag_src" type="string">
+The fieldiag source path.
+</StarlarkMember>
+
+## gpu_driver_unload_wait
+
+<StarlarkMember signature="runbooks.ClusterConfig.gpu_driver_unload_wait" type="string">
+Time to wait between GPU driver unload attempts (e.g., '100ms').
+</StarlarkMember>
+
+## gpus_per_node
+
+<StarlarkMember signature="runbooks.ClusterConfig.gpus_per_node" type="string">
+The number of GPUs per node.
+</StarlarkMember>
+
+## hardware_model
+
+<StarlarkMember signature="runbooks.ClusterConfig.hardware_model" type="string">
+The hardware model.
+</StarlarkMember>
+
+## health_image
+
+<StarlarkMember signature="runbooks.ClusterConfig.health_image" type="runbooks.ImageConfig">
+Health check image configuration.
+</StarlarkMember>
+
+## healthcheck_script_path
+
+<StarlarkMember signature="runbooks.ClusterConfig.healthcheck_script_path" type="string">
+Path to healthcheck.py on the node; empty uses the configured module default.
+</StarlarkMember>
+
+## hobbits_path
+
+<StarlarkMember signature="runbooks.ClusterConfig.hobbits_path" type="string">
+Path to hobbits repo on scontrol node (required when a hobbits SNST feature flag is in feature\_flags).
+</StarlarkMember>
+
+## hobbits_slurm_account
+
+<StarlarkMember signature="runbooks.ClusterConfig.hobbits_slurm_account" type="string">
+Slurm account for hobbits SNST tests (passed as --slurm-account when set).
+</StarlarkMember>
+
+## ist_tar
+
+<StarlarkMember signature="runbooks.ClusterConfig.ist_tar" type="string">
+The IST tarball name.
+</StarlarkMember>
+
+## log_output_base_path
+
+<StarlarkMember signature="runbooks.ClusterConfig.log_output_base_path" type="string">
+The base file path for log output.
+</StarlarkMember>
+
+## mellanox_visible_devices
+
+<StarlarkMember signature="runbooks.ClusterConfig.mellanox_visible_devices" type="string">
+The Mellanox visible devices.
+</StarlarkMember>
+
+## new_artifactory_user
+
+<StarlarkMember signature="runbooks.ClusterConfig.new_artifactory_user" type="string">
+The current Artifactory user.
+</StarlarkMember>
+
+## nvssvt_profile
+
+<StarlarkMember signature="runbooks.ClusterConfig.nvssvt_profile" type="string">
+NVSSVT profile.
+</StarlarkMember>
+
+## nvssvt_tests
+
+<StarlarkMember signature="runbooks.ClusterConfig.nvssvt_tests" type="list[string]">
+List of NVSSVT tests to run (e.g., \['nccl', 'fma'\]). If empty, runs all tests.
+</StarlarkMember>
+
+## provider_log_url
+
+<StarlarkMember signature="runbooks.ClusterConfig.provider_log_url" type="string">
+The provider log URL.
+</StarlarkMember>
+
+## reboot_poll_count
+
+<StarlarkMember signature="runbooks.ClusterConfig.reboot_poll_count" type="int">
+Number of polling attempts before timing out (default: 15).
+</StarlarkMember>
+
+## reboot_poll_interval
+
+<StarlarkMember signature="runbooks.ClusterConfig.reboot_poll_interval" type="string">
+Time to wait between reboot polling attempts (e.g., '1m').
+</StarlarkMember>
+
+## safe_host_slurm_partitions
+
+<StarlarkMember signature="runbooks.ClusterConfig.safe_host_slurm_partitions" type="list[string]">
+DEPRECATED: The SLURM partitions a safe host can be in.
+</StarlarkMember>
+
+## safe_host_slurm_reservations
+
+<StarlarkMember signature="runbooks.ClusterConfig.safe_host_slurm_reservations" type="list[string]">
+DEPRECATED: The SLURM reservations a safe host can be in.
+</StarlarkMember>
+
+## safe_host_slurm_states
+
+<StarlarkMember signature="runbooks.ClusterConfig.safe_host_slurm_states" type="list[string]">
+DEPRECATED: The SLURM states a safe host can be in.
+</StarlarkMember>
+
+## scontrol_node_id
+
+<StarlarkMember signature="runbooks.ClusterConfig.scontrol_node_id" type="string">
+Datacenter node ID of the scontrol node for hobbits-based SNST tests (required when a hobbits SNST feature flag is in feature\_flags).
+</StarlarkMember>
+
+## screen_test_image
+
+<StarlarkMember signature="runbooks.ClusterConfig.screen_test_image" type="runbooks.ImageConfig">
+Screen test image configuration.
+</StarlarkMember>
+
+## sdl_test_duration_seconds
+
+<StarlarkMember signature="runbooks.ClusterConfig.sdl_test_duration_seconds" type="int">
+SDL test duration in seconds (0 = use default 60).
+</StarlarkMember>
+
+## snst_config_file
+
+<StarlarkMember signature="runbooks.ClusterConfig.snst_config_file" type="string">
+The SNST configuration file.
+</StarlarkMember>
+
+## snst_nccl_image
+
+<StarlarkMember signature="runbooks.ClusterConfig.snst_nccl_image" type="runbooks.ImageConfig">
+SNST NCCL test image configuration (overrides screen\_test\_image).
+</StarlarkMember>
+
+## snst_nccl_loopback_image
+
+<StarlarkMember signature="runbooks.ClusterConfig.snst_nccl_loopback_image" type="runbooks.ImageConfig">
+SNST NCCL loopback test image configuration (overrides screen\_test\_image).
+</StarlarkMember>
+
+## snst_nemotron_image
+
+<StarlarkMember signature="runbooks.ClusterConfig.snst_nemotron_image" type="runbooks.ImageConfig">
+SNST Nemotron test image configuration (overrides screen\_test\_image).
+</StarlarkMember>
+
+## snst_slurm_reservation
+
+<StarlarkMember signature="runbooks.ClusterConfig.snst_slurm_reservation" type="string">
+Slurm reservation for hobbits SNST tests (passed as --slurm-reservation).
+</StarlarkMember>
+
+## wfrun_artifact_name
+
+<StarlarkMember signature="runbooks.ClusterConfig.wfrun_artifact_name" type="string">
+The wfrun artifact name.
+</StarlarkMember>
+
+## wfrun_artifact_version
+
+<StarlarkMember signature="runbooks.ClusterConfig.wfrun_artifact_version" type="string">
+The wfrun artifact version.
+</StarlarkMember>
+
+## wfrun_image_download_timeout
+
+<StarlarkMember signature="runbooks.ClusterConfig.wfrun_image_download_timeout" type="string">
+The wfrun image download timeout.
+</StarlarkMember>
+
+## wfrun_output_path
+
+<StarlarkMember signature="runbooks.ClusterConfig.wfrun_output_path" type="string">
+The wfrun output path.
+</StarlarkMember>
+
+## wfrun_retry_backoff_factor
+
+<StarlarkMember signature="runbooks.ClusterConfig.wfrun_retry_backoff_factor" type="float">
+Backoff multiplier for exponential delay (default: 2.0).
+</StarlarkMember>
+
+## wfrun_retry_initial_delay
+
+<StarlarkMember signature="runbooks.ClusterConfig.wfrun_retry_initial_delay" type="string">
+Initial delay between retries as duration string e.g. '15m', '30s' (default: '15m').
+</StarlarkMember>
+
+## wfrun_retry_max_attempts
+
+<StarlarkMember signature="runbooks.ClusterConfig.wfrun_retry_max_attempts" type="int">
+Maximum number of retry attempts for infra errors (default: 3).
+</StarlarkMember>

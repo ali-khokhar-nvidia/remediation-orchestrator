@@ -1,0 +1,36 @@
+---
+title: "jira.WorkItemCaseJQLEventSource"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+An event source that fires when a Jira work item matches given JQL. Use with patterns.select().
+
+## Members
+
+- [jql](#jql)
+- [value](#value)
+
+## jql
+
+<StarlarkMember signature="jira.WorkItemCaseJQLEventSource.jql" type="string">
+The JQL condition this case waits for.
+</StarlarkMember>
+
+## value
+
+<StarlarkMember signature="jira.WorkItemCaseJQLEventSource.value()">
+The value received when this case was selected (the JQL that matched).
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="string">The JQL that matched, or the payload sent with the signal.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

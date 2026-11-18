@@ -1,0 +1,29 @@
+---
+title: "domains.JoinCoordinatorResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Result of joining a domain coordinator
+
+## Members
+
+- [acked_count](#acked_count)
+- [timed_out](#timed_out)
+
+## acked_count
+
+<StarlarkMember signature="domains.JoinCoordinatorResult.acked_count" type="int">
+Number of members that ACKed before proceed.
+</StarlarkMember>
+
+## timed_out
+
+<StarlarkMember signature="domains.JoinCoordinatorResult.timed_out" type="bool">
+True if the coordinator or member timed out.
+</StarlarkMember>

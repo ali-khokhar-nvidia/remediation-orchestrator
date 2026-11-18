@@ -1,0 +1,99 @@
+---
+title: "slurm.Node"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A slurm node object.
+
+## Members
+
+- [active_reservations](#active_reservations)
+- [cluster_id](#cluster_id)
+- [inactive_reservations](#inactive_reservations)
+- [last_busy_at](#last_busy_at)
+- [node_id](#node_id)
+- [partitions](#partitions)
+- [reason](#reason)
+- [reason_changed_at](#reason_changed_at)
+- [reason_set_by_user](#reason_set_by_user)
+- [scontrol_state](#scontrol_state)
+- [stale](#stale)
+- [updated_at](#updated_at)
+
+## active_reservations
+
+<StarlarkMember signature="slurm.Node.active_reservations" type="list[string]">
+The active reservations of the node.
+</StarlarkMember>
+
+## cluster_id
+
+<StarlarkMember signature="slurm.Node.cluster_id" type="string">
+The cluster ID of the node.
+</StarlarkMember>
+
+## inactive_reservations
+
+<StarlarkMember signature="slurm.Node.inactive_reservations" type="list[string]">
+The inactive reservations of the node.
+</StarlarkMember>
+
+## last_busy_at
+
+<StarlarkMember signature="slurm.Node.last_busy_at" type="time">
+The last time the node was busy running a job.
+</StarlarkMember>
+
+## node_id
+
+<StarlarkMember signature="slurm.Node.node_id" type="string">
+The node ID of the node.
+</StarlarkMember>
+
+## partitions
+
+<StarlarkMember signature="slurm.Node.partitions" type="list[string]">
+The partitions of the node.
+</StarlarkMember>
+
+## reason
+
+<StarlarkMember signature="slurm.Node.reason" type="string">
+The node drain reason.
+</StarlarkMember>
+
+## reason_changed_at
+
+<StarlarkMember signature="slurm.Node.reason_changed_at" type="time">
+The last time the node drain reason was changed.
+</StarlarkMember>
+
+## reason_set_by_user
+
+<StarlarkMember signature="slurm.Node.reason_set_by_user" type="string">
+The username who set the node drain reason.
+</StarlarkMember>
+
+## scontrol_state
+
+<StarlarkMember signature="slurm.Node.scontrol_state" type="list[string]">
+The scontrol state of the node.
+</StarlarkMember>
+
+## stale
+
+<StarlarkMember signature="slurm.Node.stale" type="bool">
+Whether the node is stale.
+</StarlarkMember>
+
+## updated_at
+
+<StarlarkMember signature="slurm.Node.updated_at" type="time">
+The last time the node was updated.
+</StarlarkMember>

@@ -1,0 +1,29 @@
+---
+title: "signalstore.WorkflowSignal"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A tenant-scoped durable workflow waiter.
+
+## Members
+
+- [metadata](#metadata)
+- [signal_name](#signal_name)
+
+## metadata
+
+<StarlarkMember signature="signalstore.WorkflowSignal.metadata" type="dict[string:any]">
+Matching metadata supplied during registration.
+</StarlarkMember>
+
+## signal_name
+
+<StarlarkMember signature="signalstore.WorkflowSignal.signal_name" type="string">
+The durable waiter ID and Temporal signal name.
+</StarlarkMember>

@@ -1,0 +1,97 @@
+---
+title: "jira.Space"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A Jira project handle. Exposes the standard issue API (workitem / workitems / work_type). For JSM portal operations (creating customer requests with proper request-type routing), use connection.service_desk(sd_id) instead.
+
+## Members
+
+- [key](#key)
+- [connection](#connection)
+- [info](#info)
+- [work_type](#work_type)
+- [workitem](#workitem)
+- [workitems](#workitems)
+
+## key
+
+<StarlarkMember signature="jira.Space.key" type="string">
+The project key.
+</StarlarkMember>
+
+## connection
+
+<StarlarkMember signature="jira.Space.connection()">
+Get the Jira connection backing this scope.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.Connection">A Jira connection handle.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## info
+
+<StarlarkMember signature="jira.Space.info()">
+Fetch project metadata (id, name, description, type, service\_desk\_id).
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="info" type="jira.SpaceInfo">A SpaceInfo with the project's descriptive metadata.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## work_type
+
+<StarlarkMember signature="jira.Space.work_type(name_or_id)">
+Build a (project, issue type) scope. Accepts an issue type id (int) or name (string). No I/O at construction; Resolve fires lazily on first leaf-method call.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name_or_id" type="any">Issue type id (int) or name (string).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="work_type" type="jira.WorkTypeScope">A WorkTypeScope for the given issue type.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## workitem
+
+<StarlarkMember signature="jira.Space.workitem(query, create?)">
+Find (or create) a work item in this project. JQL queries are auto-scoped with project = K; bare keys/ids pass through. Create goes through the standard issue API.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="query" type="string">A work item key/id or JQL expression matching a single work item in this project.</StarlarkParam>
+<StarlarkParam name="create" type="list[messaging.Revision]" optional>Revisions to use when creating the work item if the query finds none. The project field is added automatically.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workitem" type="jira.WorkItem">A work item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## workitems
+
+<StarlarkMember signature="jira.Space.workitems(jql)">
+Search work items in this project. JQL is auto-scoped with project = K.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="jql" type="string">A JQL query to find work items in this project.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workitems" type="list[jira.WorkItem]">A list of work items matching the query within this project.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

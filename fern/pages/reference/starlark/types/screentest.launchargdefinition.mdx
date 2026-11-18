@@ -1,0 +1,85 @@
+---
+title: "screentest.LaunchArgDefinition"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A keyword argument definition
+
+## Members
+
+- [choices](#choices)
+- [default](#default)
+- [description](#description)
+- [group](#group)
+- [multi](#multi)
+- [multiline](#multiline)
+- [name](#name)
+- [order](#order)
+- [placeholder](#placeholder)
+- [type](#type)
+
+## choices
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.choices" type="list[string]">
+the legal values for a string argument (optional; renders as a select)
+</StarlarkMember>
+
+## default
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.default" type="none">
+the default value of the keyword argument
+</StarlarkMember>
+
+## description
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.description" type="string">
+the description of the keyword argument (optional)
+</StarlarkMember>
+
+## group
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.group" type="string">
+the UI form section for the keyword argument (optional)
+</StarlarkMember>
+
+## multi
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.multi" type="bool">
+whether choices is a multi-select whose value is a comma-separated string (optional)
+</StarlarkMember>
+
+## multiline
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.multiline" type="bool">
+whether a string argument always renders as a textarea (optional)
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.name" type="string">
+the name of the keyword argument
+</StarlarkMember>
+
+## order
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.order" type="int">
+the render-order hint, lower first (-1 = unset/self-organize)
+</StarlarkMember>
+
+## placeholder
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.placeholder" type="string">
+the HTML placeholder hint for text/number/textarea inputs (optional)
+</StarlarkMember>
+
+## type
+
+<StarlarkMember signature="screentest.LaunchArgDefinition.type" type="string">
+the type of the keyword argument (string, number, boolean)
+</StarlarkMember>

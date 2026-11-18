@@ -1,0 +1,99 @@
+---
+title: "Result"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A value that represents either a successful value or an error value.
+
+## Members
+
+- [error](#error)
+- [value](#value)
+- [expect](#expect)
+- [is_err](#is_err)
+- [is_ok](#is_ok)
+- [unwrap](#unwrap)
+- [unwrap_or](#unwrap_or)
+
+## error
+
+<StarlarkMember signature="Result.error" type="any">
+The error value, or None when the result is successful.
+</StarlarkMember>
+
+## value
+
+<StarlarkMember signature="Result.value" type="any">
+The success value, or None when the result is an error.
+</StarlarkMember>
+
+## expect
+
+<StarlarkMember signature="Result.expect(msg)">
+Returns the success value, or fails with msg and the stored error.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="msg" type="string">Message to include when the result contains an error.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The success value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## is_err
+
+<StarlarkMember signature="Result.is_err()">
+Returns True when the result contains an error.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="bool">Whether the result contains an error.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## is_ok
+
+<StarlarkMember signature="Result.is_ok()">
+Returns True when the result contains a success value.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="bool">Whether the result is successful.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## unwrap
+
+<StarlarkMember signature="Result.unwrap()">
+Returns the success value, or fails if the result contains an error.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The success value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## unwrap_or
+
+<StarlarkMember signature="Result.unwrap_or(default)">
+Returns the success value, or the provided default when the result contains an error.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="default" type="any">Fallback value to return when the result contains an error.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The success value or default value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

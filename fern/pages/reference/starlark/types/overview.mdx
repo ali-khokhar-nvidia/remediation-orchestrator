@@ -1,0 +1,145 @@
+---
+title: "Types"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+Types returned by Remediation Orchestrator globals and modules.
+
+- [File](./file.mdx): File is a struct to pass file/blob like data around.
+- [Result](./result.mdx): A value that represents either a successful value or an error value.
+- [Workflow](./workflow.mdx): A workflow object.
+- [agent.AgentWorkflowResults](./agent.agentworkflowresults.mdx): The result of an agent workflow execution.
+- [archive.ArchiveCreator](./archive.archivecreator.mdx): A file archive creator.
+- [archive.ArchiveReader](./archive.archivereader.mdx): A file archive reader and extractor.
+- [childworkflow.ChildWorkflowHandle](./childworkflow.childworkflowhandle.mdx): A handle to a running child workflow. Use get() to block for the result, or pass as a key to patterns.select() for event-driven composition.
+- [childworkflow.ParentClosePolicy](./childworkflow.parentclosepolicy.mdx): Temporal parent-close policies for child workflows.
+- [childworkflow.WorkflowResult](./childworkflow.workflowresult.mdx): Result of a completed child workflow execution.
+- [command.ExecuteCommandResult](./command.executecommandresult.mdx): Command execution result.
+- [command.WaitForResponseResult](./command.waitforresponseresult.mdx): Wait for response result.
+- [command.WaitForSuccessResult](./command.waitforsuccessresult.mdx): Wait for success result.
+- [domains.DomainResult](./domains.domainresult.mdx): Persisted domain row (state + metadata)
+- [domains.JoinCoordinatorResult](./domains.joincoordinatorresult.mdx): Result of joining a domain coordinator
+- [domains.PerformResult](./domains.performresult.mdx): Result of performing an operation across a domain
+- [domains.RackResult](./domains.rackresult.mdx): Rack topology scope and its node membership
+- [history.NodeHistory](./history.nodehistory.mdx): A node history record.
+- [http.Response](./http.response.mdx): HTTP response body and status code.
+- [http.RetryPolicy](./http.retrypolicy.mdx): Temporal retry policy for one HTTP activity.
+- [jira.Asset](./jira.asset.mdx): An Atlassian Assets object. Returned by workspace.objects(aql) and workspace.object(id).
+- [jira.AssetsWorkspace](./jira.assetsworkspace.mdx): An Atlassian Assets workspace scope. Returned by connection.assets(workspace_id).
+- [jira.Comment](./jira.comment.mdx): A Jira comment.
+- [jira.CommentVisibility](./jira.commentvisibility.mdx): Jira comment visibility. Built via jira.comment_visibility(value, type="role") and passed to messaging.comment(..., headers=...).
+- [jira.Connection](./jira.connection.mdx): A Jira connection.
+- [jira.ConnectionInfo](./jira.connectioninfo.mdx): Server information for a Jira connection.
+- [jira.LegacyNamespace](./jira.legacynamespace.mdx): DEPRECATED: jirasm-compatible namespace for standard Jira. Use jira.open() for new code.
+- [jira.LegacyRequest](./jira.legacyrequest.mdx): DEPRECATED: jirasm-compatible work item. Use jira.WorkItem for new code.
+- [jira.RemoteLinkApplication](./jira.remotelinkapplication.mdx): A Jira remote-link application grouping. Built via jira.remote_link_application(name, type) and passed to jira.remote_link.
+- [jira.RequestTypeInfo](./jira.requesttypeinfo.mdx): Request type metadata returned by request_type.info().
+- [jira.RequestTypeScope](./jira.requesttypescope.mdx): A (service desk, request type) scope built from service_desk.request_type(name_or_id). Pure-data at construction; resolves via API on first leaf method call.
+- [jira.ServiceDesk](./jira.servicedesk.mdx): A JSM service desk handle. Exposes the SM portal API (request / requests / request_type). Returned by connection.service_desk(sd_id).
+- [jira.ServiceManagementLegacyConnection](./jira.servicemanagementlegacyconnection.mdx): DEPRECATED: jirasm-compatible connection. Use jira.Connection for new code.
+- [jira.ServiceManagementLegacyNamespace](./jira.servicemanagementlegacynamespace.mdx): DEPRECATED: jirasm-compatible namespace for Jira Service Management. Use jira.open() for new code.
+- [jira.ServiceManagementNamespace](./jira.servicemanagementnamespace.mdx): Jira Service Management namespace.
+- [jira.Space](./jira.space.mdx): A Jira project handle. Exposes the standard issue API (workitem / workitems / work_type). For JSM portal operations (creating customer requests with proper request-type routing), use connection.service_desk(sd_id) instead.
+- [jira.SpaceInfo](./jira.spaceinfo.mdx): Project metadata returned by space.info() / service_desk.info(). Includes project type and service desk id (when JSM).
+- [jira.WorkItem](./jira.workitem.mdx): A Jira work item.
+- [jira.WorkItemCaseJQLEventSource](./jira.workitemcasejqleventsource.mdx): An event source that fires when a Jira work item matches given JQL. Use with patterns.select().
+- [jira.WorkTypeInfo](./jira.worktypeinfo.mdx): Issue type metadata returned by work_type.info().
+- [jira.WorkTypeScope](./jira.worktypescope.mdx): A (project, issue type) scope built from space.work_type(name_or_id). Pure-data at construction; resolves via API on first leaf method call.
+- [kubernetes.BulkNodeMutationResult](./kubernetes.bulknodemutationresult.mdx): Per-node failures returned by bulk node mutation calls
+- [kubernetes.CRInfo](./kubernetes.crinfo.mdx): A custom resource with status details
+- [kubernetes.CRList](./kubernetes.crlist.mdx): List of custom resources returned by list_crs
+- [kubernetes.Condition](./kubernetes.condition.mdx): A Kubernetes status condition
+- [kubernetes.ExecResult](./kubernetes.execresult.mdx): Result of executing a command in a pod via exec_in_pod
+- [kubernetes.GVR](./kubernetes.gvr.mdx): A Kubernetes GroupVersionResource for specifying CR types
+- [kubernetes.NodeDetail](./kubernetes.nodedetail.mdx): Details about a node, including its labels
+- [kubernetes.NodeDetailList](./kubernetes.nodedetaillist.mdx): List of nodes returned by list_node_details
+- [kubernetes.NodeInfo](./kubernetes.nodeinfo.mdx): A node in a Kubernetes cluster
+- [kubernetes.NodeList](./kubernetes.nodelist.mdx): List of nodes returned by list_nodes
+- [kubernetes.PodDetail](./kubernetes.poddetail.mdx): Details about any pod, including its labels
+- [kubernetes.PodHandle](./kubernetes.podhandle.mdx): Handle to a session pod created by create_pod
+- [kubernetes.PodList](./kubernetes.podlist.mdx): List of pods returned by list_pods
+- [kubernetes.RunPodResult](./kubernetes.runpodresult.mdx): Result of running a command in a Kubernetes pod
+- [kubernetes.SessionPodDetail](./kubernetes.sessionpoddetail.mdx): Details about a Remediation Orchestrator session pod
+- [kubernetes.SessionPodList](./kubernetes.sessionpodlist.mdx): List of session pods returned by list_session_pods
+- [kubernetes.Taint](./kubernetes.taint.mdx): A taint on a Kubernetes node
+- [messaging.Author](./messaging.author.mdx): A comment author — display name and email address. Carried as the "author" header on comment revisions.
+- [messaging.ElementConstants](./messaging.elementconstants.mdx): Element type constants.
+- [messaging.FormatConstants](./messaging.formatconstants.mdx): MIME content-type constants.
+- [messaging.Revision](./messaging.revision.mdx): A message revision.
+- [noderegistry.DatacenterNode](./noderegistry.datacenternode.mdx): A datacenter node object.
+- [noderegistry.SyncInfo](./noderegistry.syncinfo.mdx): A datacenter node sync info object.
+- [noderegistry.SystemNodeIdentifier](./noderegistry.systemnodeidentifier.mdx): A system node identifier object.
+- [objectstore.PresignedPost](./objectstore.presignedpost.mdx): A presigned post for uploading multiple files in object storage.
+- [objectstore.PresignedRequest](./objectstore.presignedrequest.mdx): A presigned request for a file in object storage.
+- [objectstore.VerifiedObject](./objectstore.verifiedobject.mdx): Metadata for an immutable object verified by SHA-256.
+- [patterns.DeadlineEventSource](./patterns.deadlineeventsource.mdx): An event source that fires once at an absolute deadline. Created by patterns.deadline().
+- [patterns.Halt](./patterns.halt.mdx): A value indicating that a pattern can stop iterating.
+- [patterns.Metadata](./patterns.metadata.mdx): A collection of metadata.
+- [patterns.Precursor](./patterns.precursor.mdx): A value that preceeded the current expression, resulting in the need for it to be computed.
+- [patterns.Semaphore](./patterns.semaphore.mdx): A bounded concurrency token. Created by patterns.semaphore().
+- [patterns.SpawnEventSource](./patterns.spawneventsource.mdx): An event source that runs a function asynchronously. Created by patterns.spawn().
+- [patterns.TimeoutEventSource](./patterns.timeouteventsource.mdx): An event source that fires after a duration. Created by patterns.timeout().
+- [runbooks.ClusterConfig](./runbooks.clusterconfig.mdx): This struct represents cluster configuration settings.
+- [runbooks.ClusterID](./runbooks.clusterid.mdx): This string represents a cluster ID.
+- [runbooks.DatacenterNode](./runbooks.datacenternode.mdx): This struct represents a noderegistry node.
+- [runbooks.EnhancedPowerCycleResult](./runbooks.enhancedpowercycleresult.mdx): This struct represents the comprehensive result of an enhanced power cycle.
+- [runbooks.EnsureBootResult](./runbooks.ensurebootresult.mdx): This struct represents the result of ensuring boot completes.
+- [runbooks.GetPostCodeResult](./runbooks.getpostcoderesult.mdx): This struct represents the result of a POST code query.
+- [runbooks.GetPowerStateResult](./runbooks.getpowerstateresult.mdx): This struct represents the result of a power state query.
+- [runbooks.GracefulShutdownResult](./runbooks.gracefulshutdownresult.mdx): This struct represents the result of a graceful shutdown attempt.
+- [runbooks.ImageConfig](./runbooks.imageconfig.mdx): This struct represents container image configuration.
+- [runbooks.NodeHostname](./runbooks.nodehostname.mdx): This string represents a node hostname.
+- [runbooks.NodeID](./runbooks.nodeid.mdx): This string represents a node ID.
+- [runbooks.OperationResult](./runbooks.operationresult.mdx): This struct represents the outcome of non-test operations.
+- [runbooks.Results](./runbooks.results.mdx): This struct represents acceptance test results.
+- [runbooks.ResultsReport](./runbooks.resultsreport.mdx): This struct represents the results report from an operation.
+- [runbooks.SetPowerStateResult](./runbooks.setpowerstateresult.mdx): This struct represents the result of setting power state.
+- [runbooks.SlurmNodeID](./runbooks.slurmnodeid.mdx): This string represents a Slurm node ID.
+- [runbooks.TestID](./runbooks.testid.mdx): This string represents a test ID.
+- [runbooks.TestOutput](./runbooks.testoutput.mdx): This struct represents the test output from a test tool.
+- [runbooks.TestOutputType](./runbooks.testoutputtype.mdx): This string represents the type of test output.
+- [runbooks.TestSuiteFieldDiagsStarlarkResult](./runbooks.testsuitefielddiagsstarlarkresult.mdx): This struct represents the results of running field diagnostics.
+- [runbooks.TestSuiteGb200Result](./runbooks.testsuitegb200result.mdx): This struct represents the results of running GB200 test suite.
+- [runbooks.VerifyBmcOfflineResult](./runbooks.verifybmcofflineresult.mdx): This struct represents the result of verifying BMC is offline.
+- [runbooks.VerifyBmcOnlineResult](./runbooks.verifybmconlineresult.mdx): This struct represents the result of verifying BMC is online.
+- [runbooks.WaitBootResult](./runbooks.waitbootresult.mdx): This struct represents the result of waiting for boot.
+- [screentest.AppendPipelineEligibleNodesFilterResult](./screentest.appendpipelineeligiblenodesfilterresult.mdx): Pipeline eligible-node filter append result
+- [screentest.ClaimedNode](./screentest.claimednode.mdx): A claimed node screening may use
+- [screentest.CreateDomainThresholdOverrideResult](./screentest.createdomainthresholdoverrideresult.mdx): Pipeline domain-threshold override create result
+- [screentest.DomainThresholdOverrideResult](./screentest.domainthresholdoverrideresult.mdx): Pipeline domain-threshold override row
+- [screentest.E2eDynamicThresholdTagsResult](./screentest.e2edynamicthresholdtagsresult.mdx): E2E dynamic-threshold hw/sw config tags
+- [screentest.FixedPhaseConfig](./screentest.fixedphaseconfig.mdx): Configuration for a fixed phase in screen testing
+- [screentest.GetActiveDomainThresholdOverridesResult](./screentest.getactivedomainthresholdoverridesresult.mdx): Pipeline domain-threshold override active-read result
+- [screentest.GetFailureMessageResult](./screentest.getfailuremessageresult.mdx): Screen test failure messages for a run
+- [screentest.GetScreenTestProcessStatusEntry](./screentest.getscreentestprocessstatusentry.mdx): Screen test process status for a node
+- [screentest.LaunchArgDefinition](./screentest.launchargdefinition.mdx): A keyword argument definition
+- [screentest.ListClaimedNodesResult](./screentest.listclaimednodesresult.mdx): Result of screentest.list_claimed_nodes()
+- [screentest.MarkDomainThresholdOverridesUsedResult](./screentest.markdomainthresholdoverridesusedresult.mdx): Pipeline domain-threshold override mark-used result
+- [screentest.NodeGroup](./screentest.nodegroup.mdx): A node group to be validated
+- [screentest.NodeSelectionConfig](./screentest.nodeselectionconfig.mdx): Configuration for selecting nodes to test
+- [screentest.NodeStateArgs](./screentest.nodestateargs.mdx): Typed node_state args for apply_node_transition
+- [screentest.NodeTransitionArgs](./screentest.nodetransitionargs.mdx): Typed transition args for apply_node_transition
+- [screentest.ParseAndStoreResultsResult](./screentest.parseandstoreresultsresult.mdx): Result of parsing and storing screentest results
+- [screentest.PipelineEligibleNodesFilterResult](./screentest.pipelineeligiblenodesfilterresult.mdx): Pipeline eligible-node filter read result
+- [screentest.PipelineNotificationArgs](./screentest.pipelinenotificationargs.mdx): Typed pipeline notification args for send_pipeline_notifications
+- [screentest.PipelineResetResult](./screentest.pipelineresetresult.mdx): Pipeline reset result
+- [screentest.ScreenTestFailureMessage](./screentest.screentestfailuremessage.mdx): A screen test failure message
+- [screentest.ScreenTestNodeLockStatus](./screentest.screentestnodelockstatus.mdx): The lock status of a node for screen testing purposes
+- [screentest.ScreenTestStatus](./screentest.screenteststatus.mdx): The latest screen test status for a node
+- [screentest.SetPipelineEligibleNodesFilterResult](./screentest.setpipelineeligiblenodesfilterresult.mdx): Pipeline eligible-node filter set result
+- [screentest.SieveConfig](./screentest.sieveconfig.mdx): Configuration for sieve-based node filtering
+- [screentest.Validator](./screentest.validator.mdx): A screen test validator
+- [signalstore.WorkflowSignal](./signalstore.workflowsignal.mdx): A tenant-scoped durable workflow waiter.
+- [slurm.BreakfixPoliciesConfig](./slurm.breakfixpoliciesconfig.mdx): Breakfix policy snapshot.
+- [slurm.BulkSetSlurmStateNodeResult](./slurm.bulksetslurmstatenoderesult.mdx): Per-node result for a bulk Slurm state update.
+- [slurm.BulkSetSlurmStateResult](./slurm.bulksetslurmstateresult.mdx): Bulk Slurm state update result.
+- [slurm.BulkSetSlurmStateSummary](./slurm.bulksetslurmstatesummary.mdx): Summary counts for a bulk Slurm state update.
+- [slurm.Node](./slurm.node.mdx): A slurm node object.
+- [slurm.ParsedDrainReason](./slurm.parseddrainreason.mdx): A parsed drain reason object containing tags and cleaned reason.
+- [ssh.ExecuteResult](./ssh.executeresult.mdx): Represents the result of an SSH command execution (stdout, stderr, exit_code).
+- [teleport.Node](./teleport.node.mdx): A Teleport node.
+- [temporal.Schedule](./temporal.schedule.mdx): A Temporal schedule spec.
