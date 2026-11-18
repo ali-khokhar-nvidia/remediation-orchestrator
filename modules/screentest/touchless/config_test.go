@@ -5,6 +5,7 @@
 package touchless
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,5 +63,27 @@ bcm_module = "bcm_primary"
 	}
 	if cfg.Platform != PlatformSlurm || cfg.BCMModule != "bcm_primary" {
 		t.Errorf("decoded config = %+v, want every field populated from its tag", cfg)
+	}
+}
+
+// the dependencies follow the constructor: the platform's module and the bcm
+// instance count only when set
+func TestModuleConfigDependencies(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  ModuleConfig
+		want []string
+	}{
+		{name: "slurm", cfg: ModuleConfig{Platform: PlatformSlurm}, want: []string{"screentest", "history", "slurm"}},
+		{name: "kubernetes", cfg: ModuleConfig{Platform: PlatformKubernetes}, want: []string{"screentest", "history", "kubernetes"}},
+		{name: "unknown platform", cfg: ModuleConfig{Platform: "k8s"}, want: []string{"screentest", "history"}},
+		{name: "bcm instance", cfg: ModuleConfig{Platform: PlatformSlurm, BCMModule: "bcm_a"}, want: []string{"screentest", "history", "slurm", "bcm_a"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.cfg.Dependencies(); !slices.Equal(got, tc.want) {
+				t.Fatalf("Dependencies() = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

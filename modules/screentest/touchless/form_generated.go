@@ -11,7 +11,7 @@ import "github.com/dsx-ai-factory/remediation-orchestrator/modules"
 func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 	return modules.ModuleConfigDescriptor{
 		DisplayName: "Touchless",
-		Description: "Runs spec-defined screen test pipelines on a Slurm or NICo cluster",
+		Description: "Runs spec-defined screen test pipelines on a Slurm, NICo or Kubernetes cluster",
 		FieldGroups: []modules.FormFieldGroup{
 			{
 				Rows: []modules.FormRow{
@@ -20,7 +20,7 @@ func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 							JSONPath: "platform",
 							Label:    "Platform",
 							Type:     "text",
-							HelpText: "Names the scheduler this pipeline drives: slurm or nico. Its module must be configured too.",
+							HelpText: "Names the scheduler this pipeline drives: slurm, nico or kubernetes. Its module must be configured too, and nico has no form yet, so a nico tenant is set up in TOML.",
 							Required: true,
 						},
 					}},

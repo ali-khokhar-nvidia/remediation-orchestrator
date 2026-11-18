@@ -71,10 +71,11 @@ var platforms = map[string]platformEntry{
 // ModuleConfig carries the touchless module's per-cluster wiring choices
 //
 //moduleforms:title Touchless
-//moduleforms:summary Runs spec-defined screen test pipelines on a Slurm or NICo cluster
+//moduleforms:summary Runs spec-defined screen test pipelines on a Slurm, NICo or Kubernetes cluster
 type ModuleConfig struct {
-	// Platform names the scheduler this pipeline drives: slurm or nico. Its
-	// module must be configured too.
+	// Platform names the scheduler this pipeline drives: slurm, nico or
+	// kubernetes. Its module must be configured too, and nico has no form
+	// yet, so a nico tenant is set up in TOML.
 	Platform string `toml:"platform" form:"required"`
 
 	// BCMModule names the bcm module instance, such as bcm, that backs the
@@ -86,6 +87,7 @@ type ModuleConfig struct {
 // Dependencies lists the modules the touchless constructor loads, beside
 // metrics and noderegistry, which load on every tenant. The platform's
 // module and the bcm instance count only when set.
+// TODO: drop the nico caveat in the Platform help once nico has a form.
 func (mc ModuleConfig) Dependencies() []string {
 	deps := []string{"screentest", "history"}
 	if platform, ok := platforms[mc.Platform]; ok {
