@@ -1,0 +1,36 @@
+---
+title: "messaging.Revision"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A message revision.
+
+## Members
+
+- [content](#content)
+- [element](#element)
+- [headers](#headers)
+
+## content
+
+<StarlarkMember signature="messaging.Revision.content" type="dict[string:any]">
+typed content representations keyed by MIME content-type.
+</StarlarkMember>
+
+## element
+
+<StarlarkMember signature="messaging.Revision.element" type="string">
+the type of messaging element that is being revised.
+</StarlarkMember>
+
+## headers
+
+<StarlarkMember signature="messaging.Revision.headers" type="dict[string:any]">
+flat metadata for the revision.
+</StarlarkMember>

@@ -1,0 +1,106 @@
+---
+title: "screentest.ScreenTestFailureMessage"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A screen test failure message
+
+## Members
+
+- [child_run_id](#child_run_id)
+- [child_workflow_id](#child_workflow_id)
+- [datacenter_node_id](#datacenter_node_id)
+- [event_type](#event_type)
+- [group_id](#group_id)
+- [message](#message)
+- [message_source](#message_source)
+- [message_truncated](#message_truncated)
+- [omitted_message_count](#omitted_message_count)
+- [original_message_bytes](#original_message_bytes)
+- [output_truncated](#output_truncated)
+- [phase_name](#phase_name)
+- [phase_number](#phase_number)
+
+## child_run_id
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.child_run_id" type="string">
+the child run ID that produced this failure detail
+</StarlarkMember>
+
+## child_workflow_id
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.child_workflow_id" type="string">
+the child workflow ID that produced this failure detail
+</StarlarkMember>
+
+## datacenter_node_id
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.datacenter_node_id" type="string">
+the datacenter node ID
+</StarlarkMember>
+
+## event_type
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.event_type" type="string">
+the screen test event type
+</StarlarkMember>
+
+## group_id
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.group_id" type="string">
+the screen test group ID
+</StarlarkMember>
+
+## message
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.message" type="string">
+the failure message
+</StarlarkMember>
+
+## message_source
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.message_source" type="string">
+the source used for the failure message
+</StarlarkMember>
+
+## message_truncated
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.message_truncated" type="bool">
+whether the failure message was truncated
+</StarlarkMember>
+
+## omitted_message_count
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.omitted_message_count" type="int">
+the number of node messages omitted by the output size guard
+</StarlarkMember>
+
+## original_message_bytes
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.original_message_bytes" type="int">
+the original message size in bytes before truncation
+</StarlarkMember>
+
+## output_truncated
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.output_truncated" type="bool">
+whether the returned failure message map was truncated
+</StarlarkMember>
+
+## phase_name
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.phase_name" type="string">
+the phase name
+</StarlarkMember>
+
+## phase_number
+
+<StarlarkMember signature="screentest.ScreenTestFailureMessage.phase_number" type="int">
+the 1-based phase number
+</StarlarkMember>

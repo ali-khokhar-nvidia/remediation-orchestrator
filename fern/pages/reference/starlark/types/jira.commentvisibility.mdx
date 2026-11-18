@@ -1,0 +1,29 @@
+---
+title: "jira.CommentVisibility"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Jira comment visibility. Built via jira.comment_visibility(value, type="role") and passed to messaging.comment(..., headers=...).
+
+## Members
+
+- [type](#type)
+- [value](#value)
+
+## type
+
+<StarlarkMember signature="jira.CommentVisibility.type" type="string">
+The Jira comment visibility type.
+</StarlarkMember>
+
+## value
+
+<StarlarkMember signature="jira.CommentVisibility.value" type="string">
+The Jira role or group name that can see the comment.
+</StarlarkMember>

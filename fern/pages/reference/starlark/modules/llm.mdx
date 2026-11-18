@@ -1,0 +1,43 @@
+---
+title: "llm"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+Send messages to an LLM through a configured chat-completions endpoint. Enabling this module sends prompt content and the API key to that endpoint over HTTPS.
+
+## Members
+
+- [chat](#chat)
+
+## chat
+
+<StarlarkMember signature="llm.chat(message, capability?, model?)">
+Send a message to the LLM and get a response.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="message" type="string">The message to send to the LLM</StarlarkParam>
+<StarlarkParam name="capability" type="string" optional>Capability ladder name (e.g. 'fast\_cheap', 'standard', 'high\_reasoning').</StarlarkParam>
+<StarlarkParam name="model" type="string" optional>Model ID to try first.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="response" type="string">The LLM's response</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

@@ -1,0 +1,100 @@
+---
+title: "jira.RequestTypeScope"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A (service desk, request type) scope built from service_desk.request_type(name_or_id). Pure-data at construction; resolves via API on first leaf method call.
+
+## Members
+
+- [project_key](#project_key)
+- [service_desk_id](#service_desk_id)
+- [connection](#connection)
+- [info](#info)
+- [request](#request)
+- [requests](#requests)
+- [transition_graph](#transition_graph)
+
+## project_key
+
+<StarlarkMember signature="jira.RequestTypeScope.project_key" type="string">
+The project key this scope is bound to.
+</StarlarkMember>
+
+## service_desk_id
+
+<StarlarkMember signature="jira.RequestTypeScope.service_desk_id" type="string">
+The service desk id this scope is bound to.
+</StarlarkMember>
+
+## connection
+
+<StarlarkMember signature="jira.RequestTypeScope.connection()">
+Get the Jira connection backing this scope.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.Connection">A Jira connection handle.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## info
+
+<StarlarkMember signature="jira.RequestTypeScope.info()">
+Fetch this request type's metadata (id, name, description). Resolves the scope if necessary.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="info" type="jira.RequestTypeInfo">A RequestTypeInfo with the request type's descriptive metadata.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## request
+
+<StarlarkMember signature="jira.RequestTypeScope.request(query, create?)">
+Find (or create) a customer request of this type. JQL is auto-scoped with project = K AND "Request Type" = &lt;name&gt;. On create, the SM portal API is used so the request type is set correctly.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="query" type="string">A request key/id or JQL expression.</StarlarkParam>
+<StarlarkParam name="create" type="list[messaging.Revision]" optional>Field revisions to use when creating the request if the query finds none. The service desk and request type are added automatically.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="request" type="jira.WorkItem">A work item representing the customer request.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## requests
+
+<StarlarkMember signature="jira.RequestTypeScope.requests(jql)">
+Search customer requests of this type. JQL is auto-scoped with project = K AND "Request Type" = &lt;name&gt;.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="jql" type="string">A JQL query.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="requests" type="list[jira.WorkItem]">A list of work items.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## transition_graph
+
+<StarlarkMember signature="jira.RequestTypeScope.transition_graph()">
+Map each status in the workflow for this project and issue type to the statuses reachable from it in one transition. Costly: do not call it on a workflow's hot path. On Jira Cloud, it reads the workflow definition in one request when the connection has permission to view workflows. Otherwise, and always on Server and Data Center, it probes one work item per status, two requests per status, and the result only shows transitions the connection's account is allowed to take.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="graph" type="dict[string:list[string]]">A dict of status name to a sorted list of reachable status names. Workflow conditions can still refuse a listed transition on a given work item. An empty list means no transition leaves that status, or, when probed, that conditions hid every transition. A status missing from the dict had no work item to probe.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

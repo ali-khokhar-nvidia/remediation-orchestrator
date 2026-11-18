@@ -1,0 +1,50 @@
+---
+title: "childworkflow.WorkflowResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Result of a completed child workflow execution.
+
+## Members
+
+- [data](#data)
+- [err](#err)
+- [run_id](#run_id)
+- [status](#status)
+- [workflow_id](#workflow_id)
+
+## data
+
+<StarlarkMember signature="childworkflow.WorkflowResult.data" type="none">
+Return value from the child workflow. For dict returns, access fields directly (e.g. data\['node'\]). None if the workflow returned nothing or failed.
+</StarlarkMember>
+
+## err
+
+<StarlarkMember signature="childworkflow.WorkflowResult.err" type="string">
+Error message when status is 'failed' or 'exception', empty string otherwise.
+</StarlarkMember>
+
+## run_id
+
+<StarlarkMember signature="childworkflow.WorkflowResult.run_id" type="string">
+Child workflow's Temporal run ID.
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="childworkflow.WorkflowResult.status" type="string">
+Outcome: 'passed', 'failed', or 'exception'.
+</StarlarkMember>
+
+## workflow_id
+
+<StarlarkMember signature="childworkflow.WorkflowResult.workflow_id" type="string">
+Child workflow's Temporal workflow ID.
+</StarlarkMember>

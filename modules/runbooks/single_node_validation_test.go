@@ -268,6 +268,100 @@ func TestSingleNodeValidation(t *testing.T) {
 	}
 }
 
+func TestSingleNodeValidationPreservesSSHMountOption(t *testing.T) {
+	t.Parallel()
+	for _, version := range []workflow.Version{workflow.DefaultVersion, 1} {
+		for _, enabled := range []bool{false, true} {
+			t.Run(fmt.Sprintf("version=%d/option=%t", version, enabled), func(t *testing.T) {
+				env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+				env.OnGetVersion("single-node-validation-skip-ssh-mount", workflow.DefaultVersion, workflow.Version(1)).Return(version)
+				env.OnGetVersion("eud-cleanup-delay", workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
+				flags := []string{FeatureFlagSnstEnabled, FeatureFlagSnstNccl, FeatureFlagNvssvt, FeatureFlagEud, "other-option"}
+				if enabled {
+					flags = append(flags, FeatureFlagWfrunSkipSSHMount)
+				}
+				originalFlags := append([]string(nil), flags...)
+				image := &ImageConfig{Host: "registry.example.test", Org: "sample", Team: "validation", Name: "screen", Tag: "v1"}
+				config := &ClusterConfig{FeatureFlags: flags, ScreenTestImage: image, NvssvtProfile: "synthetic-profile"}
+				wantSkip := enabled && version == 1
+				var suites, commands []string
+				m := &Module{command: &mockCommandModule{executeCommandFunc: func(workflow.Context, command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
+					return &command.ExecuteCommandResult{}, nil
+				}}}
+				m.validateHostPresentImpl = func(workflow.Context, *Module, *validateHostPresentArgs) (*validateHostPresentResult, error) {
+					return &validateHostPresentResult{}, nil
+				}
+				m.createDirectoryImpl = func(workflow.Context, *Module, *CreateDirectoryArgs) (*CreateDirectoryResult, error) {
+					return &CreateDirectoryResult{}, nil
+				}
+				m.wfrunExecImpl = func(_ workflow.Context, _ *Module, a *wfrunExecArgs) (*wfrunExecResult, error) {
+					commands = append(commands, a.options.Name)
+					found := false
+					for _, arg := range a.options.ToArgs() {
+						if arg == "-skip-ssh-mount=true" {
+							found = true
+						}
+					}
+					if found != wantSkip {
+						t.Errorf("%s serialized skip flag = %t, want %t", a.options.Name, found, wantSkip)
+					}
+					return &wfrunExecResult{resultsReport: report.NewReport(report.Report{Result: "PASS"})}, nil
+				}
+				m.snstValidationImpl = func(ctx workflow.Context, m *Module, a *SnstValidationArgs) (*SnstValidationResult, error) {
+					suites = append(suites, "snst")
+					want := []string{FeatureFlagSnstEnabled, FeatureFlagSnstNccl}
+					if wantSkip {
+						want = append(want, FeatureFlagWfrunSkipSSHMount)
+					}
+					if !reflect.DeepEqual(a.config.FeatureFlags, want) {
+						t.Errorf("SNST flags = %v, want %v", a.config.FeatureFlags, want)
+					}
+					result, err := snstTest(ctx, m, &SnstTestArgs{config: a.config, nodeID: a.nodeID, testName: SnstTestNccl, imageConfig: image})
+					if err != nil {
+						return nil, err
+					}
+					return &SnstValidationResult{Healthy: true, DetailedResults: map[string]*report.Report{SnstTestNccl: result.ResultsReport}}, nil
+				}
+				m.testSuiteGb200Impl = func(ctx workflow.Context, m *Module, a *TestSuiteGb200Args) (*TestSuiteGb200Result, error) {
+					if a.config.IsFeatureEnabled(FeatureFlagEud) {
+						suites = append(suites, "eud")
+						if !reflect.DeepEqual(a.config.FeatureFlags, []string{FeatureFlagEud}) {
+							t.Errorf("EUD flags = %v", a.config.FeatureFlags)
+						}
+						return &TestSuiteGb200Result{Healthy: true}, nil
+					}
+					suites = append(suites, "nvssvt")
+					want := []string{FeatureFlagNvssvt}
+					if wantSkip {
+						want = append(want, FeatureFlagWfrunSkipSSHMount)
+					}
+					if !reflect.DeepEqual(a.config.FeatureFlags, want) {
+						t.Errorf("NVSSVT flags = %v, want %v", a.config.FeatureFlags, want)
+					}
+					_, err := nvssvtTest(ctx, m, &NvssvtTestArgs{config: a.config, nodeID: a.nodeID, test: "dgemm"})
+					return &TestSuiteGb200Result{Healthy: true}, err
+				}
+				env.ExecuteWorkflow(func(ctx workflow.Context) error {
+					_, err := singleNodeValidationImpl(ctx, m, &SingleNodeValidationArgs{config: config, nodeID: "node-1", performSnst: true, failFast: true})
+					return err
+				})
+				if err := env.GetWorkflowError(); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(suites, []string{"snst", "nvssvt", "eud"}) {
+					t.Errorf("suite execution order = %v", suites)
+				}
+				if !reflect.DeepEqual(commands, []string{"SNST_" + SnstTestNccl, "nvssvt_dgemm"}) {
+					t.Errorf("wfrun commands = %v", commands)
+				}
+				if !reflect.DeepEqual(config.FeatureFlags, originalFlags) {
+					t.Errorf("original flags changed: %v", config.FeatureFlags)
+				}
+			})
+		}
+	}
+}
+
 func TestSingleNodeValidation_SNSTTestOutputs(t *testing.T) {
 	t.Parallel()
 

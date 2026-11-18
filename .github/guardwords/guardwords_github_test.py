@@ -372,10 +372,10 @@ class PolicySelection(unittest.TestCase):
         self.assertTrue(self.selected(sha).endswith("/" + self.publication))
 
     def test_policy_publication_requires_the_exact_live_branch_commit(self):
-        ref = {"ref": "refs/heads/oss/projection", "object": {"type": "commit", "sha": self.publication}}
+        ref = {"ref": "refs/heads/policy/approved", "object": {"type": "commit", "sha": self.publication}}
         with mock.patch.dict(os.environ, {"CANDIDATE_SHA": SHA}), mock.patch.object(gh, "api", return_value=ref) as api:
             self.assertEqual(gh.policy_publication(REPO), self.publication)
-            self.assertEqual(api.call_args.args[1], "git/ref/heads/oss%2Fprojection")
+            self.assertEqual(api.call_args.args[1], "git/ref/heads/policy%2Fapproved")
             for invalid in (
                 {**ref, "ref": "refs/heads/other"},
                 {**ref, "object": {"type": "tag", "sha": self.publication}},
@@ -473,6 +473,27 @@ class PolicySelection(unittest.TestCase):
 
 
 class Reporting(unittest.TestCase):
+    def test_publish_uses_current_snapshot_and_rejects_other_catalog_bytes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            policy = Path(temporary)
+            files = {}
+            for name in ("guardwords.json", "private-modules.json"):
+                (policy / name).write_bytes(b"synthetic current policy")
+                files[name] = hashlib.sha256((policy / name).read_bytes()).hexdigest()
+            lock = policy_lock(files)
+            with (
+                mock.patch.dict(os.environ, {"POLICY_REPOSITORY": "example/policy", "POLICY_DIRECTORY": str(policy)}),
+                mock.patch.object(gh, "policy_lock", return_value=lock),
+                mock.patch.object(gh, "candidate_policy_lock", side_effect=AssertionError("release lock is untrusted")),
+                mock.patch.object(gh, "output") as output,
+            ):
+                gh.load_publish_policy(REPO)
+                self.assertEqual(output.call_args.kwargs["policy_revision"], f"refs/heads/snapshots/{lock['digest']}")
+                gh.verify_publish_policy(REPO)
+                (policy / "guardwords.json").write_bytes(b"old release policy")
+                with self.assertRaises(ValueError):
+                    gh.verify_publish_policy(REPO)
+
     def test_clean_scan_fails_if_policy_publication_moves_or_cannot_be_verified(self):
         for current in ("e" * 40, urllib.error.URLError("synthetic-private-error")):
             with (

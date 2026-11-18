@@ -1,0 +1,68 @@
+---
+title: "json"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+JSON encoding and decoding functions.
+
+## Members
+
+- [decode](#decode)
+- [encode](#encode)
+- [indent](#indent)
+
+## decode
+
+<StarlarkMember signature="json.decode(x, default?)">
+Decodes a JSON string into a Starlark value. JSON objects become dicts, arrays become lists.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="string">JSON string to decode</StarlarkParam>
+<StarlarkParam name="default" type="any" optional>Value to return if x cannot be decoded as JSON (optional)</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="any">Decoded Starlark value</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## encode
+
+<StarlarkMember signature="json.encode(x)">
+Encodes a Starlark value as a JSON string. Supports None, bool, int, float, string, dict, list, tuple, and structs.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="any">Value to encode as JSON</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="string">JSON-encoded string</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## indent
+
+<StarlarkMember signature="json.indent(s, prefix?, indent?)">
+Returns the indented form of a JSON-encoded string.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="s" type="string">JSON string to indent</StarlarkParam>
+<StarlarkParam name="prefix" type="string" optional>Prefix for each line (default: empty)</StarlarkParam>
+<StarlarkParam name="indent" type="string" optional>Indent string for each level (default: "\\t")</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="string">Indented JSON string</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

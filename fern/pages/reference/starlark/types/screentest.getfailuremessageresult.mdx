@@ -1,0 +1,29 @@
+---
+title: "screentest.GetFailureMessageResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Screen test failure messages for a run
+
+## Members
+
+- [messages](#messages)
+- [summary](#summary)
+
+## messages
+
+<StarlarkMember signature="screentest.GetFailureMessageResult.messages" type="dict[string:screentest.ScreenTestFailureMessage]">
+failure details keyed by datacenter node ID
+</StarlarkMember>
+
+## summary
+
+<StarlarkMember signature="screentest.GetFailureMessageResult.summary" type="string">
+run-level aggregate failure summary
+</StarlarkMember>

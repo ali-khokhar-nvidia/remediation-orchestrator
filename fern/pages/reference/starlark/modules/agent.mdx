@@ -1,0 +1,64 @@
+---
+title: "agent"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module provides Agentic breakfix capabilities.
+
+## Members
+
+- [execute](#execute)
+- [generate_starlark](#generate_starlark)
+
+## execute
+
+<StarlarkMember signature="agent.execute(prompt, choices, tools, tool_params, label?, debug_metadata?, reflect_gaps?, reflect_handoff?)">
+run an ai agent with tools from registry or inline definitions
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="prompt" type="string">The prompt describing what are you fixing/doing?</StarlarkParam>
+<StarlarkParam name="choices" type="dict[string:string]">The choices the agent can make before returning</StarlarkParam>
+<StarlarkParam name="tools" type="list[any]">List of tools: \[func1, func2\] or \[\{tool: name, source: expr, approval\_required: bool\}, ...\]. Functions use default options. Dicts specify source (inline) or omit for registry.</StarlarkParam>
+<StarlarkParam name="tool_params" type="dict[string:dict[string:any]]">Parameters available to tools via param() function</StarlarkParam>
+<StarlarkParam name="label" type="string" optional>Label to identify this agent in the index</StarlarkParam>
+<StarlarkParam name="debug_metadata" type="dict[string:any]" optional>Arbitrary key-value data stored alongside the agent run for later analysis</StarlarkParam>
+<StarlarkParam name="reflect_gaps" type="bool" optional>If true, after the agent chooses, run a best-effort reflection pass that returns capability gaps (missing tools/commands/output enrichment) on result.reflection\_gaps for the platform. Off by default. Adds an LLM call; never affects the decision.</StarlarkParam>
+<StarlarkParam name="reflect_handoff" type="bool" optional>If true, after the agent chooses, run a best-effort reflection pass that returns suggested next-step commands for a human on result.reflection\_handoff (advisory only, never executed). Off by default.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="agent.AgentWorkflowResults">The choice the agent made</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## generate_starlark
+
+<StarlarkMember signature="agent.generate_starlark(prompt)">
+Generate Starlark code using LLM based on a prompt
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="prompt" type="string">The prompt describing what Starlark code to generate</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="dict[string:any]">The generated Starlark code and metadata</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

@@ -1,0 +1,50 @@
+---
+title: "screentest.PipelineResetResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Pipeline reset result
+
+## Members
+
+- [domain_name](#domain_name)
+- [reset_at](#reset_at)
+- [reset_hostnames](#reset_hostnames)
+- [reset_hostnames_details](#reset_hostnames_details)
+- [skipped](#skipped)
+
+## domain_name
+
+<StarlarkMember signature="screentest.PipelineResetResult.domain_name" type="string">
+domain the hostname expanded to
+</StarlarkMember>
+
+## reset_at
+
+<StarlarkMember signature="screentest.PipelineResetResult.reset_at" type="string">
+timestamp shared by every row this reset wrote
+</StarlarkMember>
+
+## reset_hostnames
+
+<StarlarkMember signature="screentest.PipelineResetResult.reset_hostnames" type="list[string]">
+hostnames the reset applied to
+</StarlarkMember>
+
+## reset_hostnames_details
+
+<StarlarkMember signature="screentest.PipelineResetResult.reset_hostnames_details" type="list[dict[string:any]]">
+the same hostnames, each with what the reset did to its projection
+</StarlarkMember>
+
+## skipped
+
+<StarlarkMember signature="screentest.PipelineResetResult.skipped" type="list[dict[string:any]]">
+domain hostnames the reset did not touch, each with a reason
+</StarlarkMember>

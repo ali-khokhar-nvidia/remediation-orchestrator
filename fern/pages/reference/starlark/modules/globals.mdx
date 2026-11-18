@@ -1,0 +1,66 @@
+---
+title: "globals"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+Globals module allows setting and getting global variables within a workflow context. This is useful for storing state that is shared across multiple functions in a workflow which includes the failure & cancel handlers.
+
+## Members
+
+- [get](#get)
+- [set](#set)
+- [unset](#unset)
+
+## get
+
+<StarlarkMember signature="globals.get(key)">
+Get a global variable from the current workflow context. Returns an empty string if the key does not exist.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="key" type="string">The key to get the value for.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The value of the key.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set
+
+<StarlarkMember signature="globals.set(key, value)">
+Set a global variable in the current workflow context. Returns the value of the key.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="key" type="string">The key to set the value for.</StarlarkParam>
+<StarlarkParam name="value" type="any">The value to set.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The value of the key.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## unset
+
+<StarlarkMember signature="globals.unset(key)">
+Unset a global variable in the current workflow context.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="key" type="string">The key to unset the value for.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

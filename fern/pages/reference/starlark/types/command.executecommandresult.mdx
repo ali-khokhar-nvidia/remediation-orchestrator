@@ -1,0 +1,36 @@
+---
+title: "command.ExecuteCommandResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Command execution result.
+
+## Members
+
+- [exit_code](#exit_code)
+- [stderr](#stderr)
+- [stdout](#stdout)
+
+## exit_code
+
+<StarlarkMember signature="command.ExecuteCommandResult.exit_code" type="int">
+The exit code of the command.
+</StarlarkMember>
+
+## stderr
+
+<StarlarkMember signature="command.ExecuteCommandResult.stderr" type="string">
+Standard error from the command.
+</StarlarkMember>
+
+## stdout
+
+<StarlarkMember signature="command.ExecuteCommandResult.stdout" type="string">
+Standard output from the command.
+</StarlarkMember>

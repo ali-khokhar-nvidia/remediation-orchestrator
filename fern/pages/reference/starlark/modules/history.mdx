@@ -1,0 +1,390 @@
+---
+title: "history"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module is used to record node history.
+
+## Members
+
+- [ASSIGNED_TO_ENGINEER](#assigned_to_engineer)
+- [ASSIGNED_TO_OPERATOR](#assigned_to_operator)
+- [ASSIGNED_TO_PROVIDER](#assigned_to_provider)
+- [AUTOMATED_REMEDIATION](#automated_remediation)
+- [CHILD_WORKFLOW_COMPLETED](#child_workflow_completed)
+- [CHILD_WORKFLOW_SCHEDULED](#child_workflow_scheduled)
+- [CHILD_WORKFLOW_STARTED](#child_workflow_started)
+- [DIAGNOSED](#diagnosed)
+- [ENTERED_BREAKFIX](#entered_breakfix)
+- [EXITED_BREAKFIX](#exited_breakfix)
+- [GPURTM_FAILURE_PREDICTED](#gpurtm_failure_predicted)
+- [QUARANTINE](#quarantine)
+- [REPAIR](#repair)
+- [ROUTED_TO_POOR_PERFORMERS](#routed_to_poor_performers)
+- [SCREENTEST](#screentest)
+- [SEEN](#seen)
+- [SLOW_NODES_RELEASED](#slow_nodes_released)
+- [SLOW_NODES_REVIEW_PENDING](#slow_nodes_review_pending)
+- [SLOW_NODES_TESTING](#slow_nodes_testing)
+- [SLOW_NODES_TEST_DISCARDED](#slow_nodes_test_discarded)
+- [SLOW_NODES_TEST_FAILED](#slow_nodes_test_failed)
+- [UNSEEN](#unseen)
+- [VALIDATION](#validation)
+- [check_integrity](#check_integrity)
+- [close_breakfix](#close_breakfix)
+- [close_ticket](#close_ticket)
+- [current_breakfix_events](#current_breakfix_events)
+- [delete](#delete)
+- [delete_breakfix](#delete_breakfix)
+- [fix_exited_breakfix_open_tickets](#fix_exited_breakfix_open_tickets)
+- [is_broken](#is_broken)
+- [last_event](#last_event)
+- [record_v2](#record_v2)
+- [set_breakfix_id](#set_breakfix_id)
+- [set_cluster_id](#set_cluster_id)
+- [set_occurred_at](#set_occurred_at)
+- [set_tag_values](#set_tag_values)
+
+## ASSIGNED_TO_ENGINEER
+
+<StarlarkMember signature="history.ASSIGNED_TO_ENGINEER" type="string">
+Assigned to engineer state
+</StarlarkMember>
+
+## ASSIGNED_TO_OPERATOR
+
+<StarlarkMember signature="history.ASSIGNED_TO_OPERATOR" type="string">
+Assigned to operator state
+</StarlarkMember>
+
+## ASSIGNED_TO_PROVIDER
+
+<StarlarkMember signature="history.ASSIGNED_TO_PROVIDER" type="string">
+Assigned to provider state
+</StarlarkMember>
+
+## AUTOMATED_REMEDIATION
+
+<StarlarkMember signature="history.AUTOMATED_REMEDIATION" type="string">
+Automated remediation state
+</StarlarkMember>
+
+## CHILD_WORKFLOW_COMPLETED
+
+<StarlarkMember signature="history.CHILD_WORKFLOW_COMPLETED" type="string">
+Child workflow finished executing
+</StarlarkMember>
+
+## CHILD_WORKFLOW_SCHEDULED
+
+<StarlarkMember signature="history.CHILD_WORKFLOW_SCHEDULED" type="string">
+Parent scheduled a child workflow
+</StarlarkMember>
+
+## CHILD_WORKFLOW_STARTED
+
+<StarlarkMember signature="history.CHILD_WORKFLOW_STARTED" type="string">
+Child workflow began executing
+</StarlarkMember>
+
+## DIAGNOSED
+
+<StarlarkMember signature="history.DIAGNOSED" type="string">
+Diagnosed as bad state
+</StarlarkMember>
+
+## ENTERED_BREAKFIX
+
+<StarlarkMember signature="history.ENTERED_BREAKFIX" type="string">
+Entered breakfix state
+</StarlarkMember>
+
+## EXITED_BREAKFIX
+
+<StarlarkMember signature="history.EXITED_BREAKFIX" type="string">
+Exited breakfix state
+</StarlarkMember>
+
+## GPURTM_FAILURE_PREDICTED
+
+<StarlarkMember signature="history.GPURTM_FAILURE_PREDICTED" type="string">
+GPURTM predicted a failure and drained the node
+</StarlarkMember>
+
+## QUARANTINE
+
+<StarlarkMember signature="history.QUARANTINE" type="string">
+Node is held in breakfix pending bulk action
+</StarlarkMember>
+
+## REPAIR
+
+<StarlarkMember signature="history.REPAIR" type="string">
+Repair state
+</StarlarkMember>
+
+## ROUTED_TO_POOR_PERFORMERS
+
+<StarlarkMember signature="history.ROUTED_TO_POOR_PERFORMERS" type="string">
+Workload canary measured the node as slow and reserved it for investigation
+</StarlarkMember>
+
+## SCREENTEST
+
+<StarlarkMember signature="history.SCREENTEST" type="string">
+Screen test recorded a result for the node
+</StarlarkMember>
+
+## SEEN
+
+<StarlarkMember signature="history.SEEN" type="string">
+Node seen by Slurm sonar
+</StarlarkMember>
+
+## SLOW_NODES_RELEASED
+
+<StarlarkMember signature="history.SLOW_NODES_RELEASED" type="string">
+Slow-node pipeline handed the node back out of the screen-test reservation
+</StarlarkMember>
+
+## SLOW_NODES_REVIEW_PENDING
+
+<StarlarkMember signature="history.SLOW_NODES_REVIEW_PENDING" type="string">
+Slow-node pipeline parked the node for manual review after it passed
+</StarlarkMember>
+
+## SLOW_NODES_TESTING
+
+<StarlarkMember signature="history.SLOW_NODES_TESTING" type="string">
+Slow-node pipeline moved the node into the screen-test reservation
+</StarlarkMember>
+
+## SLOW_NODES_TEST_DISCARDED
+
+<StarlarkMember signature="history.SLOW_NODES_TEST_DISCARDED" type="string">
+Slow-node pipeline discarded a screen test failure because the test never ran
+</StarlarkMember>
+
+## SLOW_NODES_TEST_FAILED
+
+<StarlarkMember signature="history.SLOW_NODES_TEST_FAILED" type="string">
+Slow-node pipeline drained the node for a failed screen test
+</StarlarkMember>
+
+## UNSEEN
+
+<StarlarkMember signature="history.UNSEEN" type="string">
+Node not seen by Slurm sonar
+</StarlarkMember>
+
+## VALIDATION
+
+<StarlarkMember signature="history.VALIDATION" type="string">
+Validation state
+</StarlarkMember>
+
+## check_integrity
+
+<StarlarkMember signature="history.check_integrity(cluster_id?, start_time?, end_time?)">
+Checks the integrity of the history records.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="string" optional>The cluster ID to check the integrity of.</StarlarkParam>
+<StarlarkParam name="start_time" type="string" optional>Optional: only check records from this time onwards (RFC3339 format)</StarlarkParam>
+<StarlarkParam name="end_time" type="string" optional>Optional: only check records up to this time (RFC3339 format)</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## close_breakfix
+
+<StarlarkMember signature="history.close_breakfix(breakfix_id, occurred_at)">
+Records events to close all tickets associated with the breakfix, and an exit event.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="breakfix_id" type="int">The ID the breakfix to close.</StarlarkParam>
+<StarlarkParam name="occurred_at" type="string">The time to set for occcurred at.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## close_ticket
+
+<StarlarkMember signature="history.close_ticket(id, occurred_at, reason?)">
+Records a record history to close the tickets associated with the event history record.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="id" type="int">The ID of the history record opening the ticket.</StarlarkParam>
+<StarlarkParam name="occurred_at" type="string">The time to set for occcurred at.</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>The reason to close the ticket.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## current_breakfix_events
+
+<StarlarkMember signature="history.current_breakfix_events(hostname)">
+Returns every event in the hostname's current open breakfix record, ordered by occurred\_at then id, both ascending.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">The hostname in the current tenant.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="events" type="list[history.NodeHistory]">A list of NodeHistory values, or an empty list if no record is open.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## delete
+
+<StarlarkMember signature="history.delete(id)">
+Deletes a history record identified by its ID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="id" type="int">The ID the history record.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## delete_breakfix
+
+<StarlarkMember signature="history.delete_breakfix(breakfix_id)">
+Deletes all history records of a breakfix identified by its ID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="breakfix_id" type="int">The ID the breakfix.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## fix_exited_breakfix_open_tickets
+
+<StarlarkMember signature="history.fix_exited_breakfix_open_tickets(cluster_id, start_time?, end_time?)">
+Fixes integrity issues of type 'exited\_breakfix\_with\_open\_ticket' by closing open tickets with proper cleanup reason.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="string">The cluster ID to check and fix issues for.</StarlarkParam>
+<StarlarkParam name="start_time" type="string" optional>Optional: only fix issues from this time onwards (RFC3339 format)</StarlarkParam>
+<StarlarkParam name="end_time" type="string" optional>Optional: only fix issues up to this time (RFC3339 format)</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="fixed_count" type="int">Number of tickets that were fixed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## is_broken
+
+<StarlarkMember signature="history.is_broken(cluster_id, hostname)">
+Checks if a host is in the midst of an open breakfix.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="string">The cluster ID to check.</StarlarkParam>
+<StarlarkParam name="hostname" type="string">The hostname to check.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="is_broken" type="bool">Whether the node is broken based on its history.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## last_event
+
+<StarlarkMember signature="history.last_event(cluster_id, hostname, exclude_event_types?, include_event_types?, tags?)">
+Gets the last event for a host from its history.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="string">Cluster ID to check.</StarlarkParam>
+<StarlarkParam name="hostname" type="string">The hostname to check.</StarlarkParam>
+<StarlarkParam name="exclude_event_types" type="list[string]" optional>Optional list of event types to exclude from consideration.</StarlarkParam>
+<StarlarkParam name="include_event_types" type="list[string]" optional>Optional list of event types to include in consideration.</StarlarkParam>
+<StarlarkParam name="tags" type="dict[string:string]" optional>Optional dictionary of tag key/value filters. Matching is case-insensitive; use % as a wildcard. All entries must match.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="history.NodeHistory">The last event for the node, or None if no history exists.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## record_v2
+
+<StarlarkMember signature="history.record_v2(cluster_id, hostname, state, occurred_at?, tags?)">
+Records a node history event.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="string">The cluster ID the node belongs to.</StarlarkParam>
+<StarlarkParam name="hostname" type="string">The hostname.</StarlarkParam>
+<StarlarkParam name="state" type="string">The state of the node to record.</StarlarkParam>
+<StarlarkParam name="occurred_at" type="string" optional>The time to record the event at.</StarlarkParam>
+<StarlarkParam name="tags" type="dict[string:string]" optional>A dictionary of tags to record with the event.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_breakfix_id
+
+<StarlarkMember signature="history.set_breakfix_id(id, breakfix_id)">
+Updates the breakfix ID of the history record identified by its ID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="id" type="int">The ID the history record.</StarlarkParam>
+<StarlarkParam name="breakfix_id" type="int">The ID of the breakfix to set for the record.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_cluster_id
+
+<StarlarkMember signature="history.set_cluster_id(id, cluster_id)">
+Updates the cluster ID of the history record identified by its ID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="id" type="int">The ID the history record.</StarlarkParam>
+<StarlarkParam name="cluster_id" type="string">The cluster ID to set for the record.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_occurred_at
+
+<StarlarkMember signature="history.set_occurred_at(id, occurred_at)">
+Updates the occurred at timestamp of the history record identified by its ID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="id" type="int">The ID the history record.</StarlarkParam>
+<StarlarkParam name="occurred_at" type="string">The time to set for occcurred at.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_tag_values
+
+<StarlarkMember signature="history.set_tag_values(id, tags)">
+Sets the values of the specified tags of a history record.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="id" type="int">The ID the history record.</StarlarkParam>
+<StarlarkParam name="tags" type="dict[string:string]">The tags to overwrite.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

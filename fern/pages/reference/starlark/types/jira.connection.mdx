@@ -1,0 +1,131 @@
+---
+title: "jira.Connection"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A Jira connection.
+
+## Members
+
+- [name](#name)
+- [assets](#assets)
+- [info](#info)
+- [service_desk](#service_desk)
+- [space](#space)
+- [start_workflow_when](#start_workflow_when)
+- [workitem](#workitem)
+- [workitems](#workitems)
+
+## name
+
+<StarlarkMember signature="jira.Connection.name" type="string">
+The instance identifier.
+</StarlarkMember>
+
+## assets
+
+<StarlarkMember signature="jira.Connection.assets(workspace_id)">
+Get an Atlassian Assets workspace scope.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="workspace_id" type="string">The Assets workspace ID.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workspace" type="jira.AssetsWorkspace">An AssetsWorkspace handle.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## info
+
+<StarlarkMember signature="jira.Connection.info()">
+Get server information about this connection.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="info" type="jira.ConnectionInfo">The server information</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## service_desk
+
+<StarlarkMember signature="jira.Connection.service_desk(id)">
+Get a JSM service desk handle. Entry point for SM-portal operations (creating customer requests, looking up by request type). For non-JSM projects, use space() instead.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="id" type="any">The service desk id. Accepts int or string-of-digits.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="service_desk" type="jira.ServiceDesk">A ServiceDesk handle.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## space
+
+<StarlarkMember signature="jira.Connection.space(key)">
+Get a project handle by key. At workflow time, looks up the project to confirm it exists. At load time, returns a sparse handle (project key only); the API call happens lazily when a leaf method first needs metadata. Space exposes the standard issue API — for JSM service-desk operations (creating customer requests with proper request-type routing), use service\_desk(sd\_id).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="key" type="string">Project key (alphanumeric, e.g. "DEMO").</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="space" type="jira.Space">A Space handle.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## start_workflow_when
+
+<StarlarkMember signature="jira.Connection.start_workflow_when(callback_name, workflow, query)">
+Schedule a callback for each work item that matches a JQL query. The query runs against this connection's Jira instance unmodified — write the full JQL including any project / issue-type / request-type clauses you need.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="callback_name" type="string">The name of the callback to register.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow to launch when a work item matches the query.</StarlarkParam>
+<StarlarkParam name="query" type="string">The JQL query to check. Passed through verbatim.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## workitem
+
+<StarlarkMember signature="jira.Connection.workitem(query, create?)">
+Get a work item and optionally create it if it doesn't exist.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="query" type="string">A work item key or ID or a JQL query used to find a single work item. If the empty string is provided, then the work item must be created.</StarlarkParam>
+<StarlarkParam name="create" type="list[messaging.Revision]" optional>The revisions to use when creating the work item if it is not found.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workitem" type="jira.WorkItem">A work item</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## workitems
+
+<StarlarkMember signature="jira.Connection.workitems(jql)">
+Search for work items using a JQL query.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="jql" type="string">A JQL query to find work items.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workitems" type="list[jira.WorkItem]">A list of work items matching the query</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

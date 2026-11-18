@@ -1,0 +1,151 @@
+---
+title: "jira.WorkItem"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A Jira work item.
+
+## Members
+
+- [browse_url](#browse_url)
+- [id](#id)
+- [key](#key)
+- [url](#url)
+- [case_jql](#case_jql)
+- [connection](#connection)
+- [read](#read)
+- [read_comment_properties](#read_comment_properties)
+- [space](#space)
+- [work_type](#work_type)
+- [write](#write)
+
+## browse_url
+
+<StarlarkMember signature="jira.WorkItem.browse_url" type="string">
+The human-facing browse URL of the work item.
+</StarlarkMember>
+
+## id
+
+<StarlarkMember signature="jira.WorkItem.id" type="string">
+The work item id.
+</StarlarkMember>
+
+## key
+
+<StarlarkMember signature="jira.WorkItem.key" type="string">
+The work item key.
+</StarlarkMember>
+
+## url
+
+<StarlarkMember signature="jira.WorkItem.url" type="string">
+The REST URL of the work item.
+</StarlarkMember>
+
+## case_jql
+
+<StarlarkMember signature="jira.WorkItem.case_jql(jql)">
+Create an event source that fires when the work item matches the given JQL. Use with patterns.select() to wait for Jira transitions.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="jql" type="string">A JQL condition that the work item must match, e.g. "status = 'READY\_FOR\_REVIEW'", "status = 'TRIAGE'", or any valid JQL that applies to a single issue.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="event_source" type="jira.WorkItemCaseJQLEventSource">An event source suitable for use as a key in patterns.select() cases.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## connection
+
+<StarlarkMember signature="jira.WorkItem.connection()">
+Get the connection used to access this work item.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.Connection">The connection for this work item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## read
+
+<StarlarkMember signature="jira.WorkItem.read(fields?, properties?, private_comments?, public_roles?, since?, fail_fast?)">
+Get the changes to the work item.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="fields" type="list[string]" optional>The list of fields to read, by ID or display name. When omitted, only status and summary are read. Pass \['\*all'\] to read every field. Comments are read only when 'comment' is named. Precede names with '-' to exclude them; exclusions on their own apply to the default, so \['-summary'\] reads status only, and \['\*all', '-comment'\] reads everything but comments. \['-\*all'\] reads no fields, which is useful when only properties are needed.</StarlarkParam>
+<StarlarkParam name="properties" type="list[string]" optional>The list of properties to get changes for. Use '\*all' to indicate all fields. Precede names with '-' to exclude them. By default, no properties are included.</StarlarkParam>
+<StarlarkParam name="private_comments" type="bool" optional>True to include comments that are marked private (internal in Jira SM).</StarlarkParam>
+<StarlarkParam name="public_roles" type="list[string]" optional>Overrides the public\_roles set on the connection for this read. Role or group names that are allowed past the visibility filter. A comment whose visibility is restricted to one of these roles/groups is included as if it were public. Comments with no visibility restriction are public regardless of this setting; the legacy "All Users" sentinel is now a no-op.</StarlarkParam>
+<StarlarkParam name="since" type="time" optional>The time before which changes will be ignored.</StarlarkParam>
+<StarlarkParam name="fail_fast" type="bool" optional>stop immediately instead of waiting to collect all errors.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revisions" type="list[messaging.Revision]">The list of revisions representing the changes done to the work item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## read_comment_properties
+
+<StarlarkMember signature="jira.WorkItem.read_comment_properties(revs)">
+Read comment properties for the given revisions via a single bulk request scoped to this work item, and return revisions augmented with the properties. Pass-through for non-comment revisions, for comment revisions without jira.item\_hint, and for comment revisions whose Self URL does not point at this work item.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="revs" type="list[messaging.Revision]">A list of revisions returned by wi.read on this work item.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revs" type="list[messaging.Revision]">A list of the same length and order as the input. Comment revisions enrichable on this work item carry a jira.comment\_properties header when properties are present; everything else passes through unchanged.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## space
+
+<StarlarkMember signature="jira.WorkItem.space()">
+Get this work item's project as a Space handle. Returns immediately (just the project key); call .info() to fetch project metadata.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="space" type="jira.Space">A Space handle for this work item's project.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## work_type
+
+<StarlarkMember signature="jira.WorkItem.work_type()">
+Resolve this work item's issue type into a WorkTypeScope.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="work_type" type="jira.WorkTypeScope">The WorkTypeScope for this work item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## write
+
+<StarlarkMember signature="jira.WorkItem.write(revisions, fields?, properties?, private_comments?, public_roles?, fail_fast?)">
+update
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="revisions" type="list[messaging.Revision]">The list of revisions representing the changes done to the work item.</StarlarkParam>
+<StarlarkParam name="fields" type="list[string]" optional>Filters which revisions are written, by field ID or display name. By default revisions for every field are written. Use '\*all' to indicate all fields. Precede names with '-' to exclude them. Only the fields the revisions touch are fetched from Jira, whatever this list contains.</StarlarkParam>
+<StarlarkParam name="properties" type="list[string]" optional>The list of properties to get changes for. Use '\*all' to indicate all fields. Precede names with '-' to exclude them. By default, no properties are included.</StarlarkParam>
+<StarlarkParam name="private_comments" type="bool" optional>True to include comments that are marked private (internal in Jira SM).</StarlarkParam>
+<StarlarkParam name="public_roles" type="list[string]" optional>Overrides the public\_roles set on the connection for this write. Role or group names that are allowed past the visibility filter. A comment whose visibility is restricted to one of these roles/groups is written; comments restricted to a role/group not on the list are silently skipped, mirroring the read-side filter. private\_comments=True bypasses this entirely.</StarlarkParam>
+<StarlarkParam name="fail_fast" type="bool" optional>stop immediately instead of waiting to collect all errors.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

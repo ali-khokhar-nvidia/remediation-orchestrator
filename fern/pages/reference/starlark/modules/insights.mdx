@@ -1,0 +1,37 @@
+---
+title: "insights"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+The insights module runs on a schedule to produce insights from the Slurm and History data.
+
+## Members
+
+- [get_allowed_tags](#get_allowed_tags)
+
+## get_allowed_tags
+
+<StarlarkMember signature="insights.get_allowed_tags()">
+Get the list of allowed Slurm drain reason tags for break/fix automation. Returns an empty list if no configuration exists.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="tags" type="list[string]">List of allowed tags, or empty list if not configured.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

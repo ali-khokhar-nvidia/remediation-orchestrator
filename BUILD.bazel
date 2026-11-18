@@ -116,7 +116,7 @@ npm_link_all_packages(name = "node_modules")
 
 filegroup(
     name = "github_files",
-    srcs = glob([".github/**"]),
+    srcs = glob([".github/**"]) + ["//.github/guardwords:publication_checkers"],
     visibility = ["//visibility:public"],
 )
 

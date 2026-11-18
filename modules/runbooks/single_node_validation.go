@@ -35,6 +35,16 @@ type SingleNodeValidationResult struct {
 	TestOutputs []*TestOutput
 }
 
+// preserveWfrunSkipSSHMount carries the execution option into an isolated test
+// suite without enabling any additional tests. Version the change because the
+// resulting wfrun command is part of workflow history.
+func preserveWfrunSkipSSHMount(ctx workflow.Context, original, filtered *ClusterConfig) {
+	if original.IsFeatureEnabled(FeatureFlagWfrunSkipSSHMount) &&
+		workflow.GetVersion(ctx, "single-node-validation-skip-ssh-mount", workflow.DefaultVersion, 1) == 1 {
+		filtered.FeatureFlags = append(filtered.FeatureFlags, FeatureFlagWfrunSkipSSHMount)
+	}
+}
+
 // executeTestByFeatureFlag executes a test suite based on the feature flag name
 func (m *Module) executeTestByFeatureFlag(ctx workflow.Context, featureFlag string, args *SingleNodeValidationArgs) (healthy bool, testOutputs []*TestOutput, err error) {
 	switch featureFlag {
@@ -63,6 +73,7 @@ func (m *Module) executeTestByFeatureFlag(ctx workflow.Context, featureFlag stri
 		// Filter config to run only the specific SNST test while maintaining gate requirement
 		filteredConfig := *args.config
 		filteredConfig.FeatureFlags = []string{FeatureFlagSnstEnabled, featureFlag}
+		preserveWfrunSkipSSHMount(ctx, args.config, &filteredConfig)
 
 		var result *SnstValidationResult
 		result, err = m.snstValidationImpl(ctx, m, &SnstValidationArgs{
@@ -102,6 +113,9 @@ func (m *Module) executeTestByFeatureFlag(ctx workflow.Context, featureFlag stri
 		// This ensures testSuiteGb200Impl only runs the specific test we want
 		filteredConfig := *args.config
 		filteredConfig.FeatureFlags = []string{featureFlag}
+		if featureFlag == FeatureFlagNvssvt {
+			preserveWfrunSkipSSHMount(ctx, args.config, &filteredConfig)
+		}
 
 		var result *TestSuiteGb200Result
 		result, err = m.testSuiteGb200Impl(ctx, m, &TestSuiteGb200Args{

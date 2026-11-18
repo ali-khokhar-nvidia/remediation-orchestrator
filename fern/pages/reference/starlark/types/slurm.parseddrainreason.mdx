@@ -1,0 +1,93 @@
+---
+title: "slurm.ParsedDrainReason"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A parsed drain reason object containing tags and cleaned reason.
+
+## Members
+
+- [get_tags](#get_tags)
+- [has_all_tags](#has_all_tags)
+- [has_any_tag](#has_any_tag)
+- [has_only_tags_from](#has_only_tags_from)
+- [has_tag](#has_tag)
+
+## get_tags
+
+<StarlarkMember signature="slurm.ParsedDrainReason.get_tags()">
+Get a list of all tag names present in the drain reason
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="tags" type="list[string]">List of all tag names</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## has_all_tags
+
+<StarlarkMember signature="slurm.ParsedDrainReason.has_all_tags(tags)">
+Check if all of the specified tags are present in the drain reason
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="tags" type="list[string]">List of tag names to check for</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="present" type="bool">True if all of the tags are present, false otherwise</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## has_any_tag
+
+<StarlarkMember signature="slurm.ParsedDrainReason.has_any_tag(tags)">
+Check if any of the specified tags are present in the drain reason
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="tags" type="list[string]">List of tag names to check for</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="present" type="bool">True if any of the tags are present, false otherwise</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## has_only_tags_from
+
+<StarlarkMember signature="slurm.ParsedDrainReason.has_only_tags_from(allowed_tags)">
+Check if all tags present in the drain reason are in the allowed list. Returns true if there are no tags.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="allowed_tags" type="list[string]">List of allowed tag names</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="valid" type="bool">True if all present tags are in the allowed list, false otherwise</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## has_tag
+
+<StarlarkMember signature="slurm.ParsedDrainReason.has_tag(tag)">
+Check if a specific tag is present in the drain reason
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="tag" type="string">The tag name to check for</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="present" type="bool">True if the tag is present, false otherwise</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

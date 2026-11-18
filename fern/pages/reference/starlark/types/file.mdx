@@ -1,0 +1,36 @@
+---
+title: "File"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+File is a struct to pass file/blob like data around.
+
+## Members
+
+- [file_source](#file_source)
+- [name](#name)
+- [size](#size)
+
+## file_source
+
+<StarlarkMember signature="File.file_source" type="string">
+The file source.
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="File.name" type="string">
+The name of the file
+</StarlarkMember>
+
+## size
+
+<StarlarkMember signature="File.size" type="int">
+The size of the file in bytes.
+</StarlarkMember>
