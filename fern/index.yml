@@ -1,0 +1,657 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+navigation:
+  - page: Overview
+    slug: /
+    path: ./overview.mdx
+
+  - page: Getting Started
+    slug: getting-started
+    path: ./pages/getting-started/index.mdx
+
+  - section: Concepts
+    slug: concepts
+    path: ./pages/concepts/index.md
+    contents:
+      - page: Architecture
+        slug: architecture
+        path: ./pages/concepts/architecture.mdx
+      - page: Starlark and Temporal
+        slug: starlark-temporal
+        path: ./pages/concepts/starlark-temporal.md
+
+  - section: Guides
+    slug: guides
+    path: ./pages/guides/index.md
+    contents:
+      - page: Deployment Checklist
+        slug: deployment-checklist
+        path: ./pages/guides/deployment-checklist.md
+      - page: Authorization
+        slug: authorization
+        path: ./pages/guides/authorization.md
+      - page: Your First Script
+        slug: first-scripts-checklist
+        path: ./pages/guides/first-scripts-checklist.md
+      - page: Writing Scripts
+        slug: script-development
+        path: ./pages/guides/script-development.md
+      - page: Using Agents
+        slug: agent
+        path: ./pages/guides/agent.md
+      - page: Receiving External Events
+        slug: receiving-external-events
+        path: ./pages/guides/receiving-external-events.md
+      - page: Handling Files
+        slug: file-handling
+        path: ./pages/guides/file-handling.md
+      - page: Managing Secrets
+        slug: secrets-management
+        path: ./pages/guides/secrets-management.md
+      - page: Deploying Scripts from CI
+        slug: deploying-scripts
+        path: ./pages/guides/deploying-scripts.md
+
+  - section: Deployment
+    slug: deployment
+    contents:
+      # BEGIN generated: deployment/helm
+      - section: Helm
+        slug: helm
+        path: ./pages/deployment/helm/index.md
+        contents:
+          - section: "Quick Start"
+            slug: "quick-start"
+            contents:
+              - page: "Local K8s"
+                slug: "local-k8s"
+                path: ./pages/deployment/helm/quick-start/local-k8s.md
+              - page: "Shared K8s"
+                slug: "shared-k8s"
+                path: ./pages/deployment/helm/quick-start/shared-k8s.md
+          - section: "Configuration"
+            slug: "configuration"
+            contents:
+              - page: "Environments and state"
+                slug: "environments"
+                path: ./pages/deployment/helm/configuration/environments.md
+              - page: "Authentication and access"
+                slug: "access"
+                path: ./pages/deployment/helm/configuration/access.md
+              - page: "Databases, Temporal, and telemetry"
+                slug: "services"
+                path: ./pages/deployment/helm/configuration/services.md
+          - section: "Operations"
+            slug: "operations"
+            contents:
+              - page: "Update and remove deployments"
+                slug: "maintenance"
+                path: ./pages/deployment/helm/operations/maintenance.md
+              - page: "Troubleshooting"
+                slug: "troubleshooting"
+                path: ./pages/deployment/helm/operations/troubleshooting.md
+          - section: "Reference"
+            slug: "reference"
+            contents:
+              - page: "Stack reference"
+                slug: "stack"
+                path: ./pages/deployment/helm/reference/stack.md
+              - page: "Application chart"
+                slug: "application-chart"
+                path: ./pages/deployment/helm/reference/application-chart.md
+              - page: "Bootstrap chart"
+                slug: "bootstrap-chart"
+                path: ./pages/deployment/helm/reference/bootstrap-chart.md
+      # END generated: deployment/helm
+      - page: Build and Publish Images
+        slug: images
+        path: ./pages/deployment/images.md
+
+  - section: Operations
+    slug: ops
+    contents:
+      - page: Platform SLOs
+        slug: platform-slos
+        path: ./pages/ops/platform-slos.md
+      - page: Cluster SLOs
+        slug: cluster-slos
+        path: ./pages/ops/cluster-slos.md
+      - page: Pause Breakfix Workflows
+        slug: pause-breakfix-workflows
+        path: ./pages/ops/pause-breakfix-workflows.md
+      - page: Circuit Breakers
+        slug: circuit-breakers
+        path: ./pages/ops/circuit-breakers.md
+
+  - section: Reference
+    slug: reference
+    path: ./pages/reference/index.md
+    contents:
+      - page: OCI termination evidence
+        slug: oci-termination
+        path: ./pages/reference/oci-termination.md
+      # BEGIN generated: reference/starlark
+      - section: Starlark
+        slug: starlark
+        path: ./pages/reference/starlark/overview.mdx
+        contents:
+          - page: "Globals"
+            slug: "globals"
+            path: ./pages/reference/starlark/globals.mdx
+          - section: "Modules"
+            slug: "modules"
+            path: ./pages/reference/starlark/modules/overview.mdx
+            contents:
+              - page: "json"
+                slug: "json"
+                path: ./pages/reference/starlark/modules/json.mdx
+              - page: "math"
+                slug: "math"
+                path: ./pages/reference/starlark/modules/math.mdx
+              - page: "time"
+                slug: "time"
+                path: ./pages/reference/starlark/modules/time.mdx
+              - page: "agent"
+                slug: "agent"
+                path: ./pages/reference/starlark/modules/agent.mdx
+              - page: "archive"
+                slug: "archive"
+                path: ./pages/reference/starlark/modules/archive.mdx
+              - page: "childworkflow"
+                slug: "childworkflow"
+                path: ./pages/reference/starlark/modules/childworkflow.mdx
+              - page: "command"
+                slug: "command"
+                path: ./pages/reference/starlark/modules/command.mdx
+              - page: "cycletracker"
+                slug: "cycletracker"
+                path: ./pages/reference/starlark/modules/cycletracker.mdx
+              - page: "domains"
+                slug: "domains"
+                path: ./pages/reference/starlark/modules/domains.mdx
+              - page: "featureflags"
+                slug: "featureflags"
+                path: ./pages/reference/starlark/modules/featureflags.mdx
+              - page: "globals"
+                slug: "globals"
+                path: ./pages/reference/starlark/modules/globals.mdx
+              - page: "history"
+                slug: "history"
+                path: ./pages/reference/starlark/modules/history.mdx
+              - page: "http"
+                slug: "http"
+                path: ./pages/reference/starlark/modules/http.mdx
+              - page: "insights"
+                slug: "insights"
+                path: ./pages/reference/starlark/modules/insights.mdx
+              - page: "jira"
+                slug: "jira"
+                path: ./pages/reference/starlark/modules/jira.mdx
+              - page: "kubernetes"
+                slug: "kubernetes"
+                path: ./pages/reference/starlark/modules/kubernetes.mdx
+              - page: "llm"
+                slug: "llm"
+                path: ./pages/reference/starlark/modules/llm.mdx
+              - page: "logging"
+                slug: "logging"
+                path: ./pages/reference/starlark/modules/logging.mdx
+              - page: "messaging"
+                slug: "messaging"
+                path: ./pages/reference/starlark/modules/messaging.mdx
+              - page: "metrics"
+                slug: "metrics"
+                path: ./pages/reference/starlark/modules/metrics.mdx
+              - page: "monitor"
+                slug: "monitor"
+                path: ./pages/reference/starlark/modules/monitor.mdx
+              - page: "noderegistry"
+                slug: "noderegistry"
+                path: ./pages/reference/starlark/modules/noderegistry.mdx
+              - page: "objectstore"
+                slug: "objectstore"
+                path: ./pages/reference/starlark/modules/objectstore.mdx
+              - page: "patterns"
+                slug: "patterns"
+                path: ./pages/reference/starlark/modules/patterns.mdx
+              - page: "runbooks"
+                slug: "runbooks"
+                path: ./pages/reference/starlark/modules/runbooks.mdx
+              - page: "screentest"
+                slug: "screentest"
+                path: ./pages/reference/starlark/modules/screentest.mdx
+              - page: "screentest_results"
+                slug: "screentest_results"
+                path: ./pages/reference/starlark/modules/screentest_results.mdx
+              - page: "signalstore"
+                slug: "signalstore"
+                path: ./pages/reference/starlark/modules/signalstore.mdx
+              - page: "slack"
+                slug: "slack"
+                path: ./pages/reference/starlark/modules/slack.mdx
+              - page: "slurm"
+                slug: "slurm"
+                path: ./pages/reference/starlark/modules/slurm.mdx
+              - page: "ssh"
+                slug: "ssh"
+                path: ./pages/reference/starlark/modules/ssh.mdx
+              - page: "stringutils"
+                slug: "stringutils"
+                path: ./pages/reference/starlark/modules/stringutils.mdx
+              - page: "teleport"
+                slug: "teleport"
+                path: ./pages/reference/starlark/modules/teleport.mdx
+              - page: "temporal"
+                slug: "temporal"
+                path: ./pages/reference/starlark/modules/temporal.mdx
+          - section: "Types"
+            slug: "types"
+            path: ./pages/reference/starlark/types/overview.mdx
+            contents:
+              - page: "File"
+                slug: "file"
+                path: ./pages/reference/starlark/types/file.mdx
+              - page: "Result"
+                slug: "result"
+                path: ./pages/reference/starlark/types/result.mdx
+              - page: "Workflow"
+                slug: "workflow"
+                path: ./pages/reference/starlark/types/workflow.mdx
+              - page: "agent.AgentWorkflowResults"
+                slug: "agent.agentworkflowresults"
+                path: ./pages/reference/starlark/types/agent.agentworkflowresults.mdx
+              - page: "archive.ArchiveCreator"
+                slug: "archive.archivecreator"
+                path: ./pages/reference/starlark/types/archive.archivecreator.mdx
+              - page: "archive.ArchiveReader"
+                slug: "archive.archivereader"
+                path: ./pages/reference/starlark/types/archive.archivereader.mdx
+              - page: "childworkflow.ChildWorkflowHandle"
+                slug: "childworkflow.childworkflowhandle"
+                path: ./pages/reference/starlark/types/childworkflow.childworkflowhandle.mdx
+              - page: "childworkflow.ParentClosePolicy"
+                slug: "childworkflow.parentclosepolicy"
+                path: ./pages/reference/starlark/types/childworkflow.parentclosepolicy.mdx
+              - page: "childworkflow.WorkflowResult"
+                slug: "childworkflow.workflowresult"
+                path: ./pages/reference/starlark/types/childworkflow.workflowresult.mdx
+              - page: "command.ExecuteCommandResult"
+                slug: "command.executecommandresult"
+                path: ./pages/reference/starlark/types/command.executecommandresult.mdx
+              - page: "command.WaitForResponseResult"
+                slug: "command.waitforresponseresult"
+                path: ./pages/reference/starlark/types/command.waitforresponseresult.mdx
+              - page: "command.WaitForSuccessResult"
+                slug: "command.waitforsuccessresult"
+                path: ./pages/reference/starlark/types/command.waitforsuccessresult.mdx
+              - page: "domains.DomainResult"
+                slug: "domains.domainresult"
+                path: ./pages/reference/starlark/types/domains.domainresult.mdx
+              - page: "domains.JoinCoordinatorResult"
+                slug: "domains.joincoordinatorresult"
+                path: ./pages/reference/starlark/types/domains.joincoordinatorresult.mdx
+              - page: "domains.PerformResult"
+                slug: "domains.performresult"
+                path: ./pages/reference/starlark/types/domains.performresult.mdx
+              - page: "domains.RackResult"
+                slug: "domains.rackresult"
+                path: ./pages/reference/starlark/types/domains.rackresult.mdx
+              - page: "history.NodeHistory"
+                slug: "history.nodehistory"
+                path: ./pages/reference/starlark/types/history.nodehistory.mdx
+              - page: "http.Response"
+                slug: "http.response"
+                path: ./pages/reference/starlark/types/http.response.mdx
+              - page: "http.RetryPolicy"
+                slug: "http.retrypolicy"
+                path: ./pages/reference/starlark/types/http.retrypolicy.mdx
+              - page: "jira.Asset"
+                slug: "jira.asset"
+                path: ./pages/reference/starlark/types/jira.asset.mdx
+              - page: "jira.AssetsWorkspace"
+                slug: "jira.assetsworkspace"
+                path: ./pages/reference/starlark/types/jira.assetsworkspace.mdx
+              - page: "jira.Comment"
+                slug: "jira.comment"
+                path: ./pages/reference/starlark/types/jira.comment.mdx
+              - page: "jira.CommentVisibility"
+                slug: "jira.commentvisibility"
+                path: ./pages/reference/starlark/types/jira.commentvisibility.mdx
+              - page: "jira.Connection"
+                slug: "jira.connection"
+                path: ./pages/reference/starlark/types/jira.connection.mdx
+              - page: "jira.ConnectionInfo"
+                slug: "jira.connectioninfo"
+                path: ./pages/reference/starlark/types/jira.connectioninfo.mdx
+              - page: "jira.LegacyNamespace"
+                slug: "jira.legacynamespace"
+                path: ./pages/reference/starlark/types/jira.legacynamespace.mdx
+              - page: "jira.LegacyRequest"
+                slug: "jira.legacyrequest"
+                path: ./pages/reference/starlark/types/jira.legacyrequest.mdx
+              - page: "jira.RemoteLinkApplication"
+                slug: "jira.remotelinkapplication"
+                path: ./pages/reference/starlark/types/jira.remotelinkapplication.mdx
+              - page: "jira.RequestTypeInfo"
+                slug: "jira.requesttypeinfo"
+                path: ./pages/reference/starlark/types/jira.requesttypeinfo.mdx
+              - page: "jira.RequestTypeScope"
+                slug: "jira.requesttypescope"
+                path: ./pages/reference/starlark/types/jira.requesttypescope.mdx
+              - page: "jira.ServiceDesk"
+                slug: "jira.servicedesk"
+                path: ./pages/reference/starlark/types/jira.servicedesk.mdx
+              - page: "jira.ServiceManagementLegacyConnection"
+                slug: "jira.servicemanagementlegacyconnection"
+                path: ./pages/reference/starlark/types/jira.servicemanagementlegacyconnection.mdx
+              - page: "jira.ServiceManagementLegacyNamespace"
+                slug: "jira.servicemanagementlegacynamespace"
+                path: ./pages/reference/starlark/types/jira.servicemanagementlegacynamespace.mdx
+              - page: "jira.ServiceManagementNamespace"
+                slug: "jira.servicemanagementnamespace"
+                path: ./pages/reference/starlark/types/jira.servicemanagementnamespace.mdx
+              - page: "jira.Space"
+                slug: "jira.space"
+                path: ./pages/reference/starlark/types/jira.space.mdx
+              - page: "jira.SpaceInfo"
+                slug: "jira.spaceinfo"
+                path: ./pages/reference/starlark/types/jira.spaceinfo.mdx
+              - page: "jira.WorkItem"
+                slug: "jira.workitem"
+                path: ./pages/reference/starlark/types/jira.workitem.mdx
+              - page: "jira.WorkItemCaseJQLEventSource"
+                slug: "jira.workitemcasejqleventsource"
+                path: ./pages/reference/starlark/types/jira.workitemcasejqleventsource.mdx
+              - page: "jira.WorkTypeInfo"
+                slug: "jira.worktypeinfo"
+                path: ./pages/reference/starlark/types/jira.worktypeinfo.mdx
+              - page: "jira.WorkTypeScope"
+                slug: "jira.worktypescope"
+                path: ./pages/reference/starlark/types/jira.worktypescope.mdx
+              - page: "kubernetes.BulkNodeMutationResult"
+                slug: "kubernetes.bulknodemutationresult"
+                path: ./pages/reference/starlark/types/kubernetes.bulknodemutationresult.mdx
+              - page: "kubernetes.CRInfo"
+                slug: "kubernetes.crinfo"
+                path: ./pages/reference/starlark/types/kubernetes.crinfo.mdx
+              - page: "kubernetes.CRList"
+                slug: "kubernetes.crlist"
+                path: ./pages/reference/starlark/types/kubernetes.crlist.mdx
+              - page: "kubernetes.Condition"
+                slug: "kubernetes.condition"
+                path: ./pages/reference/starlark/types/kubernetes.condition.mdx
+              - page: "kubernetes.ExecResult"
+                slug: "kubernetes.execresult"
+                path: ./pages/reference/starlark/types/kubernetes.execresult.mdx
+              - page: "kubernetes.GVR"
+                slug: "kubernetes.gvr"
+                path: ./pages/reference/starlark/types/kubernetes.gvr.mdx
+              - page: "kubernetes.NodeDetail"
+                slug: "kubernetes.nodedetail"
+                path: ./pages/reference/starlark/types/kubernetes.nodedetail.mdx
+              - page: "kubernetes.NodeDetailList"
+                slug: "kubernetes.nodedetaillist"
+                path: ./pages/reference/starlark/types/kubernetes.nodedetaillist.mdx
+              - page: "kubernetes.NodeInfo"
+                slug: "kubernetes.nodeinfo"
+                path: ./pages/reference/starlark/types/kubernetes.nodeinfo.mdx
+              - page: "kubernetes.NodeList"
+                slug: "kubernetes.nodelist"
+                path: ./pages/reference/starlark/types/kubernetes.nodelist.mdx
+              - page: "kubernetes.PodDetail"
+                slug: "kubernetes.poddetail"
+                path: ./pages/reference/starlark/types/kubernetes.poddetail.mdx
+              - page: "kubernetes.PodHandle"
+                slug: "kubernetes.podhandle"
+                path: ./pages/reference/starlark/types/kubernetes.podhandle.mdx
+              - page: "kubernetes.PodList"
+                slug: "kubernetes.podlist"
+                path: ./pages/reference/starlark/types/kubernetes.podlist.mdx
+              - page: "kubernetes.RunPodResult"
+                slug: "kubernetes.runpodresult"
+                path: ./pages/reference/starlark/types/kubernetes.runpodresult.mdx
+              - page: "kubernetes.SessionPodDetail"
+                slug: "kubernetes.sessionpoddetail"
+                path: ./pages/reference/starlark/types/kubernetes.sessionpoddetail.mdx
+              - page: "kubernetes.SessionPodList"
+                slug: "kubernetes.sessionpodlist"
+                path: ./pages/reference/starlark/types/kubernetes.sessionpodlist.mdx
+              - page: "kubernetes.Taint"
+                slug: "kubernetes.taint"
+                path: ./pages/reference/starlark/types/kubernetes.taint.mdx
+              - page: "messaging.Author"
+                slug: "messaging.author"
+                path: ./pages/reference/starlark/types/messaging.author.mdx
+              - page: "messaging.ElementConstants"
+                slug: "messaging.elementconstants"
+                path: ./pages/reference/starlark/types/messaging.elementconstants.mdx
+              - page: "messaging.FormatConstants"
+                slug: "messaging.formatconstants"
+                path: ./pages/reference/starlark/types/messaging.formatconstants.mdx
+              - page: "messaging.Revision"
+                slug: "messaging.revision"
+                path: ./pages/reference/starlark/types/messaging.revision.mdx
+              - page: "noderegistry.DatacenterNode"
+                slug: "noderegistry.datacenternode"
+                path: ./pages/reference/starlark/types/noderegistry.datacenternode.mdx
+              - page: "noderegistry.SyncInfo"
+                slug: "noderegistry.syncinfo"
+                path: ./pages/reference/starlark/types/noderegistry.syncinfo.mdx
+              - page: "noderegistry.SystemNodeIdentifier"
+                slug: "noderegistry.systemnodeidentifier"
+                path: ./pages/reference/starlark/types/noderegistry.systemnodeidentifier.mdx
+              - page: "objectstore.PresignedPost"
+                slug: "objectstore.presignedpost"
+                path: ./pages/reference/starlark/types/objectstore.presignedpost.mdx
+              - page: "objectstore.PresignedRequest"
+                slug: "objectstore.presignedrequest"
+                path: ./pages/reference/starlark/types/objectstore.presignedrequest.mdx
+              - page: "objectstore.VerifiedObject"
+                slug: "objectstore.verifiedobject"
+                path: ./pages/reference/starlark/types/objectstore.verifiedobject.mdx
+              - page: "patterns.DeadlineEventSource"
+                slug: "patterns.deadlineeventsource"
+                path: ./pages/reference/starlark/types/patterns.deadlineeventsource.mdx
+              - page: "patterns.Halt"
+                slug: "patterns.halt"
+                path: ./pages/reference/starlark/types/patterns.halt.mdx
+              - page: "patterns.Metadata"
+                slug: "patterns.metadata"
+                path: ./pages/reference/starlark/types/patterns.metadata.mdx
+              - page: "patterns.Precursor"
+                slug: "patterns.precursor"
+                path: ./pages/reference/starlark/types/patterns.precursor.mdx
+              - page: "patterns.Semaphore"
+                slug: "patterns.semaphore"
+                path: ./pages/reference/starlark/types/patterns.semaphore.mdx
+              - page: "patterns.SpawnEventSource"
+                slug: "patterns.spawneventsource"
+                path: ./pages/reference/starlark/types/patterns.spawneventsource.mdx
+              - page: "patterns.TimeoutEventSource"
+                slug: "patterns.timeouteventsource"
+                path: ./pages/reference/starlark/types/patterns.timeouteventsource.mdx
+              - page: "runbooks.ClusterConfig"
+                slug: "runbooks.clusterconfig"
+                path: ./pages/reference/starlark/types/runbooks.clusterconfig.mdx
+              - page: "runbooks.ClusterID"
+                slug: "runbooks.clusterid"
+                path: ./pages/reference/starlark/types/runbooks.clusterid.mdx
+              - page: "runbooks.DatacenterNode"
+                slug: "runbooks.datacenternode"
+                path: ./pages/reference/starlark/types/runbooks.datacenternode.mdx
+              - page: "runbooks.EnhancedPowerCycleResult"
+                slug: "runbooks.enhancedpowercycleresult"
+                path: ./pages/reference/starlark/types/runbooks.enhancedpowercycleresult.mdx
+              - page: "runbooks.EnsureBootResult"
+                slug: "runbooks.ensurebootresult"
+                path: ./pages/reference/starlark/types/runbooks.ensurebootresult.mdx
+              - page: "runbooks.GetPostCodeResult"
+                slug: "runbooks.getpostcoderesult"
+                path: ./pages/reference/starlark/types/runbooks.getpostcoderesult.mdx
+              - page: "runbooks.GetPowerStateResult"
+                slug: "runbooks.getpowerstateresult"
+                path: ./pages/reference/starlark/types/runbooks.getpowerstateresult.mdx
+              - page: "runbooks.GracefulShutdownResult"
+                slug: "runbooks.gracefulshutdownresult"
+                path: ./pages/reference/starlark/types/runbooks.gracefulshutdownresult.mdx
+              - page: "runbooks.ImageConfig"
+                slug: "runbooks.imageconfig"
+                path: ./pages/reference/starlark/types/runbooks.imageconfig.mdx
+              - page: "runbooks.NodeHostname"
+                slug: "runbooks.nodehostname"
+                path: ./pages/reference/starlark/types/runbooks.nodehostname.mdx
+              - page: "runbooks.NodeID"
+                slug: "runbooks.nodeid"
+                path: ./pages/reference/starlark/types/runbooks.nodeid.mdx
+              - page: "runbooks.OperationResult"
+                slug: "runbooks.operationresult"
+                path: ./pages/reference/starlark/types/runbooks.operationresult.mdx
+              - page: "runbooks.Results"
+                slug: "runbooks.results"
+                path: ./pages/reference/starlark/types/runbooks.results.mdx
+              - page: "runbooks.ResultsReport"
+                slug: "runbooks.resultsreport"
+                path: ./pages/reference/starlark/types/runbooks.resultsreport.mdx
+              - page: "runbooks.SetPowerStateResult"
+                slug: "runbooks.setpowerstateresult"
+                path: ./pages/reference/starlark/types/runbooks.setpowerstateresult.mdx
+              - page: "runbooks.SlurmNodeID"
+                slug: "runbooks.slurmnodeid"
+                path: ./pages/reference/starlark/types/runbooks.slurmnodeid.mdx
+              - page: "runbooks.TestID"
+                slug: "runbooks.testid"
+                path: ./pages/reference/starlark/types/runbooks.testid.mdx
+              - page: "runbooks.TestOutput"
+                slug: "runbooks.testoutput"
+                path: ./pages/reference/starlark/types/runbooks.testoutput.mdx
+              - page: "runbooks.TestOutputType"
+                slug: "runbooks.testoutputtype"
+                path: ./pages/reference/starlark/types/runbooks.testoutputtype.mdx
+              - page: "runbooks.TestSuiteFieldDiagsStarlarkResult"
+                slug: "runbooks.testsuitefielddiagsstarlarkresult"
+                path: ./pages/reference/starlark/types/runbooks.testsuitefielddiagsstarlarkresult.mdx
+              - page: "runbooks.TestSuiteGb200Result"
+                slug: "runbooks.testsuitegb200result"
+                path: ./pages/reference/starlark/types/runbooks.testsuitegb200result.mdx
+              - page: "runbooks.VerifyBmcOfflineResult"
+                slug: "runbooks.verifybmcofflineresult"
+                path: ./pages/reference/starlark/types/runbooks.verifybmcofflineresult.mdx
+              - page: "runbooks.VerifyBmcOnlineResult"
+                slug: "runbooks.verifybmconlineresult"
+                path: ./pages/reference/starlark/types/runbooks.verifybmconlineresult.mdx
+              - page: "runbooks.WaitBootResult"
+                slug: "runbooks.waitbootresult"
+                path: ./pages/reference/starlark/types/runbooks.waitbootresult.mdx
+              - page: "screentest.AppendPipelineEligibleNodesFilterResult"
+                slug: "screentest.appendpipelineeligiblenodesfilterresult"
+                path: ./pages/reference/starlark/types/screentest.appendpipelineeligiblenodesfilterresult.mdx
+              - page: "screentest.ClaimedNode"
+                slug: "screentest.claimednode"
+                path: ./pages/reference/starlark/types/screentest.claimednode.mdx
+              - page: "screentest.CreateDomainThresholdOverrideResult"
+                slug: "screentest.createdomainthresholdoverrideresult"
+                path: ./pages/reference/starlark/types/screentest.createdomainthresholdoverrideresult.mdx
+              - page: "screentest.DomainThresholdOverrideResult"
+                slug: "screentest.domainthresholdoverrideresult"
+                path: ./pages/reference/starlark/types/screentest.domainthresholdoverrideresult.mdx
+              - page: "screentest.E2eDynamicThresholdTagsResult"
+                slug: "screentest.e2edynamicthresholdtagsresult"
+                path: ./pages/reference/starlark/types/screentest.e2edynamicthresholdtagsresult.mdx
+              - page: "screentest.FixedPhaseConfig"
+                slug: "screentest.fixedphaseconfig"
+                path: ./pages/reference/starlark/types/screentest.fixedphaseconfig.mdx
+              - page: "screentest.GetActiveDomainThresholdOverridesResult"
+                slug: "screentest.getactivedomainthresholdoverridesresult"
+                path: ./pages/reference/starlark/types/screentest.getactivedomainthresholdoverridesresult.mdx
+              - page: "screentest.GetFailureMessageResult"
+                slug: "screentest.getfailuremessageresult"
+                path: ./pages/reference/starlark/types/screentest.getfailuremessageresult.mdx
+              - page: "screentest.GetScreenTestProcessStatusEntry"
+                slug: "screentest.getscreentestprocessstatusentry"
+                path: ./pages/reference/starlark/types/screentest.getscreentestprocessstatusentry.mdx
+              - page: "screentest.LaunchArgDefinition"
+                slug: "screentest.launchargdefinition"
+                path: ./pages/reference/starlark/types/screentest.launchargdefinition.mdx
+              - page: "screentest.ListClaimedNodesResult"
+                slug: "screentest.listclaimednodesresult"
+                path: ./pages/reference/starlark/types/screentest.listclaimednodesresult.mdx
+              - page: "screentest.MarkDomainThresholdOverridesUsedResult"
+                slug: "screentest.markdomainthresholdoverridesusedresult"
+                path: ./pages/reference/starlark/types/screentest.markdomainthresholdoverridesusedresult.mdx
+              - page: "screentest.NodeGroup"
+                slug: "screentest.nodegroup"
+                path: ./pages/reference/starlark/types/screentest.nodegroup.mdx
+              - page: "screentest.NodeSelectionConfig"
+                slug: "screentest.nodeselectionconfig"
+                path: ./pages/reference/starlark/types/screentest.nodeselectionconfig.mdx
+              - page: "screentest.NodeStateArgs"
+                slug: "screentest.nodestateargs"
+                path: ./pages/reference/starlark/types/screentest.nodestateargs.mdx
+              - page: "screentest.NodeTransitionArgs"
+                slug: "screentest.nodetransitionargs"
+                path: ./pages/reference/starlark/types/screentest.nodetransitionargs.mdx
+              - page: "screentest.ParseAndStoreResultsResult"
+                slug: "screentest.parseandstoreresultsresult"
+                path: ./pages/reference/starlark/types/screentest.parseandstoreresultsresult.mdx
+              - page: "screentest.PipelineEligibleNodesFilterResult"
+                slug: "screentest.pipelineeligiblenodesfilterresult"
+                path: ./pages/reference/starlark/types/screentest.pipelineeligiblenodesfilterresult.mdx
+              - page: "screentest.PipelineNotificationArgs"
+                slug: "screentest.pipelinenotificationargs"
+                path: ./pages/reference/starlark/types/screentest.pipelinenotificationargs.mdx
+              - page: "screentest.PipelineResetResult"
+                slug: "screentest.pipelineresetresult"
+                path: ./pages/reference/starlark/types/screentest.pipelineresetresult.mdx
+              - page: "screentest.ScreenTestFailureMessage"
+                slug: "screentest.screentestfailuremessage"
+                path: ./pages/reference/starlark/types/screentest.screentestfailuremessage.mdx
+              - page: "screentest.ScreenTestNodeLockStatus"
+                slug: "screentest.screentestnodelockstatus"
+                path: ./pages/reference/starlark/types/screentest.screentestnodelockstatus.mdx
+              - page: "screentest.ScreenTestStatus"
+                slug: "screentest.screenteststatus"
+                path: ./pages/reference/starlark/types/screentest.screenteststatus.mdx
+              - page: "screentest.SetPipelineEligibleNodesFilterResult"
+                slug: "screentest.setpipelineeligiblenodesfilterresult"
+                path: ./pages/reference/starlark/types/screentest.setpipelineeligiblenodesfilterresult.mdx
+              - page: "screentest.SieveConfig"
+                slug: "screentest.sieveconfig"
+                path: ./pages/reference/starlark/types/screentest.sieveconfig.mdx
+              - page: "screentest.Validator"
+                slug: "screentest.validator"
+                path: ./pages/reference/starlark/types/screentest.validator.mdx
+              - page: "signalstore.WorkflowSignal"
+                slug: "signalstore.workflowsignal"
+                path: ./pages/reference/starlark/types/signalstore.workflowsignal.mdx
+              - page: "slurm.BreakfixPoliciesConfig"
+                slug: "slurm.breakfixpoliciesconfig"
+                path: ./pages/reference/starlark/types/slurm.breakfixpoliciesconfig.mdx
+              - page: "slurm.BulkSetSlurmStateNodeResult"
+                slug: "slurm.bulksetslurmstatenoderesult"
+                path: ./pages/reference/starlark/types/slurm.bulksetslurmstatenoderesult.mdx
+              - page: "slurm.BulkSetSlurmStateResult"
+                slug: "slurm.bulksetslurmstateresult"
+                path: ./pages/reference/starlark/types/slurm.bulksetslurmstateresult.mdx
+              - page: "slurm.BulkSetSlurmStateSummary"
+                slug: "slurm.bulksetslurmstatesummary"
+                path: ./pages/reference/starlark/types/slurm.bulksetslurmstatesummary.mdx
+              - page: "slurm.Node"
+                slug: "slurm.node"
+                path: ./pages/reference/starlark/types/slurm.node.mdx
+              - page: "slurm.ParsedDrainReason"
+                slug: "slurm.parseddrainreason"
+                path: ./pages/reference/starlark/types/slurm.parseddrainreason.mdx
+              - page: "ssh.ExecuteResult"
+                slug: "ssh.executeresult"
+                path: ./pages/reference/starlark/types/ssh.executeresult.mdx
+              - page: "teleport.Node"
+                slug: "teleport.node"
+                path: ./pages/reference/starlark/types/teleport.node.mdx
+              - page: "temporal.Schedule"
+                slug: "temporal.schedule"
+                path: ./pages/reference/starlark/types/temporal.schedule.mdx
+      # END generated: reference/starlark
+      - api: REST API
+        api-name: rest
+        slug: rest-api

@@ -1,0 +1,44 @@
+---
+title: "teleport"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module lists the nodes registered in a Teleport cluster.
+
+When knowledge graph sync is enabled, each sync treats the discovered nodes as the complete set of Teleport facts for the tenant. Nodes that are no longer discovered, including every node when discovery returns none, are closed and remain queryable as history. Facts from other systems and other tenants are not changed. The sync runs every 5 minutes.
+
+## Members
+
+- [get_nodes](#get_nodes)
+
+## get_nodes
+
+<StarlarkMember signature="teleport.get_nodes(hostname?, labels?)">
+Get the Teleport nodes that match an optional search keyword and labels. Returns a list of teleport.Node objects.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string" optional>Case-insensitive search keyword, not an exact hostname filter. Teleport returns every node whose name, hostname, address, public address, label key or value, or command label contains it; compare node.hostname for an exact match.</StarlarkParam>
+<StarlarkParam name="labels" type="dict[string:string]" optional>Label filters as a dict (e.g., \{'cluster': 'cluster01'\}). Merged with module-configured labels, which win on conflicting keys.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes" type="list[teleport.Node]">A list of teleport.Node objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

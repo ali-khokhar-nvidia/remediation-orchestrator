@@ -1,0 +1,4071 @@
+{
+  "basePath": "/",
+  "definitions": {
+    "AddNewScriptsBatchRequest": {
+      "properties": {
+        "scripts": {
+          "items": {
+            "$ref": "#/definitions/AddNewScriptsBatchScript"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AddNewScriptsBatchResponse": {
+      "properties": {
+        "applied": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AddNewScriptsBatchScript": {
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ClassificationCategoryOption": {
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "FixedPhaseConfig": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "phase_settings": {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        "phase_type": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "FunctionError": {
+      "properties": {
+        "error_message": {
+          "type": "string"
+        },
+        "first_seen": {
+          "type": "string"
+        },
+        "last_seen": {
+          "type": "string"
+        },
+        "occurrence_count": {
+          "type": "integer"
+        },
+        "sample_workflow_id": {
+          "type": "string"
+        },
+        "time_series": {
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "GetNodesEndpointResponse": {
+      "properties": {
+        "nodes": {
+          "items": {
+            "$ref": "#/definitions/SlurmNode"
+          },
+          "type": "array"
+        },
+        "page": {
+          "$ref": "#/definitions/PageDescriptor"
+        }
+      },
+      "type": "object"
+    },
+    "JsonErrorResponse": {
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ModuleFunctionStats": {
+      "properties": {
+        "function_name": {
+          "type": "string"
+        },
+        "success_rate": {
+          "type": "number"
+        },
+        "time_series": {
+          "type": "object"
+        },
+        "total_error": {
+          "type": "integer"
+        },
+        "total_invocations": {
+          "type": "integer"
+        },
+        "total_success": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "NodeHistory": {
+      "properties": {
+        "breakfix_id": {
+          "type": "integer"
+        },
+        "cluster_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "event_type": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "occurred_at": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "tags": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "workflow_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NodeLockMode": {
+      "enum": [
+        "all_or_nothing",
+        "best_effort",
+        "none"
+      ],
+      "type": "string",
+      "x-enum-varnames": [
+        "NodeLockAllOrNothing",
+        "NodeLockBestEffort",
+        "NodeLockNone"
+      ]
+    },
+    "NodeSelectionConfig": {
+      "properties": {
+        "categories": {
+          "description": "NodeRegistry-based selection (mutually exclusive with Slurm reservation path)",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "data_hall": {
+          "description": "DataHall is a selection mode of its own: every node currently claimed\ninto this data hall's break-fix VPC (DSX), hostnames resolved from the\nnode registry by serial. It is mutually exclusive with every other mode.",
+          "type": "string"
+        },
+        "explicit_nodes": {
+          "description": "Node list/pattern selection (mutually exclusive options)",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hostname_regex": {
+          "description": "Regex-based filtering (applied after other filters)",
+          "type": "string"
+        },
+        "node_states": {
+          "description": "Filter by node states (e.g., idle, allocated)",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "regex_group_index": {
+          "description": "Which capture group contains the grouping key (1-based)",
+          "type": "integer"
+        },
+        "slurm_reservation": {
+          "description": "SLURM-based selection",
+          "type": "string"
+        },
+        "target_groups": {
+          "description": "Which groups to include (e.g., rack IDs)",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "PageDescriptor": {
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "totalPages": {
+          "type": "integer"
+        },
+        "total_records": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ScreenTestRunStatus": {
+      "enum": [
+        "NOT_STARTED",
+        "RUNNING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELED",
+        "TERMINATED",
+        "TIMED_OUT"
+      ],
+      "type": "string",
+      "x-enum-varnames": [
+        "ScreenTestRunStatusNotStarted",
+        "ScreenTestRunStatusRunning",
+        "ScreenTestRunStatusCompleted",
+        "ScreenTestRunStatusFailed",
+        "ScreenTestRunStatusCanceled",
+        "ScreenTestRunStatusTerminated",
+        "ScreenTestRunStatusTimedOut"
+      ]
+    },
+    "Script": {
+      "properties": {
+        "archived_at": {
+          "description": "Archived timestamp",
+          "type": "string"
+        },
+        "archived_by": {
+          "description": "User who archived/deleted the script (empty if unknown)",
+          "type": "string"
+        },
+        "contents": {
+          "description": "Script content",
+          "type": "string"
+        },
+        "contents_sha256": {
+          "description": "SHA256 hash of the script content",
+          "type": "string"
+        },
+        "created_at": {
+          "description": "Creation timestamp",
+          "type": "string"
+        },
+        "created_by": {
+          "description": "User who created the script (empty if unknown)",
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique identifier of the script",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the script",
+          "type": "string"
+        },
+        "tags": {
+          "description": "Tags for the script",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tenant_uuid": {
+          "description": "Tenant that owns this script",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ScriptDeletionSummary": {
+      "properties": {
+        "workflows": {
+          "items": {
+            "$ref": "#/definitions/ScriptDeletionWorkflow"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ScriptDeletionWorkflow": {
+      "properties": {
+        "disabled": {
+          "type": "boolean"
+        },
+        "workflow_name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SieveConfig": {
+      "properties": {
+        "max_node_attempts": {
+          "description": "Maximum times a node can fail before being permanently excluded (default: 8)",
+          "type": "integer"
+        },
+        "minimum_group_size": {
+          "description": "Minimum nodes per test group",
+          "type": "integer"
+        },
+        "sieve_enabled": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "SlurmNode": {
+      "properties": {
+        "cluster_id": {
+          "type": "string"
+        },
+        "node_id": {
+          "type": "string"
+        },
+        "partitions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_changed_at": {
+          "type": "string"
+        },
+        "reason_set_by_user": {
+          "type": "string"
+        },
+        "reservations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "state": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WorkflowEventSummary": {
+      "properties": {
+        "activity_type": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "event_data": {
+          "type": "object"
+        },
+        "event_timestamp": {
+          "type": "string"
+        },
+        "event_type": {
+          "type": "string"
+        },
+        "function_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "parent_sequence_id": {
+          "type": "integer"
+        },
+        "position": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "sequence_id": {
+          "type": "integer"
+        },
+        "workflow_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WorkflowEventsResponse": {
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/definitions/WorkflowEventSummary"
+          },
+          "type": "array"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "page_size": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "WorkflowKey": {
+      "properties": {
+        "script_name": {
+          "type": "string"
+        },
+        "workflow_name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WorkflowQueryResponse": {
+      "properties": {
+        "queryResult": {
+          "description": "Result of the workflow query"
+        },
+        "run_id": {
+          "description": "ID of the workflow run",
+          "type": "string"
+        },
+        "status": {
+          "description": "Status of the workflow",
+          "type": "string"
+        },
+        "workflow_id": {
+          "description": "ID of the workflow",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WorkflowStatusResponse": {
+      "properties": {
+        "run_id": {
+          "description": "ID of the workflow run",
+          "type": "string"
+        },
+        "status": {
+          "description": "Status of the workflow",
+          "type": "string"
+        },
+        "workflow_id": {
+          "description": "ID of the workflow",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WorkflowSummary": {
+      "properties": {
+        "analysis_status": {
+          "type": "string"
+        },
+        "completed_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "indexed_by_version": {
+          "type": "integer"
+        },
+        "indexing_error": {
+          "type": "string"
+        },
+        "indexing_retries": {
+          "type": "integer"
+        },
+        "last_analyzed_at": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "script_name": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "will_reindex": {
+          "type": "boolean"
+        },
+        "workflow_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WorkflowsResponse": {
+      "properties": {
+        "page": {
+          "type": "integer"
+        },
+        "page_size": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "workflows": {
+          "items": {
+            "$ref": "#/definitions/WorkflowSummary"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "apiBrokenOverTimeResponse": {
+      "properties": {
+        "bucket_size": {
+          "type": "string"
+        },
+        "counts": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "timestamps": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "apiBrokenResponse": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/definitions/NodeHistory"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "apiEventsByTypeOverTimeResponse": {
+      "properties": {
+        "bucket_size": {
+          "type": "string"
+        },
+        "series": {
+          "additionalProperties": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "description": "event_type -> counts per bucket",
+          "type": "object"
+        },
+        "timestamps": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "apiQueryResponse": {
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/definitions/NodeHistory"
+          },
+          "type": "array"
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "next_offset": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "apiRGBrokenResponse": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/definitions/apiRGRecord"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "apiRGQueryResponse": {
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/definitions/apiRGRecord"
+          },
+          "type": "array"
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "next_offset": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "apiRGRecord": {
+      "properties": {
+        "breakfix_id": {
+          "type": "integer"
+        },
+        "broken": {
+          "type": "string"
+        },
+        "cluster": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "datacenter": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "node_id": {
+          "type": "string"
+        },
+        "occurred": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "ticket": {
+          "$ref": "#/definitions/apiRGTicket"
+        }
+      },
+      "type": "object"
+    },
+    "apiRGTicket": {
+      "properties": {
+        "number": {
+          "type": "string"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "apiRecentBreakfixesResponse": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/definitions/NodeHistory"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "artifactDownloadURLResponse": {
+      "properties": {
+        "artifact_id": {
+          "type": "integer"
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "metricsCatalogResponse": {
+      "properties": {
+        "lookback_days": {
+          "description": "LookbackDays travels with the map so callers read the window off the\nresponse instead of hard-coding a number that drifts when the store's\nwindow changes.",
+          "type": "integer"
+        },
+        "test_metrics": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "nodeGroupResponse": {
+      "properties": {
+        "child_run_id": {
+          "type": "string"
+        },
+        "child_workflow_id": {
+          "type": "string"
+        },
+        "completed_at": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "error": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "group_id": {
+          "type": "string"
+        },
+        "group_type": {
+          "type": "string"
+        },
+        "node_hostnames": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "phase_name": {
+          "type": "string"
+        },
+        "phase_number": {
+          "type": "integer"
+        },
+        "screentest_run_id": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "status": {
+          "type": "string"
+        },
+        "test_status": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "validator_result": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/validatorResultResponse"
+            }
+          ],
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
+    "nodeGroupRunResponse": {
+      "properties": {
+        "child_run_id": {
+          "type": "string"
+        },
+        "workflow_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "nodeGroupsResponse": {
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/definitions/nodeGroupResponse"
+          },
+          "type": "array"
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "page_size": {
+          "type": "integer"
+        },
+        "total_count": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "reportAnalysisResponse": {
+      "properties": {
+        "recommendation": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/reportRecommendationResponse"
+            }
+          ],
+          "x-nullable": true
+        },
+        "results": {
+          "items": {
+            "$ref": "#/definitions/reportResultResponse"
+          },
+          "type": "array"
+        },
+        "summary_id": {
+          "type": "integer"
+        },
+        "trace_url": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "reportConfigurationResponse": {
+      "properties": {
+        "entrypoint_name": {
+          "description": "Workflow configuration",
+          "type": "string"
+        },
+        "fixed_phase_configs": {
+          "description": "Grouping and phases",
+          "items": {
+            "$ref": "#/definitions/FixedPhaseConfig"
+          },
+          "type": "array"
+        },
+        "launch_args": {
+          "additionalProperties": {},
+          "description": "Launch arguments to pass to the entrypoint workflow",
+          "type": "object"
+        },
+        "max_parallel_tests": {
+          "description": "Test execution",
+          "type": "integer"
+        },
+        "node_lock_mode": {
+          "$ref": "#/definitions/NodeLockMode"
+        },
+        "node_selection": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeSelectionConfig"
+            }
+          ],
+          "description": "Node selection"
+        },
+        "requested_by": {
+          "description": "User who requested the run",
+          "type": "string"
+        },
+        "script_id": {
+          "description": "Pins to specific script version",
+          "type": "string"
+        },
+        "script_name": {
+          "description": "Name of the script containing the workflows",
+          "type": "string"
+        },
+        "sieve_config": {
+          "$ref": "#/definitions/SieveConfig"
+        },
+        "tags": {
+          "description": "Tags to associate with the run",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "reportFindingResponse": {
+      "properties": {
+        "analysis_pending": {
+          "description": "AnalysisPending marks an unclassified row that may still receive a verdict\nunder the current module config, which clients cannot see.",
+          "type": "boolean"
+        },
+        "can_confirm": {
+          "type": "boolean"
+        },
+        "can_edit": {
+          "type": "boolean"
+        },
+        "category": {
+          "description": "Category applies operator precedence so every consumer shows the same\nanswer. \"\" means unclassified.",
+          "type": "string"
+        },
+        "classification_state": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "classifier_source": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "description": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "error_message": {
+          "type": "string"
+        },
+        "failure_id": {
+          "type": "integer"
+        },
+        "likely_root_cause": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "normalized_reason": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "operator_category": {
+          "description": "OperatorCategory is null when no operator has recorded a category.",
+          "type": "string",
+          "x-nullable": true
+        },
+        "prism_category": {
+          "type": "string"
+        },
+        "test_name": {
+          "type": "string"
+        },
+        "test_step": {
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
+    "reportFlaggedResultResponse": {
+      "properties": {
+        "position": {
+          "description": "Position is the zero-based index into this summary's report-data results.",
+          "type": "integer"
+        },
+        "test_name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "reportGroupResponse": {
+      "properties": {
+        "hostnames": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "reportOverviewResponse": {
+      "properties": {
+        "artifacts": {
+          "items": {
+            "$ref": "#/definitions/runArtifactResponse"
+          },
+          "type": "array"
+        },
+        "categories": {
+          "items": {
+            "$ref": "#/definitions/ClassificationCategoryOption"
+          },
+          "type": "array"
+        },
+        "configuration": {
+          "$ref": "#/definitions/reportConfigurationResponse"
+        },
+        "phases": {
+          "items": {
+            "$ref": "#/definitions/reportPhaseResponse"
+          },
+          "type": "array"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/definitions/reportSourceResponse"
+          },
+          "type": "array"
+        },
+        "started_at": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "status": {
+          "$ref": "#/definitions/ScreenTestRunStatus"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workflow_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "reportPhaseResponse": {
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/definitions/reportGroupResponse"
+          },
+          "type": "array"
+        },
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "reportRecommendationResponse": {
+      "properties": {
+        "recommendation": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "status": {
+          "type": "string"
+        },
+        "status_reason": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "summary_text": {
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
+    "reportResultResponse": {
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/definitions/reportFindingResponse"
+          },
+          "type": "array"
+        },
+        "metric_outcomes": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "overridden": {
+          "type": "boolean"
+        },
+        "result_id": {
+          "type": "integer"
+        },
+        "stored_status": {
+          "type": "string"
+        },
+        "test_name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "reportSourceResponse": {
+      "properties": {
+        "child_run_id": {
+          "type": "string"
+        },
+        "flagged_results": {
+          "description": "Results whose stored status is neither PASSED nor SKIPPED.",
+          "items": {
+            "$ref": "#/definitions/reportFlaggedResultResponse"
+          },
+          "type": "array"
+        },
+        "group_key": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "name": {
+          "type": "string"
+        },
+        "overall_passed": {
+          "type": "boolean"
+        },
+        "passed_tests": {
+          "type": "integer"
+        },
+        "phase_key": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "summary_id": {
+          "type": "integer"
+        },
+        "test_type": {
+          "type": "string"
+        },
+        "total_tests": {
+          "type": "integer"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "runArtifactResponse": {
+      "properties": {
+        "artifact_id": {
+          "type": "integer"
+        },
+        "child_run_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "downloadable": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "producer_artifact_id": {
+          "type": "string"
+        },
+        "result_id": {
+          "type": "integer",
+          "x-nullable": true
+        },
+        "summary_id": {
+          "type": "integer"
+        },
+        "test_name": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "runArtifactsResponse": {
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/definitions/runArtifactResponse"
+          },
+          "type": "array"
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "page_size": {
+          "type": "integer"
+        },
+        "total_count": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "runFailureResponse": {
+      "properties": {
+        "child_run_id": {
+          "type": "string"
+        },
+        "classification_description": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "classification_state": {
+          "type": "string"
+        },
+        "classifier_source": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "error_message": {
+          "type": "string"
+        },
+        "failure_category": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "failure_id": {
+          "type": "integer"
+        },
+        "failure_severity": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "likely_root_cause": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "normalized_reason": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "operator_category": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "overridden": {
+          "type": "boolean"
+        },
+        "result_id": {
+          "type": "integer"
+        },
+        "summary_id": {
+          "type": "integer"
+        },
+        "test_name": {
+          "type": "string"
+        },
+        "test_step": {
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
+    "runFailuresResponse": {
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/definitions/runFailureResponse"
+          },
+          "type": "array"
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "page_size": {
+          "type": "integer"
+        },
+        "total_count": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "runGroupCountsResponse": {
+      "properties": {
+        "canceled": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "first_error": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "runResponse": {
+      "properties": {
+        "completed_at": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "entrypoint_name": {
+          "type": "string"
+        },
+        "failed_node_count": {
+          "type": "integer"
+        },
+        "group_counts": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/runGroupCountsResponse"
+            }
+          ],
+          "x-nullable": true
+        },
+        "node_count": {
+          "type": "integer"
+        },
+        "passed_node_count": {
+          "type": "integer"
+        },
+        "phase_count": {
+          "type": "integer"
+        },
+        "requested_by": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "script_name": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workflow_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "runSummariesResponse": {
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/definitions/runSummaryResponse"
+          },
+          "type": "array"
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "page_size": {
+          "type": "integer"
+        },
+        "total_count": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "runSummaryResponse": {
+      "properties": {
+        "child_run_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "extensions": {
+          "type": "object",
+          "x-nullable": true
+        },
+        "failed_tests": {
+          "type": "integer"
+        },
+        "overall_passed": {
+          "type": "boolean"
+        },
+        "overridden": {
+          "type": "boolean"
+        },
+        "passed_tests": {
+          "type": "integer"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "skipped_tests": {
+          "type": "integer"
+        },
+        "summary_id": {
+          "type": "integer"
+        },
+        "test_timestamp": {
+          "type": "string"
+        },
+        "test_type": {
+          "type": "string"
+        },
+        "total_tests": {
+          "type": "integer"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "runsResponse": {
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/definitions/runResponse"
+          },
+          "type": "array"
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "page_size": {
+          "type": "integer"
+        },
+        "total_count": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "testResultResponse": {
+      "properties": {
+        "child_run_id": {
+          "type": "string"
+        },
+        "datacenter_node_id": {
+          "type": "string"
+        },
+        "host_status": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "overridden": {
+          "type": "boolean"
+        },
+        "phase_name": {
+          "type": "string"
+        },
+        "result_id": {
+          "type": "integer"
+        },
+        "result_status": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "test_name": {
+          "type": "string"
+        },
+        "test_step": {
+          "type": "string"
+        },
+        "test_timestamp": {
+          "type": "string"
+        },
+        "test_type": {
+          "type": "string"
+        },
+        "workflow_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "testResultsResponse": {
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/definitions/testResultResponse"
+          },
+          "type": "array"
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "page_size": {
+          "type": "integer"
+        },
+        "total_count": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "validatorResultResponse": {
+      "properties": {
+        "failed_test": {
+          "type": "string"
+        },
+        "failure_reason": {
+          "type": "string"
+        },
+        "known_bad_nodes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "log_path": {
+          "type": "string"
+        },
+        "non_fatal_errors": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "repro_cmd": {
+          "type": "string"
+        },
+        "result": {
+          "type": "boolean"
+        },
+        "skipped_nodes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "workflowPauseRequest": {
+      "properties": {
+        "pause_workflows": {
+          "type": "boolean"
+        },
+        "set_maintenance_mode": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "workflowPauseResponse": {
+      "properties": {
+        "affected_workflows": {
+          "items": {
+            "$ref": "#/definitions/WorkflowKey"
+          },
+          "type": "array"
+        },
+        "maintenance_mode_set": {
+          "description": "MaintenanceModeSet is true when set_maintenance_mode=true was requested and the\nmaintenance_mode feature flag was successfully updated to match pause_workflows.",
+          "type": "boolean"
+        },
+        "pause_workflows": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "info": {
+    "contact": {
+      "name": "DCA Orchestration",
+      "url": "https://github.com/dsx-ai-factory/remediation-orchestrator"
+    },
+    "description": "This is an API for managing and executing Starlark scripts with Temporal workflows.",
+    "title": "NVIDIA Remediation Orchestration Server API",
+    "version": "1.0"
+  },
+  "paths": {
+    "/api/v1/history/broken": {
+      "get": {
+        "description": "Provides the node history snapshot.",
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/apiBrokenResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Node history snapshot.",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/broken_over_time": {
+      "get": {
+        "description": "Provides the count of nodes in breakfix over time buckets for charting.",
+        "parameters": [
+          {
+            "description": "From timestamp, RFC3339",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "To timestamp, RFC3339",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": "\"1h\"",
+            "description": "Bucket size duration (e.g. '1h', '30m', '15m')",
+            "in": "query",
+            "name": "bucket_size",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/apiBrokenOverTimeResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Broken nodes count over time.",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/events_by_type_over_time": {
+      "get": {
+        "description": "Provides counts of specific event types over time buckets for charting.",
+        "parameters": [
+          {
+            "description": "From timestamp, RFC3339",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "To timestamp, RFC3339",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": "\"1h\"",
+            "description": "Bucket size duration (e.g. '1h', '30m')",
+            "in": "query",
+            "name": "bucket_size",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated list of event types",
+            "in": "query",
+            "name": "event_types",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/apiEventsByTypeOverTimeResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Event counts by type over time.",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/known": {
+      "get": {
+        "description": "Provides the list of known hostnames.",
+        "parameters": [
+          {
+            "description": "Cluster ID",
+            "in": "query",
+            "name": "cluster_id",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Hostnames known to exist.",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/query": {
+      "get": {
+        "description": "Provides the node history.",
+        "parameters": [
+          {
+            "description": "From timestamp, RFC3339",
+            "in": "query",
+            "name": "from",
+            "type": "string"
+          },
+          {
+            "description": "To timestamp, RFC3339",
+            "in": "query",
+            "name": "to",
+            "type": "string"
+          },
+          {
+            "description": "Offset for pagination",
+            "in": "query",
+            "name": "offset",
+            "type": "integer"
+          },
+          {
+            "description": "Limit for pagination (default 1000, max 1000)",
+            "in": "query",
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "description": "Sort by field (id, hostname, event_type, occurred_at, created_at, cluster_id, breakfix_id)",
+            "in": "query",
+            "name": "sort_by",
+            "type": "string"
+          },
+          {
+            "description": "Sort order (asc, desc)",
+            "in": "query",
+            "name": "sort_order",
+            "type": "string"
+          },
+          {
+            "description": "Filter by exact hostname",
+            "in": "query",
+            "name": "hostname",
+            "type": "string"
+          },
+          {
+            "description": "Filter by cluster ID",
+            "in": "query",
+            "name": "cluster_id",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated list of event types to include (e.g. SEEN,ENTERED_BREAKFIX)",
+            "in": "query",
+            "name": "event_types",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated list of event types to exclude",
+            "in": "query",
+            "name": "excluded_event_types",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/apiQueryResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Node history.",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/recent_breakfixes": {
+      "get": {
+        "description": "Provides the node history snapshot.",
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/apiRecentBreakfixesResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Node history snapshot.",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/rg/broken": {
+      "get": {
+        "description": "Provides the node history snapshot.",
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/apiRGBrokenResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Node history snapshot.",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/rg/query": {
+      "get": {
+        "description": "Provides the node history formatted according to RG specs.",
+        "parameters": [
+          {
+            "description": "From timestamp, RFC3339",
+            "in": "query",
+            "name": "from",
+            "type": "string"
+          },
+          {
+            "description": "To timestamp, RFC3339",
+            "in": "query",
+            "name": "to",
+            "type": "string"
+          },
+          {
+            "description": "Offset for pagination",
+            "in": "query",
+            "name": "offset",
+            "type": "integer"
+          },
+          {
+            "description": "Limit for pagination (default 1000, max 1000)",
+            "in": "query",
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "description": "Sort by field (id, hostname, event_type, occurred_at, created_at, cluster_id, breakfix_id)",
+            "in": "query",
+            "name": "sort_by",
+            "type": "string"
+          },
+          {
+            "description": "Sort order (asc, desc)",
+            "in": "query",
+            "name": "sort_order",
+            "type": "string"
+          },
+          {
+            "description": "Filter by exact hostname",
+            "in": "query",
+            "name": "hostname",
+            "type": "string"
+          },
+          {
+            "description": "Filter by cluster ID",
+            "in": "query",
+            "name": "cluster_id",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated list of event types to include (e.g. SEEN,ENTERED_BREAKFIX)",
+            "in": "query",
+            "name": "event_types",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated list of event types to exclude",
+            "in": "query",
+            "name": "excluded_event_types",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/apiRGQueryResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Node history for RG.",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/indexer/events": {
+      "get": {
+        "description": "Returns paginated workflow events with optional filtering by workflow ID, run ID, event type, and time range",
+        "parameters": [
+          {
+            "description": "Filter by workflow ID",
+            "in": "query",
+            "name": "workflow_id",
+            "type": "string"
+          },
+          {
+            "description": "Filter by run ID",
+            "in": "query",
+            "name": "run_id",
+            "type": "string"
+          },
+          {
+            "description": "Filter by event type (FunctionCall, FunctionReturn, ActivityStart, etc.)",
+            "in": "query",
+            "name": "event_type",
+            "type": "string"
+          },
+          {
+            "description": "Filter by function name",
+            "in": "query",
+            "name": "function_name",
+            "type": "string"
+          },
+          {
+            "description": "Filter events after this time (RFC3339 format)",
+            "in": "query",
+            "name": "start_time",
+            "type": "string"
+          },
+          {
+            "description": "Filter events before this time (RFC3339 format)",
+            "in": "query",
+            "name": "end_time",
+            "type": "string"
+          },
+          {
+            "default": "created_at",
+            "description": "Sort field: created_at, event_timestamp, sequence_id",
+            "in": "query",
+            "name": "sort_by",
+            "type": "string"
+          },
+          {
+            "default": "desc",
+            "description": "Sort order: asc, desc",
+            "in": "query",
+            "name": "sort_order",
+            "type": "string"
+          },
+          {
+            "default": 1,
+            "description": "Page number (1-based)",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "default": 100,
+            "description": "Items per page (1-1000)",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/WorkflowEventsResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get workflow events with filtering",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/api/v1/indexer/function_errors": {
+      "get": {
+        "description": "Returns detailed error information for a specific function including unique errors and occurrences",
+        "parameters": [
+          {
+            "description": "Function name (e.g., 'slurm.drain_node')",
+            "in": "query",
+            "name": "function_name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": "168h",
+            "description": "Time window (e.g., '168h', '24h')",
+            "in": "query",
+            "name": "time_window",
+            "type": "string"
+          },
+          {
+            "default": "hour",
+            "description": "Time bucket size: hour or day",
+            "in": "query",
+            "name": "bucket_size",
+            "type": "string"
+          },
+          {
+            "description": "Filter by script name (exact match)",
+            "in": "query",
+            "name": "script_name",
+            "type": "string"
+          },
+          {
+            "description": "Filter by workflow name (exact match)",
+            "in": "query",
+            "name": "workflow_name",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/FunctionError"
+              },
+              "type": "array"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get function error details",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/api/v1/indexer/function_stats": {
+      "get": {
+        "description": "Returns success rate statistics for all module functions with time series data",
+        "parameters": [
+          {
+            "default": "168h",
+            "description": "Time window (e.g., '168h', '24h')",
+            "in": "query",
+            "name": "time_window",
+            "type": "string"
+          },
+          {
+            "default": "hour",
+            "description": "Time bucket size: hour or day",
+            "in": "query",
+            "name": "bucket_size",
+            "type": "string"
+          },
+          {
+            "description": "Filter by script name (exact match)",
+            "in": "query",
+            "name": "script_name",
+            "type": "string"
+          },
+          {
+            "description": "Filter by workflow name (exact match)",
+            "in": "query",
+            "name": "workflow_name",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/ModuleFunctionStats"
+              },
+              "type": "array"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get module function success rate statistics",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/api/v1/indexer/workflows": {
+      "get": {
+        "description": "Returns paginated workflow runs with optional filtering and enhanced indexing metadata",
+        "parameters": [
+          {
+            "description": "Filter by script name (partial match)",
+            "in": "query",
+            "name": "script_name",
+            "type": "string"
+          },
+          {
+            "description": "Filter by workflow status (RUNNING, COMPLETED, FAILED, etc.)",
+            "in": "query",
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "description": "Filter by workflow ID (partial match)",
+            "in": "query",
+            "name": "workflow_id",
+            "type": "string"
+          },
+          {
+            "description": "Filter by analysis status (analyzed, pending, error)",
+            "in": "query",
+            "name": "analysis_status",
+            "type": "string"
+          },
+          {
+            "collectionFormat": "csv",
+            "description": "Filter by script tags (AND match, repeat for multiple)",
+            "in": "query",
+            "items": {
+              "type": "string"
+            },
+            "name": "filter_tag",
+            "type": "array"
+          },
+          {
+            "description": "Filter by workflow creator (exact match)",
+            "in": "query",
+            "name": "created_by",
+            "type": "string"
+          },
+          {
+            "default": "started_at",
+            "description": "Sort field: workflow_id, script_name, status, started_at, completed_at, created_by",
+            "in": "query",
+            "name": "sort_by",
+            "type": "string"
+          },
+          {
+            "default": "desc",
+            "description": "Sort order: asc, desc",
+            "in": "query",
+            "name": "sort_order",
+            "type": "string"
+          },
+          {
+            "default": 1,
+            "description": "Page number (1-based)",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "default": 50,
+            "description": "Items per page (1-1000)",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/WorkflowsResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get workflow runs with filtering",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/api/v1/screen-test/metrics/catalog": {
+      "get": {
+        "description": "Returns every test name with numeric metrics ingested inside the catalog lookback window, mapped to that test's metric names sorted alphabetically. The window is measured from when Remediation Orchestrator recorded a result, not from when the test ran, and lookback_days reports its length in days. Names are exact and case-sensitive: they are the values to pass as test_name and metric_name to /api/v1/screen-test/metrics/data. Results are scoped to the caller's tenant.",
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/metricsCatalogResponse"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "List the screen test metric catalog",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/node-group-runs/{runID}": {
+      "get": {
+        "description": "Looks up the node-group (child/group) run for the given Temporal run ID and returns its workflow_id. Used to build the (workflow_id, run_id) pair maestro_workflow_timeline requires, since the existing screentest read endpoints only ever surface child_run_id for a child run.",
+        "parameters": [
+          {
+            "description": "Node-group run's Temporal run ID",
+            "in": "path",
+            "name": "runID",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/nodeGroupRunResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Resolve a screentest node-group run's Temporal workflow ID",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/node-health-history": {
+      "get": {
+        "description": "Returns node health history records with cursor-based pagination. Records with id > offsetId are returned, ordered by id ASC.",
+        "parameters": [
+          {
+            "default": 0,
+            "description": "Cursor: return records with id greater than this value",
+            "in": "query",
+            "name": "offsetId",
+            "type": "integer"
+          },
+          {
+            "default": 1000,
+            "description": "Maximum number of records to return (1-1000)",
+            "in": "query",
+            "name": "limit",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "data: array of NodeHealthHistory, next_offset_id: cursor for next page",
+            "schema": {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get node health history",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/run-artifacts/{artifactID}/download-url": {
+      "get": {
+        "description": "Returns a presigned, read-only URL for one artifact's bytes: the same link the report page redirects to. Fetch it with a plain GET and no Remediation Orchestrator credentials. It is a bearer credential for that single object until expires_at, so treat it like a secret. name is producer-supplied, reduced to a bare file name server-side; choose the output file name yourself rather than building a command from it. The link is valid for one hour. 404 when the artifact is unknown, not yet downloadable, or its artifact_id went stale after a re-ingest; 503 when the instance has no object storage configured.",
+        "parameters": [
+          {
+            "description": "Artifact ID, from /api/v1/screen-test/runs/{workflowID}/artifacts",
+            "in": "path",
+            "name": "artifactID",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/artifactDownloadURLResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get a time-limited download URL for a run-level artifact",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/runs": {
+      "get": {
+        "description": "Returns screen test orchestration runs, newest first by default. This is how a caller discovers workflow_id values to pass to the run-scoped endpoints.",
+        "parameters": [
+          {
+            "description": "Comma-separated script names",
+            "in": "query",
+            "name": "script_name",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated entrypoint names",
+            "in": "query",
+            "name": "entrypoint_name",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated requesters",
+            "in": "query",
+            "name": "requested_by",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated tags, matching runs which carry any of the provided tags",
+            "in": "query",
+            "name": "tags",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated orchestration workflow IDs",
+            "in": "query",
+            "name": "workflow_id",
+            "type": "string"
+          },
+          {
+            "description": "Exact run ID of the orchestration itself, not the child run that /test-results reports as child_run_id",
+            "in": "query",
+            "name": "run_id",
+            "type": "string"
+          },
+          {
+            "default": "desc",
+            "description": "created_at sort direction",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "in": "query",
+            "name": "sort_dir",
+            "type": "string"
+          },
+          {
+            "default": 1,
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "default": 100,
+            "description": "Rows per page (1-250)",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/runsResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "List screen test orchestration runs",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/runs/{workflowID}/artifacts": {
+      "get": {
+        "description": "Returns the run-level artifacts declared by the v2 results of one orchestration, oldest run first and in the order the producer declared them within a run. artifact_id is the identifier /api/v1/screen-test/run-artifacts/{artifactID}/download-url takes. It is a row ID that is re-minted when a run's results are re-ingested, so a stale ID answers 404 there; re-list rather than conclude the artifact is gone. producer_artifact_id is the UUID the results payload assigned, and no endpoint accepts it. result_id and test_name identify the test that first referenced the artifact and are null for artifacts no test claimed. name and type are producer-supplied; name is reduced to a bare file name server-side, and when nothing usable remains it is reported as artifact- followed by the artifact_id. downloadable is false while the artifact's location is not yet an object-store URI, and download-url answers 404 for it. 1.0.x results have no artifacts concept and contribute no rows.",
+        "parameters": [
+          {
+            "description": "Orchestration workflow ID",
+            "in": "path",
+            "name": "workflowID",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": 1,
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "default": 100,
+            "description": "Artifacts per page (1-200)",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/runArtifactsResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "List run-level artifacts for a screen test orchestration",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/runs/{workflowID}/failures": {
+      "get": {
+        "description": "Returns the failures recorded across one orchestration's runs, each with its classification state. classification_state is always present; pending means no classifier has processed the failure. The remaining analysis fields are nullable, since classifiers produce different evidence. When operator_category is set it supersedes failure_category, which is the precedence the report page applies; both are returned so a caller can see the original classifier output. overridden is the flag on the failure's parent result, matching /test-results; the same key on /summaries is the run-level flag and the two can disagree. A dismissed failure is still listed here, and its result may report PASSED on /test-results. Rows are ordered oldest run first, and unlike /summaries this endpoint also lists failures from an orchestration that is still running.",
+        "parameters": [
+          {
+            "description": "Orchestration workflow ID",
+            "in": "path",
+            "name": "workflowID",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": 1,
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "default": 100,
+            "description": "Failures per page (1-200)",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/runFailuresResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "List failures for a screen test orchestration",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/runs/{workflowID}/node-groups": {
+      "get": {
+        "description": "Returns the per-node-group rows of one orchestration, oldest phase first and oldest group first within a phase. When a validator fails during setup, its reason is recorded on the node group and never reaches the results tables, so /summaries, /failures and /test-results all return zero rows for the same workflow while the groups here carry error and validator_result.failed_test. /runs reports the same class of failure, but only as group_counts.first_error: one error per run, truncated to 200 characters. This endpoint carries the full text and the per-group detail. Read outcome rather than status: status is what the phase runner last recorded for the child workflow, not a value read back from Temporal, so it reports COMPLETED for a group whose validator failed. error is set on every failure the phase runner observes and checkpoints; a group left at outcome queuing or running with a null error was abandoned, its phase killed before it could record one. validator_result is null when the group failed before a validator produced one, such as a child workflow that errored or was canceled. Rows are returned for every attempt of the workflow; partition by screentest_run_id to separate them. child_workflow_id and child_run_id together address the group's execution for /api/v1/script/debug, and both are required, since the child workflow ID carries no orchestration discriminator and repeats across re-runs of the same script over the same nodes.",
+        "parameters": [
+          {
+            "description": "Orchestration workflow ID",
+            "in": "path",
+            "name": "workflowID",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Restrict to a single phase",
+            "in": "query",
+            "name": "phase_number",
+            "type": "integer"
+          },
+          {
+            "default": 1,
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "default": 100,
+            "description": "Rows per page (1-200)",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/nodeGroupsResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "List node groups for a screen test orchestration",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/runs/{workflowID}/report-overview": {
+      "get": {
+        "description": "Returns the screentest report overview of one exact workflow run. Sources follow stored summary order.\nIncludes results that require investigation.\nAbsent phase/group association is null. A run outside the requested workflow returns 404.",
+        "parameters": [
+          {
+            "description": "Workflow ID",
+            "in": "path",
+            "name": "workflowID",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Execution run ID",
+            "in": "query",
+            "name": "run_id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/reportOverviewResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Read screen-test execution overview",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/runs/{workflowID}/summaries": {
+      "get": {
+        "description": "Returns the per-run summaries belonging to one orchestration workflow, including each run's opaque extensions payload. child_run_id identifies the child/group Temporal execution that produced the summary, not the orchestration run ID returned by /runs. Extensions is null for 1.0.x results, which have no extensions concept. Rows are ordered oldest run first; the order is fixed and not caller-selectable.",
+        "parameters": [
+          {
+            "description": "Orchestration workflow ID",
+            "in": "path",
+            "name": "workflowID",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": 1,
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "default": 100,
+            "description": "Rows per page (1-200)",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/runSummariesResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "List summaries for a screen test orchestration",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/summaries/{summaryID}/report-data": {
+      "get": {
+        "description": "Results and metric outcomes follow ingestion order. A null metric outcome means not assessed.",
+        "parameters": [
+          {
+            "description": "Summary ID",
+            "in": "path",
+            "name": "summaryID",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/reportAnalysisResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Read stored screen-test analysis",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/screen-test/test-results": {
+      "get": {
+        "description": "Returns individual screen test results with filtering, sorting and pagination. Each row carries its result_id and parent workflow_id, and total_count reports the unpaginated match count.",
+        "parameters": [
+          {
+            "collectionFormat": "csv",
+            "description": "Comma-separated per-host statuses, e.g. FAILED,ERRORED. Matches the row's host_status, not its result_status; results recorded before per-host status existed report UNKNOWN.",
+            "in": "query",
+            "items": {
+              "enum": [
+                "PASSED",
+                "FAILED",
+                "SKIPPED",
+                "ERRORED",
+                "UNKNOWN",
+                "CANCELLED"
+              ],
+              "type": "string"
+            },
+            "name": "host_status",
+            "type": "array"
+          },
+          {
+            "description": "Exact datacenter node ID (serial number). The identifier to query a node by; hostnames are reused across hardware.",
+            "in": "query",
+            "name": "datacenter_node_id",
+            "type": "string"
+          },
+          {
+            "description": "Exact parent orchestration workflow ID, as reported in each row's workflow_id. This is how results are scoped to one orchestration.",
+            "in": "query",
+            "name": "workflow_id",
+            "type": "string"
+          },
+          {
+            "description": "Exact Temporal run ID of the group child workflow that produced the result, as reported in each row's child_run_id. This is the child workflow's own run, not the orchestration's; to scope results to one orchestration use workflow_id.",
+            "in": "query",
+            "name": "child_run_id",
+            "type": "string"
+          },
+          {
+            "description": "Comma-separated tags; a row matches if it carries any of them",
+            "in": "query",
+            "name": "tags",
+            "type": "string"
+          },
+          {
+            "description": "Lower bound on test_timestamp, RFC3339",
+            "in": "query",
+            "name": "from",
+            "type": "string"
+          },
+          {
+            "description": "Upper bound on test_timestamp, RFC3339",
+            "in": "query",
+            "name": "to",
+            "type": "string"
+          },
+          {
+            "default": "test_timestamp",
+            "description": "Sort column",
+            "enum": [
+              "test_timestamp",
+              "hostname",
+              "test_name",
+              "phase_name",
+              "host_status",
+              "result_status",
+              "child_run_id"
+            ],
+            "in": "query",
+            "name": "sort",
+            "type": "string"
+          },
+          {
+            "default": "desc",
+            "description": "Sort direction",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "in": "query",
+            "name": "sort_dir",
+            "type": "string"
+          },
+          {
+            "default": 1,
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "default": 100,
+            "description": "Rows per page (1-200)",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/testResultsResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "List screen test results",
+        "tags": [
+          "screen-test"
+        ]
+      }
+    },
+    "/api/v1/script/batch": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Uploads multiple scripts atomically. The server parses load() deps, validates all scripts, topo-sorts in-batch dependencies, and persists in order. If any script fails validation, the entire batch is rejected. Dependencies not present in the batch must already exist in storage.",
+        "parameters": [
+          {
+            "description": "Batch of scripts",
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AddNewScriptsBatchRequest"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/AddNewScriptsBatchResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Add Scripts (Batch)",
+        "tags": [
+          "scripts"
+        ]
+      }
+    },
+    "/api/v1/script/version/{id}/update-percentage": {
+      "post": {
+        "description": "Updates the traffic percentage for a version",
+        "parameters": [
+          {
+            "description": "Script ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Percentage",
+            "in": "formData",
+            "name": "percentage",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "description": "Designation (stable or latest)",
+            "in": "formData",
+            "name": "designation",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "See Other",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Update Version Percentage",
+        "tags": [
+          "scripts"
+        ]
+      }
+    },
+    "/api/v1/script/{id}/update-tags": {
+      "post": {
+        "description": "Updates the tags for a script",
+        "parameters": [
+          {
+            "description": "Script ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "collectionFormat": "csv",
+            "description": "Tags",
+            "in": "formData",
+            "items": {
+              "type": "string"
+            },
+            "name": "tags",
+            "required": true,
+            "type": "array"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Update Script Tags",
+        "tags": [
+          "scripts"
+        ]
+      }
+    },
+    "/api/v1/script/{name}": {
+      "delete": {
+        "description": "Deletes all versions of a script with the specified name.",
+        "parameters": [
+          {
+            "description": "Script Name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Delete Script",
+        "tags": [
+          "scripts"
+        ]
+      },
+      "get": {
+        "description": "Retrieves the latest version of a specified script as JSON.",
+        "parameters": [
+          {
+            "description": "Script Name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/Script"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get Script (JSON)",
+        "tags": [
+          "scripts"
+        ]
+      },
+      "post": {
+        "consumes": [
+          "text/plain"
+        ],
+        "description": "Adds a new script to the store.",
+        "parameters": [
+          {
+            "description": "Script Name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Script Content",
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Add New Script",
+        "tags": [
+          "scripts"
+        ]
+      }
+    },
+    "/api/v1/script/{name}/workflow/status": {
+      "get": {
+        "description": "Retrieves the status of a specified workflow.",
+        "parameters": [
+          {
+            "description": "Script Name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Workflow ID",
+            "in": "query",
+            "name": "workflow_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Run ID",
+            "in": "query",
+            "name": "run_id",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/WorkflowStatusResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get Workflow Status",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/api/v1/script/{name}/{function}": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Executes a specified script and function with provided arguments.",
+        "parameters": [
+          {
+            "description": "Script Name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Script Function",
+            "in": "path",
+            "name": "function",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Function Arguments",
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "type": "object"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "schema": {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Execute Script Entrypoint",
+        "tags": [
+          "scripts"
+        ]
+      }
+    },
+    "/api/v1/script/{name}/{function}/workflow/query": {
+      "get": {
+        "description": "Queries a specified workflow for a given script and function.",
+        "parameters": [
+          {
+            "description": "Script Name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Script Function",
+            "in": "path",
+            "name": "function",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Workflow ID",
+            "in": "query",
+            "name": "workflow_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Run ID",
+            "in": "query",
+            "name": "run_id",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/WorkflowQueryResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Query Workflow",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/api/v1/scripts/{name}/deletion-summary": {
+      "get": {
+        "description": "Lists workflow registrations that would be removed with a script.",
+        "parameters": [
+          {
+            "description": "Script Name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/ScriptDeletionSummary"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Get Script Deletion Summary",
+        "tags": [
+          "scripts"
+        ]
+      }
+    },
+    "/api/v1/slurm/node_state": {
+      "get": {
+        "description": "Gets the node state.",
+        "parameters": [
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "type": "integer"
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "pageSize",
+            "type": "integer"
+          },
+          {
+            "description": "Cluster ID",
+            "in": "query",
+            "name": "clusterID",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/GetNodesEndpointResponse"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "$ref": "#/definitions/JsonErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "$ref": "#/definitions/JsonErrorResponse"
+            }
+          }
+        },
+        "summary": "Get Node State",
+        "tags": [
+          "Slurm"
+        ]
+      }
+    },
+    "/api/v1/workflow/cancel": {
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "description": "Cancels a running workflow using Temporal's native cancellation API. This triggers on_cancel handlers if defined.",
+        "parameters": [
+          {
+            "description": "Workflow ID",
+            "in": "formData",
+            "name": "workflow_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Run ID (optional, cancels current run if omitted)",
+            "in": "formData",
+            "name": "run_id",
+            "type": "string"
+          },
+          {
+            "description": "Reason for cancellation",
+            "in": "formData",
+            "name": "reason",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Cancel Workflow",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/api/v1/workflows/workflow_pause": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Bulk-disables or re-enables all workflows configured with pause_on_maintenance=true. When set_maintenance_mode=true, the maintenance_mode feature flag is set to the same value as pause_workflows (enabled when pausing, disabled when unpausing).",
+        "parameters": [
+          {
+            "description": "Pause request",
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/workflowPauseRequest"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/workflowPauseResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body or maintenance_mode not configured",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Store or feature flag update failed",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Set Workflow Pause for Maintenance",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/workflows/{script_name}/{workflow_name}/disable": {
+      "post": {
+        "consumes": [
+          "application/x-www-form-urlencoded"
+        ],
+        "description": "Marks a workflow as disabled so new trigger events (drain/reserve callbacks, on_stage, etc.) drop with ErrEntrypointDisabled before launching. In-flight workflow executions are unaffected. Separate from the circuit breaker.",
+        "parameters": [
+          {
+            "description": "Script name (e.g. breakfix.star)",
+            "in": "path",
+            "name": "script_name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Workflow name as registered (e.g. triage, screen)",
+            "in": "path",
+            "name": "workflow_name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Operator-supplied reason; logged and surfaced in the UI",
+            "in": "formData",
+            "name": "reason",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workflow disabled; response is the refreshed workflows table HTML fragment",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "400": {
+            "description": "Missing script_name, workflow_name, or reason",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Store update failed",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Disable Workflow",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/workflows/{script_name}/{workflow_name}/enable": {
+      "post": {
+        "consumes": [
+          "application/x-www-form-urlencoded"
+        ],
+        "description": "Clears the disabled flag on a workflow so new trigger events launch again. No effect on in-flight executions. Separate from the circuit breaker.",
+        "parameters": [
+          {
+            "description": "Script name (e.g. breakfix.star)",
+            "in": "path",
+            "name": "script_name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Workflow name as registered (e.g. triage, screen)",
+            "in": "path",
+            "name": "workflow_name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Operator-supplied reason; logged and surfaced in the UI",
+            "in": "formData",
+            "name": "reason",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workflow enabled; response is the refreshed workflows table HTML fragment",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "400": {
+            "description": "Missing script_name, workflow_name, or reason",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Store update failed",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Enable Workflow",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/workflows/{script_name}/{workflow_name}/pause_on_maintenance": {
+      "post": {
+        "consumes": [
+          "application/x-www-form-urlencoded"
+        ],
+        "description": "Configures whether a workflow is automatically paused when maintenance mode is active. Takes effect immediately; does not affect in-flight executions.",
+        "parameters": [
+          {
+            "description": "Script name (e.g. breakfix.star)",
+            "in": "path",
+            "name": "script_name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Workflow name as registered (e.g. triage, screen)",
+            "in": "path",
+            "name": "workflow_name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Set to 'true' to enable auto-pause on maintenance, 'false' to disable",
+            "in": "formData",
+            "name": "pause",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Setting updated; response is the refreshed workflows table HTML fragment",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "400": {
+            "description": "Missing script_name or workflow_name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "500": {
+            "description": "Store update failed",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "summary": "Set Workflow Auto-pause on Maintenance",
+        "tags": [
+          "workflows"
+        ]
+      }
+    }
+  },
+  "swagger": "2.0"
+}

@@ -1,0 +1,85 @@
+---
+title: "runbooks.DatacenterNode"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents a noderegistry node.
+
+## Members
+
+- [categories](#categories)
+- [cluster_id](#cluster_id)
+- [datacenter_node_id](#datacenter_node_id)
+- [hostname](#hostname)
+- [identifiers](#identifiers)
+- [ip](#ip)
+- [sync](#sync)
+- [tags](#tags)
+- [updated_at](#updated_at)
+- [version](#version)
+
+## categories
+
+<StarlarkMember signature="runbooks.DatacenterNode.categories" type="list[string]">
+Categories associated with the node
+</StarlarkMember>
+
+## cluster_id
+
+<StarlarkMember signature="runbooks.DatacenterNode.cluster_id" type="string">
+BCM Cluster ID the node belongs to
+</StarlarkMember>
+
+## datacenter_node_id
+
+<StarlarkMember signature="runbooks.DatacenterNode.datacenter_node_id" type="string">
+Node ID unique across the datacenter
+</StarlarkMember>
+
+## hostname
+
+<StarlarkMember signature="runbooks.DatacenterNode.hostname" type="string">
+Hostname of the node
+</StarlarkMember>
+
+## identifiers
+
+<StarlarkMember signature="runbooks.DatacenterNode.identifiers" type="dict[string:runbooks.SystemNodeIdentifier]">
+System node identifiers for the node
+</StarlarkMember>
+
+## ip
+
+<StarlarkMember signature="runbooks.DatacenterNode.ip" type="string">
+IP address of the node
+</StarlarkMember>
+
+## sync
+
+<StarlarkMember signature="runbooks.DatacenterNode.sync" type="runbooks.SyncInfo">
+Sync status of the node
+</StarlarkMember>
+
+## tags
+
+<StarlarkMember signature="runbooks.DatacenterNode.tags" type="list[string]">
+Tags associated with the node
+</StarlarkMember>
+
+## updated_at
+
+<StarlarkMember signature="runbooks.DatacenterNode.updated_at" type="time">
+Last updated at
+</StarlarkMember>
+
+## version
+
+<StarlarkMember signature="runbooks.DatacenterNode.version" type="int">
+Version of the record in the node registry
+</StarlarkMember>

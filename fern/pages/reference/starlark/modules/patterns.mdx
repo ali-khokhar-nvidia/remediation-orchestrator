@@ -1,0 +1,192 @@
+---
+title: "patterns"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+Provides common patterns for flow control and data types.
+	Each pattern defines a mapping from a control case to a handler for that case. Patterns may be nested and, will cihild patterns will be provided with details about the case that was selected by the parent.
+	Cases may be functions, which receive a precursor object detailing any previous selections. The returned value is used for selection purposes.
+	Each handler is a function that receives a single value, the precursor, that provides information about the case that was chosen. The return value for the handler is pattern specific. See each pattern's documentation for additional details.
+
+
+## Members
+
+- [halt](#halt)
+- [deadline](#deadline)
+- [pool](#pool)
+- [select](#select)
+- [semaphore](#semaphore)
+- [sequence](#sequence)
+- [spawn](#spawn)
+- [switch](#switch)
+- [timeout](#timeout)
+- [wait](#wait)
+
+## halt
+
+<StarlarkMember signature="patterns.halt" type="patterns.Halt">
+A value compelling patterns to halt iterating through cases.
+</StarlarkMember>
+
+## deadline
+
+<StarlarkMember signature="patterns.deadline(expiry)">
+Create a deadline event source that fires once, at a fixed duration from now. Unlike patterns.timeout(), the deadline is not reset when other branches fire in a patterns.select() loop — the timer starts when patterns.deadline() is called and is shared across all iterations of a patterns.sequence().
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="expiry" type="string">Time until the deadline expires (e.g. "30s", "5m", "1h").</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="event_source" type="patterns.DeadlineEventSource">An event source that fires once, at the absolute deadline.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## pool
+
+<StarlarkMember signature="patterns.pool(scenario, items, fn, concurrency?)">
+Map an iterable through a function with bounded concurrency. Returns an iterable that yields results in completion order.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="scenario" type="string">A title for the pool scenario, used for identification in logs.</StarlarkParam>
+<StarlarkParam name="items" type="iterable">An iterable of items to process.</StarlarkParam>
+<StarlarkParam name="fn" type="callable">A callable that takes an item and returns an EventSourceProvider (or any value for pass-through).</StarlarkParam>
+<StarlarkParam name="concurrency" type="int" optional>Max concurrent operations. 0 or omitted = unbounded.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pool" type="any">An iterable that yields results in completion order.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## select
+
+<StarlarkMember signature="patterns.select(scenario, cases, id?, until?)">
+Use an event driven architecture to invoke handlers based on workflow signals. A dict provides mapping from events to event handlers. Each key is an event source, provided by other modules, to represent events within their lifecycles. The handler may return any value, which will be returned by the select() call. When until is set, select loops until any handler returns that value.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="scenario" type="string">A title for the scenario. This is used to disambiguate and identify scenarios in a script.</StarlarkParam>
+<StarlarkParam name="cases" type="iterablemapping">Mapping from events to a handler for the event.</StarlarkParam>
+<StarlarkParam name="id" type="string" optional>An identifier for the pattern. May be used by downstream consumers to differentiate scenarios.</StarlarkParam>
+<StarlarkParam name="until" type="any" optional>Loop until any handler returns this value. Defaults to None (single-shot).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The final value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## semaphore
+
+<StarlarkMember signature="patterns.semaphore(capacity)">
+Create a bounded concurrency semaphore. Use with patterns.wait() or patterns.select() to acquire a token, and call release() to return it.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="capacity" type="int">The maximum number of concurrent tokens.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="semaphore" type="patterns.Semaphore">A semaphore that can be used as an event source.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## sequence
+
+<StarlarkMember signature="patterns.sequence(scenario, cases, id?, start?, strict?)">
+Use a state-machine like architecture to drive behavior. Each step provides the next step in the sequence or a value to return. The key values of the provided dict specifies the set of steps in the sequence. Each dict value defines a handler that may do some work, but returns the next step to execute. If the returned value is not in the dict, then the value is returned from the sequence() call. patterns.sequence("state machine example", \{ "start": "state1", "state1": lambda p: state1\_handler(p), "state2": "state1", "state3": patterns.halt, \}, start="start", strict=True)
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="scenario" type="string">A title for the scenario. This is used to disambiguate and identify scenarios in a script.</StarlarkParam>
+<StarlarkParam name="cases" type="iterablemapping">A mapping of states that make up the sequence. Each value is either a value that is a key in the map, a function that will compute a key or value that will be returned.</StarlarkParam>
+<StarlarkParam name="id" type="string" optional>An identifier for the pattern. May be used by downstream consumers to differentiate scenarios.</StarlarkParam>
+<StarlarkParam name="start" type="any" optional>The starting step. None by default.</StarlarkParam>
+<StarlarkParam name="strict" type="bool" optional>If true, fail for unknown values.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The final value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## spawn
+
+<StarlarkMember signature="patterns.spawn(fn)">
+Launch a function asynchronously in a Temporal coroutine. Returns an event source that fires when the function completes. Use with patterns.select() or patterns.wait() to collect the result.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="fn" type="any">A callable (typically a lambda) to execute asynchronously. The function may call activities, read from Jira, etc.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="event_source" type="patterns.SpawnEventSource">An event source that fires when the function completes. p.value in handlers is the function's return value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## switch
+
+<StarlarkMember signature="patterns.switch(scenario, operand, cases, id?, otherwise?)">
+Utilize a switch-like pattern where multiple conditions are evaluated. An operand value is provided and compared against the keys of the provided dict. The first match with trigger the corresponding handler. Because both the operand and the keys may be functions, complex logic can be presented in a compact form. patterns.switch("example", True, \{ False: "this won't be matched", lambda p: True: "this will be matched", \})
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="scenario" type="string">A title for the scenario. This is used to disambiguate and identify scenarios in a script.</StarlarkParam>
+<StarlarkParam name="operand" type="any">A value or function that provides the value to choose from.</StarlarkParam>
+<StarlarkParam name="cases" type="iterablemapping">A mapping of states that make up the sequence. Each value is either a value that is a key in the map, a function that will compute a key or value that will be returned.</StarlarkParam>
+<StarlarkParam name="id" type="string" optional>An identifier for the pattern. May be used by downstream consumers to differentiate scenarios.</StarlarkParam>
+<StarlarkParam name="otherwise" type="any" optional>The starting step.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The final value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## timeout
+
+<StarlarkMember signature="patterns.timeout(duration)">
+Create a timeout event source that fires after the given duration. Use with patterns.select() or patterns.wait().
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="duration" type="string">The duration to wait (e.g. "30s", "5m", "24h").</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="event_source" type="patterns.TimeoutEventSource">An event source that fires when the timeout expires.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait
+
+<StarlarkMember signature="patterns.wait(scenario, event_source, timeout?)">
+Wait for a single event source to fire, with an optional timeout. Returns the resolved value on success, None on timeout. Sugar over patterns.select().
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="scenario" type="string">A title for the wait scenario, used for identification in logs and traces.</StarlarkParam>
+<StarlarkParam name="event_source" type="any">An event source to wait on (e.g. from patterns.spawn(), interact.form(), wi.case\_jql()).</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Optional timeout duration (e.g. "30s", "5m"). Returns None if the timeout fires before the event source.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The resolved value from the event source, or None on timeout.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

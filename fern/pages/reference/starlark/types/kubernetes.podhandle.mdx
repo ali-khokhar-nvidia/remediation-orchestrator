@@ -1,0 +1,36 @@
+---
+title: "kubernetes.PodHandle"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Handle to a session pod created by create_pod
+
+## Members
+
+- [cluster](#cluster)
+- [namespace](#namespace)
+- [pod_name](#pod_name)
+
+## cluster
+
+<StarlarkMember signature="kubernetes.PodHandle.cluster" type="string">
+The cluster the pod is running in.
+</StarlarkMember>
+
+## namespace
+
+<StarlarkMember signature="kubernetes.PodHandle.namespace" type="string">
+The namespace of the pod.
+</StarlarkMember>
+
+## pod_name
+
+<StarlarkMember signature="kubernetes.PodHandle.pod_name" type="string">
+The name of the pod.
+</StarlarkMember>

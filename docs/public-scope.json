@@ -29,7 +29,9 @@
         "mirror.example.org",
         "remediation-orchestrator.example.org",
         "temporal.example.org",
-        "dex.identity.svc"
+        "dex.identity.svc",
+        "buildwithfern.com",
+        "nvidia-remediation-orchestrator.docs.buildwithfern.com"
     ],
     "modules": {
         "agent": "agent",

@@ -1,0 +1,78 @@
+---
+title: "screentest.ClaimedNode"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A claimed node screening may use
+
+## Members
+
+- [data_hall](#data_hall)
+- [external_validation_hold_id](#external_validation_hold_id)
+- [external_validation_request_id](#external_validation_request_id)
+- [hostname](#hostname)
+- [instance_id](#instance_id)
+- [machine_id](#machine_id)
+- [overlay_ip](#overlay_ip)
+- [serial](#serial)
+- [status](#status)
+
+## data_hall
+
+<StarlarkMember signature="screentest.ClaimedNode.data_hall" type="string">
+Source data hall label
+</StarlarkMember>
+
+## external_validation_hold_id
+
+<StarlarkMember signature="screentest.ClaimedNode.external_validation_hold_id" type="string">
+External-validation hold ID from the claim workflow's label
+</StarlarkMember>
+
+## external_validation_request_id
+
+<StarlarkMember signature="screentest.ClaimedNode.external_validation_request_id" type="string">
+External-validation request ID from the claim workflow's label
+</StarlarkMember>
+
+## hostname
+
+<StarlarkMember signature="screentest.ClaimedNode.hostname" type="string">
+Hostname from the node registry row for this serial
+</StarlarkMember>
+
+## instance_id
+
+<StarlarkMember signature="screentest.ClaimedNode.instance_id" type="string">
+NICo instance UUID
+</StarlarkMember>
+
+## machine_id
+
+<StarlarkMember signature="screentest.ClaimedNode.machine_id" type="string">
+NICo machine ID
+</StarlarkMember>
+
+## overlay_ip
+
+<StarlarkMember signature="screentest.ClaimedNode.overlay_ip" type="string">
+Overlay IP the machine is reachable on while claimed
+</StarlarkMember>
+
+## serial
+
+<StarlarkMember signature="screentest.ClaimedNode.serial" type="string">
+Hardware serial number (node registry join key)
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="screentest.ClaimedNode.status" type="string">
+NICo instance status (Ready unless the listing was called with an empty status filter)
+</StarlarkMember>

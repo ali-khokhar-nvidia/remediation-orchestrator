@@ -1,0 +1,73 @@
+---
+title: "logging"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+Emit structured script logs through the session logger. Custom fields are emitted as top-level slog attributes. Workflow logs use Temporal's replay-aware logger without scheduling activities.
+
+## Members
+
+- [debug](#debug)
+- [error](#error)
+- [info](#info)
+- [warn](#warn)
+
+## debug
+
+<StarlarkMember signature="logging.debug(message, fields?)">
+Log a message at debug level. Examples: logging.debug("message") or logging.debug("message", fields=\{"items": 42\}).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="message" type="string">The message to log.</StarlarkParam>
+<StarlarkParam name="fields" type="dict[string:any]" optional>Structured log fields.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## error
+
+<StarlarkMember signature="logging.error(message, fields?)">
+Log a message at error level. Examples: logging.error("message") or logging.error("message", fields=\{"items": 42\}).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="message" type="string">The message to log.</StarlarkParam>
+<StarlarkParam name="fields" type="dict[string:any]" optional>Structured log fields.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## info
+
+<StarlarkMember signature="logging.info(message, fields?)">
+Log a message at info level. Examples: logging.info("message") or logging.info("message", fields=\{"items": 42\}).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="message" type="string">The message to log.</StarlarkParam>
+<StarlarkParam name="fields" type="dict[string:any]" optional>Structured log fields.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## warn
+
+<StarlarkMember signature="logging.warn(message, fields?)">
+Log a message at warn level. Examples: logging.warn("message") or logging.warn("message", fields=\{"items": 42\}).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="message" type="string">The message to log.</StarlarkParam>
+<StarlarkParam name="fields" type="dict[string:any]" optional>Structured log fields.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

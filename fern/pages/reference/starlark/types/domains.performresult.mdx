@@ -1,0 +1,29 @@
+---
+title: "domains.PerformResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Result of performing an operation across a domain
+
+## Members
+
+- [failed](#failed)
+- [succeeded](#succeeded)
+
+## failed
+
+<StarlarkMember signature="domains.PerformResult.failed" type="list[string]">
+Hostnames where the function failed.
+</StarlarkMember>
+
+## succeeded
+
+<StarlarkMember signature="domains.PerformResult.succeeded" type="list[string]">
+Hostnames where the function succeeded.
+</StarlarkMember>

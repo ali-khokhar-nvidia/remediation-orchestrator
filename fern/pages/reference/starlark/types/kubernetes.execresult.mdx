@@ -1,0 +1,50 @@
+---
+title: "kubernetes.ExecResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Result of executing a command in a pod via exec_in_pod
+
+## Members
+
+- [exit_code](#exit_code)
+- [stderr](#stderr)
+- [stderr_truncated](#stderr_truncated)
+- [stdout](#stdout)
+- [stdout_truncated](#stdout_truncated)
+
+## exit_code
+
+<StarlarkMember signature="kubernetes.ExecResult.exit_code" type="int">
+Exit code of the command.
+</StarlarkMember>
+
+## stderr
+
+<StarlarkMember signature="kubernetes.ExecResult.stderr" type="string">
+Standard error of the command.
+</StarlarkMember>
+
+## stderr_truncated
+
+<StarlarkMember signature="kubernetes.ExecResult.stderr_truncated" type="bool">
+Stderr was cut at the output cap; the tail is lost.
+</StarlarkMember>
+
+## stdout
+
+<StarlarkMember signature="kubernetes.ExecResult.stdout" type="string">
+Standard output of the command.
+</StarlarkMember>
+
+## stdout_truncated
+
+<StarlarkMember signature="kubernetes.ExecResult.stdout_truncated" type="bool">
+Stdout was cut at the output cap; the tail is lost.
+</StarlarkMember>

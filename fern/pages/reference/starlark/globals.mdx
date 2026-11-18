@@ -1,0 +1,225 @@
+---
+title: "Globals"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../components/StarlarkParam";
+
+Globals provided by the orchestrator, available without loading a module.
+
+## Members
+
+- [cluster_id](#cluster_id)
+- [datacenter_id](#datacenter_id)
+- [err](#err)
+- [help](#help)
+- [ok](#ok)
+- [param](#param)
+- [print](#print)
+- [register_workflow](#register_workflow)
+- [result](#result)
+- [sha256](#sha256)
+- [sleep](#sleep)
+- [struct](#struct)
+- [tenant_id](#tenant_id)
+- [tenant_uuid](#tenant_uuid)
+
+## cluster_id
+
+<StarlarkMember signature="cluster_id()">
+Get the cluster ID.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="id" type="string">The cluster ID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## datacenter_id
+
+<StarlarkMember signature="datacenter_id()">
+Get the datacenter ID.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="id" type="string">The datacenter ID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## err
+
+<StarlarkMember signature="err(error)">
+Creates an error Result value.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="error" type="any">The error value.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="Result">An error Result value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## help
+
+<StarlarkMember signature="help(topic?)">
+Shows documentation for modules and functions. Call with no arguments to list all modules, or pass a module/function to see its details.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="topic" type="module | function | string" optional>A module, function, or string name to get help for</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="text" type="string">Formatted help text</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## ok
+
+<StarlarkMember signature="ok(value)">
+Creates a successful Result value.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The success value.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="Result">A successful Result value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## param
+
+<StarlarkMember signature="param(module, key)">
+Retrieves a parameter value passed to an agent tool. Only available during agent tool execution context.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="module" type="string">The module name to look up the parameter in</StarlarkParam>
+<StarlarkParam name="key" type="string">The parameter key within the module</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The parameter value converted to a Starlark type</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## print
+
+<StarlarkMember signature="print(message)">
+Print a message to the Temporal UI.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="message" type="any">The message to print.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## register_workflow
+
+<StarlarkMember signature="register_workflow(workflow_function, workflow_id?, on_failure?, on_cancel?, query?, max_concurrency?, circuit_breaker?)">
+Register a workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="workflow_function" type="function">The Starlark function to register as a workflow. The function must have a docstring with argument and return types.</StarlarkParam>
+<StarlarkParam name="workflow_id" type="function" optional>The Starlark function used to generate a logical, tenant-local workflow execution ID. This should accept the same arguments as the workflow function. Tenant prefixes are applied by Remediation Orchestrator and must not be returned by this function.</StarlarkParam>
+<StarlarkParam name="on_failure" type="function" optional>The Starlark function to call if the workflow fails. This should accept the same arguments as the workflow function. An additional argument, `errors` of type `list[string]` or `string` can be specified for the error history to be passed in.</StarlarkParam>
+<StarlarkParam name="on_cancel" type="function" optional>The Starlark function to call if the workflow is canceled. This should accept the same arguments as the workflow function.</StarlarkParam>
+<StarlarkParam name="query" type="function" optional>The Starlark function to call to query the workflow. This should accept the same arguments as the workflow function.</StarlarkParam>
+<StarlarkParam name="max_concurrency" type="int" optional>The maximum number of concurrent workflow executions. Defaults to infinite. This is best-effort enforced due to Temporal Count queries lack of strong consistency.</StarlarkParam>
+<StarlarkParam name="circuit_breaker" type="dict[string:any]" optional>DEPRECATED: Circuit breakers are now managed through the web UI, not during registration</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## result
+
+<StarlarkMember signature="result(value?, error?)">
+Creates a Result value with optional value and error fields.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any" optional>The success value.</StarlarkParam>
+<StarlarkParam name="error" type="any" optional>The error value.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="Result">A Result value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## sha256
+
+<StarlarkMember signature="sha256(s)">
+Compute SHA256 hash of a string.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="s" type="string">The string to hash.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="hash" type="string">The SHA256 hash.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## sleep
+
+<StarlarkMember signature="sleep(duration)">
+Sleep for a given duration.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="duration" type="string">The duration to sleep.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## struct
+
+<StarlarkMember signature="struct(kwargs?)">
+Creates an immutable struct with the given keyword arguments as fields. Fields are accessible as attributes.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="kwargs" type="any" optional>Keyword arguments that become the struct's fields</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="struct">An immutable struct with the given fields</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## tenant_id
+
+<StarlarkMember signature="tenant_id()">
+Get the current workflow's human-readable tenant ID.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="id" type="string">The human-readable tenant ID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## tenant_uuid
+
+<StarlarkMember signature="tenant_uuid()">
+Get the current workflow's canonical tenant UUID.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="uuid" type="string">The canonical tenant UUID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

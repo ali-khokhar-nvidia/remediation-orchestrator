@@ -1,0 +1,64 @@
+---
+title: "runbooks.EnhancedPowerCycleResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents the comprehensive result of an enhanced power cycle.
+
+## Members
+
+- [boot_attempts](#boot_attempts)
+- [failure_reason](#failure_reason)
+- [final_power_state](#final_power_state)
+- [initial_power_state](#initial_power_state)
+- [login_available](#login_available)
+- [message](#message)
+- [outcome](#outcome)
+
+## boot_attempts
+
+<StarlarkMember signature="runbooks.EnhancedPowerCycleResult.boot_attempts" type="int">
+Number of boot attempts.
+</StarlarkMember>
+
+## failure_reason
+
+<StarlarkMember signature="runbooks.EnhancedPowerCycleResult.failure_reason" type="string">
+Reason for failure if applicable.
+</StarlarkMember>
+
+## final_power_state
+
+<StarlarkMember signature="runbooks.EnhancedPowerCycleResult.final_power_state" type="string">
+Power state observed at end.
+</StarlarkMember>
+
+## initial_power_state
+
+<StarlarkMember signature="runbooks.EnhancedPowerCycleResult.initial_power_state" type="string">
+Power state observed at start.
+</StarlarkMember>
+
+## login_available
+
+<StarlarkMember signature="runbooks.EnhancedPowerCycleResult.login_available" type="bool">
+Whether SSH login was verified.
+</StarlarkMember>
+
+## message
+
+<StarlarkMember signature="runbooks.EnhancedPowerCycleResult.message" type="string">
+Human-readable summary.
+</StarlarkMember>
+
+## outcome
+
+<StarlarkMember signature="runbooks.EnhancedPowerCycleResult.outcome" type="string">
+Primary outcome: NodeOnline, PoweredOn, PoweredOff, or Failed.
+</StarlarkMember>

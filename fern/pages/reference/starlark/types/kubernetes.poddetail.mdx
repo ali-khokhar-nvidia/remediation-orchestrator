@@ -1,0 +1,64 @@
+---
+title: "kubernetes.PodDetail"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Details about any pod, including its labels
+
+## Members
+
+- [created_at](#created_at)
+- [image](#image)
+- [labels](#labels)
+- [name](#name)
+- [namespace](#namespace)
+- [node_name](#node_name)
+- [phase](#phase)
+
+## created_at
+
+<StarlarkMember signature="kubernetes.PodDetail.created_at" type="time">
+Pod creation timestamp.
+</StarlarkMember>
+
+## image
+
+<StarlarkMember signature="kubernetes.PodDetail.image" type="string">
+Container image.
+</StarlarkMember>
+
+## labels
+
+<StarlarkMember signature="kubernetes.PodDetail.labels" type="dict[string:string]">
+The pod's labels.
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="kubernetes.PodDetail.name" type="string">
+Pod name.
+</StarlarkMember>
+
+## namespace
+
+<StarlarkMember signature="kubernetes.PodDetail.namespace" type="string">
+Pod namespace.
+</StarlarkMember>
+
+## node_name
+
+<StarlarkMember signature="kubernetes.PodDetail.node_name" type="string">
+Node the pod is running on.
+</StarlarkMember>
+
+## phase
+
+<StarlarkMember signature="kubernetes.PodDetail.phase" type="string">
+Pod phase (Pending, Running, Succeeded, Failed).
+</StarlarkMember>

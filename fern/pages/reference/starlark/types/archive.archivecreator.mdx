@@ -1,0 +1,42 @@
+---
+title: "archive.ArchiveCreator"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A file archive creator.
+
+## Members
+
+- [add](#add)
+- [to_file](#to_file)
+
+## add
+
+<StarlarkMember signature="archive.ArchiveCreator.add(file, path?)">
+Add a file to the archive.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="file" type="scriptrt.File">The file to add to the archive.</StarlarkParam>
+<StarlarkParam name="path" type="string" optional>The file path in the archive. Defaults to the file name.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## to_file
+
+<StarlarkMember signature="archive.ArchiveCreator.to_file()">
+Create a reference to the archive.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">A reference to the archive.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

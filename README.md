@@ -7,9 +7,10 @@
 [![CI on main](https://github.com/dsx-ai-factory/remediation-orchestrator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dsx-ai-factory/remediation-orchestrator/actions/workflows/ci.yml?query=branch%3Amain)
 
 **Status:** This repository is being prepared for the Apache-2.0 distribution of
-Remediation Orchestrator. It currently contains a generated snapshot of the primary
-source tree. Changes made directly here can be replaced by the next projection.
-This snapshot does not announce public availability or production support.
+Remediation Orchestrator. This GitHub repository is the primary source for
+shared NRO code. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for the fork and
+pull-request process. The documentation migration does not change release or
+production-support status.
 
 NVIDIA Remediation Orchestrator (NRO) is a repair, remediation, and maintenance engine for GPU
 infrastructure. It runs the automation that starts when a node is marked faulty
@@ -169,6 +170,13 @@ repository root, validate it without deploying or pushing artifacts:
 cd helm
 bazelisk test //...
 ```
+
+The [shared documentation sources](docs/) continue to publish through
+Docusaurus on GitHub Pages during the Fern transition. `bazel run //docs:sync`
+exports the operator guides and public API references into the committed Fern
+site. See [Fern publishing](.github/FERN.md) for authenticated staging and
+release-gated production publishing. Developer Helm manuals remain available
+through Docusaurus and their canonical source files.
 
 The [Docusaurus site sources](docs/) publish the Helm landing page, the guides under
 `helm/docs/`, the root design, Bazel and validation guides, and both chart READMEs

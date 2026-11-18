@@ -1,0 +1,36 @@
+---
+title: "screentest.SieveConfig"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Configuration for sieve-based node filtering
+
+## Members
+
+- [max_node_attempts](#max_node_attempts)
+- [minimum_group_size](#minimum_group_size)
+- [sieve_enabled](#sieve_enabled)
+
+## max_node_attempts
+
+<StarlarkMember signature="screentest.SieveConfig.max_node_attempts" type="int">
+the max node attempts to use
+</StarlarkMember>
+
+## minimum_group_size
+
+<StarlarkMember signature="screentest.SieveConfig.minimum_group_size" type="int">
+the minimum group size to use
+</StarlarkMember>
+
+## sieve_enabled
+
+<StarlarkMember signature="screentest.SieveConfig.sieve_enabled" type="bool">
+the sieve enabled to use
+</StarlarkMember>

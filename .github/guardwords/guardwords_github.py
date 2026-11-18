@@ -238,7 +238,7 @@ def candidate_policy_lock() -> dict:
 
 def policy_publication(repository: str, *, token: str | None = None) -> str:
     """Resolve current publication intent independently of the candidate lock."""
-    branch = os.environ.get("POLICY_APPROVAL_BRANCH", "oss/projection")
+    branch = os.environ.get("POLICY_APPROVAL_BRANCH", "policy/approved")
     if not branch or branch.startswith("/") or any(part in {"", ".", ".."} for part in branch.split("/")):
         raise ValueError("invalid policy approval branch")
     ref = request_data(
@@ -273,6 +273,16 @@ def load_policy(repository: str) -> None:
     output(policy_owner=owner, policy_name=name, policy_revision=revision, policy_publication_sha=publication)
 
 
+def load_publish_policy(repository: str) -> None:
+    # Publishing uses today's reviewed default-branch lock, never a release tag's.
+    policy_repo = os.environ["POLICY_REPOSITORY"]
+    if not REPOSITORY.fullmatch(policy_repo):
+        raise ValueError("configure the private policy repository")
+    lock = policy_lock()
+    owner, name = policy_repo.split("/")
+    output(policy_owner=owner, policy_name=name, policy_revision=f"refs/heads/snapshots/{lock['digest']}")
+
+
 def start(repository: str) -> None:
     sha = os.environ["CANDIDATE_SHA"]
     if not SHA.fullmatch(sha):
@@ -292,7 +302,15 @@ def start(repository: str) -> None:
 
 
 def verify_policy(repository: str) -> None:
-    for name, digest in candidate_policy_lock()["files"].items():
+    verify_policy_files(candidate_policy_lock())
+
+
+def verify_publish_policy(repository: str) -> None:
+    verify_policy_files(policy_lock())
+
+
+def verify_policy_files(lock: dict) -> None:
+    for name, digest in lock["files"].items():
         actual = hashlib.sha256((Path(os.environ["POLICY_DIRECTORY"]) / name).read_bytes()).hexdigest()
         if actual != digest:
             raise ValueError("private policy does not match the reviewed source snapshot")
@@ -403,7 +421,9 @@ def main() -> int:
             "prepare": prepare,
             "start": start,
             "load-policy": load_policy,
+            "load-publish-policy": load_publish_policy,
             "verify-policy": verify_policy,
+            "verify-publish-policy": verify_publish_policy,
             "finish": finish,
         }[sys.argv[1]](repository)
         return 0

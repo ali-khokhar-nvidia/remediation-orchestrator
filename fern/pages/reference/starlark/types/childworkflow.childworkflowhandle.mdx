@@ -1,0 +1,43 @@
+---
+title: "childworkflow.ChildWorkflowHandle"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A handle to a running child workflow. Use get() to block for the result, or pass as a key to patterns.select() for event-driven composition.
+
+## Members
+
+- [run_id](#run_id)
+- [workflow_id](#workflow_id)
+- [get](#get)
+
+## run_id
+
+<StarlarkMember signature="childworkflow.ChildWorkflowHandle.run_id" type="string">
+Child workflow's Temporal run ID.
+</StarlarkMember>
+
+## workflow_id
+
+<StarlarkMember signature="childworkflow.ChildWorkflowHandle.workflow_id" type="string">
+Child workflow's Temporal workflow ID.
+</StarlarkMember>
+
+## get
+
+<StarlarkMember signature="childworkflow.ChildWorkflowHandle.get()">
+Block until the child workflow completes and return a WorkflowResult.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="childworkflow.WorkflowResult">WorkflowResult with status, data, err, workflow\_id, and run\_id.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

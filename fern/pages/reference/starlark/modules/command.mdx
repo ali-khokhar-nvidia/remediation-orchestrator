@@ -1,0 +1,88 @@
+---
+title: "command"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module provides utilities for executing remote commands.
+
+## Members
+
+- [execute](#execute)
+- [wait_for_response](#wait_for_response)
+- [wait_for_success](#wait_for_success)
+
+## execute
+
+<StarlarkMember signature="command.execute(node_id, cmd, args?, env?, timeout?, hostname?, ip?)">
+Execute a system command and return its output.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_id" type="string">Node ID to execute the command on. ID format is specific to the data center, and is presumed to be unique within that data center. Can be empty if hostname or ip is provided.</StarlarkParam>
+<StarlarkParam name="cmd" type="string">The command to execute.</StarlarkParam>
+<StarlarkParam name="args" type="list[string]" optional>The arguments to pass to the command as a list of strings.</StarlarkParam>
+<StarlarkParam name="env" type="dict[string:string]" optional>Environment variables to set for the command as a dict of string keys and values.</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Timeout duration as a string (e.g. '2m', '30s', '1h'). If not provided, the default timeout will be used.</StarlarkParam>
+<StarlarkParam name="hostname" type="string" optional>Hostname to execute the command on. Used as fallback when node\_id is empty.</StarlarkParam>
+<StarlarkParam name="ip" type="string" optional>IP address to execute the command on. Used as fallback when node\_id is empty.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="command.ExecuteCommandResult">The result of the command execution.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_for_response
+
+<StarlarkMember signature="command.wait_for_response(node_id, poll_interval?, max_duration?, hostname?, ip?)">
+Wait until a node becomes reachable by polling with a simple command.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_id" type="string">Node ID to wait for. ID format is specific to the data center. Can be empty if hostname or ip is provided.</StarlarkParam>
+<StarlarkParam name="poll_interval" type="string" optional>How long to wait between attempts as a string (e.g. '30s', '1m').</StarlarkParam>
+<StarlarkParam name="max_duration" type="string" optional>Maximum total time to wait as a string (e.g. '15m', '1h').</StarlarkParam>
+<StarlarkParam name="hostname" type="string" optional>Hostname to wait for. Used as fallback when node\_id is empty.</StarlarkParam>
+<StarlarkParam name="ip" type="string" optional>IP address to wait for. Used as fallback when node\_id is empty.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="command.WaitForResponseResult">The result indicating whether the node became reachable.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_for_success
+
+<StarlarkMember signature="command.wait_for_success(node_id, cmd, poll_interval?, max_duration?, hostname?, ip?)">
+Wait until a bash command exits successfully.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_id" type="string">Node ID to run the command on. ID format is specific to the data center. Can be empty if hostname or ip is provided.</StarlarkParam>
+<StarlarkParam name="cmd" type="string">The bash command to execute until it succeeds.</StarlarkParam>
+<StarlarkParam name="poll_interval" type="string" optional>How long to wait between attempts as a string (e.g. '30s', '1m').</StarlarkParam>
+<StarlarkParam name="max_duration" type="string" optional>Maximum total time to wait as a string (e.g. '15m', '1h').</StarlarkParam>
+<StarlarkParam name="hostname" type="string" optional>Hostname to run the command on. Used as fallback when node\_id is empty.</StarlarkParam>
+<StarlarkParam name="ip" type="string" optional>IP address to run the command on. Used as fallback when node\_id is empty.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="command.WaitForSuccessResult">The result indicating whether the command succeeded, including the successful command output.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

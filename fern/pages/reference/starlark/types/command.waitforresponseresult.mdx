@@ -1,0 +1,36 @@
+---
+title: "command.WaitForResponseResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Wait for response result.
+
+## Members
+
+- [attempts](#attempts)
+- [last_error](#last_error)
+- [reachable](#reachable)
+
+## attempts
+
+<StarlarkMember signature="command.WaitForResponseResult.attempts" type="int">
+How many attempts were made.
+</StarlarkMember>
+
+## last_error
+
+<StarlarkMember signature="command.WaitForResponseResult.last_error" type="string">
+If not reachable, the last error encountered.
+</StarlarkMember>
+
+## reachable
+
+<StarlarkMember signature="command.WaitForResponseResult.reachable" type="bool">
+Whether the node became reachable.
+</StarlarkMember>

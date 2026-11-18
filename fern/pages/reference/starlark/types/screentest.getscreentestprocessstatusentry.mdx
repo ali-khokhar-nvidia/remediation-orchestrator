@@ -1,0 +1,50 @@
+---
+title: "screentest.GetScreenTestProcessStatusEntry"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Screen test process status for a node
+
+## Members
+
+- [datacenter_node_id](#datacenter_node_id)
+- [hostname](#hostname)
+- [occurred_at](#occurred_at)
+- [processed_at](#processed_at)
+- [status](#status)
+
+## datacenter_node_id
+
+<StarlarkMember signature="screentest.GetScreenTestProcessStatusEntry.datacenter_node_id" type="string">
+the datacenter node id
+</StarlarkMember>
+
+## hostname
+
+<StarlarkMember signature="screentest.GetScreenTestProcessStatusEntry.hostname" type="string">
+the hostname
+</StarlarkMember>
+
+## occurred_at
+
+<StarlarkMember signature="screentest.GetScreenTestProcessStatusEntry.occurred_at" type="time">
+when the health event occurred
+</StarlarkMember>
+
+## processed_at
+
+<StarlarkMember signature="screentest.GetScreenTestProcessStatusEntry.processed_at" type="time">
+when the health event was processed
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="screentest.GetScreenTestProcessStatusEntry.status" type="string">
+the health status (passed, failed, not\_found)
+</StarlarkMember>

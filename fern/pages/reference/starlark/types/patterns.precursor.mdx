@@ -1,0 +1,43 @@
+---
+title: "patterns.Precursor"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A value that preceeded the current expression, resulting in the need for it to be computed.
+
+## Members
+
+- [id](#id)
+- [metadata](#metadata)
+- [scenario](#scenario)
+- [value](#value)
+
+## id
+
+<StarlarkMember signature="patterns.Precursor.id" type="string">
+The identifer for the scenario.
+</StarlarkMember>
+
+## metadata
+
+<StarlarkMember signature="patterns.Precursor.metadata" type="patterns.Metadata">
+Metadata about the selection process.
+</StarlarkMember>
+
+## scenario
+
+<StarlarkMember signature="patterns.Precursor.scenario" type="string">
+The scenario under which the choice was made.
+</StarlarkMember>
+
+## value
+
+<StarlarkMember signature="patterns.Precursor.value" type="none">
+The chosen value.
+</StarlarkMember>

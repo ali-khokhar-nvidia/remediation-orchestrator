@@ -23,9 +23,10 @@ import (
 
 // Document maps a canonical Helm manual to a generated site page.
 type Document struct {
-	Source string `json:"source"`
-	Page   string `json:"page"`
-	Title  string `json:"title"`
+	Source   string `json:"source"`
+	Page     string `json:"page"`
+	Title    string `json:"title"`
+	Audience string `json:"audience"`
 }
 
 // pageIdentifier constrains page identifiers, which become file paths, front-matter slugs and site routes:
@@ -49,6 +50,9 @@ func Load(data []byte) ([]Document, error) {
 	}
 	sources, pages := map[string]bool{}, map[string]bool{}
 	for _, doc := range docs {
+		if doc.Audience != "operator" && doc.Audience != "developer" {
+			return nil, fmt.Errorf("Helm document %q requires an explicit operator or developer audience", doc.Source)
+		}
 		if !validPath(doc.Source) || !strings.HasSuffix(doc.Source, ".md") || !pageIdentifier.MatchString(doc.Page) || doc.Title == "" || sources[doc.Source] || pages[doc.Page] {
 			return nil, fmt.Errorf("invalid or duplicate Helm document mapping: %+v", doc)
 		}
@@ -188,6 +192,11 @@ func definitionSpan(data []byte, definition *ast.LinkReferenceDefinition) (start
 // their parsed source lines. Code, HTML, escaped prose and link titles never become
 // destinations, so they remain literal, wherever they occur in block quotes or lists.
 func Rewrite(data []byte, source string, docs []Document) ([]byte, error) {
+	return RewriteLinks(data, func(raw string) (string, error) { return destination(raw, source, docs) })
+}
+
+// RewriteLinks uses the CommonMark parser so code and literal examples stay unchanged.
+func RewriteLinks(data []byte, rewrite func(string) (string, error)) ([]byte, error) {
 	links := &inlineLinks{InlineParser: parser.NewLinkParser(), data: data, spans: map[ast.Node][2]int{}}
 	inlines := parser.DefaultInlineParsers()
 	for i, inline := range inlines {
@@ -226,7 +235,7 @@ func Rewrite(data []byte, source string, docs []Document) ([]byte, error) {
 	var out bytes.Buffer
 	previous := 0
 	for _, span := range spans {
-		value, err := destination(string(data[span[0]:span[1]]), source, docs)
+		value, err := rewrite(string(data[span[0]:span[1]]))
 		if err != nil {
 			return nil, err
 		}

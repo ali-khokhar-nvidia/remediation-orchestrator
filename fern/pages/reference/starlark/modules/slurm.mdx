@@ -1,0 +1,471 @@
+---
+title: "slurm"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module provides functionality for interacting with slurm.
+
+## Members
+
+- [add_node_to_reservation](#add_node_to_reservation)
+- [add_tag_to_drain_reason](#add_tag_to_drain_reason)
+- [bulk_drain](#bulk_drain)
+- [bulk_set_slurm_state](#bulk_set_slurm_state)
+- [check_availability](#check_availability)
+- [drain_node](#drain_node)
+- [get_available_datacenter_node](#get_available_datacenter_node)
+- [get_available_node](#get_available_node)
+- [get_breakfix_policies](#get_breakfix_policies)
+- [get_cluster_id](#get_cluster_id)
+- [get_domain_name](#get_domain_name)
+- [get_drained_nodes](#get_drained_nodes)
+- [get_node_by_key](#get_node_by_key)
+- [get_nodes](#get_nodes)
+- [get_rack_name](#get_rack_name)
+- [get_scontrol_node](#get_scontrol_node)
+- [on_drain_node](#on_drain_node)
+- [on_reserve_node](#on_reserve_node)
+- [parse_drain_reason](#parse_drain_reason)
+- [remove_all_and_add_new_reservation](#remove_all_and_add_new_reservation)
+- [remove_all_and_add_new_reservation_batch](#remove_all_and_add_new_reservation_batch)
+- [remove_all_reservations](#remove_all_reservations)
+- [remove_node_from_reservation](#remove_node_from_reservation)
+- [set_slurm_state](#set_slurm_state)
+- [wait_for_node_has_active_reservations](#wait_for_node_has_active_reservations)
+- [wait_for_node_state](#wait_for_node_state)
+- [wait_for_slurm_update](#wait_for_slurm_update)
+
+## add_node_to_reservation
+
+<StarlarkMember signature="slurm.add_node_to_reservation(cluster_id?, node_id, reservation_name, v2?, wait_for_sync?)">
+Add a node to a reservation.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="reservation_name" type="string">The name of the reservation to move the node to.</StarlarkParam>
+<StarlarkParam name="v2" type="bool" optional>Whether to use the new v2 reservation change method.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## add_tag_to_drain_reason
+
+<StarlarkMember signature="slurm.add_tag_to_drain_reason(cluster_id?, node_id, tag, message, v2?, wait_for_sync?)">
+Add a tag to the drain reason of a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="tag" type="string">The tag to add to the drain reason.</StarlarkParam>
+<StarlarkParam name="message" type="string">The message to add to the drain reason.</StarlarkParam>
+<StarlarkParam name="v2" type="bool" optional>Whether to use the new v2 reservation change method.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## bulk_drain
+
+<StarlarkMember signature="slurm.bulk_drain(node_ids, reason, wait_for_sync?)">
+Drain a batch of nodes in a single scontrol call. The node list is compressed to Slurm's hostlist range syntax before being passed to scontrol (e.g. \['nvl72D001-T01', ..., 'nvl72D001-T72'\] becomes 'nvl72D001-T\[01-72\]'). Atomic at the slurmctld layer. When wait\_for\_sync is true, the call blocks until every node has reached the DRAIN or DOWN state. Example: slurm.bulk\_drain(domains.get\_nodes(hostname), reason).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_ids" type="list[string]">List of node IDs to drain. Empty list is a no-op.</StarlarkParam>
+<StarlarkParam name="reason" type="string">The reason to drain the nodes.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>If true, block until every node has reached the DRAIN or DOWN state.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## bulk_set_slurm_state
+
+<StarlarkMember signature="slurm.bulk_set_slurm_state(node_ids, state, wait_for_sync?)">
+Set the same Slurm state on a batch of nodes in a single scontrol call. The node list is compressed to Slurm's hostlist range syntax before being passed to scontrol (e.g. \['nvl72D001-T01', ..., 'nvl72D001-T72'\] becomes 'nvl72D001-T\[01-72\]'). scontrol applies the list element by element, so a rejected node does not stop the others and nothing is rolled back; a failure means one or more nodes were rejected, not that the whole cohort was left unchanged. Example: slurm.bulk\_set\_slurm\_state(node\_ids, "RESUME").
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_ids" type="list[string]">List of node IDs to update. Empty list is a no-op.</StarlarkParam>
+<StarlarkParam name="state" type="string">The state to set the nodes to.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="slurm.BulkSetSlurmStateResult">Bulk state update result with .status, .summary, .results, .workflow\_run\_id, and .timestamp.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## check_availability
+
+<StarlarkMember signature="slurm.check_availability(cluster_id?, max_retries?, base_retry_delay?, max_retry_delay?)">
+Check if Slurm is available by running scontrol ping on a management node. This call respects the Slurm rate limiter and includes retry logic for transient errors.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="max_retries" type="int" optional>Maximum number of retry attempts for transient errors. Default is 3.</StarlarkParam>
+<StarlarkParam name="base_retry_delay" type="string" optional>Base delay between retries as a duration string (e.g., '10s', '1m'). Default is '10s'. See https://pkg.go.dev/time#ParseDuration for full specification.</StarlarkParam>
+<StarlarkParam name="max_retry_delay" type="string" optional>Maximum delay between retries as a duration string (e.g., '1m', '5m'). Default is '1m'. See https://pkg.go.dev/time#ParseDuration for full specification.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="command.ExecuteCommandResult">The command execution result with exit\_code, stdout, and stderr fields.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## drain_node
+
+<StarlarkMember signature="slurm.drain_node(cluster_id?, node_id, reason, v2?, wait_for_sync?)">
+Drain a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="reason" type="string">The reason to drain the node.</StarlarkParam>
+<StarlarkParam name="v2" type="bool" optional>Whether to use the new v2 reservation change method.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_available_datacenter_node
+
+<StarlarkMember signature="slurm.get_available_datacenter_node(cluster_id?, wait_for_sync?)">
+Get a random available datacenter node from the deployment's configured Slurm cluster.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the available datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="node" type="noderegistry.DatacenterNode">The available datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_available_node
+
+<StarlarkMember signature="slurm.get_available_node(cluster_id?, wait_for_sync?)">
+Get a random available node (ALLOCATED or IDLE) from the deployment's configured Slurm cluster.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the available node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="node" type="slurm.Node">The available node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_breakfix_policies
+
+<StarlarkMember signature="slurm.get_breakfix_policies()">
+Get an immutable snapshot of the breakfix policies.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="policies" type="slurm.BreakfixPoliciesConfig">The configured breakfix policy snapshot.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_cluster_id
+
+<StarlarkMember signature="slurm.get_cluster_id()">
+Get the cluster ID from the Slurm module configuration
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="cluster_id" type="string">The configured cluster ID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_domain_name
+
+<StarlarkMember signature="slurm.get_domain_name(hostname)">
+Get the domain name for a given hostname using the configured rack naming pattern.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">The hostname to extract the domain name from.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="name" type="string">The domain name (e.g., 'nvl72D008').</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_drained_nodes
+
+<StarlarkMember signature="slurm.get_drained_nodes(wait_for_sync?)">
+Get drained node objects.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting drained nodes.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes" type="list[slurm.Node]">List of drained node objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_node_by_key
+
+<StarlarkMember signature="slurm.get_node_by_key(cluster_id?, node_id, wait_for_sync?)">
+Get a node by its node ID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="node" type="slurm.Node">The node object.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_nodes
+
+<StarlarkMember signature="slurm.get_nodes(node_id_filter?, state_filter?, reason_filter?, partition_filter?, reservation_filter?, exact_node_ids_filter?, exact_states_filter?, exact_reasons_filter?, exact_partitions_filter?, exact_reservations_filter?, wait_for_sync?, updated_after_filter?, updated_before_filter?, last_busy_after_filter?, last_busy_before_filter?, reason_changed_after_filter?, reason_changed_before_filter?)">
+Get an iterator over node objects.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_id_filter" type="string" optional>Filter by node ID. Supports SLURM node list syntax.</StarlarkParam>
+<StarlarkParam name="state_filter" type="string" optional>Filter by node state.</StarlarkParam>
+<StarlarkParam name="reason_filter" type="string" optional>Filter by node reason.</StarlarkParam>
+<StarlarkParam name="partition_filter" type="string" optional>Filter by partition.</StarlarkParam>
+<StarlarkParam name="reservation_filter" type="string" optional>Filter by reservation.</StarlarkParam>
+<StarlarkParam name="exact_node_ids_filter" type="list[string]" optional>Filter by exact list of node IDs.</StarlarkParam>
+<StarlarkParam name="exact_states_filter" type="list[string]" optional>Filter by exact list of node states.</StarlarkParam>
+<StarlarkParam name="exact_reasons_filter" type="list[string]" optional>Filter by exact list of node reasons.</StarlarkParam>
+<StarlarkParam name="exact_partitions_filter" type="list[string]" optional>Filter by exact list of partitions.</StarlarkParam>
+<StarlarkParam name="exact_reservations_filter" type="list[string]" optional>Filter by exact list of reservations.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting nodes.</StarlarkParam>
+<StarlarkParam name="updated_after_filter" type="time" optional>Only return nodes updated at or after this time.</StarlarkParam>
+<StarlarkParam name="updated_before_filter" type="time" optional>Only return nodes updated before this time.</StarlarkParam>
+<StarlarkParam name="last_busy_after_filter" type="time" optional>Only return nodes last busy at or after this time.</StarlarkParam>
+<StarlarkParam name="last_busy_before_filter" type="time" optional>Only return nodes last busy before this time.</StarlarkParam>
+<StarlarkParam name="reason_changed_after_filter" type="time" optional>Only return nodes whose reason changed at or after this time.</StarlarkParam>
+<StarlarkParam name="reason_changed_before_filter" type="time" optional>Only return nodes whose reason changed before this time.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes" type="iterator[slurm.Node]">Iterator over node objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_rack_name
+
+<StarlarkMember signature="slurm.get_rack_name(hostname)">
+Get the rack name for a given hostname using the configured rack naming pattern.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">The hostname to extract the rack name from.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="name" type="string">The rack name.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_scontrol_node
+
+<StarlarkMember signature="slurm.get_scontrol_node(cluster_id?, wait_for_sync?)">
+Get a datacenter node that has scontrol available for executing slurm commands.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the scontrol node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="node" type="noderegistry.DatacenterNode">The scontrol-capable datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_drain_node
+
+<StarlarkMember signature="slurm.on_drain_node(callback_name, workflow, drain_cooldown_duration, dry_run?, exclude_node_fn?, breakfix_exclude_node_fn?)">
+Register a callback workflow to be launched when a node is drained.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="callback_name" type="string">The name of the callback to register.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow to launch when a node is drained.</StarlarkParam>
+<StarlarkParam name="drain_cooldown_duration" type="string">The duration to wait before draining the node.</StarlarkParam>
+<StarlarkParam name="dry_run" type="bool" optional>Whether to run the workflow in dry-run mode.</StarlarkParam>
+<StarlarkParam name="exclude_node_fn" type="function" optional>A function to exclude a node from the callback.</StarlarkParam>
+<StarlarkParam name="breakfix_exclude_node_fn" type="function" optional>A function that receives the node and configured breakfix policies and returns whether to exclude the node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_reserve_node
+
+<StarlarkMember signature="slurm.on_reserve_node(callback_name, workflow, reservation_pattern, workflow_id_fn?, error_handler_fn?, exclude_node_fn?)">
+Register a callback workflow to be launched when a node enters a named reservation.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="callback_name" type="string">The name of the callback to register.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow to launch when a node enters the reservation.</StarlarkParam>
+<StarlarkParam name="reservation_pattern" type="string">A regex pattern (or exact name) to match reservation names that trigger the callback.</StarlarkParam>
+<StarlarkParam name="workflow_id_fn" type="function" optional>Optional function to compute the workflow ID. Called with (node, reservation\_name) and must return a string.</StarlarkParam>
+<StarlarkParam name="error_handler_fn" type="function" optional>Optional function called with the error string when a workflow execution fails.</StarlarkParam>
+<StarlarkParam name="exclude_node_fn" type="function" optional>A function to exclude a node from the callback.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## parse_drain_reason
+
+<StarlarkMember signature="slurm.parse_drain_reason(reason)">
+Parse a drain reason string and extract all tags in the format \[TAG\]. Returns a structured object with tags and cleaned reason.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="reason" type="string">The drain reason string to parse.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="parsed_reason" type="slurm.ParsedDrainReason">A ParsedDrainReason object containing tags and cleaned reason.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remove_all_and_add_new_reservation
+
+<StarlarkMember signature="slurm.remove_all_and_add_new_reservation(cluster_id?, node_id, reservation_name, v2?, safe_reservations_to_remove?, wait_for_sync?)">
+Remove a node from all current reservations, and add it to the specified reservation.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="reservation_name" type="string">The name of the reservation to move the node to.</StarlarkParam>
+<StarlarkParam name="v2" type="bool" optional>Whether to use the new v2 reservation change method.</StarlarkParam>
+<StarlarkParam name="safe_reservations_to_remove" type="list[string]" optional>Optional list of reservations that are safe to remove the node from. If empty, all reservations, that the node is attached to, are considered safe.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remove_all_and_add_new_reservation_batch
+
+<StarlarkMember signature="slurm.remove_all_and_add_new_reservation_batch(node_ids, reservation_name, safe_reservations_to_remove?, wait_for_sync?)">
+Remove current reservations from multiple nodes and add them to a reservation in batched Slurm updates.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_ids" type="list[string]">List of node IDs to move. Empty list is a no-op.</StarlarkParam>
+<StarlarkParam name="reservation_name" type="string">The name of the reservation to move the nodes to.</StarlarkParam>
+<StarlarkParam name="safe_reservations_to_remove" type="list[string]" optional>Optional list of reservations that are safe to remove from the nodes. If empty, all reservations attached to the nodes are considered safe.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before reading current node reservations.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remove_all_reservations
+
+<StarlarkMember signature="slurm.remove_all_reservations(cluster_id?, node_id, v2?, safe_reservations_to_remove?, wait_for_sync?)">
+Remove all reservations from a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="v2" type="bool" optional>Whether to use the new v2 reservation change method.</StarlarkParam>
+<StarlarkParam name="safe_reservations_to_remove" type="list[string]" optional>Optional list of reservations that are safe to remove the node from. If empty, all reservations, that the node is attached to, are considered safe.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remove_node_from_reservation
+
+<StarlarkMember signature="slurm.remove_node_from_reservation(cluster_id?, node_id, reservation_name, wait_for_sync?)">
+Remove a node from a reservation.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="reservation_name" type="string">The name of the reservation to remove the node from.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_slurm_state
+
+<StarlarkMember signature="slurm.set_slurm_state(cluster_id?, node_id, state, v2?, wait_for_sync?)">
+Set the state of a node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="state" type="string">The state to set the node to.</StarlarkParam>
+<StarlarkParam name="v2" type="bool" optional>Whether to use the new v2 reservation change method.</StarlarkParam>
+<StarlarkParam name="wait_for_sync" type="bool" optional>Whether to wait for slurm updates before getting the datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_for_node_has_active_reservations
+
+<StarlarkMember signature="slurm.wait_for_node_has_active_reservations(cluster_id?, node_id, desired_reservations, undesired_reservations)">
+Wait for a node to have at least one of the desired reservations and none of the undesired reservations.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="desired_reservations" type="list[string]">List of desired reservations of the node.</StarlarkParam>
+<StarlarkParam name="undesired_reservations" type="list[string]">List of undesired reservations of the node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_for_node_state
+
+<StarlarkMember signature="slurm.wait_for_node_state(cluster_id?, node_id, desired_states, undesired_states, timeout?, retry_timeout_fn?)">
+Wait for a node to reach a desired state.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated; ignored. The deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="node_id" type="string">The node ID of the node.</StarlarkParam>
+<StarlarkParam name="desired_states" type="list[string]">List of desired states of the node.</StarlarkParam>
+<StarlarkParam name="undesired_states" type="list[string]">List of undesired states of the node.</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Optional Go duration string (e.g., '30s', '1m', '1h').</StarlarkParam>
+<StarlarkParam name="retry_timeout_fn" type="function" optional>Optional function to call on timeout. It may accept the node ID and must return bool.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_for_slurm_update
+
+<StarlarkMember signature="slurm.wait_for_slurm_update(num_updates)">
+Wait for a specified number of Slurm database updates.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="num_updates" type="int">The number of Slurm database updates to wait for.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

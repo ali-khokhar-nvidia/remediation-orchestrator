@@ -302,7 +302,7 @@ WFRUN_RESULTS_REPORT: {"result":"PASS","category":"TEST","message":"Test complet
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := parseWfrunOutput(tc.stdout, false)
+			result, _, err := parseWfrunOutput(tc.stdout, false)
 
 			if tc.expectedError {
 				if err == nil {
@@ -322,7 +322,6 @@ WFRUN_RESULTS_REPORT: {"result":"PASS","category":"TEST","message":"Test complet
 			if err != nil {
 				t.Fatal(err)
 			}
-			result := parsed.resultsReport
 			actual, marshalErr := result.JSON()
 			if marshalErr != nil {
 				t.Fatal(marshalErr)
@@ -1688,9 +1687,9 @@ func TestCreateUniqueIdentifier(t *testing.T) {
 
 func TestWfrunPreparationFailureAndIgnoredOutput(t *testing.T) {
 	for _, raw := range []string{`WFRUN_RESULTS_REPORT:{}`, "before\nWFRUN_RESULTS_REPORT:{}\nafter"} {
-		result, err := parseWfrunOutput(raw, true)
-		if err != nil || result == nil || result.toolOutput != "" {
-			t.Errorf("ignored result=%+v err=%v", result, err)
+		_, output, err := parseWfrunOutput(raw, true)
+		if err != nil || output != "" {
+			t.Errorf("ignored output=%q err=%v", output, err)
 		}
 	}
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()

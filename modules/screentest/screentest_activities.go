@@ -151,10 +151,9 @@ func (sta *screentestActivities) pipelineEligibleNodeFilterWarnings(ctx context.
 		return nil, nil
 	}
 	if sta.module.slurmProvider == nil {
-		// Note: the pipeline eligible-node update helper is Slurm-aware today because
-		// the pipeline itself screens Slurm node reservations, revisit this if
-		// the pipeline needs to run in a non-Slurm environment
-		return nil, fmt.Errorf("validate pipeline eligible node filter: slurm provider is unavailable")
+		// the check only warns about names Slurm does not know, so a tenant
+		// without Slurm, such as a Kubernetes one, has nothing to compare against
+		return nil, nil
 	}
 
 	match, err := pipeline.EligibleQuery(expanded, usedNodeListSyntax)

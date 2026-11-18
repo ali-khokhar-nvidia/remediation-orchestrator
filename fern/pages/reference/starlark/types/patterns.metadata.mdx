@@ -1,0 +1,59 @@
+---
+title: "patterns.Metadata"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A collection of metadata.
+
+## Members
+
+- [append](#append)
+- [set](#set)
+- [value](#value)
+
+## append
+
+<StarlarkMember signature="patterns.Metadata.append(key, value)">
+Append to a list of metadata values.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="key" type="string">The key of the metadata item to append to.</StarlarkParam>
+<StarlarkParam name="value" type="any">the value of the metadata item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set
+
+<StarlarkMember signature="patterns.Metadata.set(key, value)">
+Set a metadata value by key.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="key" type="string">The key of the metadata item to set.</StarlarkParam>
+<StarlarkParam name="value" type="any">the value of the metadata item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## value
+
+<StarlarkMember signature="patterns.Metadata.value(key)">
+Retrive a metadata value by key.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="key" type="string">The key of the metadata item to retrieve.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">the value of the metadata item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

@@ -110,12 +110,6 @@ func TestRegistryLeavesAHandWrittenFormUnchanged(t *testing.T) {
 }
 
 func TestRegisterModuleDescriptorPanicsOnAFormInBothPlaces(t *testing.T) {
-	t.Cleanup(func() {
-		delete(moduleRegistry, "twoforms")
-		if idx := slices.Index(moduleOrder, "twoforms"); idx >= 0 {
-			moduleOrder = slices.Delete(moduleOrder, idx, idx+1)
-		}
-	})
 	defer func() {
 		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), `"twoforms" sets ConfigDescriptor`) {
 			t.Fatalf("recover() = %v, want a panic naming twoforms", r)
@@ -128,12 +122,6 @@ func TestRegisterModuleDescriptorPanicsOnAFormInBothPlaces(t *testing.T) {
 }
 
 func TestRegisterModuleDescriptorPanicsOnAParserThatRejectsNull(t *testing.T) {
-	t.Cleanup(func() {
-		delete(moduleRegistry, "rejectsnull")
-		if idx := slices.Index(moduleOrder, "rejectsnull"); idx >= 0 {
-			moduleOrder = slices.Delete(moduleOrder, idx, idx+1)
-		}
-	})
 	defer func() {
 		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), `"rejectsnull" ParseConfig rejects null`) {
 			t.Fatalf("recover() = %v, want a panic naming rejectsnull", r)
@@ -183,6 +171,12 @@ func TestHasParseConfig(t *testing.T) {
 func registerTestModule(t *testing.T, name string, reg ModuleRegistration) {
 	t.Helper()
 	RegisterModuleDescriptor(name, reg)
+	unregisterOnCleanup(t, name)
+}
+
+// unregisterOnCleanup removes name from the registry when the test ends.
+func unregisterOnCleanup(t *testing.T, name string) {
+	t.Helper()
 	t.Cleanup(func() {
 		delete(moduleRegistry, name)
 		if idx := slices.Index(moduleOrder, name); idx >= 0 {

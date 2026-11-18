@@ -1,0 +1,174 @@
+---
+title: "jira.LegacyRequest"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+DEPRECATED: jirasm-compatible work item. Use jira.WorkItem for new code.
+
+## Members
+
+- [key](#key)
+- [as_workitem](#as_workitem)
+- [attach](#attach)
+- [attachments](#attachments)
+- [comment](#comment)
+- [comments](#comments)
+- [fields](#fields)
+- [status](#status)
+- [transform](#transform)
+- [transition](#transition)
+- [update_custom_field](#update_custom_field)
+- [wait_for_change](#wait_for_change)
+
+## key
+
+<StarlarkMember signature="jira.LegacyRequest.key" type="string">
+The work item key.
+</StarlarkMember>
+
+## as_workitem
+
+<StarlarkMember signature="jira.LegacyRequest.as_workitem()">
+Get the jira.open() work item handle for the same underlying Jira issue.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workitem" type="jira.WorkItem">The jira.open() work item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## attach
+
+<StarlarkMember signature="jira.LegacyRequest.attach(file, comment?)">
+Attach a file to the work item.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="file" type="scriptrt.File">The file to attach.</StarlarkParam>
+<StarlarkParam name="comment" type="string" optional>Optional comment to add with attachment.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## attachments
+
+<StarlarkMember signature="jira.LegacyRequest.attachments()">
+Get all attachments of the work item.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="attachments" type="list[scriptrt.File]">List of file attachments.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## comment
+
+<StarlarkMember signature="jira.LegacyRequest.comment(comment)">
+Add a comment to the work item.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="comment" type="string">The comment text.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## comments
+
+<StarlarkMember signature="jira.LegacyRequest.comments()">
+Get all comments on the work item.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="comments" type="list[jira.Comment]">List of Comment objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## fields
+
+<StarlarkMember signature="jira.LegacyRequest.fields(fields)">
+Retrieve specific field values as a dict.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="fields" type="list[string]">List of field names to retrieve.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="field_values" type="dict[string:any]">Dict mapping field names to their values.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="jira.LegacyRequest.status(historical?)">
+Get the current status of the work item.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="historical" type="list[string]" optional>Optional list of statuses to check in history. Returns the first match.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="status" type="string">The current status or first historical match.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## transform
+
+<StarlarkMember signature="jira.LegacyRequest.transform(template)">
+Transform the work item data using a template.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="template" type="string">The Go template string.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="transformed" type="string">The rendered template text.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## transition
+
+<StarlarkMember signature="jira.LegacyRequest.transition(state, comment, fields?)">
+Transition the work item to a new state.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="state" type="string">The target state name or transition name.</StarlarkParam>
+<StarlarkParam name="comment" type="string">Comment to add with the transition.</StarlarkParam>
+<StarlarkParam name="fields" type="dict[string:any]" optional>Optional fields to update during transition.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## update_custom_field
+
+<StarlarkMember signature="jira.LegacyRequest.update_custom_field(field_name_or_id, value)">
+Update a custom field on the work item.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="field_name_or_id" type="string">The field name or ID (e.g., 'Category' or 'customfield\_12345').</StarlarkParam>
+<StarlarkParam name="value" type="any">The value to set for the field.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_for_change
+
+<StarlarkMember signature="jira.LegacyRequest.wait_for_change(query, timeout?, retry_timeout_fn?)">
+Wait for the work item to match a JQL condition.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="query" type="string">The JQL query condition (e.g., 'status = CLOSED').</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Optional timeout duration (e.g., '1h', '30m').</StarlarkParam>
+<StarlarkParam name="retry_timeout_fn" type="function" optional>Optional function to call on timeout. Should accept the work item and return bool.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

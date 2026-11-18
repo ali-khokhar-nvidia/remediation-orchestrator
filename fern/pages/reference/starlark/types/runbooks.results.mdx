@@ -1,0 +1,36 @@
+---
+title: "runbooks.Results"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents acceptance test results.
+
+## Members
+
+- [success](#success)
+- [test_id](#test_id)
+- [test_outputs](#test_outputs)
+
+## success
+
+<StarlarkMember signature="runbooks.Results.success" type="bool">
+Whether the runbook indicates a successful outcome (i.e. tests passed).
+</StarlarkMember>
+
+## test_id
+
+<StarlarkMember signature="runbooks.Results.test_id" type="runbooks.TestID">
+The ID used for stashing test results, if applicable.
+</StarlarkMember>
+
+## test_outputs
+
+<StarlarkMember signature="runbooks.Results.test_outputs" type="list[runbooks.TestOutput]">
+The test outputs, sorted by priority.
+</StarlarkMember>

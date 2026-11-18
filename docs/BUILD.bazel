@@ -57,6 +57,42 @@ run_binary(
     tool = ":starlark_reference_generator",
 )
 
+# Fern always documents the public modules, including in the private workspace
+# where the existing Pages generator is deliberately overridden.
+run_binary(
+    name = "gen_fern_reference",
+    srcs = [
+        "starlark_reference_modules.toml",
+        "//third_party/starlark-go/doc:spec.md",
+    ],
+    outs = ["fern-data/starlark-reference.json"],
+    args = [
+        "-out-json=$(RULEDIR)/fern-data/starlark-reference.json",
+        "-out-docs-dir=$(RULEDIR)/fern-data/starlark",
+        "-module-config=$(location starlark_reference_modules.toml)",
+        "-starlark-spec=$(location //third_party/starlark-go/doc:spec.md)",
+    ],
+    out_dirs = ["fern-data/starlark"],
+    tool = "//docs/cmd/genstarlarkreference",
+)
+
+sh_binary(
+    name = "sync",
+    srcs = ["sync.sh"],
+    args = [
+        "$(rootpath //docs/cmd/docsync)",
+        "-reference=$(rootpath :fern-data/starlark-reference.json)",
+        "-helm=$(rootpath :gen_helm_docs)",
+        "-openapi=$(rootpath //sdk/docserver:swagger_docs)",
+    ],
+    data = [
+        ":fern-data/starlark-reference.json",
+        ":gen_helm_docs",
+        "//docs/cmd/docsync",
+        "//sdk/docserver:swagger_docs",
+    ],
+)
+
 # The Helm manuals listed in helm_docs.json, read through the docs-only
 # @nro_helm_docs repository (helm_docs.bzl), become CommonMark pages under
 # /docs/deployment/helm/.
@@ -94,6 +130,7 @@ filegroup(
 filegroup(
     name = "projection_test_guides",
     srcs = [
+        "check-fern.sh",
         "docs/guides/agent.md",
         "docs/guides/deploying-scripts.md",
         "docs/guides/deployment-checklist.md",

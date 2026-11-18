@@ -182,13 +182,13 @@ func TestRewriteEscapedDestinations(t *testing.T) {
 }
 
 func TestInventoryValidation(t *testing.T) {
-	for _, input := range []string{`[]`, `[{"source":"../README.md","page":"index","title":"Helm"}]`, `[{"source":"README.md","page":"../index","title":"Helm"}]`, `[{"source":"README.md","page":"index","title":"Helm"},{"source":"README.md","page":"other","title":"Duplicate"}]`} {
+	for _, input := range []string{`[]`, `[{"source":"README.md","page":"index","title":"Helm"}]`, `[{"source":"README.md","page":"index","title":"Helm","audience":"invalid"}]`, `[{"source":"../README.md","page":"index","title":"Helm","audience":"operator"}]`, `[{"source":"README.md","page":"../index","title":"Helm","audience":"operator"}]`, `[{"source":"README.md","page":"index","title":"Helm","audience":"operator"},{"source":"README.md","page":"other","title":"Duplicate","audience":"operator"}]`} {
 		if _, err := Load([]byte(input)); err == nil {
 			t.Errorf("accepted %s", input)
 		}
 	}
 	for _, page := range []string{"", "Index", "a b", "a:b", "a\nb", "a{b}", "-index", "index-", "a--b", "/index", "quick-start/", "quick-start//local", "./index", "quick-start/../index", "../index", "..", "a\\b", "Quick-Start/local", "quick-start/local.md"} {
-		input, err := json.Marshal([]Document{{Source: "README.md", Page: page, Title: "Helm"}})
+		input, err := json.Marshal([]Document{{Source: "README.md", Page: page, Title: "Helm", Audience: "operator"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +196,7 @@ func TestInventoryValidation(t *testing.T) {
 			t.Errorf("accepted page %q", page)
 		}
 	}
-	docs, err := Load([]byte(`[{"source":"README.md","page":"index","title":"Helm"},{"source":"charts/README.md","page":"application-chart-2","title":"Chart"},{"source":"quick-start/local-k8s.md","page":"quick-start/local-k8s","title":"Local K8s"}]`))
+	docs, err := Load([]byte(`[{"source":"README.md","page":"index","title":"Helm","audience":"operator"},{"source":"charts/README.md","page":"application-chart-2","title":"Chart","audience":"developer"},{"source":"quick-start/local-k8s.md","page":"quick-start/local-k8s","title":"Local K8s","audience":"operator"}]`))
 	if err != nil {
 		t.Fatal(err)
 	}

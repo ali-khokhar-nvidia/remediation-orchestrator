@@ -29,6 +29,8 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
@@ -545,6 +547,28 @@ func TestPipelineActivityValidationErrorsAreNonRetryable(t *testing.T) {
 	assertNonRetryableApplicationError(t, err)
 	if !strings.Contains(err.Error(), `phase "SNST" does not support domain threshold overrides`) {
 		t.Fatalf("error = %q, want unsupported SNST phase", err)
+	}
+}
+
+func TestSetPipelineEligibleNodesFilterWithoutSlurm(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewMaestroTestDB(t)
+	sta := &screentestActivities{module: &Module{pool: pool}}
+	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), tenant.DefaultTenantUUID.String())
+	ctx = identity.WithIdentity(ctx, identity.ForUser("user@fixture.example.com", ""))
+
+	result, err := sta.setPipelineEligibleNodesFilter(ctx, pipeline.SetPipelineEligibleNodesFilterArgs{
+		Scope:        pipeline.TouchlessPipelineScope(),
+		NodeIDFilter: "gpu-node-a1",
+	})
+	if err != nil {
+		t.Fatalf("set filter without a Slurm provider: %v", err)
+	}
+	if result.CurrentNodeIDFilter != "gpu-node-a1" {
+		t.Fatalf("current filter = %q, want gpu-node-a1", result.CurrentNodeIDFilter)
+	}
+	if len(result.Warnings) != 0 {
+		t.Fatalf("warnings = %v, want none without a Slurm provider", result.Warnings)
 	}
 }
 

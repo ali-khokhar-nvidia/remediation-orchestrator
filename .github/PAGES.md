@@ -1,4 +1,8 @@
-# Documentation publishing
+# GitHub Pages during the Fern transition
+
+GitHub Pages remains active until the public documentation launch on
+`docs.nvidia.com/remediation-orchestrator`. See [Fern publishing](FERN.md) for
+authenticated staging and production activation.
 
 The Documentation workflow builds the Docusaurus site, REST API reference, and
 Starlark reference from the checked-out revision. It follows the repository's
@@ -6,7 +10,7 @@ existing CI event model: branch pushes, approved PR copies, merge groups, and
 manual runs. It uploads a `github-pages` artifact for inspection. Only push or
 manual runs on the default branch can deploy, after activation.
 
-The projection includes only reviewed documentation pages and static assets.
+The site includes only reviewed documentation pages and static assets.
 Generated module references also have to match `docs/public-scope.json` and the
 source compliance classifications. The artifact audit checks references and URL
 hosts in rendered prose, examples, and reference data before uploading the site.
@@ -31,26 +35,29 @@ activation on, default-branch builds read the existing Pages configuration and
 use its origin and base path. The workflow does not enable Pages or change its
 visibility, domain, or DNS.
 
-## Custom domain
+## Publishing transition
 
-After the docs domain is cleared and registered, configure the custom domain in
-the repository's Pages settings and point its DNS at GitHub Pages. Verify domain
-ownership and enable HTTPS there. Rerun the default-branch workflow after changing
-the domain so the site is rebuilt with the new canonical URL and base path.
+Preserve the configured Pages URL while Fern staging and NVIDIA domain routing
+are prepared. The final `docs.nvidia.com` product path is served through Fern
+and NVIDIA's routing; its setup is described in [Fern publishing](FERN.md).
 
-Actions-based Pages deployments take their domain from the repository settings;
-no hardcoded hostname or `gh-pages` branch is needed in the generated source.
+After the approved public site is verified, disable `DOCS_PAGES_ENABLED` and
+replace the existing Pages deployment with a pointer or unpublish it. Removing
+the deployment job alone leaves the last published content accessible. Remove
+the Pages workflow in a follow-up change after launch. Retain Docusaurus and
+Docusynx build support until consuming workspaces have accepted replacements
+for their internal documentation.
 
 ## Release integration
 
-The scaffold publishes the default branch on push or manual dispatch after
-activation. Publishing documentation from an approved release revision will be
-wired to the release workflow once that workflow's approval and revision
-selection contract is settled. A tag alone does not publish documentation.
+Pages publishes the default branch on push or manual dispatch after activation.
+The Fern workflow separately selects and validates an approved release tag for
+public production publishing. Both renderers use the same canonical guides and
+public API inputs during the transition.
 
 ## Local verification
 
-From the projected repository:
+From the repository root:
 
 ```sh
 bazelisk build //docs:build

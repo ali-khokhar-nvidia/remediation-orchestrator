@@ -1,0 +1,71 @@
+---
+title: "kubernetes.NodeDetail"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Details about a node, including its labels
+
+## Members
+
+- [gpu_allocatable](#gpu_allocatable)
+- [gpu_capacity](#gpu_capacity)
+- [labels](#labels)
+- [name](#name)
+- [ready](#ready)
+- [ready_reason](#ready_reason)
+- [taints](#taints)
+- [unschedulable](#unschedulable)
+
+## gpu_allocatable
+
+<StarlarkMember signature="kubernetes.NodeDetail.gpu_allocatable" type="int">
+GPUs in status.allocatable (nvidia.com/gpu), 0 when absent.
+</StarlarkMember>
+
+## gpu_capacity
+
+<StarlarkMember signature="kubernetes.NodeDetail.gpu_capacity" type="int">
+GPUs in status.capacity (nvidia.com/gpu), 0 when absent.
+</StarlarkMember>
+
+## labels
+
+<StarlarkMember signature="kubernetes.NodeDetail.labels" type="dict[string:string]">
+The requested label keys present on the node.
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="kubernetes.NodeDetail.name" type="string">
+The name of the node.
+</StarlarkMember>
+
+## ready
+
+<StarlarkMember signature="kubernetes.NodeDetail.ready" type="string">
+The node's Ready condition status: True, False, or Unknown; empty when the node reports none.
+</StarlarkMember>
+
+## ready_reason
+
+<StarlarkMember signature="kubernetes.NodeDetail.ready_reason" type="string">
+Machine-readable reason on the Ready condition.
+</StarlarkMember>
+
+## taints
+
+<StarlarkMember signature="kubernetes.NodeDetail.taints" type="list[kubernetes.Taint]">
+Taints on the node, each with key, value, and effect.
+</StarlarkMember>
+
+## unschedulable
+
+<StarlarkMember signature="kubernetes.NodeDetail.unschedulable" type="bool">
+Whether the node is cordoned.
+</StarlarkMember>

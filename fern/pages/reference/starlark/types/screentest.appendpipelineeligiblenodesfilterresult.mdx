@@ -1,0 +1,57 @@
+---
+title: "screentest.AppendPipelineEligibleNodesFilterResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Pipeline eligible-node filter append result
+
+## Members
+
+- [created_at](#created_at)
+- [created_by](#created_by)
+- [current_node_id_filter](#current_node_id_filter)
+- [previous_node_id_filter](#previous_node_id_filter)
+- [reason](#reason)
+- [warnings](#warnings)
+
+## created_at
+
+<StarlarkMember signature="screentest.AppendPipelineEligibleNodesFilterResult.created_at" type="string">
+append creation timestamp
+</StarlarkMember>
+
+## created_by
+
+<StarlarkMember signature="screentest.AppendPipelineEligibleNodesFilterResult.created_by" type="string">
+actor that created this append
+</StarlarkMember>
+
+## current_node_id_filter
+
+<StarlarkMember signature="screentest.AppendPipelineEligibleNodesFilterResult.current_node_id_filter" type="string">
+node\_id\_filter after this append
+</StarlarkMember>
+
+## previous_node_id_filter
+
+<StarlarkMember signature="screentest.AppendPipelineEligibleNodesFilterResult.previous_node_id_filter" type="string">
+node\_id\_filter before this append
+</StarlarkMember>
+
+## reason
+
+<StarlarkMember signature="screentest.AppendPipelineEligibleNodesFilterResult.reason" type="string">
+operator-supplied reason
+</StarlarkMember>
+
+## warnings
+
+<StarlarkMember signature="screentest.AppendPipelineEligibleNodesFilterResult.warnings" type="list[string]">
+non-fatal warnings for this append
+</StarlarkMember>
