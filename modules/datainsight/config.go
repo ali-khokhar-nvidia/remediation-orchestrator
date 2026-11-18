@@ -8,7 +8,7 @@ import "fmt"
 // ModuleConfig contains configuration for the datainsight module.
 //
 //moduleforms:title Data Insight
-//moduleforms:summary Copies selected PostgreSQL tables to Databricks Delta tables once a day
+//moduleforms:summary Copies selected PostgreSQL tables to Databricks Delta tables on a schedule
 type ModuleConfig struct {
 	// Enabled remains for legacy configuration compatibility; snapshot registration
 	// depends on the integration settings, so false does not disable snapshots.
@@ -48,6 +48,8 @@ type ModuleConfig struct {
 
 	// SnapshotTargets keeps exports opt-in so enabling the integration
 	// does not automatically copy every PostgreSQL table.
+	// TODO: let the form edit snapshot_tables once moduleforms supports lists
+	// of tables.
 	SnapshotTargets []SnapshotTarget `toml:"snapshot_tables" form:"-"`
 }
 

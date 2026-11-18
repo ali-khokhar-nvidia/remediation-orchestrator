@@ -54,7 +54,7 @@
   {
     "ModuleName": "datainsight",
     "DisplayName": "Data Insight",
-    "Description": "Copies selected PostgreSQL tables to Databricks Delta tables once a day",
+    "Description": "Copies selected PostgreSQL tables to Databricks Delta tables on a schedule",
     "FieldGroups": [
       {
         "Label": "",

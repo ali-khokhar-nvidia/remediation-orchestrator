@@ -11,7 +11,7 @@ import "github.com/dsx-ai-factory/remediation-orchestrator/modules"
 func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 	return modules.ModuleConfigDescriptor{
 		DisplayName: "Data Insight",
-		Description: "Copies selected PostgreSQL tables to Databricks Delta tables once a day",
+		Description: "Copies selected PostgreSQL tables to Databricks Delta tables on a schedule",
 		FieldGroups: []modules.FormFieldGroup{
 			{
 				Rows: []modules.FormRow{
