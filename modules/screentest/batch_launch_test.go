@@ -915,6 +915,27 @@ func TestLaunchScreenTestsTruncatesALongError(t *testing.T) {
 	}
 }
 
+func TestLaunchScreenTestsRefusesADispatchNamingAHostnameTwice(t *testing.T) {
+	t.Parallel()
+	h := newLaunchHarness(t)
+	dup := launchTestRequest("dup", "node-a", "node-a")
+	dup.Dispatch = &LaunchScreenTestDispatch{LaunchSequence: 1, DatacenterNodeIDs: []string{"id-1", "id-2"}, InvocationsKey: "smoke"}
+	results, err := runLaunchActivity(t, h.launcher(singleTenantWorkflowExecutor()), nil, launchScreenTestsArgs{
+		RunID: "11111111-1111-1111-1111-111111111111", DispatchSender: "maestro/touchless",
+		DispatchInvocations: map[string][]sharedresultstore.DispatchInvocation{"smoke": launchTestInvocations()},
+		Requests:            []LaunchScreenTestRequest{dup},
+	})
+	if err != nil {
+		t.Fatalf("launch call: %v", err)
+	}
+	if results[0].Kind != LaunchScreenTestErrored || !strings.Contains(results[0].Error, `"node-a" twice`) {
+		t.Errorf("result = %+v, want the repeated hostname refused", results[0])
+	}
+	if len(h.gated) != 0 || len(h.starts) != 0 {
+		t.Errorf("gated = %v, starts = %d; want the request refused before its gate", h.gated, len(h.starts))
+	}
+}
+
 // The send time feeds no contract identity, so each start stamps its own from
 // the launcher's clock rather than sharing one stamp across a staggered call
 func TestLaunchScreenTestsStampsEachContractAtItsStart(t *testing.T) {

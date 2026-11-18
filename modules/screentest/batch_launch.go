@@ -410,6 +410,17 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 	if req.Dispatch != nil && len(req.Dispatch.DatacenterNodeIDs) != len(req.Hostnames) {
 		return fail("dispatch names %d node IDs for %d hostnames; refusing a producer bug", len(req.Dispatch.DatacenterNodeIDs), len(req.Hostnames))
 	}
+	if req.Dispatch != nil {
+		// the contract pairs hostnames with node IDs by position, so a repeated
+		// hostname would leave its node ID ambiguous
+		seen := make(map[string]bool, len(req.Hostnames))
+		for _, hostname := range req.Hostnames {
+			if seen[hostname] {
+				return fail("dispatch names hostname %q twice; refusing a producer bug", hostname)
+			}
+			seen[hostname] = true
+		}
+	}
 
 	entrypointName := createEntrypointName(req.WorkflowName)
 	key := [2]string{req.ScriptName, entrypointName}
