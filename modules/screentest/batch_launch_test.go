@@ -15,9 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/mocks"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 	temporalworker "go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
@@ -51,6 +53,10 @@ type launchHarness struct {
 	startErr    map[string]error
 	sleepErr    error
 	gateTimeout time.Duration
+	// startTimeout at zero takes launchStartBudget
+	startTimeout time.Duration
+	// hangStart holds a start on these first nodes until its context ends
+	hangStart map[string]bool
 	// tick advances the clock on every read; without it only sleeps move it
 	tick bool
 
@@ -78,8 +84,12 @@ func newLaunchHarness(t *testing.T) *launchHarness {
 	}
 }
 
+// launchTestScriptID is the script version every test load reports
+var launchTestScriptID = uuid.MustParse("5c1d3a52-6b0e-4f7e-9a8d-2f4e1b7c9d03")
+
 func launchTestOptions() *screenTestOptions {
 	return &screenTestOptions{
+		ScriptID:     launchTestScriptID,
 		LaunchArgs:   map[string]any{sharedresultstore.DispatchContractLaunchArg: "template", "mode": "fast"},
 		PhaseConfigs: []*FixedPhaseConfig{{PhaseName: "Contract", PhaseType: fixedPhaseTypeSingle}},
 		NodeLockMode: NodeLockAllOrNothing,
@@ -90,6 +100,10 @@ func (h *launchHarness) launcher(executor *workflowexec.TenantExecutor) *screenT
 	gateTimeout := h.gateTimeout
 	if gateTimeout == 0 {
 		gateTimeout = launchGateTimeout
+	}
+	startTimeout := h.startTimeout
+	if startTimeout == 0 {
+		startTimeout = launchStartBudget
 	}
 	return &screenTestBatchLauncher{
 		loadTest: func(_ context.Context, scriptName, entrypointName string) (*launchableScreenTest, error) {
@@ -118,6 +132,7 @@ func (h *launchHarness) launcher(executor *workflowexec.TenantExecutor) *screenT
 		taskQueue:               "screen-queue",
 		defaultMaxParallelTests: func() int { return 7 },
 		gateTimeout:             gateTimeout,
+		startTimeout:            startTimeout,
 		sleep: func(_ context.Context, d time.Duration) error {
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -140,14 +155,23 @@ func (h *launchHarness) launcher(executor *workflowexec.TenantExecutor) *screenT
 
 // execute answers like the frontend: an ID already running is refused when
 // the start asks for that, and otherwise handed back as the existing run
-func (h *launchHarness) execute(_ context.Context, options client.StartWorkflowOptions, workflowType any, args ...any) (client.WorkflowRun, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func (h *launchHarness) execute(ctx context.Context, options client.StartWorkflowOptions, workflowType any, args ...any) (client.WorkflowRun, error) {
 	if workflowType != ScreenTestOrchestrationWorkflowName || len(args) != 1 {
 		h.t.Errorf("start = (%v, %d args), want the orchestration workflow with its options", workflowType, len(args))
 	}
 	started := args[0].(ScreenTestOptions)
 	key := started.NodeSelection.ExplicitNodes[0]
+	if h.hangStart[key] {
+		// bounded, so a missing deadline fails the assertion instead of hanging
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(5 * time.Second):
+			return nil, errors.New("start was never given a deadline")
+		}
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	h.starts = append(h.starts, options)
 	h.startArgs = append(h.startArgs, started)
 	h.events = append(h.events, "start:"+key)
@@ -241,7 +265,7 @@ func TestLaunchScreenTestsAnswersEachRequestOnItsOwn(t *testing.T) {
 		launchTestRequest("last", "last-a"),
 	}
 	results, err := runLaunchActivity(t, h.launcher(singleTenantWorkflowExecutor()), nil, launchScreenTestsArgs{
-		RunID: "11111111-1111-1111-1111-111111111111", SentAt: time.Unix(100, 0),
+		RunID:               "11111111-1111-1111-1111-111111111111",
 		DispatchSender:      "maestro/touchless",
 		DispatchInvocations: map[string][]sharedresultstore.DispatchInvocation{"suite": nil},
 		Requests:            requests,
@@ -259,12 +283,12 @@ func TestLaunchScreenTestsAnswersEachRequestOnItsOwn(t *testing.T) {
 		{kind: LaunchScreenTestLaunched, startedOn: "full-a"},
 		{kind: LaunchScreenTestPartial, accepted: []string{"subset-b"}, startedOn: "subset-b"},
 		{kind: LaunchScreenTestRefused, accepted: []string{"refused-a"}},
-		{kind: LaunchScreenTestFailed, err: "gate exploded"},
-		{kind: LaunchScreenTestFailed, err: "not a tag!"},
-		{kind: LaunchScreenTestFailed, err: "frontend unavailable"},
-		{kind: LaunchScreenTestFailed, err: "carries no invocations"},
-		{kind: LaunchScreenTestFailed, err: `"elsewhere"`},
-		{kind: LaunchScreenTestFailed, err: `"twice-a" twice`},
+		{kind: LaunchScreenTestErrored, err: "gate exploded"},
+		{kind: LaunchScreenTestErrored, err: "not a tag!"},
+		{kind: LaunchScreenTestErrored, err: "frontend unavailable"},
+		{kind: LaunchScreenTestErrored, err: "carries no invocations"},
+		{kind: LaunchScreenTestErrored, err: `"elsewhere"`},
+		{kind: LaunchScreenTestErrored, err: `"twice-a" twice`},
 		{kind: LaunchScreenTestLaunched, startedOn: "last-a"},
 	}
 	if len(results) != len(wants) {
@@ -323,7 +347,7 @@ func TestLaunchScreenTestsLoadsEachTestOnce(t *testing.T) {
 	for i, result := range results {
 		wantKind := LaunchScreenTestLaunched
 		if requests[i].ScriptName == "broken.star" {
-			wantKind = LaunchScreenTestFailed
+			wantKind = LaunchScreenTestErrored
 			if !strings.Contains(result.Error, "script missing") {
 				t.Errorf("result %d error = %q, want the load error", i, result.Error)
 			}
@@ -476,8 +500,10 @@ func TestLaunchScreenTestsPacing(t *testing.T) {
 		name        string
 		earlier     bool
 		firstKind   LaunchScreenTestResultKind
+		firstFails  bool
 		wantStarted []bool
 	}{
+		{name: "a call that failed may have started, so the next is paced", firstFails: true, wantStarted: []bool{false, true, true}},
 		{name: "a start in the first call paces the next", firstKind: LaunchScreenTestLaunched, wantStarted: []bool{false, true, true}},
 		{name: "a refusal leaves pacing unstarted", firstKind: LaunchScreenTestRefused, wantStarted: []bool{false, false, false}},
 		{name: "the caller's earlier start carries into the first call", earlier: true, firstKind: LaunchScreenTestRefused, wantStarted: []bool{true, true, true}},
@@ -490,7 +516,7 @@ func TestLaunchScreenTestsPacing(t *testing.T) {
 				t.Parallel()
 				var mu sync.Mutex
 				call := 0
-				_, calls, _, err := runLaunchWorkflow(t, LaunchScreenTestsCall{
+				_, calls, err := runLaunchWorkflow(t, LaunchScreenTestsCall{
 					StaggerSeconds: 3, StartedEarlier: tt.earlier,
 					Requests: []LaunchScreenTestRequest{chunked("a"), chunked("b"), chunked("c")},
 				}, func(args launchScreenTestsArgs) (*launchScreenTestsResult, error) {
@@ -498,6 +524,9 @@ func TestLaunchScreenTestsPacing(t *testing.T) {
 					call++
 					first := call == 1
 					mu.Unlock()
+					if first && tt.firstFails {
+						return nil, temporal.NewNonRetryableApplicationError("worker lost mid-call", "test", nil)
+					}
 					kind := LaunchScreenTestRefused
 					if first {
 						kind = tt.firstKind
@@ -534,7 +563,27 @@ func TestLaunchScreenTestsEndingContextFailsTheCall(t *testing.T) {
 		t.Fatalf("launch call error = %v, want the stagger's context error to fail the call", err)
 	}
 	if len(h.starts) != 1 {
-		t.Errorf("starts = %d, want none after the context ended", len(h.starts))
+		t.Errorf("starts = %d, want only the first, none after the context ended", len(h.starts))
+	}
+}
+
+func TestLaunchScreenTestsPinsTheLoadedScriptVersion(t *testing.T) {
+	t.Parallel()
+	h := newLaunchHarness(t)
+	results, err := runLaunchActivity(t, h.launcher(singleTenantWorkflowExecutor()), nil, launchScreenTestsArgs{
+		StaggerSeconds: 1,
+		Requests:       []LaunchScreenTestRequest{launchTestRequest("a", "a"), launchTestRequest("b", "b")},
+	})
+	if err != nil {
+		t.Fatalf("launch call: %v", err)
+	}
+	if len(results) != 2 || len(h.startArgs) != 2 {
+		t.Fatalf("results = %d, starts = %d; want two of each", len(results), len(h.startArgs))
+	}
+	for _, started := range h.startArgs {
+		if started.ScriptID == nil || *started.ScriptID != launchTestScriptID {
+			t.Errorf("start %v runs script %v, want the loaded version %s", started.NodeSelection.ExplicitNodes, started.ScriptID, launchTestScriptID)
+		}
 	}
 }
 
@@ -553,20 +602,11 @@ func TestLaunchScreenTestsNamesStartsLikeTheSerialPath(t *testing.T) {
 			Tags: []string{E2ETouchlessPipelineTag}, PhaseName: longPhase, WorkflowIDPipelineName: "pipeline",
 		},
 		{
-			Group: "nodes", ScriptName: "screen.star", WorkflowName: "check", Hostnames: []string{"rack-node01", "rack-node02", "rack-node03"}, MinLaunchable: 1,
-			Tags: []string{E2ETouchlessPipelineTag},
-		},
-		{
 			Group: "plain", ScriptName: "other.star", WorkflowName: "check", Hostnames: []string{"plain-a"}, MinLaunchable: 1,
 			Tags: []string{"pipeline-test"},
 		},
 	}
-	gate := func(hostnames []string) []string {
-		if hostnames[0] == "rack-node01" {
-			return hostnames[1:]
-		}
-		return hostnames
-	}
+	gate := func(hostnames []string) []string { return hostnames }
 	for _, multitenant := range []bool{false, true} {
 		multitenant := multitenant
 		t.Run(fmt.Sprintf("multitenant_%t", multitenant), func(t *testing.T) {
@@ -586,7 +626,7 @@ func TestLaunchScreenTestsNamesStartsLikeTheSerialPath(t *testing.T) {
 			// a dispatch launch is named like any suite launch, with no sequence
 			batch[0].Dispatch = &LaunchScreenTestDispatch{LaunchSequence: 7, DatacenterNodeIDs: []string{"id-suite-a"}, InvocationsKey: "smoke"}
 			results, err := runLaunchActivity(t, h.launcher(executor), background, launchScreenTestsArgs{
-				RunID: "11111111-1111-1111-1111-111111111111", SentAt: launchTestEpoch, DispatchSender: "maestro/touchless",
+				RunID: "11111111-1111-1111-1111-111111111111", DispatchSender: "maestro/touchless",
 				DispatchInvocations: map[string][]sharedresultstore.DispatchInvocation{"smoke": launchTestInvocations()},
 				Requests:            batch,
 			})
@@ -690,7 +730,7 @@ func TestLaunchScreenTestsSameSecondCollisionFailsOnlyItsRequest(t *testing.T) {
 	if results[0].Kind != LaunchScreenTestLaunched || results[2].Kind != LaunchScreenTestLaunched {
 		t.Errorf("results = %+v, want the first start and the other test launched", results)
 	}
-	if results[1].Kind != LaunchScreenTestFailed || !strings.Contains(results[1].Error, "already started") || results[1].WorkflowID != "" {
+	if results[1].Kind != LaunchScreenTestErrored || !strings.Contains(results[1].Error, "already started") || results[1].WorkflowID != "" {
 		t.Errorf("colliding result = %+v, want it failed, not reported as the first request's run", results[1])
 	}
 }
@@ -710,7 +750,7 @@ func TestLaunchScreenTestsBuildsSerialOptions(t *testing.T) {
 	dispatch.PhaseName = "smoke"
 	dispatch.Dispatch = &LaunchScreenTestDispatch{LaunchSequence: 3, DatacenterNodeIDs: []string{"id-a", "id-b"}, InvocationsKey: "smoke-set"}
 	args := launchScreenTestsArgs{
-		RunID: "11111111-1111-1111-1111-111111111111", SentAt: time.Unix(1700000000, 0).UTC(), DispatchSender: "maestro/touchless",
+		RunID: "11111111-1111-1111-1111-111111111111", DispatchSender: "maestro/touchless",
 		DispatchInvocations: map[string][]sharedresultstore.DispatchInvocation{"smoke-set": launchTestInvocations()},
 		Requests:            []LaunchScreenTestRequest{dispatch},
 	}
@@ -720,7 +760,7 @@ func TestLaunchScreenTestsBuildsSerialOptions(t *testing.T) {
 		t.Fatalf("launch = (%+v, %v), want one partial launch", results, err)
 	}
 	contract, err := sharedresultstore.BuildDispatchContract(sharedresultstore.DispatchContractInput{
-		RunID: args.RunID, LaunchSequence: 3, SentAt: args.SentAt, SuiteName: "smoke", Sender: "maestro/touchless",
+		RunID: args.RunID, LaunchSequence: 3, SentAt: launchTestEpoch, SuiteName: "smoke", Sender: "maestro/touchless",
 		Nodes:       []sharedresultstore.DispatchNode{{Hostname: "node-b", DatacenterNodeID: "id-b"}},
 		Invocations: launchTestInvocations(),
 	})
@@ -728,9 +768,13 @@ func TestLaunchScreenTestsBuildsSerialOptions(t *testing.T) {
 		t.Fatalf("build expected contract: %v", err)
 	}
 	got := h.startArgs[0]
+	// the one deliberate difference from the serial path: the start pins the
+	// script version its options were loaded from
+	scriptID := launchTestScriptID
 	want := ScreenTestOptions{
 		ScriptName:        "screen.star",
 		EntrypointName:    createEntrypointName("check"),
+		ScriptID:          &scriptID,
 		NodeSelection:     &NodeSelectionConfig{ExplicitNodes: []string{"node-b"}},
 		MaxParallelTests:  7,
 		FixedPhaseConfigs: []FixedPhaseConfig{{PhaseName: "smoke", PhaseType: fixedPhaseTypeSingle}},
@@ -756,7 +800,8 @@ func launchTestInvocations() []sharedresultstore.DispatchInvocation {
 }
 
 // The batch contract must be the serial path's, byte for byte: the same run,
-// sequence, send time, sender, suite, accepted nodes and invocations through
+// sequence, sender, suite, accepted nodes and invocations, sent at the start's
+// own clock read, through
 // the one builder both paths share. The touchless suite holds its serial path
 // to the same builder output for the same fixture
 func TestLaunchScreenTestsBuildsTheSerialDispatchContract(t *testing.T) {
@@ -767,8 +812,9 @@ func TestLaunchScreenTestsBuildsTheSerialDispatchContract(t *testing.T) {
 	request.PhaseName = "snst"
 	request.Dispatch = &LaunchScreenTestDispatch{LaunchSequence: 1, DatacenterNodeIDs: []string{"registry-b", "registry-a"}, InvocationsKey: "snst"}
 	sentAt := time.Date(2026, time.October, 16, 12, 34, 56, 123000000, time.FixedZone("PDT", -7*60*60))
+	h.clock = sentAt
 	args := launchScreenTestsArgs{
-		RunID: "99999999-9999-4999-8999-999999999999", SentAt: sentAt, DispatchSender: "maestro/touchless",
+		RunID: "99999999-9999-4999-8999-999999999999", DispatchSender: "maestro/touchless",
 		DispatchInvocations: map[string][]sharedresultstore.DispatchInvocation{"snst": launchTestInvocations()},
 		Requests:            []LaunchScreenTestRequest{request},
 	}
@@ -795,7 +841,7 @@ func TestLaunchScreenTestsBuildsTheSerialDispatchContract(t *testing.T) {
 	args.DispatchSender = ""
 	args.Requests = []LaunchScreenTestRequest{request, launchTestRequest("plain", "plain")}
 	results, err = runLaunchActivity(t, h.launcher(singleTenantWorkflowExecutor()), nil, args)
-	if err != nil || len(results) != 2 || results[0].Kind != LaunchScreenTestFailed || !strings.Contains(results[0].Error, "no sender") ||
+	if err != nil || len(results) != 2 || results[0].Kind != LaunchScreenTestErrored || !strings.Contains(results[0].Error, "no sender") ||
 		results[1].Kind != LaunchScreenTestLaunched {
 		t.Errorf("no sender = (%+v, %v), want the dispatch request failed and the plain one launched", results, err)
 	}
@@ -823,8 +869,151 @@ func TestLaunchScreenTestsSlowGateFailsOnlyItsRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("launch call: %v", err)
 	}
-	if results[0].Kind != LaunchScreenTestFailed || !strings.Contains(results[0].Error, "did not answer") || results[1].Kind != LaunchScreenTestLaunched {
+	if results[0].Kind != LaunchScreenTestErrored || !strings.Contains(results[0].Error, "did not answer") || results[1].Kind != LaunchScreenTestLaunched {
 		t.Errorf("results = %+v, want the slow gate's request failed and the next launched", results)
+	}
+}
+
+func TestLaunchScreenTestsHungStartFailsOnlyItsRequest(t *testing.T) {
+	t.Parallel()
+	h := newLaunchHarness(t)
+	h.startTimeout = 20 * time.Millisecond
+	h.hangStart = map[string]bool{"hung": true}
+	other := launchTestRequest("other", "other")
+	other.ScriptName = "other.star"
+	results, err := runLaunchActivity(t, h.launcher(singleTenantWorkflowExecutor()), nil, launchScreenTestsArgs{
+		StaggerSeconds: 1,
+		Requests:       []LaunchScreenTestRequest{launchTestRequest("hung", "hung"), other},
+	})
+	if err != nil {
+		t.Fatalf("launch call: %v", err)
+	}
+	if results[0].Kind != LaunchScreenTestErrored || !strings.Contains(results[0].Error, context.DeadlineExceeded.Error()) {
+		t.Errorf("hung start result = %+v, want it failed at its own deadline", results[0])
+	}
+	if results[1].Kind != LaunchScreenTestLaunched {
+		t.Errorf("later result = %+v, want it launched after the hung start", results[1])
+	}
+}
+
+func TestLaunchScreenTestsTruncatesALongError(t *testing.T) {
+	t.Parallel()
+	h := newLaunchHarness(t)
+	h.gate = func(string, []string) ([]string, error) {
+		return nil, errors.New(strings.Repeat("x", 4*maxLaunchErrorBytes))
+	}
+	results, err := runLaunchActivity(t, h.launcher(singleTenantWorkflowExecutor()), nil, launchScreenTestsArgs{
+		Requests: []LaunchScreenTestRequest{launchTestRequest("long", "long")},
+	})
+	if err != nil {
+		t.Fatalf("launch call: %v", err)
+	}
+	got := results[0].Error
+	if results[0].Kind != LaunchScreenTestErrored || len(got) != maxLaunchErrorBytes+len(" [truncated]") ||
+		!strings.HasSuffix(got, " [truncated]") || !strings.Contains(got, "group long") {
+		t.Errorf("result = %s (%d bytes), want the error cut to %d bytes and marked truncated", results[0].Kind, len(got), maxLaunchErrorBytes)
+	}
+}
+
+// The send time feeds no contract identity, so each start stamps its own from
+// the launcher's clock rather than sharing one stamp across a staggered call
+func TestLaunchScreenTestsStampsEachContractAtItsStart(t *testing.T) {
+	t.Parallel()
+	h := newLaunchHarness(t)
+	h.tick = false
+	request := func(group string, sequence uint64) LaunchScreenTestRequest {
+		req := launchTestRequest(group, group)
+		req.PhaseName = "snst"
+		req.Dispatch = &LaunchScreenTestDispatch{LaunchSequence: sequence, DatacenterNodeIDs: []string{"id-" + group}, InvocationsKey: "snst"}
+		return req
+	}
+	args := launchScreenTestsArgs{
+		RunID: "99999999-9999-4999-8999-999999999999", StaggerSeconds: 1, DispatchSender: "maestro/touchless",
+		DispatchInvocations: map[string][]sharedresultstore.DispatchInvocation{"snst": launchTestInvocations()},
+		Requests:            []LaunchScreenTestRequest{request("a", 1), request("b", 2)},
+	}
+	results, err := runLaunchActivity(t, h.launcher(singleTenantWorkflowExecutor()), nil, args)
+	if err != nil || len(results) != 2 || results[0].Kind != LaunchScreenTestLaunched || results[1].Kind != LaunchScreenTestLaunched {
+		t.Fatalf("launch = (%+v, %v), want two launches", results, err)
+	}
+	for i, offset := range []time.Duration{0, time.Second} {
+		req := args.Requests[i]
+		want, err := sharedresultstore.BuildDispatchContract(sharedresultstore.DispatchContractInput{
+			RunID: args.RunID, LaunchSequence: req.Dispatch.LaunchSequence, SentAt: launchTestEpoch.Add(offset), SuiteName: "snst", Sender: "maestro/touchless",
+			Nodes:       []sharedresultstore.DispatchNode{{Hostname: req.Group, DatacenterNodeID: "id-" + req.Group}},
+			Invocations: launchTestInvocations(),
+		})
+		if err != nil {
+			t.Fatalf("build expected contract: %v", err)
+		}
+		if got := h.startArgs[i].LaunchArgs[sharedresultstore.DispatchContractLaunchArg]; got != want {
+			t.Errorf("start %d contract = %v\nwant one sent at the launcher's clock after %v: %s", i, got, offset, want)
+		}
+	}
+}
+
+func TestLaunchScreenTestsRefusesAStaggerBelowASecond(t *testing.T) {
+	t.Parallel()
+	for _, stagger := range []int{0, -1} {
+		stagger := stagger
+		t.Run(fmt.Sprintf("stagger_%d", stagger), func(t *testing.T) {
+			t.Parallel()
+			requests := []LaunchScreenTestRequest{launchTestRequest("a", "a"), launchTestRequest("b", "b")}
+			results, calls, err := runLaunchWorkflow(t, LaunchScreenTestsCall{StaggerSeconds: stagger, Requests: requests}, launchEveryRequest)
+			if err != nil {
+				t.Fatalf("launch: %v", err)
+			}
+			if len(calls) != 0 {
+				t.Errorf("calls = %d, want none: a sub-second stagger can collide workflow IDs", len(calls))
+			}
+			if len(results) != len(requests) {
+				t.Fatalf("results = %d, want %d", len(results), len(requests))
+			}
+			for i, result := range results {
+				if result.Kind != LaunchScreenTestErrored || !strings.Contains(result.Error, "stagger") {
+					t.Errorf("result %d = %+v, want errored for the stagger", i, result)
+				}
+			}
+		})
+	}
+}
+
+// can_launch may make context-aware calls; the gate deadline must reach them,
+// not only stop waiting for the answer
+func TestLaunchScreenTestsGateContextEndsAtItsDeadline(t *testing.T) {
+	t.Parallel()
+	h := newLaunchHarness(t)
+	h.gateTimeout = 20 * time.Millisecond
+	launcher := h.launcher(singleTenantWorkflowExecutor())
+	gateEnded := make(chan error, 1)
+	load := launcher.loadTest
+	launcher.loadTest = func(ctx context.Context, scriptName, entrypointName string) (*launchableScreenTest, error) {
+		test, err := load(ctx, scriptName, entrypointName)
+		if err != nil {
+			return nil, err
+		}
+		test.gate = func(ctx context.Context, _ []string) ([]string, error) {
+			select {
+			case <-ctx.Done():
+				gateEnded <- ctx.Err()
+			case <-time.After(5 * time.Second):
+				gateEnded <- errors.New("gate context never ended")
+			}
+			return nil, ctx.Err()
+		}
+		return test, nil
+	}
+	results, err := runLaunchActivity(t, launcher, nil, launchScreenTestsArgs{
+		Requests: []LaunchScreenTestRequest{launchTestRequest("slow", "slow")},
+	})
+	if err != nil {
+		t.Fatalf("launch call: %v", err)
+	}
+	if results[0].Kind != LaunchScreenTestErrored {
+		t.Errorf("result = %+v, want errored at the gate deadline", results[0])
+	}
+	if got := <-gateEnded; !errors.Is(got, context.DeadlineExceeded) {
+		t.Errorf("gate context ended with %v, want its deadline", got)
 	}
 }
 
@@ -835,7 +1024,7 @@ type launchCallRecord struct {
 
 func runLaunchWorkflow(t *testing.T, call LaunchScreenTestsCall,
 	answer func(args launchScreenTestsArgs) (*launchScreenTestsResult, error),
-) ([]LaunchScreenTestResult, []launchCallRecord, time.Time, error) {
+) ([]LaunchScreenTestResult, []launchCallRecord, error) {
 	t.Helper()
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	m := &Module{
@@ -852,14 +1041,11 @@ func runLaunchWorkflow(t *testing.T, call LaunchScreenTestsCall,
 		return answer(args)
 	}, activity.RegisterOptions{Name: launchTestActivity})
 	var results []LaunchScreenTestResult
-	var now time.Time
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		now = workflow.Now(ctx)
-		var err error
-		results, err = m.LaunchScreenTests(ctx, call)
-		return err
+		results = m.LaunchScreenTests(ctx, call)
+		return nil
 	})
-	return results, calls, now, env.GetWorkflowError()
+	return results, calls, env.GetWorkflowError()
 }
 
 func launchEveryRequest(args launchScreenTestsArgs) (*launchScreenTestsResult, error) {
@@ -881,11 +1067,12 @@ func TestLaunchScreenTestsSendsRequestsAsGiven(t *testing.T) {
 	}
 	plain := LaunchScreenTestRequest{Group: "plain", ScriptName: "screen.star", WorkflowName: "check", Hostnames: []string{"n2"}, MinLaunchable: 1, Tags: []string{"other"}}
 	call := LaunchScreenTestsCall{
+		StaggerSeconds:      1,
 		DispatchSender:      "maestro/touchless",
 		DispatchInvocations: map[string][]sharedresultstore.DispatchInvocation{"smoke": launchTestInvocations(), "unused": launchTestInvocations()[:1]},
 		Requests:            []LaunchScreenTestRequest{dispatch("d1", "smoke"), plain, dispatch("unknown-set", "missing"), dispatch("d2", "smoke")},
 	}
-	results, calls, now, err := runLaunchWorkflow(t, call, launchEveryRequest)
+	results, calls, err := runLaunchWorkflow(t, call, launchEveryRequest)
 	if err != nil {
 		t.Fatalf("launch: %v", err)
 	}
@@ -900,8 +1087,8 @@ func TestLaunchScreenTestsSendsRequestsAsGiven(t *testing.T) {
 	if len(sent.DispatchInvocations) != 1 || !reflect.DeepEqual(sent.DispatchInvocations["smoke"], launchTestInvocations()) || sent.DispatchSender != "maestro/touchless" {
 		t.Errorf("sent invocations = %v, want only the set the requests name", sent.DispatchInvocations)
 	}
-	if !sent.SentAt.Equal(now) || sent.RunID == "" {
-		t.Errorf("sent run %q at %v, want the workflow's run and clock %v", sent.RunID, sent.SentAt, now)
+	if sent.RunID == "" {
+		t.Error("sent no run, want the workflow's run")
 	}
 	if len(results) != len(call.Requests) {
 		t.Fatalf("results = %d, want %d", len(results), len(call.Requests))
@@ -911,7 +1098,7 @@ func TestLaunchScreenTestsSendsRequestsAsGiven(t *testing.T) {
 			t.Errorf("result %d = %+v, want the call's answer for %s", i, results[i], group)
 		}
 	}
-	if results[2].Kind != LaunchScreenTestFailed || !strings.Contains(results[2].Error, `"missing"`) {
+	if results[2].Kind != LaunchScreenTestErrored || !strings.Contains(results[2].Error, `"missing"`) {
 		t.Errorf("unknown invocation set result = %+v, want it refused before the call", results[2])
 	}
 }
@@ -946,7 +1133,7 @@ func TestLaunchScreenTestsFailsEveryRequestOfAFailedCall(t *testing.T) {
 		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			results, calls, _, err := runLaunchWorkflow(t, LaunchScreenTestsCall{Requests: requests}, tt.answer)
+			results, calls, err := runLaunchWorkflow(t, LaunchScreenTestsCall{StaggerSeconds: 1, Requests: requests}, tt.answer)
 			if err != nil {
 				t.Fatalf("launch: %v", err)
 			}
@@ -960,7 +1147,7 @@ func TestLaunchScreenTestsFailsEveryRequestOfAFailedCall(t *testing.T) {
 				t.Fatalf("results = %d, want %d", len(results), len(requests))
 			}
 			for i, result := range results {
-				if result.Kind != LaunchScreenTestFailed || !strings.Contains(result.Error, tt.wantErr) {
+				if result.Kind != LaunchScreenTestErrored || !strings.Contains(result.Error, tt.wantErr) {
 					t.Errorf("result %d = %+v, want failed with %q", i, result, tt.wantErr)
 				}
 			}
@@ -998,27 +1185,22 @@ func TestChunkLaunchRequests(t *testing.T) {
 		}
 		return out
 	}
-	all := func(n int) []bool {
-		out := make([]bool, n)
-		for i := range out {
-			out[i] = true
-		}
-		return out
-	}
+	unanswered := func(n int) []LaunchScreenTestResult { return make([]LaunchScreenTestResult, n) }
 
 	t.Run("count", func(t *testing.T) {
 		t.Parallel()
 		requests := []LaunchScreenTestRequest{request("a", 1, ""), request("b", 1, ""), request("c", 1, "")}
-		chunks, refused := chunkLaunchRequests(requests, all(3), nil, 2, 1<<20)
-		if got := indexes(chunks); !reflect.DeepEqual(got, [][]int{{0, 1}, {2}}) || len(refused) != 0 {
-			t.Errorf("chunks = %v, refused = %v; want [[0 1] [2]] and none", got, refused)
+		results := unanswered(3)
+		chunks := chunkLaunchRequests(requests, results, nil, 2, 1<<20)
+		if got := indexes(chunks); !reflect.DeepEqual(got, [][]int{{0, 1}, {2}}) || !reflect.DeepEqual(results, unanswered(3)) {
+			t.Errorf("chunks = %v, results = %v; want [[0 1] [2]] and none answered", got, results)
 		}
 	})
 	t.Run("bytes", func(t *testing.T) {
 		t.Parallel()
 		requests := []LaunchScreenTestRequest{request("a", 10, ""), request("b", 10, ""), request("c", 10, "")}
 		budget := size(requests[0]) + size(requests[1])
-		chunks, _ := chunkLaunchRequests(requests, all(3), nil, 1000, budget)
+		chunks := chunkLaunchRequests(requests, unanswered(3), nil, 1000, budget)
 		if got := indexes(chunks); !reflect.DeepEqual(got, [][]int{{0, 1}, {2}}) {
 			t.Errorf("chunks = %v, want [[0 1] [2]]", got)
 		}
@@ -1028,7 +1210,7 @@ func TestChunkLaunchRequests(t *testing.T) {
 		requests := []LaunchScreenTestRequest{request("a", 1, "big"), request("b", 1, "big"), request("c", 1, "")}
 		set := size(map[string][]sharedresultstore.DispatchInvocation{"big": invocations["big"]})
 		budget := size(requests[0]) + size(requests[1]) + set
-		chunks, _ := chunkLaunchRequests(requests, all(3), invocations, 1000, budget)
+		chunks := chunkLaunchRequests(requests, unanswered(3), invocations, 1000, budget)
 		if got := indexes(chunks); !reflect.DeepEqual(got, [][]int{{0, 1}, {2}}) {
 			t.Fatalf("chunks = %v, want [[0 1] [2]]", got)
 		}
@@ -1037,16 +1219,20 @@ func TestChunkLaunchRequests(t *testing.T) {
 			t.Errorf("chunk invocations = %v, %v; want only the named set, where named", chunks[0].invocations, chunks[1].invocations)
 		}
 	})
-	t.Run("an oversized request is refused alone", func(t *testing.T) {
+	t.Run("an oversized request errors alone and an answered one is skipped", func(t *testing.T) {
 		t.Parallel()
 		requests := []LaunchScreenTestRequest{request("a", 1, ""), request("huge", 200, ""), request("c", 1, ""), request("skipped", 1, "")}
-		sendable := []bool{true, true, true, false}
-		chunks, refused := chunkLaunchRequests(requests, sendable, nil, 1000, size(requests[0])*3)
+		results := unanswered(4)
+		results[3] = erroredLaunch(fmt.Errorf("answered before chunking"))
+		chunks := chunkLaunchRequests(requests, results, nil, 1000, size(requests[0])*3)
 		if got := indexes(chunks); !reflect.DeepEqual(got, [][]int{{0, 2}}) {
 			t.Errorf("chunks = %v, want [[0 2]]", got)
 		}
-		if len(refused) != 1 || refused[0].index != 1 || !strings.Contains(refused[0].err.Error(), "oversized") {
-			t.Errorf("refused = %v, want only the huge request", refused)
+		if results[1].Kind != LaunchScreenTestErrored || !strings.Contains(results[1].Error, "oversized") {
+			t.Errorf("huge request result = %+v, want errored as oversized", results[1])
+		}
+		if results[0].Kind != "" || results[2].Kind != "" || results[3].Error != "answered before chunking" {
+			t.Errorf("results = %+v, want only the huge request newly answered", results)
 		}
 	})
 }

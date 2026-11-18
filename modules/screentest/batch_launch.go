@@ -7,9 +7,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"time"
 
+	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/log"
@@ -30,17 +30,20 @@ const launchScreenTestsActivityName = "launch_screen_tests"
 
 const (
 	// launchChunkSize and launchChunkBytes bound one activity call's requests,
-	// because both its input and its result land in the caller's history
+	// because both its input and its result land in the caller's history. They
+	// also set how many activities a phase schedules, so once a workflow calls
+	// LaunchScreenTests a change to either needs a version gate
 	launchChunkSize  = 1000
 	launchChunkBytes = 256 << 10
 
 	// launchGateTimeout fails a gate that hangs as its own request, so one stuck
 	// gate cannot outlast the heartbeat and fail the whole call
 	launchGateTimeout = time.Minute
-	// launchStartBudget is one start's share of the call deadline; a start is a
-	// single frontend request
+	// launchStartBudget bounds one start, a single frontend request, so a hung
+	// start fails its own request instead of outlasting the heartbeat
 	launchStartBudget = 30 * time.Second
-	// launchHeartbeatTimeout outlives the longest silent step, one gate
+	// launchHeartbeatTimeout outlives the longest silent step, one gate or one
+	// start
 	launchHeartbeatTimeout = 2 * launchGateTimeout
 	// launchStaggerSlice keeps a long stagger from starving the heartbeat
 	launchStaggerSlice = launchGateTimeout / 2
@@ -76,14 +79,15 @@ const (
 	LaunchScreenTestPartial LaunchScreenTestResultKind = "partial"
 	// LaunchScreenTestRefused is the gate's verdict below the floor, not an error
 	LaunchScreenTestRefused LaunchScreenTestResultKind = "refused"
-	// LaunchScreenTestFailed started nothing for this request
-	LaunchScreenTestFailed LaunchScreenTestResultKind = "failed"
+	// LaunchScreenTestErrored started nothing for this request, unless its start
+	// or its whole call failed, in which case it may have started
+	LaunchScreenTestErrored LaunchScreenTestResultKind = "errored"
 )
 
 // LaunchScreenTestRequest is one gated launch. It carries identifiers only:
 // the test's registered options are loaded on the worker
 type LaunchScreenTestRequest struct {
-	// Group labels the request in logs
+	// Group names the request in errors and logs; it plays no part in the launch
 	Group         string
 	ScriptName    string
 	WorkflowName  string
@@ -113,8 +117,8 @@ type LaunchScreenTestDispatch struct {
 // LaunchScreenTestsCall is one phase's batch of launches
 type LaunchScreenTestsCall struct {
 	StaggerSeconds int
-	// StartedEarlier says a test already started earlier in this phase, so the
-	// first request here is paced too
+	// StartedEarlier says a test already started earlier in this phase, so this
+	// call waits a full stagger before its first start
 	StartedEarlier bool
 	// DispatchSender names who sends this call's dispatch contracts
 	DispatchSender string
@@ -136,10 +140,10 @@ type LaunchScreenTestResult struct {
 
 type (
 	launchScreenTestsArgs struct {
-		// RunID and SentAt come from the launching workflow so a contract's
-		// identities are those of its run, never of the worker that built it
+		// RunID comes from the launching workflow so a contract's identities are
+		// those of its run, never of the worker that built it. The send time
+		// feeds no identity, so each start stamps its own
 		RunID               string
-		SentAt              time.Time
 		StaggerSeconds      int
 		StartedEarlier      bool
 		DispatchSender      string                                            `json:",omitempty"`
@@ -153,34 +157,33 @@ type (
 
 // LaunchScreenTests gates and starts a phase's screen tests, one activity call
 // per chunk, and answers every request in request order. Each request fails on
-// its own; a call that fails whole fails each of its requests. Nothing is
-// started when the error is set
-func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsCall) ([]LaunchScreenTestResult, error) {
+// its own; a call that fails whole fails each of its requests
+func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsCall) []LaunchScreenTestResult {
 	results := make([]LaunchScreenTestResult, len(call.Requests))
-	sendable := make([]bool, len(call.Requests))
+	if call.StaggerSeconds < 1 {
+		// workflow IDs carry only a second, so two starts of one test stay apart
+		// only by a stagger of at least that
+		for i := range results {
+			results[i] = erroredLaunch(fmt.Errorf("stagger of %d seconds is below the 1 second that keeps workflow IDs apart; refusing to launch", call.StaggerSeconds))
+		}
+		return results
+	}
 	for i, req := range call.Requests {
 		if req.Dispatch != nil {
 			if _, ok := call.DispatchInvocations[req.Dispatch.InvocationsKey]; !ok {
-				results[i] = failedLaunch(fmt.Errorf("dispatch launch names invocation set %q the call does not carry; refusing a producer bug", req.Dispatch.InvocationsKey))
-				continue
+				results[i] = erroredLaunch(fmt.Errorf("dispatch launch names invocation set %q the call does not carry; refusing a producer bug", req.Dispatch.InvocationsKey))
 			}
 		}
-		sendable[i] = true
 	}
 
-	chunks, oversized := chunkLaunchRequests(call.Requests, sendable, call.DispatchInvocations, launchChunkSize, launchChunkBytes)
-	for _, refused := range oversized {
-		results[refused.index] = failedLaunch(refused.err)
-	}
+	chunks := chunkLaunchRequests(call.Requests, results, call.DispatchInvocations, launchChunkSize, launchChunkBytes)
 	startedEarlier := call.StartedEarlier
 	runID := workflow.GetInfo(ctx).WorkflowExecution.RunID
-	sentAt := workflow.Now(ctx)
 	stagger := time.Duration(call.StaggerSeconds) * time.Second
 	for _, chunk := range chunks {
 		timeout := launchScreenTestsTimeout(len(chunk.requests), stagger)
 		out, err := m.launchScreenTestsFn(ctx, launchScreenTestsArgs{
 			RunID:               runID,
-			SentAt:              sentAt,
 			StaggerSeconds:      call.StaggerSeconds,
 			StartedEarlier:      startedEarlier,
 			DispatchSender:      call.DispatchSender,
@@ -197,9 +200,13 @@ func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsC
 			}
 			err = fmt.Errorf("launching %d screen tests returned %d results; refusing a producer bug", len(chunk.requests), got)
 		}
+		if err != nil {
+			// a call that failed partway may already have started tests
+			startedEarlier = true
+		}
 		for j, index := range chunk.indexes {
 			if err != nil {
-				results[index] = failedLaunch(fmt.Errorf("launch call for %d screen tests: %w", len(chunk.requests), err))
+				results[index] = erroredLaunch(fmt.Errorf("launch call for %d screen tests: %w", len(chunk.requests), err))
 				continue
 			}
 			results[index] = out.Results[j]
@@ -208,21 +215,19 @@ func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsC
 			}
 		}
 	}
-	return results, nil
+	return results
 }
 
-// launchIDTakesNodes is the serial path's rule for suffixing the accepted nodes
-func launchIDTakesNodes(req LaunchScreenTestRequest) bool {
-	return req.WorkflowIDPipelineName == "" && slices.Contains(req.Tags, E2ETouchlessPipelineTag)
-}
+// maxLaunchErrorBytes caps one result's error, since a can_launch error can
+// embed arbitrary values and a call's results all land in the caller's history
+const maxLaunchErrorBytes = 1024
 
-func failedLaunch(err error) LaunchScreenTestResult {
-	return LaunchScreenTestResult{Kind: LaunchScreenTestFailed, Error: err.Error()}
-}
-
-type launchRefusal struct {
-	index int
-	err   error
+func erroredLaunch(err error) LaunchScreenTestResult {
+	text := err.Error()
+	if len(text) > maxLaunchErrorBytes {
+		text = text[:maxLaunchErrorBytes] + " [truncated]"
+	}
+	return LaunchScreenTestResult{Kind: LaunchScreenTestErrored, Error: text}
 }
 
 type launchChunk struct {
@@ -231,13 +236,13 @@ type launchChunk struct {
 	invocations map[string][]sharedresultstore.DispatchInvocation
 }
 
-// chunkLaunchRequests packs the sendable requests in order into chunks of at
-// most limit requests and about budget encoded bytes, measured the way the
-// recorder measures its writes. An invocation set counts once per chunk that
-// names it. A request that alone exceeds the budget is refused on its own
-func chunkLaunchRequests(requests []LaunchScreenTestRequest, sendable []bool, invocations map[string][]sharedresultstore.DispatchInvocation, limit, budget int) ([]launchChunk, []launchRefusal) {
+// chunkLaunchRequests packs the requests not yet answered in results, in
+// order, into chunks of at most limit requests and about budget encoded bytes,
+// measured the way the recorder measures its writes. An invocation set counts
+// once per chunk that names it. A request that cannot be sent is answered in
+// results as errored
+func chunkLaunchRequests(requests []LaunchScreenTestRequest, results []LaunchScreenTestResult, invocations map[string][]sharedresultstore.DispatchInvocation, limit, budget int) []launchChunk {
 	var chunks []launchChunk
-	var oversized []launchRefusal
 	var current launchChunk
 	currentBytes := 0
 	closeChunk := func() {
@@ -247,25 +252,25 @@ func chunkLaunchRequests(requests []LaunchScreenTestRequest, sendable []bool, in
 		current, currentBytes = launchChunk{}, 0
 	}
 	for i, req := range requests {
-		if !sendable[i] {
+		if results[i].Kind != "" {
 			continue
 		}
 		size, err := encodedLaunchSize(req)
 		if err != nil {
-			oversized = append(oversized, launchRefusal{i, err})
+			results[i] = erroredLaunch(err)
 			continue
 		}
 		key, keySize := "", 0
 		if req.Dispatch != nil {
 			key = req.Dispatch.InvocationsKey
 			if keySize, err = encodedLaunchSize(map[string][]sharedresultstore.DispatchInvocation{key: invocations[key]}); err != nil {
-				oversized = append(oversized, launchRefusal{i, err})
+				results[i] = erroredLaunch(err)
 				continue
 			}
 		}
 		if size+keySize > budget {
-			oversized = append(oversized, launchRefusal{i, fmt.Errorf("launch request for %s/%s (group %s) encodes to %d bytes, over the %d-byte call budget; refusing to send an oversized payload",
-				req.ScriptName, req.WorkflowName, req.Group, size+keySize, budget)})
+			results[i] = erroredLaunch(fmt.Errorf("launch request for %s/%s (group %s) encodes to %d bytes, over the %d-byte call budget; refusing to send an oversized payload",
+				req.ScriptName, req.WorkflowName, req.Group, size+keySize, budget))
 			continue
 		}
 		cost := func() int {
@@ -288,7 +293,7 @@ func chunkLaunchRequests(requests []LaunchScreenTestRequest, sendable []bool, in
 		current.requests = append(current.requests, req)
 	}
 	closeChunk()
-	return chunks, oversized
+	return chunks
 }
 
 func encodedLaunchSize(value any) (int, error) {
@@ -321,6 +326,7 @@ func (sta *screentestActivities) launchScreenTests(ctx context.Context, args lau
 		taskQueue:               m.Worker.TaskQueue(),
 		defaultMaxParallelTests: func() int { return m.config.MaxParallelTests },
 		gateTimeout:             launchGateTimeout,
+		startTimeout:            launchStartBudget,
 		sleep:                   sleepContext,
 		now:                     time.Now,
 	}
@@ -351,6 +357,7 @@ type screenTestBatchLauncher struct {
 	taskQueue               string
 	defaultMaxParallelTests func() int
 	gateTimeout             time.Duration
+	startTimeout            time.Duration
 	sleep                   func(context.Context, time.Duration) error
 	now                     func() time.Time
 }
@@ -389,7 +396,7 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 ) (LaunchScreenTestResult, error) {
 	test := req.ScriptName + "/" + req.WorkflowName
 	fail := func(format string, a ...any) (LaunchScreenTestResult, error) {
-		return failedLaunch(fmt.Errorf("launch %s for group %s: %w", test, req.Group, fmt.Errorf(format, a...))), nil
+		return erroredLaunch(fmt.Errorf("launch %s for group %s: %w", test, req.Group, fmt.Errorf(format, a...))), nil
 	}
 	if req.ScriptName == "" || req.WorkflowName == "" {
 		return fail("script_name and workflow_name are required")
@@ -450,7 +457,7 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 	var overrides map[string]any
 	if req.Dispatch != nil {
 		var contract string
-		if contract, err = dispatchContract(args, req, accepted); err != nil {
+		if contract, err = dispatchContract(args, req, accepted, l.now()); err != nil {
 			return fail("build launch arguments: %w", err)
 		}
 		overrides = map[string]any{sharedresultstore.DispatchContractLaunchArg: contract}
@@ -480,6 +487,12 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 		Tags:              req.Tags,
 		NodeLockMode:      entry.test.options.NodeLockMode,
 	}
+	// the call reuses one load across its staggered starts, so each start runs
+	// the script version that load came from, not one published since
+	if entry.test.options.ScriptID != uuid.Nil {
+		scriptID := entry.test.options.ScriptID
+		options.ScriptID = &scriptID
+	}
 	if err = completeScreenTestOptions(&options, l.defaultMaxParallelTests); err != nil {
 		return fail("%w", err)
 	}
@@ -487,7 +500,9 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 	if err != nil {
 		return fail("resolve workflow ID: %w", err)
 	}
-	run, err := l.executor.Execute(ctx, l.temporalClient(ctx), workflowexec.TenantStartRequest{
+	startCtx, cancel := context.WithTimeout(ctx, l.startTimeout)
+	defer cancel()
+	run, err := l.executor.Execute(startCtx, l.temporalClient(ctx), workflowexec.TenantStartRequest{
 		ID: workflowexec.LogicalID(workflowID),
 		Options: client.StartWorkflowOptions{
 			TaskQueue: l.taskQueue,
@@ -512,7 +527,7 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 
 // dispatchContract targets the gate's accepted nodes, which withinRequest has
 // already held to the request, by both names the request planned for them
-func dispatchContract(args launchScreenTestsArgs, req LaunchScreenTestRequest, accepted []string) (string, error) {
+func dispatchContract(args launchScreenTestsArgs, req LaunchScreenTestRequest, accepted []string, sentAt time.Time) (string, error) {
 	nodeIDs := make(map[string]string, len(req.Hostnames))
 	for i, hostname := range req.Hostnames {
 		nodeIDs[hostname] = req.Dispatch.DatacenterNodeIDs[i]
@@ -524,7 +539,7 @@ func dispatchContract(args launchScreenTestsArgs, req LaunchScreenTestRequest, a
 	return sharedresultstore.BuildDispatchContract(sharedresultstore.DispatchContractInput{
 		RunID:          args.RunID,
 		LaunchSequence: req.Dispatch.LaunchSequence,
-		SentAt:         args.SentAt,
+		SentAt:         sentAt,
 		SuiteName:      req.PhaseName,
 		Sender:         args.DispatchSender,
 		Nodes:          nodes,
@@ -535,9 +550,9 @@ func dispatchContract(args launchScreenTestsArgs, req LaunchScreenTestRequest, a
 // workflowID names a start the way the serial path does: tenant scope before
 // the clamp, so the clamp's hash covers the prefix. The name carries only a
 // second. Every request after a phase's first start waits out its stagger,
-// which the spec holds to at least a second, between the previous start and
-// this clock read; that wait is what keeps two starts of one test apart. A
-// collision still fails at start
+// which LaunchScreenTests holds to at least a second, between the previous
+// start and this clock read; that wait is what keeps two starts of one test
+// apart. A collision still fails at start
 func (l *screenTestBatchLauncher) workflowID(ctx context.Context, req LaunchScreenTestRequest, entrypointName string, accepted []string) (string, error) {
 	naming := screenTestWorkflowNaming{PipelineName: req.WorkflowIDPipelineName, PhaseName: req.PhaseName}
 	logical := generateScreenTestWorkflowIDWithTimestamp(naming, req.ScriptName, entrypointName, func() int64 { return l.now().Unix() })
@@ -547,9 +562,6 @@ func (l *screenTestBatchLauncher) workflowID(ctx context.Context, req LaunchScre
 	}
 	if req.WorkflowIDPipelineName != "" {
 		workflowID = ClampWorkflowID(workflowID)
-	}
-	if launchIDTakesNodes(req) {
-		workflowID = ClampWorkflowID(workflowIDWithSlurmNodes(workflowID, accepted))
 	}
 	return workflowID, nil
 }
@@ -568,27 +580,29 @@ func withinRequest(requested, accepted []string) error {
 	return nil
 }
 
-// gate runs the test's can_launch under the serial path's deadline; the
-// starlark call cannot be interrupted, so a late answer is abandoned
+// gate runs the test's can_launch under the serial path's deadline. The
+// deadline reaches context-aware calls inside can_launch, but the starlark
+// call itself cannot be interrupted, so a late answer is abandoned
 func (l *screenTestBatchLauncher) gate(ctx context.Context, test *launchableScreenTest, hostnames []string) ([]string, error) {
 	type verdict struct {
 		hostnames []string
 		err       error
 	}
+	gateCtx, cancel := context.WithTimeout(ctx, l.gateTimeout)
+	defer cancel()
 	answered := make(chan verdict, 1)
 	go func() {
-		accepted, err := test.gate(ctx, hostnames)
+		accepted, err := test.gate(gateCtx, hostnames)
 		answered <- verdict{accepted, err}
 	}()
-	timer := time.NewTimer(l.gateTimeout)
-	defer timer.Stop()
 	select {
 	case v := <-answered:
 		return v.hostnames, v.err
-	case <-timer.C:
+	case <-gateCtx.Done():
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		return nil, fmt.Errorf("can_launch did not answer within %s", l.gateTimeout)
-	case <-ctx.Done():
-		return nil, ctx.Err()
 	}
 }
 
