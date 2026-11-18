@@ -27,7 +27,7 @@ func TestParseConfig_RoundTrip(t *testing.T) {
 		"sync_node_health_history_base_url": "http://maestro:8080",
 		"min_samples_for_threshold": 100,
 		"threshold_generation_cron": "0 2 * * *",
-		"notification_slack_channel_v2": "#dca-screentest-alerts",
+		"notification_slack_channel_v2": "#screentest-alerts",
 		"notification_excluded_tags": ["no-notify"],
 		"shared_result_store_publisher": {
 			"base_url": "https://ingest.example.com/documents",
@@ -75,8 +75,8 @@ func TestParseConfig_RoundTrip(t *testing.T) {
 	if cfg.ThresholdGenerationCron != "0 2 * * *" {
 		t.Errorf("ThresholdGenerationCron = %q, want 0 2 * * *", cfg.ThresholdGenerationCron)
 	}
-	if cfg.NotificationSlackChannelV2 != "#dca-screentest-alerts" {
-		t.Errorf("NotificationSlackChannelV2 = %q, want #dca-screentest-alerts", cfg.NotificationSlackChannelV2)
+	if cfg.NotificationSlackChannelV2 != "#screentest-alerts" {
+		t.Errorf("NotificationSlackChannelV2 = %q, want #screentest-alerts", cfg.NotificationSlackChannelV2)
 	}
 	if !slices.Equal(cfg.NotificationExcludedTags, []string{"no-notify"}) {
 		t.Errorf("NotificationExcludedTags = %v, want [no-notify]", cfg.NotificationExcludedTags)
