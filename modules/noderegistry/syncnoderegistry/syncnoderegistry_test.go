@@ -317,3 +317,17 @@ func TestApplyTagMappings(t *testing.T) {
 		})
 	})
 }
+
+func TestModuleConfigDependenciesIncludeThePopulatorsModule(t *testing.T) {
+	tests := map[string][]string{
+		PopulatorScript:     {"noderegistry", "scriptnoderegistrypopulator"},
+		PopulatorKubernetes: {"noderegistry", "kubernetes"},
+		PopulatorNautobot:   {"noderegistry"},
+		"":                  {"noderegistry"},
+	}
+	for populator, want := range tests {
+		t.Run(populator, func(t *testing.T) {
+			assert.Equal(t, want, ModuleConfig{Populator: populator}.Dependencies())
+		})
+	}
+}

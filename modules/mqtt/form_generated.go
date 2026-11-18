@@ -43,7 +43,7 @@ func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 					{Fields: []modules.FormField{
 						{
 							JSONPath: "ssa_token_url",
-							Label:    "SSA Token URL",
+							Label:    "OAuth2 Token URL",
 							Type:     "text",
 							HelpText: "The token endpoint that mints OAuth2 access tokens. Required for OAuth2.",
 						},

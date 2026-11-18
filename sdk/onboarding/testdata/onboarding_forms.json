@@ -397,7 +397,7 @@
               {
                 "ID": "mqtt-ssa-token-url",
                 "JSONPath": "ssa_token_url",
-                "Label": "SSA Token URL",
+                "Label": "OAuth2 Token URL",
                 "Type": "text",
                 "Placeholder": "",
                 "HelpText": "The token endpoint that mints OAuth2 access tokens. Required for OAuth2.",
