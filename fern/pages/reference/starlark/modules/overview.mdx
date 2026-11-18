@@ -1,0 +1,105 @@
+---
+title: "Modules"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+Modules available to Remediation Orchestrator workflow scripts.
+
+## Core Modules
+
+- [json](./json.mdx): JSON encoding and decoding functions.
+- [math](./math.mdx): Mathematical functions and constants.
+- [time](./time.mdx): Time-related functions and constants.
+
+## Remediation Orchestrator Modules
+
+- [agent](./agent.mdx): This module provides Agentic breakfix capabilities.
+- [archive](./archive.mdx): This module provides functionality for creating and extracting file archives.
+- [childworkflow](./childworkflow.mdx): Launch child workflows. Returns a handle that can be awaited directly via get() or used as an event source with patterns.select().
+- [command](./command.mdx): This module provides utilities for executing remote commands.
+- [cycletracker](./cycletracker.mdx): A module for tracking cycles.
+- [domains](./domains.mdx): Domain-level operations for managing groups of nodes that share infrastructure (e.g., NVSwitch domains).
+- [featureflags](./featureflags.mdx): This module provides functionality for managing feature flags.
+- [globals](./globals.mdx): Globals module allows setting and getting global variables within a workflow context. This is useful for storing state that is shared across multiple functions in a workflow which includes the failure & cancel handlers.
+- [history](./history.mdx): This module is used to record node history.
+- [http](./http.mdx): http performs HTTP requests from the Remediation Orchestrator worker. Header `{secret:NAME}` placeholders resolve inside the activity. GET and POST accept explicit secret names for a URL base, GET query fields, and POST JSON body fields. Ordinary URL, query, and body text stays literal; poll_json supports header placeholders. Set `auth` to a configured OAuth2 client-credentials profile to attach a bearer token minted inside the activity.
+- [insights](./insights.mdx): The insights module runs on a schedule to produce insights from the Slurm and History data.
+- [jira](./jira.mdx): Jira module
+- [kubernetes](./kubernetes.mdx): This module provides functionality for interacting with Kubernetes clusters.
+- [llm](./llm.mdx): Send messages to an LLM through a configured chat-completions endpoint. Enabling this module sends prompt content and the API key to that endpoint over HTTPS.
+- [logging](./logging.mdx): Emit structured script logs through the session logger. Custom fields are emitted as top-level slog attributes. Workflow logs use Temporal's replay-aware logger without scheduling activities.
+- [messaging](./messaging.mdx): messaging module
+- [metrics](./metrics.mdx): This module provides utilities for recording workflow metrics.
+- [monitor](./monitor.mdx): Monitor provides an on-call interface for cluster and node health. It does not expose Starlark functions.
+- [noderegistry](./noderegistry.mdx): This module provides functionality for interacting with the node registry.
+- [objectstore](./objectstore.mdx): This module provides utilities for interacting with object storage.
+- [patterns](./patterns.mdx): Provides common patterns for flow control and data types.
+	Each pattern defines a mapping from a control case to a handler for that case. Patterns may be nested and, will cihild patterns will be provided with details about the case that was selected by the parent.
+	Cases may be functions, which receive a precursor object detailing any previous selections. The returned value is used for selection purposes.
+	Each handler is a function that receives a single value, the precursor, that provides information about the case that was chosen. The return value for the handler is pattern specific. See each pattern's documentation for additional details.
+
+- [runbooks](./runbooks.mdx): Host remediation and diagnostic suites using operator-installed tools.
+
+The public and private distributions share the cluster_config arguments, suite
+selection, result envelopes and historical workflow behavior. Private executable
+availability is independent of this module's build: Hobbits, wfrun, field diagnostic
+binaries, diagnostic images and health-check scripts are not distributed here and
+must be installed or supplied by the operator. Maestro does not reimplement them.
+
+Configuration belongs under [modules.runbooks]. maestro_group defaults to
+maestro-svc-users and can be set to the existing node-side group used for log and
+runner directory creation. The BIOS POST query uses IPMI raw 0x30 0x9a. GPU reset
+uses the historical ordered service list, including Fleet Intelligence and the
+cluster manager; additional_services adds operator-specified services to that list.
+Internal and public binaries use the same constructor and defaults.
+
+These optional module fields fall back to the corresponding process environment
+variable only when the TOML value is empty:
+
+- healthcheck_script_path: RUNBOOKS_HEALTH_CHECK_SCRIPT_PATH
+- wfrun_resource_base_url: RUNBOOKS_WFRUN_RESOURCE_BASE_URL
+- gpu_field_diag_source: RUNBOOKS_GPU_FIELD_DIAG_SOURCE
+- nvssvt_profile: RUNBOOKS_NVSSVT_PROFILE
+- snst_prolog_script: RUNBOOKS_SNST_PROLOG_SCRIPT
+- snst_llmb_nemotron_script: RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT
+- registry_credentials_template: RUNBOOKS_REGISTRY_CREDENTIALS_TEMPLATE
+
+Defaults are captured when the module is constructed. A per-call cluster_config
+healthcheck_script_path or nvssvt_profile takes precedence over its module default.
+Workers and replayers must receive the same stable operator defaults,
+including when reconstructing old saved TOML that omitted those fields. The loader's
+existing configuration/history boundary is retained; these runbooks add no new
+per-operation configuration snapshot. Keep secrets as named secret references;
+credential values are resolved at the activity boundary, not embedded in workflow
+configuration. Registry credential templates should reference the provided token
+environment variables rather than contain literal credentials.
+
+command, noderegistry and featureflags are required dependencies. Direct host/DCGM
+and Hobbits paths require ssh; Hobbits uploads and publish_eud_results require
+objectstore; diagnostic artifact uploads require filetransfer. Health checks require
+the installed script. SNST and NVSSVT require their selected images, profiles and
+runner configuration; Hobbits features additionally require the control node,
+repository path and any reservation selected in cluster_config. MNST defaults are
+under multinode_screen_test and require the configured orchestrator, images and
+runtime mounts. A selected operation fails when its required inputs or dependencies
+are unavailable; successful module construction alone does not validate the host.
+
+Start with health_check(cluster_config, node_id). Configure the selected feature_flags
+before single_node_validation(cluster_config, node_id), and inspect its success and
+test_outputs. Tool-specific suites may be unavailable outside the operator's own
+environment even though their orchestration and callable interfaces are public.
+- [screentest](./screentest.mdx): The screentest module provides multi-rack screen testing orchestration capabilities
+- [screentest_results](./screentest_results.mdx): Screentest results parsing and storage module
+- [signalstore](./signalstore.mdx): Provides access to durable storage of workflow signals
+- [slack](./slack.mdx): This module provides functionality for interacting with Slack.
+- [slurm](./slurm.mdx): This module provides functionality for interacting with slurm.
+- [ssh](./ssh.mdx): This module provides functionality for executing commands over SSH. It supports authentication via ssh-agent, private key (with optional passphrase), or password. Host key verification can be done using a known_hosts file or disabled (not recommended for untrusted networks).
+- [stringutils](./stringutils.mdx): This module provides utilities for string manipulation.
+- [teleport](./teleport.mdx): This module lists the nodes registered in a Teleport cluster.
+
+When knowledge graph sync is enabled, each sync treats the discovered nodes as the complete set of Teleport facts for the tenant. Nodes that are no longer discovered, including every node when discovery returns none, are closed and remain queryable as history. Facts from other systems and other tenants are not changed. The sync runs every 5 minutes.
+- [temporal](./temporal.mdx): This module provides functionality for interacting with Temporal.

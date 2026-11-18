@@ -1,0 +1,82 @@
+---
+title: "screentest.Validator"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A screen test validator
+
+## Members
+
+- [contract](#contract)
+- [launch_args](#launch_args)
+- [node_lock_mode](#node_lock_mode)
+- [phase_configs](#phase_configs)
+- [script_id](#script_id)
+- [script_name](#script_name)
+- [workflow_name](#workflow_name)
+- [can_launch](#can_launch)
+
+## contract
+
+<StarlarkMember signature="screentest.Validator.contract" type="string">
+the validator's declared protocol
+</StarlarkMember>
+
+## launch_args
+
+<StarlarkMember signature="screentest.Validator.launch_args" type="dict[string:any]">
+the launch args
+</StarlarkMember>
+
+## node_lock_mode
+
+<StarlarkMember signature="screentest.Validator.node_lock_mode" type="string">
+the node lock mode for this validator
+</StarlarkMember>
+
+## phase_configs
+
+<StarlarkMember signature="screentest.Validator.phase_configs" type="list[screentest.FixedPhaseConfig]">
+the phase configs
+</StarlarkMember>
+
+## script_id
+
+<StarlarkMember signature="screentest.Validator.script_id" type="string">
+the script id
+</StarlarkMember>
+
+## script_name
+
+<StarlarkMember signature="screentest.Validator.script_name" type="string">
+the script name
+</StarlarkMember>
+
+## workflow_name
+
+<StarlarkMember signature="screentest.Validator.workflow_name" type="string">
+the workflow name
+</StarlarkMember>
+
+## can_launch
+
+<StarlarkMember signature="screentest.Validator.can_launch(hostnames)">
+Checks if the validator can be launched for a given node group
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostnames" type="list[string]">The list of hostnames to check if the screen test can be launched for</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="hostnames" type="list[string]">The list of hostnames that the screen test can be launched on</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

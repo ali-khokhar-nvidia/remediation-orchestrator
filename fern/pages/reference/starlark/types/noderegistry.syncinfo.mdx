@@ -1,0 +1,36 @@
+---
+title: "noderegistry.SyncInfo"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A datacenter node sync info object.
+
+## Members
+
+- [last_synced_at](#last_synced_at)
+- [status](#status)
+- [synced_by](#synced_by)
+
+## last_synced_at
+
+<StarlarkMember signature="noderegistry.SyncInfo.last_synced_at" type="time">
+The last synced at
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="noderegistry.SyncInfo.status" type="string">
+The sync status of the node
+</StarlarkMember>
+
+## synced_by
+
+<StarlarkMember signature="noderegistry.SyncInfo.synced_by" type="string">
+The sync source of the node
+</StarlarkMember>

@@ -1,0 +1,36 @@
+---
+title: "ssh.ExecuteResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Represents the result of an SSH command execution (stdout, stderr, exit_code).
+
+## Members
+
+- [exit_code](#exit_code)
+- [stderr](#stderr)
+- [stdout](#stdout)
+
+## exit_code
+
+<StarlarkMember signature="ssh.ExecuteResult.exit_code" type="int">
+The exit code of the command.
+</StarlarkMember>
+
+## stderr
+
+<StarlarkMember signature="ssh.ExecuteResult.stderr" type="string">
+The standard error of the command.
+</StarlarkMember>
+
+## stdout
+
+<StarlarkMember signature="ssh.ExecuteResult.stdout" type="string">
+The standard output of the command.
+</StarlarkMember>

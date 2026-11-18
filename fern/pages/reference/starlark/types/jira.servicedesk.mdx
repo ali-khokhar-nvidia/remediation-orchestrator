@@ -1,0 +1,104 @@
+---
+title: "jira.ServiceDesk"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A JSM service desk handle. Exposes the SM portal API (request / requests / request_type). Returned by connection.service_desk(sd_id).
+
+## Members
+
+- [key](#key)
+- [service_desk_id](#service_desk_id)
+- [connection](#connection)
+- [info](#info)
+- [request](#request)
+- [request_type](#request_type)
+- [requests](#requests)
+
+## key
+
+<StarlarkMember signature="jira.ServiceDesk.key" type="string">
+The project key.
+</StarlarkMember>
+
+## service_desk_id
+
+<StarlarkMember signature="jira.ServiceDesk.service_desk_id" type="string">
+The service desk id.
+</StarlarkMember>
+
+## connection
+
+<StarlarkMember signature="jira.ServiceDesk.connection()">
+Get the Jira connection backing this scope.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.Connection">A Jira connection handle.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## info
+
+<StarlarkMember signature="jira.ServiceDesk.info()">
+Fetch service desk / project metadata (id, name, description, type, service\_desk\_id).
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="info" type="jira.SpaceInfo">A SpaceInfo with the project's descriptive metadata.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## request
+
+<StarlarkMember signature="jira.ServiceDesk.request(query, create?)">
+Find (or create) a customer request in this service desk. The find path uses standard JQL; the create path routes through the SM portal API. Caller must supply the "Request Type" field in the create revisions, or use service\_desk.request\_type(rt).request(...) to bind the RT at the scope level.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="query" type="string">A request key/id or JQL expression.</StarlarkParam>
+<StarlarkParam name="create" type="list[messaging.Revision]" optional>Field revisions to use when creating the request if the query finds none. Caller must include a `Request Type` field for SM portal create to succeed.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="request" type="jira.WorkItem">A work item representing the customer request.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## request_type
+
+<StarlarkMember signature="jira.ServiceDesk.request_type(name_or_id)">
+Build a (service desk, request type) scope. Accepts a request type id (int) or name (string). No I/O at construction; Resolve fires lazily on first leaf-method call.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name_or_id" type="any">Request type id (int) or name (string).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="request_type" type="jira.RequestTypeScope">A RequestTypeScope for the given request type.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## requests
+
+<StarlarkMember signature="jira.ServiceDesk.requests(jql)">
+Search customer requests in this service desk. JQL is auto-scoped with project = K.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="jql" type="string">A JQL query.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="requests" type="list[jira.WorkItem]">A list of work items.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

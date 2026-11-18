@@ -4,6 +4,12 @@
 # Rendered as .github/guardwords/BUILD.bazel in the generated repository.
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 
+filegroup(
+    name = "publication_checkers",
+    srcs = ["guardwords_scan.py"],
+    visibility = ["//visibility:public"],
+)
+
 py_binary(
     name = "guardwords_scan",
     srcs = ["guardwords_scan.py"],

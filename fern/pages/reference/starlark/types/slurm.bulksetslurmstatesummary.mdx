@@ -1,0 +1,36 @@
+---
+title: "slurm.BulkSetSlurmStateSummary"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Summary counts for a bulk Slurm state update.
+
+## Members
+
+- [failed](#failed)
+- [succeeded](#succeeded)
+- [total](#total)
+
+## failed
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateSummary.failed" type="int">
+Nodes that do not satisfy the requested state after readback.
+</StarlarkMember>
+
+## succeeded
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateSummary.succeeded" type="int">
+Nodes that satisfy the requested state after readback.
+</StarlarkMember>
+
+## total
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateSummary.total" type="int">
+Total nodes requested.
+</StarlarkMember>

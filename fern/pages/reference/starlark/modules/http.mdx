@@ -1,0 +1,237 @@
+---
+title: "http"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+http performs HTTP requests from the Remediation Orchestrator worker. Header `{secret:NAME}` placeholders resolve inside the activity. GET and POST accept explicit secret names for a URL base, GET query fields, and POST JSON body fields. Ordinary URL, query, and body text stays literal; poll_json supports header placeholders. Set `auth` to a configured OAuth2 client-credentials profile to attach a bearer token minted inside the activity.
+
+## Members
+
+- [file](#file)
+- [get](#get)
+- [patch](#patch)
+- [path_escape](#path_escape)
+- [poll_json](#poll_json)
+- [post](#post)
+- [post_result](#post_result)
+- [put](#put)
+- [retry_policy](#retry_policy)
+- [upload](#upload)
+
+## file
+
+<StarlarkMember signature="http.file(url, name?, auth?)">
+Build a File that, when attached (e.g. ticket.attach), streams an authenticated GET of `url`. The bearer token is minted at open time and never enters workflow history.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">Full URL to download when the file is opened.</StarlarkParam>
+<StarlarkParam name="name" type="string" optional>File name (defaults to the last URL path segment).</StarlarkParam>
+<StarlarkParam name="auth" type="string" optional>OAuth2 client-credentials profile name.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">A File backed by the http FileSource.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get
+
+<StarlarkMember signature="http.get(url, headers?, auth?, query?, url_base_secret?, query_secrets?, retry?)">
+HTTP GET from the worker. Header placeholders and explicit secret fields resolve inside the activity; URL and query values stay literal. Set `auth` to a configured OAuth2 profile name to attach a bearer token. Returns Response with body and status\_code.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">Full URL to GET.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:string]" optional>Request headers (string to string).</StarlarkParam>
+<StarlarkParam name="auth" type="string" optional>OAuth2 client-credentials profile name.</StarlarkParam>
+<StarlarkParam name="query" type="dict[string:any]" optional>Optional query parameters with string, integer, float, or boolean literal values.</StarlarkParam>
+<StarlarkParam name="url_base_secret" type="string" optional>Secret name holding the HTTP URL base; url must be a path starting with /.</StarlarkParam>
+<StarlarkParam name="query_secrets" type="dict[string:string]" optional>Query parameter names mapped to secret names.</StarlarkParam>
+<StarlarkParam name="retry" type="any" optional>Temporal activity retry policy from http.retry\_policy. None preserves the existing Remediation Orchestrator default. The legacy True/False form remains supported for compatibility.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="response" type="http.Response">Response with body and status\_code.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## patch
+
+<StarlarkMember signature="http.patch(url, body?, headers?, auth?, content_type?, retry?)">
+HTTP PATCH from the worker. Header values may use `{secret:NAME}` placeholders. Set `auth` to a configured OAuth2 profile name. Returns Response with body and status\_code.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">Full URL to PATCH.</StarlarkParam>
+<StarlarkParam name="body" type="string" optional>Request body.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:string]" optional>Request headers (string to string).</StarlarkParam>
+<StarlarkParam name="auth" type="string" optional>OAuth2 client-credentials profile name.</StarlarkParam>
+<StarlarkParam name="content_type" type="string" optional>Content-Type header for the body.</StarlarkParam>
+<StarlarkParam name="retry" type="any" optional>Temporal activity retry policy from http.retry\_policy. None preserves the existing Remediation Orchestrator default. The legacy True/False form remains supported for compatibility.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="response" type="http.Response">Response with body and status\_code.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## path_escape
+
+<StarlarkMember signature="http.path_escape(value)">
+Percent-encode a string for safe use as a single URL path segment (Go net/url PathEscape).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="string">The string to encode.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="encoded" type="string">The percent-encoded path segment.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## poll_json
+
+<StarlarkMember signature="http.poll_json(url, path, terminal_values, max_duration, headers?, auth?, retryable_status_codes?, terminal_error_path?, terminal_error_values?, retry?)">
+Poll HTTP GET from the worker until one JSON object path equals a terminal scalar. Header values may use `{secret:NAME}` placeholders. Returns Response and an empty error on a match, an unlisted non-2xx response, or a listed non-2xx response matching the optional terminal error selector; retry exhaustion returns None and a safe error string.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">Full URL to GET.</StarlarkParam>
+<StarlarkParam name="path" type="list[string]">Non-empty list of JSON object keys leading to the scalar value to inspect.</StarlarkParam>
+<StarlarkParam name="terminal_values" type="any">Non-empty list of string, boolean, or signed 64-bit integer values that stop polling.</StarlarkParam>
+<StarlarkParam name="max_duration" type="time">Positive maximum duration for all polling attempts.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:string]" optional>Request headers (string to string).</StarlarkParam>
+<StarlarkParam name="auth" type="string" optional>OAuth2 client-credentials profile name.</StarlarkParam>
+<StarlarkParam name="retryable_status_codes" type="any" optional>Non-2xx HTTP status codes that should continue polling.</StarlarkParam>
+<StarlarkParam name="terminal_error_path" type="list[string]" optional>Optional JSON path inspected on otherwise retryable non-2xx responses.</StarlarkParam>
+<StarlarkParam name="terminal_error_values" type="any" optional>Values that return a matching non-2xx response instead of retrying it.</StarlarkParam>
+<StarlarkParam name="retry" type="any" optional>Temporal activity retry policy from http.retry\_policy. None preserves the existing Remediation Orchestrator default. The legacy True/False form remains supported for compatibility.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="response" type="http.Response">Matching Response, any non-2xx Response, or None when polling failed before either was returned.</StarlarkParam>
+<StarlarkParam name="error" type="string">Empty when response is set; otherwise a safe polling error.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## post
+
+<StarlarkMember signature="http.post(url, body?, headers?, auth?, content_type?, url_base_secret?, body_secrets?, retry?)">
+HTTP POST from the worker. Header placeholders and explicit secret fields resolve inside the activity; URL and body text stay literal. Set `auth` to a configured OAuth2 profile name. Returns Response with body and status\_code.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">Full URL to POST.</StarlarkParam>
+<StarlarkParam name="body" type="string" optional>Request body.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:string]" optional>Request headers (string to string).</StarlarkParam>
+<StarlarkParam name="auth" type="string" optional>OAuth2 client-credentials profile name.</StarlarkParam>
+<StarlarkParam name="content_type" type="string" optional>Content-Type header for the body.</StarlarkParam>
+<StarlarkParam name="url_base_secret" type="string" optional>Secret name holding the HTTP URL base; url must be a path starting with /.</StarlarkParam>
+<StarlarkParam name="body_secrets" type="dict[string:string]" optional>Top-level JSON body field names mapped to secret names; fields must not already exist.</StarlarkParam>
+<StarlarkParam name="retry" type="any" optional>Temporal activity retry policy from http.retry\_policy. None preserves the existing Remediation Orchestrator default. The legacy True/False form remains supported for compatibility.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="response" type="http.Response">Response with body and status\_code.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## post_result
+
+<StarlarkMember signature="http.post_result(url, body?, headers?, auth?, content_type?, url_base_secret?, body_secrets?, retry?)">
+HTTP POST from the worker with explicit activity-error handling. HTTP responses of every status return normally. A non-cancellation activity failure returns None and a safe error string; workflow cancellation still propagates.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">Full URL to POST.</StarlarkParam>
+<StarlarkParam name="body" type="string" optional>Request body.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:string]" optional>Request headers (string to string).</StarlarkParam>
+<StarlarkParam name="auth" type="string" optional>OAuth2 client-credentials profile name.</StarlarkParam>
+<StarlarkParam name="content_type" type="string" optional>Content-Type header for the body.</StarlarkParam>
+<StarlarkParam name="url_base_secret" type="string" optional>Secret name holding the HTTP URL base; url must be a path starting with /.</StarlarkParam>
+<StarlarkParam name="body_secrets" type="dict[string:string]" optional>Top-level JSON body field names mapped to secret names; fields must not already exist.</StarlarkParam>
+<StarlarkParam name="retry" type="any" optional>Temporal activity retry policy from http.retry\_policy. None preserves the existing Remediation Orchestrator default. The legacy True/False form remains supported for compatibility.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="response" type="http.Response">Response of any HTTP status, or None when the activity failed before recording one.</StarlarkParam>
+<StarlarkParam name="error" type="string">Empty when response is set; otherwise a safe ambiguous-request error.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## put
+
+<StarlarkMember signature="http.put(url, body?, headers?, auth?, content_type?, retry?)">
+HTTP PUT from the worker. Header values may use `{secret:NAME}` placeholders. Set `auth` to a configured OAuth2 profile name. Returns Response with body and status\_code.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">Full URL to PUT.</StarlarkParam>
+<StarlarkParam name="body" type="string" optional>Request body.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:string]" optional>Request headers (string to string).</StarlarkParam>
+<StarlarkParam name="auth" type="string" optional>OAuth2 client-credentials profile name.</StarlarkParam>
+<StarlarkParam name="content_type" type="string" optional>Content-Type header for the body.</StarlarkParam>
+<StarlarkParam name="retry" type="any" optional>Temporal activity retry policy from http.retry\_policy. None preserves the existing Remediation Orchestrator default. The legacy True/False form remains supported for compatibility.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="response" type="http.Response">Response with body and status\_code.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## retry_policy
+
+<StarlarkMember signature="http.retry_policy(initial_interval?, backoff_coefficient?, maximum_interval?, maximum_attempts?, non_retryable_error_types?)">
+Build a Temporal activity retry policy for an HTTP request. Zero values use Temporal defaults; maximum\_attempts=1 disables retries. HTTP status codes are returned responses unless http.poll\_json explicitly marks them retryable.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="initial_interval" type="time" optional>Delay before the first retry.</StarlarkParam>
+<StarlarkParam name="backoff_coefficient" type="float" optional>Multiplier applied to each retry delay.</StarlarkParam>
+<StarlarkParam name="maximum_interval" type="time" optional>Maximum delay between retries.</StarlarkParam>
+<StarlarkParam name="maximum_attempts" type="int" optional>Maximum activity attempts; one disables retries and zero is unlimited.</StarlarkParam>
+<StarlarkParam name="non_retryable_error_types" type="list[string]" optional>Activity error types that Temporal must not retry.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="policy" type="http.RetryPolicy">Retry policy accepted by every HTTP request function.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## upload
+
+<StarlarkMember signature="http.upload(url, file, field?, headers?, auth?, retry?)">
+HTTP POST of a single file as multipart/form-data. The file is opened and streamed inside the activity. Set `auth` to a configured OAuth2 profile name. Returns Response with body and status\_code.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">Full URL to POST the multipart body to.</StarlarkParam>
+<StarlarkParam name="file" type="scriptrt.File">The file to upload (scriptrt.File).</StarlarkParam>
+<StarlarkParam name="field" type="string" optional>The multipart form field name.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:string]" optional>Request headers (string to string).</StarlarkParam>
+<StarlarkParam name="auth" type="string" optional>OAuth2 client-credentials profile name.</StarlarkParam>
+<StarlarkParam name="retry" type="any" optional>Temporal activity retry policy from http.retry\_policy. None preserves the existing Remediation Orchestrator default. The legacy True/False form remains supported for compatibility.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="response" type="http.Response">Response with body and status\_code.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

@@ -1,0 +1,57 @@
+---
+title: "jira.SpaceInfo"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Project metadata returned by space.info() / service_desk.info(). Includes project type and service desk id (when JSM).
+
+## Members
+
+- [description](#description)
+- [id](#id)
+- [key](#key)
+- [name](#name)
+- [service_desk_id](#service_desk_id)
+- [type](#type)
+
+## description
+
+<StarlarkMember signature="jira.SpaceInfo.description" type="string">
+The project description.
+</StarlarkMember>
+
+## id
+
+<StarlarkMember signature="jira.SpaceInfo.id" type="string">
+The project id.
+</StarlarkMember>
+
+## key
+
+<StarlarkMember signature="jira.SpaceInfo.key" type="string">
+The project key.
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="jira.SpaceInfo.name" type="string">
+The project name.
+</StarlarkMember>
+
+## service_desk_id
+
+<StarlarkMember signature="jira.SpaceInfo.service_desk_id" type="string">
+The service desk id, set on JSM projects only.
+</StarlarkMember>
+
+## type
+
+<StarlarkMember signature="jira.SpaceInfo.type" type="string">
+The project type key, one of "software", "business", or "service\_desk".
+</StarlarkMember>

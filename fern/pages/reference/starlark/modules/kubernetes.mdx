@@ -1,0 +1,724 @@
+---
+title: "kubernetes"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module provides functionality for interacting with Kubernetes clusters.
+
+## Members
+
+- [external_remediation_gvr](#external_remediation_gvr)
+- [maintenance_request_gvr](#maintenance_request_gvr)
+- [bulk_add_taint](#bulk_add_taint)
+- [bulk_remove_node_labels](#bulk_remove_node_labels)
+- [bulk_remove_taint](#bulk_remove_taint)
+- [bulk_set_node_labels](#bulk_set_node_labels)
+- [check_connectivity](#check_connectivity)
+- [create_idle_blocker_pod](#create_idle_blocker_pod)
+- [create_maintenance_request](#create_maintenance_request)
+- [create_pod](#create_pod)
+- [delete_idle_blocker_pod](#delete_idle_blocker_pod)
+- [delete_maintenance_request](#delete_maintenance_request)
+- [delete_pod](#delete_pod)
+- [describe_pod](#describe_pod)
+- [exec_in_pod](#exec_in_pod)
+- [get_cr](#get_cr)
+- [get_node](#get_node)
+- [gvr](#gvr)
+- [list_crs](#list_crs)
+- [list_idle_blocker_pods](#list_idle_blocker_pods)
+- [list_node_details](#list_node_details)
+- [list_node_pods](#list_node_pods)
+- [list_nodes](#list_nodes)
+- [list_pods](#list_pods)
+- [mark_cr_complete](#mark_cr_complete)
+- [on_cordon](#on_cordon)
+- [on_cr_created](#on_cr_created)
+- [on_external_remediation](#on_external_remediation)
+- [on_external_remediation_all_configured_clusters](#on_external_remediation_all_configured_clusters)
+- [on_taint](#on_taint)
+- [pod_handle](#pod_handle)
+- [remove_node_label](#remove_node_label)
+- [remove_node_status_condition](#remove_node_status_condition)
+- [remove_taint](#remove_taint)
+- [run_pod](#run_pod)
+- [set_cr_condition](#set_cr_condition)
+- [set_node_label](#set_node_label)
+- [set_node_status_condition](#set_node_status_condition)
+- [tenant_pod_handle](#tenant_pod_handle)
+- [uncordon](#uncordon)
+- [update_cr_metadata](#update_cr_metadata)
+- [update_cr_status](#update_cr_status)
+- [wait_for_cr_change](#wait_for_cr_change)
+
+## external_remediation_gvr
+
+<StarlarkMember signature="kubernetes.external_remediation_gvr" type="kubernetes.GVR">
+The default GroupVersionResource for NVSentinel ExternalRemediationRequest CRs.
+</StarlarkMember>
+
+## maintenance_request_gvr
+
+<StarlarkMember signature="kubernetes.maintenance_request_gvr" type="kubernetes.GVR">
+The default GroupVersionResource for NVSentinel MaintenanceRequest CRs.
+</StarlarkMember>
+
+## bulk_add_taint
+
+<StarlarkMember signature="kubernetes.bulk_add_taint(nodes, key, value?, effect?)">
+Add one taint to many nodes: any existing taint with the same key is replaced regardless of effect, and other taints are never touched. Fail-forward: per-node failures come back in the result while successes stand, with no rollback. The cluster is the tenant's single configured cluster, never a parameter. Example: result = kubernetes.bulk\_add\_taint(\["node-1", "node-2"\], "screening.example.com/role"); failed = result.failures. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="nodes" type="list[string]">Node names to taint (max 1000 per call).</StarlarkParam>
+<StarlarkParam name="key" type="string">The key of the taint to add.</StarlarkParam>
+<StarlarkParam name="value" type="string" optional>The value of the taint.</StarlarkParam>
+<StarlarkParam name="effect" type="string" optional>The taint effect: NoSchedule, PreferNoSchedule, or NoExecute.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="kubernetes.BulkNodeMutationResult">BulkNodeMutationResult with per-node failure reasons; nodes absent from it succeeded.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## bulk_remove_node_labels
+
+<StarlarkMember signature="kubernetes.bulk_remove_node_labels(nodes, keys)">
+Remove label keys from many nodes: a node carrying none of the keys counts as success, and other labels are never touched. Fail-forward: per-node failures come back in the result while successes stand, with no rollback. The cluster is the tenant's single configured cluster, never a parameter. Example: result = kubernetes.bulk\_remove\_node\_labels(\["node-1", "node-2"\], \["screening.example.com/role"\]); failed = result.failures. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="nodes" type="list[string]">Node names to remove the labels from (max 1000 per call).</StarlarkParam>
+<StarlarkParam name="keys" type="list[string]">The label keys removed from every node (max 256 per call).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="kubernetes.BulkNodeMutationResult">BulkNodeMutationResult with per-node failure reasons; nodes absent from it succeeded.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## bulk_remove_taint
+
+<StarlarkMember signature="kubernetes.bulk_remove_taint(nodes, key)">
+Remove the taint with the given key from many nodes, leaving taints under other keys untouched; a node without the taint is a success. Fail-forward: per-node failures come back in the result while successes stand, with no rollback. The cluster is the tenant's single configured cluster, never a parameter. Example: result = kubernetes.bulk\_remove\_taint(\["node-1", "node-2"\], "screening.example.com/role"); failed = result.failures.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="nodes" type="list[string]">Node names to remove the taint from (max 1000 per call).</StarlarkParam>
+<StarlarkParam name="key" type="string">The key of the taint to remove.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="kubernetes.BulkNodeMutationResult">BulkNodeMutationResult with per-node failure reasons; nodes absent from it succeeded.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## bulk_set_node_labels
+
+<StarlarkMember signature="kubernetes.bulk_set_node_labels(nodes, labels)">
+Set labels on the given nodes in one call: each requested key is written, other labels are never touched. The batch is not atomic and fails forward: per-node failures come back in the result while successes stand, with no rollback, and a node already carrying the requested values counts as success. The cluster is the tenant's single configured cluster, never a parameter. Example: result = kubernetes.bulk\_set\_node\_labels(\["node-1"\], \{"screening.example.com/role": "screening"\}); failed = result.failures.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="nodes" type="list[string]">Names of the nodes to label. At most 1000 per call.</StarlarkParam>
+<StarlarkParam name="labels" type="dict[string:string]">Labels set on every node (e.g. \{"screening.example.com/role": "screening"\}).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="kubernetes.BulkNodeMutationResult">BulkNodeMutationResult with per-node failure reasons; nodes absent from it succeeded.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## check_connectivity
+
+<StarlarkMember signature="kubernetes.check_connectivity()">
+Verify Kubernetes server discovery and bounded node and pod list access for one configured context.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="dict[string:any]">Dictionary containing cluster\_name, server\_version, node\_count, and pod\_count.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## create_idle_blocker_pod
+
+<StarlarkMember signature="kubernetes.create_idle_blocker_pod(cluster, node, namespace?, image?)">
+Create a minimal pod pinned to a node that prevents the node from appearing idle. The pod persists until deleted. Idempotent: returns the existing pod if one is already present on the node. Intent is keyed to the node's Kubernetes UID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node to schedule on.</StarlarkParam>
+<StarlarkParam name="namespace" type="string" optional>The namespace for the pod. Defaults to the tenant idle\_blocker\_namespace setting ("default" when unset).</StarlarkParam>
+<StarlarkParam name="image" type="string" optional>The container image to use.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">PodHandle for use with delete\_pod or delete\_idle\_blocker\_pod.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## create_maintenance_request
+
+<StarlarkMember signature="kubernetes.create_maintenance_request(cluster, name, health_event, start_time)">
+Create an NVSentinel MaintenanceRequest to take a node offline for externally initiated maintenance. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="name" type="string">The name of the MaintenanceRequest CR.</StarlarkParam>
+<StarlarkParam name="health_event" type="dict[string:any]">The NVSentinel HealthEvent payload describing the maintenance and requested action.</StarlarkParam>
+<StarlarkParam name="start_time" type="string">The maintenance window start time in RFC3339 format.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## create_pod
+
+<StarlarkMember signature="kubernetes.create_pod(name, cluster, namespace, node, image?, env?, ttl?, gpu_count?)">
+Create a long-running pod on a specific node for running commands via exec\_in\_pod. The pod is automatically deleted after the TTL expires. Call delete\_pod when done to clean up early.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">A name for this pod session. Used in the pod name for identification. Must be unique within a workflow run.</StarlarkParam>
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="namespace" type="string">The namespace for the pod.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node to schedule on.</StarlarkParam>
+<StarlarkParam name="image" type="string" optional>The container image to use.</StarlarkParam>
+<StarlarkParam name="env" type="dict[string:string]" optional>Environment variables as a dict.</StarlarkParam>
+<StarlarkParam name="ttl" type="string" optional>Time-to-live for the pod as a duration string (e.g. '4h', '168h'). Pod exits after this duration. Defaults to 168h (7 days).</StarlarkParam>
+<StarlarkParam name="gpu_count" type="int" optional>Number of nvidia.com/gpu to request on the container. Required for nvidia-smi or CUDA access. Defaults to 0 (no GPU).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">PodHandle with pod\_name for use with exec\_in\_pod and delete\_pod.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## delete_idle_blocker_pod
+
+<StarlarkMember signature="kubernetes.delete_idle_blocker_pod(cluster, node, namespace?, wait?)">
+Delete the idle-blocker pod on a node and mark the intent released for the current node's Kubernetes UID. Sync does not recreate the pod for that UID. Safe to call if the pod has already been deleted.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node the idle-blocker pod is pinned to.</StarlarkParam>
+<StarlarkParam name="namespace" type="string" optional>The namespace of the pod. Defaults to the stored intent namespace or tenant idle\_blocker\_namespace setting.</StarlarkParam>
+<StarlarkParam name="wait" type="bool" optional>Wait for the pod to be fully deleted before returning. Defaults to True.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## delete_maintenance_request
+
+<StarlarkMember signature="kubernetes.delete_maintenance_request(cluster, name)">
+Delete an NVSentinel MaintenanceRequest, signaling that externally initiated maintenance has ended. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="name" type="string">The name of the MaintenanceRequest CR.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## delete_pod
+
+<StarlarkMember signature="kubernetes.delete_pod(pod, wait?)">
+Delete a pod. Waits for full deletion by default. Safe to call if the pod has already been deleted.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">The PodHandle from create\_pod or pod\_handle.</StarlarkParam>
+<StarlarkParam name="wait" type="bool" optional>Wait for the pod to be fully deleted before returning. Defaults to True.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## describe_pod
+
+<StarlarkMember signature="kubernetes.describe_pod(pod)">
+Get details about a pod.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">The PodHandle from create\_pod or pod\_handle.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="details" type="kubernetes.SessionPodDetail">SessionPodDetail with name, node, phase, image, and other metadata.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## exec_in_pod
+
+<StarlarkMember signature="kubernetes.exec_in_pod(pod, command, args?, timeout?, env?, container?, maximum_attempts?, keep_descendants_alive?)">
+Execute a command in a running pod. Returns stdout, stderr, and exit code. Nothing is written in the pod: the kill finds the command through a tag in its environment (a command that scrubs its environment escapes it), and needs grep in the container image, plus tr when keep\_descendants\_alive is set.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">The PodHandle from create\_pod or pod\_handle.</StarlarkParam>
+<StarlarkParam name="command" type="string">The command to execute.</StarlarkParam>
+<StarlarkParam name="args" type="list[string]" optional>Literal arguments to append to the command; shell syntax belongs in command.</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Timeout for the command as a duration string (e.g. '5m', '1h'). Max 24h. Defaults to 5m. Counts from the first attempt's schedule across retries; expiry kills the command in the pod.</StarlarkParam>
+<StarlarkParam name="env" type="dict[string:string]" optional>Environment variables as a dict. Values may use \{secret:NAME\} placeholders. Names must be shell identifiers.</StarlarkParam>
+<StarlarkParam name="container" type="string" optional>Container to exec into. Defaults to 'executor', the create\_pod container name.</StarlarkParam>
+<StarlarkParam name="maximum_attempts" type="int" optional>Maximum Temporal activity attempts. Zero keeps the module default of retrying until the timeout; one disables retries. Each retry kills what the previous attempt left running, then re-runs the whole command.</StarlarkParam>
+<StarlarkParam name="keep_descendants_alive" type="bool" optional>On every kill this call issues (timeout, retry sweep, failure cleanup), signal only the command itself and leave processes it spawned running, including runs it detached into their own sessions. By default a kill takes the command's whole process group when the image has setsid, otherwise only the tagged processes.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="kubernetes.ExecResult">ExecResult with exit\_code, stdout, stderr, stdout\_truncated, and stderr\_truncated.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_cr
+
+<StarlarkMember signature="kubernetes.get_cr(cluster, cr_name, gvr)">
+Fetch a CR and return it as a dict. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="cr_name" type="string">The name of the CR to read.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="cr" type="dict[string:any]">The CR as a dict (e.g. cr\['spec'\]\['action'\], cr\['status'\]\['phase'\]).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_node
+
+<StarlarkMember signature="kubernetes.get_node(cluster, node)">
+Get a single node by name, including its provider ID, boot ID, and NodeConditions. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="node" type="kubernetes.NodeInfo">NodeInfo with name, cluster, provider ID, boot ID, taints, unschedulable status, and conditions.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## gvr
+
+<StarlarkMember signature="kubernetes.gvr(group, version, resource)">
+Create a GroupVersionResource for specifying a Kubernetes CR type.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="group" type="string">The API group (e.g., 'workflow.example.com').</StarlarkParam>
+<StarlarkParam name="version" type="string">The API version (e.g., 'v1alpha1').</StarlarkParam>
+<StarlarkParam name="resource" type="string">The resource name in plural form (e.g., 'nodeactions').</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GVR instance.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_crs
+
+<StarlarkMember signature="kubernetes.list_crs(cluster, gvr)">
+List all custom resources of a given type in a cluster. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR type (created via k8s.gvr()).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="crs" type="kubernetes.CRList">List of CRDetail objects with name, node, status fields, and completion time.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_idle_blocker_pods
+
+<StarlarkMember signature="kubernetes.list_idle_blocker_pods(cluster, node, namespace?)">
+List idle-blocker pods on a specific node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+<StarlarkParam name="namespace" type="string" optional>The namespace to list pods in. Defaults to the stored intent namespace or tenant idle\_blocker\_namespace setting.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pods" type="kubernetes.SessionPodList">SessionPodList with idle-blocker pod details.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_node_details
+
+<StarlarkMember signature="kubernetes.list_node_details(label_keys?, label_selector?, taint_key?, page_size?)">
+List the tenant's nodes with the requested label values, plus taints, cordon state, readiness, and GPU counts. Unlike list\_nodes, which returns identity fields and full NodeConditions for an explicit cluster, this returns a lean NodeDetail sized for cluster-wide reads, and the cluster is the tenant's single configured cluster, never a parameter. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="label_keys" type="list[string]" optional>Projection only: label keys whose values to return (e.g. \["screening.example.com/role"\]). Never changes which nodes return. Keys absent on a node are omitted; labels nobody asked for are never returned, keeping the payload small.</StarlarkParam>
+<StarlarkParam name="label_selector" type="string" optional>A Kubernetes label selector, filtered on the API server. Empty returns all nodes. Composes with taint\_key; its keys need not appear in label\_keys.</StarlarkParam>
+<StarlarkParam name="taint_key" type="string" optional>Only return nodes carrying a taint with this key, filtered in the activity because the API server cannot select on taints. Composes with label\_selector.</StarlarkParam>
+<StarlarkParam name="page_size" type="int" optional>Nodes per API page. Must be positive. Defaults to 500; values above 2000 are capped at 2000.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes" type="kubernetes.NodeDetailList">NodeDetailList with the resolved cluster and a list of NodeDetail objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_node_pods
+
+<StarlarkMember signature="kubernetes.list_node_pods(cluster, namespace, node)">
+List all Remediation Orchestrator session pods on a specific node.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="namespace" type="string">The namespace to list pods in.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pods" type="kubernetes.SessionPodList">SessionPodList with a list of SessionPodDetail objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_nodes
+
+<StarlarkMember signature="kubernetes.list_nodes(cluster)">
+List all nodes in a cluster, including provider IDs, boot IDs, and NodeConditions. For a lean cluster-wide read with label values, taint details, readiness, and GPU counts, use list\_node\_details instead. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes" type="kubernetes.NodeList">List of NodeInfo objects with name, cluster, provider ID, boot ID, taints, unschedulable status, and conditions.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_pods
+
+<StarlarkMember signature="kubernetes.list_pods(namespace, label_selector?, node?, limit?)">
+List pods in a namespace, optionally filtered by a label selector and a node. The cluster is the tenant's single configured cluster, never a parameter. Labels are not unique in Kubernetes, so callers select the pod they want from the result (e.g. via pod\_handle).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="namespace" type="string">The namespace to list pods in.</StarlarkParam>
+<StarlarkParam name="label_selector" type="string" optional>A Kubernetes label selector (e.g. "app=veracity,role=management").</StarlarkParam>
+<StarlarkParam name="node" type="string" optional>Only list pods scheduled on this node.</StarlarkParam>
+<StarlarkParam name="limit" type="int" optional>Maximum number of pods to return. Must be positive. Defaults to 500.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pods" type="kubernetes.PodList">PodList with a list of PodDetail objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mark_cr_complete
+
+<StarlarkMember signature="kubernetes.mark_cr_complete(cluster, cr_name, gvr)">
+Mark a CR as complete by setting completionTime on it. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="cr_name" type="string">The name of the CR to mark complete.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_cordon
+
+<StarlarkMember signature="kubernetes.on_cordon(name, workflow, cluster, args?)">
+Trigger a workflow when a node is cordoned. Cannot be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">A name for this on\_cordon entrypoint. This will be used in the workflow ID.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]" optional>The arguments to pass to the workflow.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_cr_created
+
+<StarlarkMember signature="kubernetes.on_cr_created(name, workflow, cluster, gvr, args?)">
+Trigger a workflow when a CR is created. Cannot be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">A name for this on\_cr\_created entrypoint. This will be used in the workflow ID.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR to watch (created via k8s.gvr()).</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]" optional>Additional arguments to pass to the workflow.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_external_remediation
+
+<StarlarkMember signature="kubernetes.on_external_remediation(name, workflow, cluster, gvr, args?)">
+Trigger a workflow when an NVSentinel ExternalRemediationRequest is ready for external remediation. Cannot be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">A name for this on\_external\_remediation entrypoint. This will be used in the workflow ID.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the ExternalRemediationRequest CR (created via kubernetes.gvr() or kubernetes.external\_remediation\_gvr).</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]" optional>Additional arguments to pass to the workflow.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_external_remediation_all_configured_clusters
+
+<StarlarkMember signature="kubernetes.on_external_remediation_all_configured_clusters(name, workflow, gvr, args?)">
+Trigger a workflow for ExternalRemediationRequests from every cluster configured for the Kubernetes module. Cannot be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">A name for this entrypoint. This will be used in the workflow ID.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the ExternalRemediationRequest CR (created via kubernetes.gvr() or kubernetes.external\_remediation\_gvr).</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]" optional>Additional arguments to pass to the workflow.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_taint
+
+<StarlarkMember signature="kubernetes.on_taint(name, workflow, cluster, taint_key?, args?)">
+Trigger a workflow when a node has a taint. Cannot be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">A name for this on\_taint entrypoint. This will be used in the workflow ID.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="taint_key" type="string" optional>The key of the taint to trigger on.</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]" optional>The arguments to pass to the workflow.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## pod_handle
+
+<StarlarkMember signature="kubernetes.pod_handle(cluster, namespace, pod_name)">
+Create a PodHandle for an existing pod. Use this to exec or delete pods not created by create\_pod.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="namespace" type="string">The namespace of the pod.</StarlarkParam>
+<StarlarkParam name="pod_name" type="string">The name of the pod.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">PodHandle for use with exec, delete\_pod, and describe\_pod.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remove_node_label
+
+<StarlarkMember signature="kubernetes.remove_node_label(cluster, node, key)">
+Remove a label from a Kubernetes Node. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+<StarlarkParam name="key" type="string">The label key to remove.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remove_node_status_condition
+
+<StarlarkMember signature="kubernetes.remove_node_status_condition(cluster, node, condition_type)">
+Remove a Kubernetes Node status condition by type. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+<StarlarkParam name="condition_type" type="string">The Node condition type to remove.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remove_taint
+
+<StarlarkMember signature="kubernetes.remove_taint(cluster, node, key)">
+Removes a taint from a node. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+<StarlarkParam name="key" type="string">The key of the taint to remove.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## run_pod
+
+<StarlarkMember signature="kubernetes.run_pod(cluster, namespace, node, command, timeout?, image?, args?, env?)">
+Run a command in an ephemeral pod on a specific node. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="namespace" type="string">The namespace for the pod.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node to run on.</StarlarkParam>
+<StarlarkParam name="command" type="string">The command to execute.</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Timeout for the command execution as a duration string (e.g. '5m', '1h'). Defaults to 5m.</StarlarkParam>
+<StarlarkParam name="image" type="string" optional>The container image to use. Defaults to busybox:latest.</StarlarkParam>
+<StarlarkParam name="args" type="list[string]" optional>Literal arguments to append to the command; shell syntax belongs in command.</StarlarkParam>
+<StarlarkParam name="env" type="dict[string:string]" optional>Environment variables as a dict.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="kubernetes.RunPodResult">RunPodResult with exit\_code, logs, and termination\_message.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_cr_condition
+
+<StarlarkMember signature="kubernetes.set_cr_condition(cluster, cr_name, gvr, type, status, reason, message)">
+Set a Kubernetes-style status condition on a CR. Upserts by condition type. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="cr_name" type="string">The name of the CR to update.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
+<StarlarkParam name="type" type="string">The condition type (e.g. 'ActionComplete').</StarlarkParam>
+<StarlarkParam name="status" type="string">The condition status: 'True', 'False', or 'Unknown'.</StarlarkParam>
+<StarlarkParam name="reason" type="string">Machine-readable reason (e.g. 'ActionFinished').</StarlarkParam>
+<StarlarkParam name="message" type="string">Human-readable message describing the condition.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_node_label
+
+<StarlarkMember signature="kubernetes.set_node_label(cluster, node, key, value)">
+Add or update a label on a Kubernetes Node. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+<StarlarkParam name="key" type="string">The label key.</StarlarkParam>
+<StarlarkParam name="value" type="string">The label value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_node_status_condition
+
+<StarlarkMember signature="kubernetes.set_node_status_condition(cluster, node, condition_type, status, reason?, message?)">
+Add or update a Kubernetes Node status condition. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+<StarlarkParam name="condition_type" type="string">The Node condition type.</StarlarkParam>
+<StarlarkParam name="status" type="string">The condition status: True, False, or Unknown.</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>The machine-readable reason for the condition.</StarlarkParam>
+<StarlarkParam name="message" type="string" optional>The human-readable condition message.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## tenant_pod_handle
+
+<StarlarkMember signature="kubernetes.tenant_pod_handle(namespace, pod_name)">
+Create a PodHandle for an existing pod. The cluster is the tenant's single configured cluster, never a parameter. Use pod\_handle to name a cluster explicitly. Example: pod = kubernetes.tenant\_pod\_handle("veracity", "veracity-home-0"); result = kubernetes.exec\_in\_pod(pod, "nvidia-smi").
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="namespace" type="string">The namespace of the pod.</StarlarkParam>
+<StarlarkParam name="pod_name" type="string">The name of the pod.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">PodHandle for use with exec, delete\_pod, and describe\_pod.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## uncordon
+
+<StarlarkMember signature="kubernetes.uncordon(cluster, node)">
+Uncordon a node. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## update_cr_metadata
+
+<StarlarkMember signature="kubernetes.update_cr_metadata(cluster, cr_name, gvr, add_finalizers?, remove_finalizers?, labels?, annotations?)">
+Update metadata on a CR (finalizers, labels, annotations). Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="cr_name" type="string">The name of the CR.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
+<StarlarkParam name="add_finalizers" type="list[string]" optional>List of finalizers to add.</StarlarkParam>
+<StarlarkParam name="remove_finalizers" type="list[string]" optional>List of finalizers to remove.</StarlarkParam>
+<StarlarkParam name="labels" type="dict[string:string]" optional>Labels to add or update.</StarlarkParam>
+<StarlarkParam name="annotations" type="dict[string:string]" optional>Annotations to add or update.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## update_cr_status
+
+<StarlarkMember signature="kubernetes.update_cr_status(cluster, cr_name, gvr, field, value)">
+Update a field in a CR's status subresource. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="cr_name" type="string">The name of the CR to update.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
+<StarlarkParam name="field" type="string">The status field name to update (e.g. 'phase', 'trackingId').</StarlarkParam>
+<StarlarkParam name="value" type="string">The string value to set.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_for_cr_change
+
+<StarlarkMember signature="kubernetes.wait_for_cr_change(cluster, cr_name, gvr, field, value, timeout?)">
+Wait for a CR status field to reach a specific value. Blocks until the condition is met. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
+<StarlarkParam name="cr_name" type="string">The name of the CR to watch.</StarlarkParam>
+<StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
+<StarlarkParam name="field" type="string">The status field to watch (e.g. 'phase').</StarlarkParam>
+<StarlarkParam name="value" type="string">The value to wait for (e.g. 'READY').</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Timeout as a duration string (e.g. '168h' for 7 days). Defaults to 7 days.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

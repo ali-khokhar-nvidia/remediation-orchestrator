@@ -1,0 +1,44 @@
+---
+title: "http.Response"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+HTTP response body and status code.
+
+## Members
+
+- [body](#body)
+- [retry_after](#retry_after)
+- [status_code](#status_code)
+- [raise_for_status](#raise_for_status)
+
+## body
+
+<StarlarkMember signature="http.Response.body" type="string">
+Response body as a string.
+</StarlarkMember>
+
+## retry_after
+
+<StarlarkMember signature="http.Response.retry_after" type="time">
+Positive Retry-After duration, or zero when the response did not provide one.
+</StarlarkMember>
+
+## status_code
+
+<StarlarkMember signature="http.Response.status_code" type="int">
+HTTP status code.
+</StarlarkMember>
+
+## raise_for_status
+
+<StarlarkMember signature="http.Response.raise_for_status()">
+Fail unless the status code is 2xx. The error carries only the status code, never the response body or headers. Combine with maestro=\{"use\_result": True\} to branch instead of failing.
+
+</StarlarkMember>

@@ -1,0 +1,96 @@
+---
+title: "featureflags"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+This module provides functionality for managing feature flags.
+
+## Members
+
+- [is_enabled](#is_enabled)
+- [list_flags_in_store](#list_flags_in_store)
+- [poll_until_flag_disabled](#poll_until_flag_disabled)
+- [restore_workflow_flags](#restore_workflow_flags)
+- [set_and_lock_workflow_flag](#set_and_lock_workflow_flag)
+- [set_flag](#set_flag)
+
+## is_enabled
+
+<StarlarkMember signature="featureflags.is_enabled(flag_name)">
+Check if a feature flag is enabled.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="flag_name" type="string">The name of the feature flag to check.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="enabled" type="bool">Whether the feature flag is enabled.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_flags_in_store
+
+<StarlarkMember signature="featureflags.list_flags_in_store()">
+List all feature flags and their values in the store.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="flags" type="string">A string representation of feature flag names and their boolean values.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## poll_until_flag_disabled
+
+<StarlarkMember signature="featureflags.poll_until_flag_disabled(flag_name)">
+Poll until a feature flag is disabled.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="flag_name" type="string">The name of the feature flag to poll until disabled.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## restore_workflow_flags
+
+<StarlarkMember signature="featureflags.restore_workflow_flags()">
+Restore all feature flags in the calling workflow to their current store values, removing any local overrides and unlocking all flags. Flags not present in the store are set to false. Note: the store is read via a Temporal activity, so on replay the recorded result is used rather than re-reading the store.
+
+</StarlarkMember>
+
+## set_and_lock_workflow_flag
+
+<StarlarkMember signature="featureflags.set_and_lock_workflow_flag(flag_name, enabled)">
+Set a feature flag value for the calling workflow only, without changing the store or signalling other workflows. The flag is locked so batch signals will not overwrite it. Use set\_flag to unlock, or restore\_workflow\_flags to unlock all flags.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="flag_name" type="string">The name of the feature flag to set.</StarlarkParam>
+<StarlarkParam name="enabled" type="bool">Whether the feature flag should be enabled.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_flag
+
+<StarlarkMember signature="featureflags.set_flag(flag_name, enabled, force_signal?)">
+Set a feature flag value. By default, when the new value matches the existing stored value, the call short-circuits and no batch signal is broadcast. Pass force\_signal=True to broadcast the signal even on a no-op write (useful for drift correction).
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="flag_name" type="string">The name of the feature flag to set.</StarlarkParam>
+<StarlarkParam name="enabled" type="bool">Whether the feature flag should be enabled.</StarlarkParam>
+<StarlarkParam name="force_signal" type="bool" optional>If True, fire the batch signal even when the value did not change. Default False.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

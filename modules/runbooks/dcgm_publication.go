@@ -33,8 +33,6 @@ type dcgmPublicationArgs struct {
 	Result  *DcgmValidationResult `json:"result"`
 	Command string                `json:"command"`
 	EndedAt time.Time             `json:"ended_at"`
-	// Omit on direct publications to preserve their recorded activity payloads.
-	WfrunReport json.RawMessage `json:"wfrun_report,omitempty"`
 }
 
 type dcgmPublicationResult struct {
@@ -71,43 +69,26 @@ func dcgmPublicationRetryPolicy() *temporal.RetryPolicy {
 	return &temporal.RetryPolicy{InitialInterval: 5 * time.Second, BackoffCoefficient: 2, MaximumAttempts: 3}
 }
 
-// dcgmValidationWithPublication publishes one terminal report under the full
+// dcgmValidationWithPublicationImpl publishes one terminal report under the full
 // invocation ID. Existing direct histories and non-reporting callers bypass it.
-func dcgmValidationWithPublication(ctx workflow.Context, m *Module, args *DcgmValidationArgs, useWfrun bool) (*DcgmValidationResult, error) {
+func dcgmValidationWithPublicationImpl(ctx workflow.Context, m *Module, args *DcgmValidationArgs) (*DcgmValidationResult, error) {
 	if m.objectstore == nil {
-		return nil, &dcgmPublicationError{cause: fmt.Errorf("objectstore module is required for EUD result publication")}
+		return nil, &dcgmPublicationError{cause: fmt.Errorf("objectstore module is required for direct EUD result publication")}
 	}
 	testID, err := getTestID(ctx)
 	if err != nil {
 		return nil, &dcgmPublicationError{cause: fmt.Errorf("resolve EUD publication test ID: %w", err)}
 	}
-	run := dcgmValidationDirectSSHImpl
-	if useWfrun {
-		run = dcgmValidationLegacyImpl
-	}
-	result, err := run(ctx, m, args)
+	result, err := dcgmValidationDirectSSHImpl(ctx, m, args)
 	if err != nil {
 		return result, &dcgmResultUnavailableError{cause: err}
 	}
-	if result == nil || result.Results == nil {
-		return result, &dcgmResultUnavailableError{cause: fmt.Errorf("diagnostic completed without a result report")}
-	}
-	publication := dcgmPublicationArgs{TestID: testID}
-	if useWfrun {
-		// The producer already supplied execution metadata. Preserve it rather
-		// than substituting workflow timestamps or direct-SSH command arguments.
-		if len(result.wfrunReport) == 0 {
-			return result, &dcgmResultUnavailableError{cause: fmt.Errorf("raw wfrun result report is unavailable")}
-		}
-		publication.WfrunReport = result.wfrunReport
-	} else {
-		// Record the actual diagnostic arguments, without claiming a container or
-		// wfrun process executed. The watchdog's shrinking budget is not test identity.
-		publication.Result = result
-		publication.Command = strings.Join(dcgmDiagnosticCommandArgs(args), " ")
-		publication.EndedAt = workflow.Now(ctx)
-	}
-	_, err = m.publishDCGMResultFn(ctx, publication).Get(ctx)
+	// Record the actual diagnostic arguments, without claiming a container or
+	// wfrun process executed. The watchdog's shrinking budget is not test identity.
+	command := strings.Join(dcgmDiagnosticCommandArgs(args), " ")
+	_, err = m.publishDCGMResultFn(ctx, dcgmPublicationArgs{
+		TestID: testID, Result: result, Command: command, EndedAt: workflow.Now(ctx),
+	}).Get(ctx)
 	if err != nil {
 		return result, &dcgmPublicationError{cause: fmt.Errorf("store terminal EUD result: %w", err), result: result}
 	}
@@ -131,15 +112,9 @@ func (a *runbookActivities) publishDCGMResult(ctx context.Context, args dcgmPubl
 	return &dcgmPublicationResult{Path: key}, nil
 }
 
-// marshalDCGMStoredResult preserves producer reports. Direct diagnostics need
-// execution fields added for existing schema-1 screen consumers.
+// marshalDCGMStoredResult preserves direct diagnostic fields while supplying
+// only the execution fields required by existing schema-1 screen consumers.
 func marshalDCGMStoredResult(args dcgmPublicationArgs) ([]byte, error) {
-	if args.WfrunReport != nil {
-		if args.TestID == "" {
-			return nil, fmt.Errorf("test ID is required")
-		}
-		return args.WfrunReport, nil
-	}
 	if args.Result == nil || args.Result.Results == nil || args.Result.StartedAt.IsZero() || args.EndedAt.Before(args.Result.StartedAt) {
 		return nil, fmt.Errorf("direct result and valid execution timestamps are required")
 	}

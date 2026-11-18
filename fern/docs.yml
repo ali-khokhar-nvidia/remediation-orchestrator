@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+instances:
+  - url: nvidia-remediation-orchestrator.docs.buildwithfern.com/remediation-orchestrator
+    custom-domain: docs.nvidia.com/remediation-orchestrator
+    multi-source: true
+
+title: NVIDIA Remediation Orchestrator
+# Shared NVIDIA branding and layout require authentication in local previews.
+global-theme: nvidia
+
+experimental:
+  mdx-components:
+    - ./components
+
+logo:
+  href: /remediation-orchestrator
+
+navbar-links:
+  - type: github
+    value: https://github.com/dsx-ai-factory/remediation-orchestrator
+
+products:
+  - display-name: Remediation Orchestrator
+    path: ./index.yml
+    slug: /
+
+redirects:
+  - source: /index.html
+    destination: /remediation-orchestrator
+    permanent: true

@@ -1,0 +1,29 @@
+---
+title: "runbooks.TestSuiteFieldDiagsStarlarkResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents the results of running field diagnostics.
+
+## Members
+
+- [healthy](#healthy)
+- [test_id](#test_id)
+
+## healthy
+
+<StarlarkMember signature="runbooks.TestSuiteFieldDiagsStarlarkResult.healthy" type="bool">
+Whether the node is healthy.
+</StarlarkMember>
+
+## test_id
+
+<StarlarkMember signature="runbooks.TestSuiteFieldDiagsStarlarkResult.test_id" type="runbooks.TestID">
+The ID of the test.
+</StarlarkMember>

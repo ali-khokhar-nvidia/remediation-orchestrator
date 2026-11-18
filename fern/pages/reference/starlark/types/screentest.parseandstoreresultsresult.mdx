@@ -1,0 +1,64 @@
+---
+title: "screentest.ParseAndStoreResultsResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Result of parsing and storing screentest results
+
+## Members
+
+- [failed_hostnames](#failed_hostnames)
+- [failed_test_count](#failed_test_count)
+- [failed_tests](#failed_tests)
+- [is_overall_passed](#is_overall_passed)
+- [passed_test_count](#passed_test_count)
+- [summary_id](#summary_id)
+- [total_test_count](#total_test_count)
+
+## failed_hostnames
+
+<StarlarkMember signature="screentest.ParseAndStoreResultsResult.failed_hostnames" type="list[string]">
+List of hostnames whose per-host status was FAILED
+</StarlarkMember>
+
+## failed_test_count
+
+<StarlarkMember signature="screentest.ParseAndStoreResultsResult.failed_test_count" type="int">
+Number of failed tests
+</StarlarkMember>
+
+## failed_tests
+
+<StarlarkMember signature="screentest.ParseAndStoreResultsResult.failed_tests" type="list[string]">
+List of test names that failed
+</StarlarkMember>
+
+## is_overall_passed
+
+<StarlarkMember signature="screentest.ParseAndStoreResultsResult.is_overall_passed" type="bool">
+Whether the screen test passed overall
+</StarlarkMember>
+
+## passed_test_count
+
+<StarlarkMember signature="screentest.ParseAndStoreResultsResult.passed_test_count" type="int">
+Number of passed tests
+</StarlarkMember>
+
+## summary_id
+
+<StarlarkMember signature="screentest.ParseAndStoreResultsResult.summary_id" type="int">
+Database ID of the stored summary
+</StarlarkMember>
+
+## total_test_count
+
+<StarlarkMember signature="screentest.ParseAndStoreResultsResult.total_test_count" type="int">
+Total number of tests in the run
+</StarlarkMember>

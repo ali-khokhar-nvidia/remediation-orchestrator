@@ -1,0 +1,36 @@
+---
+title: "childworkflow.ParentClosePolicy"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Temporal parent-close policies for child workflows.
+
+## Members
+
+- [ABANDON](#abandon)
+- [REQUEST_CANCEL](#request_cancel)
+- [TERMINATE](#terminate)
+
+## ABANDON
+
+<StarlarkMember signature="childworkflow.ParentClosePolicy.ABANDON" type="int">
+Leave the child running when its parent closes.
+</StarlarkMember>
+
+## REQUEST_CANCEL
+
+<StarlarkMember signature="childworkflow.ParentClosePolicy.REQUEST_CANCEL" type="int">
+Request cancellation of the child when its parent closes.
+</StarlarkMember>
+
+## TERMINATE
+
+<StarlarkMember signature="childworkflow.ParentClosePolicy.TERMINATE" type="int">
+Terminate the child when its parent closes.
+</StarlarkMember>

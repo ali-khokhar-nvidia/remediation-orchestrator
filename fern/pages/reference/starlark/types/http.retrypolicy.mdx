@@ -1,0 +1,50 @@
+---
+title: "http.RetryPolicy"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Temporal retry policy for one HTTP activity.
+
+## Members
+
+- [backoff_coefficient](#backoff_coefficient)
+- [initial_interval](#initial_interval)
+- [maximum_attempts](#maximum_attempts)
+- [maximum_interval](#maximum_interval)
+- [non_retryable_error_types](#non_retryable_error_types)
+
+## backoff_coefficient
+
+<StarlarkMember signature="http.RetryPolicy.backoff_coefficient" type="float">
+Multiplier applied to each retry delay.
+</StarlarkMember>
+
+## initial_interval
+
+<StarlarkMember signature="http.RetryPolicy.initial_interval" type="time">
+Delay before the first retry.
+</StarlarkMember>
+
+## maximum_attempts
+
+<StarlarkMember signature="http.RetryPolicy.maximum_attempts" type="int">
+Maximum activity attempts; one disables retries and zero is unlimited.
+</StarlarkMember>
+
+## maximum_interval
+
+<StarlarkMember signature="http.RetryPolicy.maximum_interval" type="time">
+Maximum delay between retries.
+</StarlarkMember>
+
+## non_retryable_error_types
+
+<StarlarkMember signature="http.RetryPolicy.non_retryable_error_types" type="list[string]">
+Activity error types that Temporal must not retry.
+</StarlarkMember>

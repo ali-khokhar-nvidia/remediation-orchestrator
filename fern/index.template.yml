@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+navigation:
+  - page: Overview
+    slug: /
+    path: ./overview.mdx
+
+  - page: Getting Started
+    slug: getting-started
+    path: ./pages/getting-started/index.mdx
+
+  - section: Concepts
+    slug: concepts
+    path: ./pages/concepts/index.md
+    contents:
+      - page: Architecture
+        slug: architecture
+        path: ./pages/concepts/architecture.mdx
+      - page: Starlark and Temporal
+        slug: starlark-temporal
+        path: ./pages/concepts/starlark-temporal.md
+
+  - section: Guides
+    slug: guides
+    path: ./pages/guides/index.md
+    contents:
+      - page: Deployment Checklist
+        slug: deployment-checklist
+        path: ./pages/guides/deployment-checklist.md
+      - page: Authorization
+        slug: authorization
+        path: ./pages/guides/authorization.md
+      - page: Your First Script
+        slug: first-scripts-checklist
+        path: ./pages/guides/first-scripts-checklist.md
+      - page: Writing Scripts
+        slug: script-development
+        path: ./pages/guides/script-development.md
+      - page: Using Agents
+        slug: agent
+        path: ./pages/guides/agent.md
+      - page: Receiving External Events
+        slug: receiving-external-events
+        path: ./pages/guides/receiving-external-events.md
+      - page: Handling Files
+        slug: file-handling
+        path: ./pages/guides/file-handling.md
+      - page: Managing Secrets
+        slug: secrets-management
+        path: ./pages/guides/secrets-management.md
+      - page: Deploying Scripts from CI
+        slug: deploying-scripts
+        path: ./pages/guides/deploying-scripts.md
+
+  - section: Deployment
+    slug: deployment
+    contents:
+      # BEGIN generated: deployment/helm
+      # END generated: deployment/helm
+      - page: Build and Publish Images
+        slug: images
+        path: ./pages/deployment/images.md
+
+  - section: Operations
+    slug: ops
+    contents:
+      - page: Platform SLOs
+        slug: platform-slos
+        path: ./pages/ops/platform-slos.md
+      - page: Cluster SLOs
+        slug: cluster-slos
+        path: ./pages/ops/cluster-slos.md
+      - page: Pause Breakfix Workflows
+        slug: pause-breakfix-workflows
+        path: ./pages/ops/pause-breakfix-workflows.md
+      - page: Circuit Breakers
+        slug: circuit-breakers
+        path: ./pages/ops/circuit-breakers.md
+
+  - section: Reference
+    slug: reference
+    path: ./pages/reference/index.md
+    contents:
+      - page: OCI termination evidence
+        slug: oci-termination
+        path: ./pages/reference/oci-termination.md
+      # BEGIN generated: reference/starlark
+      # END generated: reference/starlark
+      - api: REST API
+        api-name: rest
+        slug: rest-api

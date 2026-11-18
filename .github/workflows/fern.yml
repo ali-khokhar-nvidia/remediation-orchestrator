@@ -1,0 +1,263 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Publish Fern documentation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Publishing destination
+        type: choice
+        options: [preview, production]
+        default: preview
+        required: true
+      release_tag:
+        description: Reviewed release or docs-only tag; required for production
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fern-documentation-${{ inputs.target || 'preview' }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: >-
+      github.repository == 'dsx-ai-factory/remediation-orchestrator' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      ((github.event_name == 'push' && vars.DOCS_FERN_PREVIEW_ENABLED == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.target == 'preview' && vars.DOCS_FERN_PREVIEW_ENABLED == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.target == 'production' && vars.DOCS_FERN_PRODUCTION_ENABLED == 'true'))
+    # Historical Bazel code runs on a separate hosted runner without an environment,
+    # publishing credentials, a private catalog, or permission to request OIDC.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Select reviewed production revision
+        id: selection
+        env:
+          DOCS_TARGET: ${{ inputs.target || 'preview' }}
+          DOCS_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: python3 -I .github/scripts/fern_release.py select --target "$DOCS_TARGET" --release-tag "$DOCS_RELEASE_TAG"
+
+      - name: Check out selected revision
+        env:
+          REVISION: ${{ steps.selection.outputs.revision }}
+        run: git checkout --detach "$REVISION"
+
+      - name: Install Bazelisk
+        env:
+          BAZELISK_VERSION: 1.29.0
+          BAZELISK_SHA256: 5a408715e932c0250d28bd84555f12edbf70117de42f9181691c736eacc4a992
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            --output "${RUNNER_TEMP}/bazelisk" \
+            "https://github.com/bazelbuild/bazelisk/releases/download/v${BAZELISK_VERSION}/bazelisk-linux-amd64"
+          echo "${BAZELISK_SHA256}  ${RUNNER_TEMP}/bazelisk" | sha256sum --check -
+          chmod +x "${RUNNER_TEMP}/bazelisk"
+
+      - name: Verify generated documentation
+        run: |
+          set -euo pipefail
+          "${RUNNER_TEMP}/bazelisk" run --config=ci --remote_cache= --bes_backend= --remote_download_outputs=all //docs:sync
+          git diff --exit-code -- fern
+          test -z "$(git status --ignored --porcelain --untracked-files=all -- fern)"
+
+      - name: Upload candidate documentation
+        id: artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fern-candidate
+          path: fern
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  validate:
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # Only trusted Python checkers run beside the read-only disclosure catalog.
+    environment: guardwords
+    outputs:
+      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+      revision: ${{ steps.candidate.outputs.revision }}
+      trusted_sha: ${{ github.workflow_sha }}
+    steps:
+      - name: Check out trusted validators
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: trusted
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Download candidate documentation
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.generate.outputs.artifact_id }}
+          path: candidate
+          merge-multiple: true
+
+      - name: Independently verify and prepare publication
+        id: candidate
+        env:
+          DOCS_TARGET: ${{ inputs.target || 'preview' }}
+          DOCS_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          python3 -I trusted/.github/scripts/fern_release.py prepare --repository trusted \
+            --target "$DOCS_TARGET" --release-tag "$DOCS_RELEASE_TAG" --artifact candidate --output site/fern
+          python3 -I trusted/.github/scripts/check_docs_scope.py site/fern --scope trusted/docs/public-scope.json
+          python3 -I trusted/tools/check-docs-paths site/fern
+
+      - name: Select current disclosure snapshot
+        id: policy
+        env:
+          POLICY_REPOSITORY: ${{ vars.GUARDWORDS_POLICY_REPOSITORY }}
+        run: python3 -I trusted/.github/guardwords/guardwords_github.py load-publish-policy
+
+      - name: Create read-only policy token
+        id: policy-token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          app-id: ${{ vars.GUARDWORDS_APP_ID }}
+          private-key: ${{ secrets.GUARDWORDS_APP_PRIVATE_KEY }}
+          owner: ${{ steps.policy.outputs.policy_owner }}
+          repositories: ${{ steps.policy.outputs.policy_name }}
+          permission-contents: read
+
+      - name: Check out current private policy
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ vars.GUARDWORDS_POLICY_REPOSITORY }}
+          ref: ${{ steps.policy.outputs.policy_revision }}
+          token: ${{ steps.policy-token.outputs.token }}
+          path: private-policy
+          persist-credentials: false
+
+      - name: Verify and scan publication bytes
+        env:
+          POLICY_DIRECTORY: private-policy
+        run: |
+          python3 -I trusted/.github/guardwords/guardwords_github.py verify-publish-policy
+          python3 -I trusted/.github/guardwords/guardwords_scan.py \
+            --tree site --public-tree --policy-dir private-policy --json > "$RUNNER_TEMP/guardwords-report.json"
+
+      - name: Require current validation policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TRUSTED_REVISION: ${{ github.workflow_sha }}
+        run: test "$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${DEFAULT_BRANCH}" --jq '.object.sha')" = "$TRUSTED_REVISION"
+
+      - name: Upload validated documentation
+        id: artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fern-validated
+          path: site/fern
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    environment:
+      name: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'production' && 'docs-production' || 'docs-preview' }}
+      url: ${{ steps.publish.outputs.url }}
+    env:
+      FERN_NO_VERSION_REDIRECTION: "true"
+    steps:
+      - name: Check out trusted validators
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.validate.outputs.trusted_sha }}
+          path: trusted
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Download validated documentation
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.validate.outputs.artifact_id }}
+          path: site/fern
+          merge-multiple: true
+
+      - name: Verify validated artifact
+        env:
+          DOCS_TARGET: ${{ inputs.target || 'preview' }}
+          DOCS_RELEASE_TAG: ${{ inputs.release_tag }}
+          VALIDATED_REVISION: ${{ needs.validate.outputs.revision }}
+        run: |
+          python3 -I trusted/.github/scripts/fern_release.py verify --repository trusted \
+            --target "$DOCS_TARGET" --release-tag "$DOCS_RELEASE_TAG" --revision "$VALIDATED_REVISION" --artifact site/fern
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "22"
+
+      - name: Install pinned Fern CLI
+        run: npm install -g "fern-api@$(node -p "require('./trusted/fern/fern.config.json').version")"
+
+      - name: Validate Fern documentation
+        # CLI caches stay outside the pristine artifact used for publication.
+        run: |
+          cp -R site validation-site
+          bash trusted/docs/check-fern.sh "$GITHUB_WORKSPACE/validation-site"
+
+      - name: Verify final publication input and current policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TRUSTED_REVISION: ${{ needs.validate.outputs.trusted_sha }}
+          DOCS_TARGET: ${{ inputs.target || 'preview' }}
+          DOCS_RELEASE_TAG: ${{ inputs.release_tag }}
+          VALIDATED_REVISION: ${{ needs.validate.outputs.revision }}
+        run: |
+          python3 -I trusted/.github/scripts/fern_release.py verify --repository trusted \
+            --target "$DOCS_TARGET" --release-tag "$DOCS_RELEASE_TAG" --revision "$VALIDATED_REVISION" --artifact site/fern
+          test "$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${DEFAULT_BRANCH}" --jq '.object.sha')" = "$TRUSTED_REVISION"
+
+      # No generator, OIDC identity, or private disclosure catalog exists in this job.
+      - name: Publish
+        id: publish
+        working-directory: site
+        env:
+          DOCS_TARGET: ${{ inputs.target || 'preview' }}
+          DOCS_URL: ${{ inputs.target == 'production' && 'https://docs.nvidia.com/remediation-orchestrator' || 'https://nvidia-authed-preview-remediation-orchestrator-staging.docs.buildwithfern.com/remediation-orchestrator' }}
+          FERN_TOKEN: ${{ secrets[inputs.target == 'production' && 'FERN_TOKEN' || 'FERN_TOKEN_AUTHED'] }}
+        run: |
+          set -euo pipefail
+          : "${FERN_TOKEN:?Configure access to the Fern organization secret for this publishing target}"
+          if [[ "$DOCS_TARGET" == production ]]; then
+            fern generate --docs --instance nvidia-remediation-orchestrator.docs.buildwithfern.com/remediation-orchestrator --no-prompt
+          else
+            fern generate --docs --preview --id remediation-orchestrator-staging --no-prompt
+          fi
+          printf 'url=%s\n' "$DOCS_URL" >> "$GITHUB_OUTPUT"
+          printf '[Open documentation](%s)\n' "$DOCS_URL" >> "$GITHUB_STEP_SUMMARY"

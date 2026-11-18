@@ -947,7 +947,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "node_id", Doc: "The ID of the node to validate."},
 				{Name: "fail_fast", Doc: "Whether to fail on the first failure.", Optional: true, Default: true},
 				{Name: "perform_snst", Doc: "Whether to run SNST tests (when feature flag enabled).", Optional: true, Default: true},
-				{Name: "publish_eud_results", Doc: "Require a durable EUD report for artifact-based reporting, including tenant opt-in wfrun execution. Allows at most one eud feature per invocation. Requires objectstore; publication failures return an infrastructure error even when fail_fast is false. Historical execution paths are unchanged.", Optional: true, Default: false},
+				{Name: "publish_eud_results", Doc: "Require a durable direct-SSH EUD report for artifact-based reporting. Allows at most one eud feature per invocation. Requires objectstore; publication failures return an infrastructure error even when fail_fast is false. Legacy wfrun execution is unchanged.", Optional: true, Default: false},
 			},
 			[]scriptrt.Return{
 				{Name: "test_results", Doc: "Single node validation results."},

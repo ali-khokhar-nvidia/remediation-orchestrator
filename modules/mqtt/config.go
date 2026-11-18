@@ -42,7 +42,7 @@ type ModuleConfig struct {
 
 	// SSATokenURL is the token endpoint that mints OAuth2 access tokens.
 	// Required for OAuth2.
-	SSATokenURL string `toml:"ssa_token_url" json:"ssa_token_url"`
+	SSATokenURL string `toml:"ssa_token_url" json:"ssa_token_url" form:"label=OAuth2 Token URL"`
 	// ClientID is the OAuth2 client the token is minted for. Required for
 	// OAuth2.
 	ClientID string `toml:"client_id" json:"client_id" form:"label=OAuth2 Client ID"`

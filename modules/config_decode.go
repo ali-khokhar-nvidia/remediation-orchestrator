@@ -29,7 +29,10 @@ func parseThroughTOML(newConfig func() ModuleConfig) ModuleInputParser {
 // target. Numbers stay json.Number, so an integer is written as a TOML integer
 // that an int field accepts, where a float64 would be rejected. A JSON null,
 // at the top or as an object value, leaves the default in place. A null
-// inside an array is rejected, since TOML has no null element.
+// inside an array is rejected, since TOML has no null element. Errors before
+// the final decode never quote the input. The final toml.Decode error can
+// quote a bad scalar, such as an invalid duration; it goes back only to the
+// caller who submitted it.
 func decodeThroughTOML(raw json.RawMessage, target any) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()

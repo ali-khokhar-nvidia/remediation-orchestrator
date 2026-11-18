@@ -1,0 +1,78 @@
+---
+title: "kubernetes.NodeInfo"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A node in a Kubernetes cluster
+
+## Members
+
+- [boot_id](#boot_id)
+- [cluster](#cluster)
+- [conditions](#conditions)
+- [internal_ip](#internal_ip)
+- [name](#name)
+- [provider_id](#provider_id)
+- [taints](#taints)
+- [uid](#uid)
+- [unschedulable](#unschedulable)
+
+## boot_id
+
+<StarlarkMember signature="kubernetes.NodeInfo.boot_id" type="string">
+The boot ID reported by the node.
+</StarlarkMember>
+
+## cluster
+
+<StarlarkMember signature="kubernetes.NodeInfo.cluster" type="string">
+The cluster the node belongs to.
+</StarlarkMember>
+
+## conditions
+
+<StarlarkMember signature="kubernetes.NodeInfo.conditions" type="list[kubernetes.Condition]">
+Kubernetes NodeConditions on the node.
+</StarlarkMember>
+
+## internal_ip
+
+<StarlarkMember signature="kubernetes.NodeInfo.internal_ip" type="string">
+The node's internal IP address, if known.
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="kubernetes.NodeInfo.name" type="string">
+The name of the node.
+</StarlarkMember>
+
+## provider_id
+
+<StarlarkMember signature="kubernetes.NodeInfo.provider_id" type="string">
+The cloud provider ID reported by Kubernetes.
+</StarlarkMember>
+
+## taints
+
+<StarlarkMember signature="kubernetes.NodeInfo.taints" type="list[string]">
+Taint keys on the node.
+</StarlarkMember>
+
+## uid
+
+<StarlarkMember signature="kubernetes.NodeInfo.uid" type="string">
+The Kubernetes UID of the node.
+</StarlarkMember>
+
+## unschedulable
+
+<StarlarkMember signature="kubernetes.NodeInfo.unschedulable" type="bool">
+Whether the node is cordoned.
+</StarlarkMember>

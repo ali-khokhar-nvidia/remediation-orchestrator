@@ -1,0 +1,53 @@
+---
+title: "archive"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+This module provides functionality for creating and extracting file archives.
+
+## Members
+
+- [new](#new)
+- [open](#open)
+
+## new
+
+<StarlarkMember signature="archive.new(name?)">
+Create a new archive creator.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string" optional>The name for the archive.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="archive" type="archive.ArchiveCreator">The archive creator.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## open
+
+<StarlarkMember signature="archive.open(archive)">
+Open an archive for reading.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="archive" type="scriptrt.File">The archive reference to open.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="reader" type="archive.ArchiveReader">The archive reader.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

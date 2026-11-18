@@ -1,0 +1,50 @@
+---
+title: "slurm.BulkSetSlurmStateResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Bulk Slurm state update result.
+
+## Members
+
+- [results](#results)
+- [status](#status)
+- [summary](#summary)
+- [timestamp](#timestamp)
+- [workflow_run_id](#workflow_run_id)
+
+## results
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateResult.results" type="list[slurm.BulkSetSlurmStateNodeResult]">
+Per-node update results.
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateResult.status" type="string">
+Overall status: success, partial\_success, or failed.
+</StarlarkMember>
+
+## summary
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateResult.summary" type="slurm.BulkSetSlurmStateSummary">
+Summary counts.
+</StarlarkMember>
+
+## timestamp
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateResult.timestamp" type="time">
+Workflow timestamp for this bulk state request.
+</StarlarkMember>
+
+## workflow_run_id
+
+<StarlarkMember signature="slurm.BulkSetSlurmStateResult.workflow_run_id" type="string">
+Run ID of the workflow that issued this bulk state update; shared by every call in that run.
+</StarlarkMember>

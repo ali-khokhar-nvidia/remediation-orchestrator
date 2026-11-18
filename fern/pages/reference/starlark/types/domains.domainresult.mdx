@@ -1,0 +1,36 @@
+---
+title: "domains.DomainResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Persisted domain row (state + metadata)
+
+## Members
+
+- [metadata](#metadata)
+- [name](#name)
+- [state](#state)
+
+## metadata
+
+<StarlarkMember signature="domains.DomainResult.metadata" type="dict[string:any]">
+Metadata for the domain (e.g., \{'reason': 'NVSwitch failure', 'ticket': 'ABC-123'\}).
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="domains.DomainResult.name" type="string">
+Domain name.
+</StarlarkMember>
+
+## state
+
+<StarlarkMember signature="domains.DomainResult.state" type="string">
+Current domain state (e.g., 'healthy', 'draining').
+</StarlarkMember>

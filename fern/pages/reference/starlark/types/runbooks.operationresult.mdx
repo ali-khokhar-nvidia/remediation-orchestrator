@@ -1,0 +1,36 @@
+---
+title: "runbooks.OperationResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents the outcome of non-test operations.
+
+## Members
+
+- [category](#category)
+- [message](#message)
+- [success](#success)
+
+## category
+
+<StarlarkMember signature="runbooks.OperationResult.category" type="string">
+Optional machine-readable category for an unsuccessful operation.
+</StarlarkMember>
+
+## message
+
+<StarlarkMember signature="runbooks.OperationResult.message" type="string">
+Optional human-readable details about the operation outcome.
+</StarlarkMember>
+
+## success
+
+<StarlarkMember signature="runbooks.OperationResult.success" type="bool">
+Whether the operation completed successfully.
+</StarlarkMember>

@@ -1,0 +1,125 @@
+---
+title: "objectstore"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module provides utilities for interacting with object storage.
+
+## Members
+
+- [create_read_only_presigned_request](#create_read_only_presigned_request)
+- [create_write_presigned_post](#create_write_presigned_post)
+- [get_file](#get_file)
+- [list](#list)
+- [upload_file](#upload_file)
+- [upload_text](#upload_text)
+
+## create_read_only_presigned_request
+
+<StarlarkMember signature="objectstore.create_read_only_presigned_request(file_path, duration?)">
+Create a read-only presigned request for a file in object storage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="file_path" type="string">The path to the file in object storage which should be readable via the generated presigned URL.</StarlarkParam>
+<StarlarkParam name="duration" type="string" optional>The Go-style duration for which the presigned URL should be valid. Duration cannot exceed '168h' or 7 days. Default value is '1h'.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="request" type="objectstore.PresignedRequest">The presigned request for the file.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## create_write_presigned_post
+
+<StarlarkMember signature="objectstore.create_write_presigned_post(path, duration?)">
+Create a write presigned post request, which allows uploading multiple files in object storage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="path" type="string">The object storage path where files will be uploaded to using the generated presigned post.</StarlarkParam>
+<StarlarkParam name="duration" type="string" optional>The Go-style duration for which the presigned post should be valid. Duration cannot exceed '168h' or 7 days. Default value is '1h'.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="post" type="objectstore.PresignedPost">The presigned post.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_file
+
+<StarlarkMember signature="objectstore.get_file(file_path)">
+Get a file from object storage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="file_path" type="string">The path to the file in object storage.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">The file object.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list
+
+<StarlarkMember signature="objectstore.list(prefix)">
+List objects in object storage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="prefix" type="string">The prefix to list objects for.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="files" type="list[string]">The list of file paths.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## upload_file
+
+<StarlarkMember signature="objectstore.upload_file(file, prefix)">
+Upload a file to object storage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="file" type="scriptrt.File">The file object.</StarlarkParam>
+<StarlarkParam name="prefix" type="string">The path to the file in object storage.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file_path" type="string">The path to the file in object storage.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## upload_text
+
+<StarlarkMember signature="objectstore.upload_text(text, path)">
+Write a string to object storage.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="text" type="string">The text to write. It cannot be empty or larger than 1 MiB.</StarlarkParam>
+<StarlarkParam name="path" type="string">The path of the object in object storage.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file_path" type="string">The path to the file in object storage.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

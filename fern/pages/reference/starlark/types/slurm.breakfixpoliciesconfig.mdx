@@ -1,0 +1,29 @@
+---
+title: "slurm.BreakfixPoliciesConfig"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Breakfix policy snapshot.
+
+## Members
+
+- [allowed_ingest_reservations](#allowed_ingest_reservations)
+- [breakfix_reservation](#breakfix_reservation)
+
+## allowed_ingest_reservations
+
+<StarlarkMember signature="slurm.BreakfixPoliciesConfig.allowed_ingest_reservations" type="list[string]">
+Reservations from which nodes may enter breakfix remediation.
+</StarlarkMember>
+
+## breakfix_reservation
+
+<StarlarkMember signature="slurm.BreakfixPoliciesConfig.breakfix_reservation" type="string">
+Reservation assigned to nodes during breakfix remediation.
+</StarlarkMember>

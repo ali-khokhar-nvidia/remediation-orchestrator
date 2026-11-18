@@ -264,3 +264,73 @@ func validationBoundaryReplayWorkflow(scenario string, expected []command.Execut
 		return nil
 	}
 }
+
+// TestSingleNodeValidationReplaysSkipSSHMountBeforeVersionMarker verifies that
+// an existing validation which opted in before the fix retains its historical
+// per-suite options. New runs use the versioned forwarding path.
+func TestSingleNodeValidationReplaysSkipSSHMountBeforeVersionMarker(t *testing.T) {
+	t.Parallel()
+	const (
+		workflowName = "single-node-skip-ssh-mount-replay"
+		queue        = "single-node-skip-ssh-mount-replay"
+	)
+	history := &historypb.History{Events: []*historypb.HistoryEvent{
+		dcgmReplayStartedEvent(1, workflowName, queue),
+		dcgmReplayWorkflowTaskScheduledEvent(2),
+		dcgmReplayWorkflowTaskStartedEvent(3),
+		dcgmReplayWorkflowTaskCompletedEvent(4, 2, 3),
+		dcgmReplayActivityScheduledEvent(t, 5, 4, queue, "synthetic-snst", nil),
+		dcgmReplayActivityStartedEvent(6, 5),
+		dcgmReplayActivityCompletedEvent(t, 7, 5, 6, nil),
+		dcgmReplayWorkflowTaskScheduledEvent(8),
+		dcgmReplayWorkflowTaskStartedEvent(9),
+		dcgmReplayWorkflowTaskCompletedEvent(10, 8, 9),
+		dcgmReplayActivityScheduledEvent(t, 11, 10, queue, "synthetic-nvssvt", nil),
+		dcgmReplayActivityStartedEvent(12, 11),
+		dcgmReplayActivityCompletedEvent(t, 13, 11, 12, nil),
+		dcgmReplayWorkflowTaskScheduledEvent(14),
+		dcgmReplayWorkflowTaskStartedEvent(15),
+		dcgmReplayWorkflowTaskCompletedEvent(16, 14, 15),
+		dcgmReplayWorkflowCompletedEvent(17, 16),
+	}}
+
+	module := &Module{}
+	module.validateHostPresentImpl = func(workflow.Context, *Module, *validateHostPresentArgs) (*validateHostPresentResult, error) {
+		return &validateHostPresentResult{}, nil
+	}
+	module.snstValidationImpl = func(ctx workflow.Context, _ *Module, args *SnstValidationArgs) (*SnstValidationResult, error) {
+		if args.config.IsFeatureEnabled(FeatureFlagWfrunSkipSSHMount) {
+			return nil, fmt.Errorf("SNST options changed during replay")
+		}
+		ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute})
+		if err := workflow.ExecuteActivity(ctx, "synthetic-snst", nil).Get(ctx, nil); err != nil {
+			return nil, err
+		}
+		return &SnstValidationResult{Healthy: true}, nil
+	}
+	module.testSuiteGb200Impl = func(ctx workflow.Context, _ *Module, args *TestSuiteGb200Args) (*TestSuiteGb200Result, error) {
+		if args.config.IsFeatureEnabled(FeatureFlagWfrunSkipSSHMount) {
+			return nil, fmt.Errorf("NVSSVT options changed during replay")
+		}
+		ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute})
+		if err := workflow.ExecuteActivity(ctx, "synthetic-nvssvt", nil).Get(ctx, nil); err != nil {
+			return nil, err
+		}
+		return &TestSuiteGb200Result{Healthy: true}, nil
+	}
+	replayer := worker.NewWorkflowReplayer()
+	replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
+		config := &ClusterConfig{FeatureFlags: []string{FeatureFlagSnstNccl, FeatureFlagNvssvt, FeatureFlagWfrunSkipSSHMount}}
+		result, err := singleNodeValidationImpl(ctx, module, &SingleNodeValidationArgs{config: config, nodeID: "synthetic-node", failFast: true, performSnst: true})
+		if err != nil {
+			return err
+		}
+		if !result.Healthy {
+			return fmt.Errorf("validation did not remain healthy")
+		}
+		return nil
+	}, workflow.RegisterOptions{Name: workflowName})
+	if err := replayer.ReplayWorkflowHistory(temporallog.NewStructuredLogger(slogt.New(t)), history); err != nil {
+		t.Fatalf("replay opted-in workflow before marker: %v", err)
+	}
+}

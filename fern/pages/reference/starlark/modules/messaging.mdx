@@ -1,0 +1,224 @@
+---
+title: "messaging"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+messaging module
+
+## Members
+
+- [elements](#elements)
+- [format](#format)
+- [assignment](#assignment)
+- [attachment](#attachment)
+- [comment](#comment)
+- [field](#field)
+- [link](#link)
+- [mention](#mention)
+- [message](#message)
+- [metadata](#metadata)
+- [revision](#revision)
+- [status](#status)
+- [tags](#tags)
+
+## elements
+
+<StarlarkMember signature="messaging.elements" type="messaging.ElementConstants">
+Element type constants for use in revision headers.
+</StarlarkMember>
+
+## format
+
+<StarlarkMember signature="messaging.format" type="messaging.FormatConstants">
+MIME content-type constants for use in revision content.
+</StarlarkMember>
+
+## assignment
+
+<StarlarkMember signature="messaging.assignment(value, headers?)">
+Create an assignment revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The element value. A string becomes text/plain; a list of strings becomes text/x-token-list; a dict of content-type to value sets multiple representations.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of additional header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## attachment
+
+<StarlarkMember signature="messaging.attachment(value, headers?)">
+Create an attachment revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The element value. A string becomes text/plain; a list of strings becomes text/x-token-list; a dict of content-type to value sets multiple representations.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of additional header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## comment
+
+<StarlarkMember signature="messaging.comment(value, headers?)">
+Create a comment revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The element value. A string becomes text/plain; a list of strings becomes text/x-token-list; a dict of content-type to value sets multiple representations.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of additional header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## field
+
+<StarlarkMember signature="messaging.field(name, value, headers?)">
+Create a field revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the field.</StarlarkParam>
+<StarlarkParam name="value" type="any">The field value. You may specify multiple content representations by providing a dict of content-type to value, e.g., messaging.field("fieldname", \{ "text/html": "&lt;span&gt;this is html&lt;/span&gt;" \})</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## link
+
+<StarlarkMember signature="messaging.link(value, headers?)">
+Create a link revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The element value. A string becomes text/plain; a list of strings becomes text/x-token-list; a dict of content-type to value sets multiple representations.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of additional header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mention
+
+<StarlarkMember signature="messaging.mention(value, headers?)">
+Create a mention revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The element value. A string becomes text/plain; a list of strings becomes text/x-token-list; a dict of content-type to value sets multiple representations.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of additional header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## message
+
+<StarlarkMember signature="messaging.message(value, headers?)">
+Create a message body revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The element value. A string becomes text/plain; a list of strings becomes text/x-token-list; a dict of content-type to value sets multiple representations.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of additional header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## metadata
+
+<StarlarkMember signature="messaging.metadata(name, value, headers?)">
+Create a metadata revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The metadata key.</StarlarkParam>
+<StarlarkParam name="value" type="any">The metadata value. You may specify multiple content representations by providing a dict of content-type to value.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## revision
+
+<StarlarkMember signature="messaging.revision(headers?, content?)">
+Create a messaging revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of header values (metadata) for the revision.</StarlarkParam>
+<StarlarkParam name="content" type="dict[string:any]" optional>A dict of content-type to value body representations.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="messaging.status(value, headers?)">
+Create a status revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The element value. A string becomes text/plain; a list of strings becomes text/x-token-list; a dict of content-type to value sets multiple representations.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of additional header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## tags
+
+<StarlarkMember signature="messaging.tags(value, headers?)">
+Create a tags revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The element value. A string becomes text/plain; a list of strings becomes text/x-token-list; a dict of content-type to value sets multiple representations.</StarlarkParam>
+<StarlarkParam name="headers" type="dict[string:any]" optional>A dict of additional header values for the revision.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">A revision describing what part and how the message is changed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

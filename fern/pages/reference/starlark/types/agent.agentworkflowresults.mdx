@@ -1,0 +1,99 @@
+---
+title: "agent.AgentWorkflowResults"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+The result of an agent workflow execution.
+
+## Members
+
+- [agent_label](#agent_label)
+- [choice](#choice)
+- [description](#description)
+- [effort_level](#effort_level)
+- [iterations_to_choice](#iterations_to_choice)
+- [max_iterations_reached](#max_iterations_reached)
+- [model](#model)
+- [reflection_gaps](#reflection_gaps)
+- [reflection_handoff](#reflection_handoff)
+- [tokens_input](#tokens_input)
+- [tokens_output](#tokens_output)
+- [total_errors](#total_errors)
+
+## agent_label
+
+<StarlarkMember signature="agent.AgentWorkflowResults.agent_label" type="string">
+Label identifying this agent invocation, mirrors the label= kwarg passed to agent.execute().
+</StarlarkMember>
+
+## choice
+
+<StarlarkMember signature="agent.AgentWorkflowResults.choice" type="string">
+The choice made by the agent.
+</StarlarkMember>
+
+## description
+
+<StarlarkMember signature="agent.AgentWorkflowResults.description" type="string">
+The description of the agent's decision.
+</StarlarkMember>
+
+## effort_level
+
+<StarlarkMember signature="agent.AgentWorkflowResults.effort_level" type="string">
+Resolved reasoning\_effort used for the last iteration.
+</StarlarkMember>
+
+## iterations_to_choice
+
+<StarlarkMember signature="agent.AgentWorkflowResults.iterations_to_choice" type="int">
+Number of iterations taken to reach the choice.
+</StarlarkMember>
+
+## max_iterations_reached
+
+<StarlarkMember signature="agent.AgentWorkflowResults.max_iterations_reached" type="bool">
+Whether the agent reached the maximum iteration limit.
+</StarlarkMember>
+
+## model
+
+<StarlarkMember signature="agent.AgentWorkflowResults.model" type="string">
+LLM model used for the last iteration (may differ from config default if the capability ladder swapped).
+</StarlarkMember>
+
+## reflection_gaps
+
+<StarlarkMember signature="agent.AgentWorkflowResults.reflection_gaps" type="none">
+Capability gaps the agent reported after choosing; present only when reflect\_gaps was set and the agent reported something, otherwise None.
+</StarlarkMember>
+
+## reflection_handoff
+
+<StarlarkMember signature="agent.AgentWorkflowResults.reflection_handoff" type="none">
+Suggested next steps for a human (advisory, never executed); present only when reflect\_handoff was set and the agent had a useful suggestion, otherwise None.
+</StarlarkMember>
+
+## tokens_input
+
+<StarlarkMember signature="agent.AgentWorkflowResults.tokens_input" type="int">
+Total LLM input (prompt) tokens summed across all agent iterations.
+</StarlarkMember>
+
+## tokens_output
+
+<StarlarkMember signature="agent.AgentWorkflowResults.tokens_output" type="int">
+Total LLM output (completion) tokens summed across all agent iterations.
+</StarlarkMember>
+
+## total_errors
+
+<StarlarkMember signature="agent.AgentWorkflowResults.total_errors" type="int">
+Total number of errors encountered during execution.
+</StarlarkMember>

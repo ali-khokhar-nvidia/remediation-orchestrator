@@ -1,0 +1,85 @@
+---
+title: "history.NodeHistory"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A node history record.
+
+## Members
+
+- [breakfix_id](#breakfix_id)
+- [cluster_id](#cluster_id)
+- [created_at](#created_at)
+- [event_type](#event_type)
+- [hostname](#hostname)
+- [id](#id)
+- [occurred_at](#occurred_at)
+- [run_id](#run_id)
+- [tags](#tags)
+- [workflow_id](#workflow_id)
+
+## breakfix_id
+
+<StarlarkMember signature="history.NodeHistory.breakfix_id" type="int">
+The breakfix ID.
+</StarlarkMember>
+
+## cluster_id
+
+<StarlarkMember signature="history.NodeHistory.cluster_id" type="string">
+The cluster ID.
+</StarlarkMember>
+
+## created_at
+
+<StarlarkMember signature="history.NodeHistory.created_at" type="time">
+The creation timestamp.
+</StarlarkMember>
+
+## event_type
+
+<StarlarkMember signature="history.NodeHistory.event_type" type="string">
+The type of event.
+</StarlarkMember>
+
+## hostname
+
+<StarlarkMember signature="history.NodeHistory.hostname" type="string">
+The hostname of the node.
+</StarlarkMember>
+
+## id
+
+<StarlarkMember signature="history.NodeHistory.id" type="int">
+The ID of the history record.
+</StarlarkMember>
+
+## occurred_at
+
+<StarlarkMember signature="history.NodeHistory.occurred_at" type="time">
+The occurrence timestamp.
+</StarlarkMember>
+
+## run_id
+
+<StarlarkMember signature="history.NodeHistory.run_id" type="string">
+The run ID.
+</StarlarkMember>
+
+## tags
+
+<StarlarkMember signature="history.NodeHistory.tags" type="dict[string:string]">
+The tags associated with this record.
+</StarlarkMember>
+
+## workflow_id
+
+<StarlarkMember signature="history.NodeHistory.workflow_id" type="string">
+The workflow ID.
+</StarlarkMember>

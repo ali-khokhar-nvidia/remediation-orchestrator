@@ -1,0 +1,120 @@
+---
+title: "stringutils"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+This module provides utilities for string manipulation.
+
+## Members
+
+- [base64_decode](#base64_decode)
+- [base64_encode](#base64_encode)
+- [regex_match](#regex_match)
+- [to_lower](#to_lower)
+- [to_title](#to_title)
+- [url_encode](#url_encode)
+
+## base64_decode
+
+<StarlarkMember signature="stringutils.base64_decode(param)">
+Base64-decode a string.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="param" type="string">The string to decode.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="string">The decoded string.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## base64_encode
+
+<StarlarkMember signature="stringutils.base64_encode(param)">
+Base64-encode a string.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="param" type="string">The string to encode.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="string">The encoded string.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## regex_match
+
+<StarlarkMember signature="stringutils.regex_match(pattern, input)">
+Check if a string matches a regex pattern.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pattern" type="string">The regex pattern to match.</StarlarkParam>
+<StarlarkParam name="input" type="string">The string to match.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="bool">True if the string matches the pattern, false otherwise.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## to_lower
+
+<StarlarkMember signature="stringutils.to_lower(param, lang?)">
+Convert a string to lower case.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="param" type="string">The string to convert.</StarlarkParam>
+<StarlarkParam name="lang" type="string" optional>The language to use for the conversion.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="string">The converted string.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## to_title
+
+<StarlarkMember signature="stringutils.to_title(param, lang?)">
+Convert a string to title case.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="param" type="string">The string to convert.</StarlarkParam>
+<StarlarkParam name="lang" type="string" optional>The language to use for the conversion.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="string">The converted string.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## url_encode
+
+<StarlarkMember signature="stringutils.url_encode(param)">
+URL-encode a string.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="param" type="string">The string to encode.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="string">The encoded string.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

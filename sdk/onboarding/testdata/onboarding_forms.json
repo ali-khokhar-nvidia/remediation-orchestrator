@@ -397,7 +397,7 @@
               {
                 "ID": "mqtt-ssa-token-url",
                 "JSONPath": "ssa_token_url",
-                "Label": "SSA Token URL",
+                "Label": "OAuth2 Token URL",
                 "Type": "text",
                 "Placeholder": "",
                 "HelpText": "The token endpoint that mints OAuth2 access tokens. Required for OAuth2.",
@@ -1481,7 +1481,7 @@
                 "JSONPath": "notification_slack_channel_v2",
                 "Label": "Slack Notification Channel",
                 "Type": "text",
-                "Placeholder": "e.g. #dca-screentest-alerts",
+                "Placeholder": "e.g. #screentest-alerts",
                 "HelpText": "Slack channel for run-completion notifications. Only set this on an instance whose Slack integration supports direct sends; setting it otherwise fails this module's load for the tenant. Leave blank to disable.",
                 "Required": false
               }

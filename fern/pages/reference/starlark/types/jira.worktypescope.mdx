@@ -1,0 +1,93 @@
+---
+title: "jira.WorkTypeScope"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+A (project, issue type) scope built from space.work_type(name_or_id). Pure-data at construction; resolves via API on first leaf method call.
+
+## Members
+
+- [project_key](#project_key)
+- [connection](#connection)
+- [info](#info)
+- [transition_graph](#transition_graph)
+- [workitem](#workitem)
+- [workitems](#workitems)
+
+## project_key
+
+<StarlarkMember signature="jira.WorkTypeScope.project_key" type="string">
+The project key this scope is bound to.
+</StarlarkMember>
+
+## connection
+
+<StarlarkMember signature="jira.WorkTypeScope.connection()">
+Get the Jira connection backing this scope.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.Connection">A Jira connection handle.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## info
+
+<StarlarkMember signature="jira.WorkTypeScope.info()">
+Fetch this issue type's metadata (id, name, description). Resolves the scope if necessary.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="info" type="jira.WorkTypeInfo">A WorkTypeInfo with the issue type's descriptive metadata.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## transition_graph
+
+<StarlarkMember signature="jira.WorkTypeScope.transition_graph()">
+Map each status in the workflow for this project and issue type to the statuses reachable from it in one transition. Costly: do not call it on a workflow's hot path. On Jira Cloud, it reads the workflow definition in one request when the connection has permission to view workflows. Otherwise, and always on Server and Data Center, it probes one work item per status, two requests per status, and the result only shows transitions the connection's account is allowed to take.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="graph" type="dict[string:list[string]]">A dict of status name to a sorted list of reachable status names. Workflow conditions can still refuse a listed transition on a given work item. An empty list means no transition leaves that status, or, when probed, that conditions hid every transition. A status missing from the dict had no work item to probe.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## workitem
+
+<StarlarkMember signature="jira.WorkTypeScope.workitem(query, create?)">
+Find (or create) a work item of this type. JQL is auto-scoped with project = K AND issuetype = T; on create, project and issuetype fields are added automatically.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="query" type="string">A work item key/id or JQL expression.</StarlarkParam>
+<StarlarkParam name="create" type="list[messaging.Revision]" optional>Revisions to use when creating the work item if the query finds none.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workitem" type="jira.WorkItem">A work item.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## workitems
+
+<StarlarkMember signature="jira.WorkTypeScope.workitems(jql)">
+Search work items of this type. JQL is auto-scoped with project = K AND issuetype = T.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="jql" type="string">A JQL query.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workitems" type="list[jira.WorkItem]">A list of work items.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

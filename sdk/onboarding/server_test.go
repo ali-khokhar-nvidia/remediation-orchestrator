@@ -1418,6 +1418,44 @@ func TestHandleCreateNewTenant_DependencySatisfied(t *testing.T) {
 	}
 }
 
+// TestHandleCreateNewTenant_MissingPopulatorModule verifies that
+// syncnoderegistry names its populator's module as a dependency, so a
+// kubernetes populator without the kubernetes module is rejected.
+func TestHandleCreateNewTenant_MissingPopulatorModule(t *testing.T) {
+	srv := newTestServer(t)
+
+	body := map[string]any{
+		"id":           "tid-missing-populator",
+		"display_name": "Tenant",
+		"cluster_name": "cluster",
+		"csp":          "on-prem",
+		"cluster_type": "ssh",
+		"created_by":   "user@example.com",
+		"module_configs": []map[string]any{
+			{"module": "syncnoderegistry", "config": map[string]any{
+				"sync_interval": "5m",
+				"populator":     "kubernetes",
+			}},
+			{"module": "noderegistry", "config": map[string]any{}},
+		},
+	}
+	bodyBytes, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/tenant", bytes.NewReader(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	srv.handleCreateNewTenant(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("got status %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+	for _, want := range []string{"missing module dependencies", `"kubernetes"`} {
+		if !bytes.Contains(rec.Body.Bytes(), []byte(want)) {
+			t.Errorf("response body %q does not contain %q", rec.Body.String(), want)
+		}
+	}
+}
+
 // TestHandleCreateNewTenant_MissingDependencies verifies that a module missing
 // more than one declared dependency (ssh -> command, noderegistry) is rejected
 // with 400, naming every missing dependency so the caller can fix the request in

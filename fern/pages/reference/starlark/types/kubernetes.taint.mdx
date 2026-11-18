@@ -1,0 +1,36 @@
+---
+title: "kubernetes.Taint"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A taint on a Kubernetes node
+
+## Members
+
+- [effect](#effect)
+- [key](#key)
+- [value](#value)
+
+## effect
+
+<StarlarkMember signature="kubernetes.Taint.effect" type="string">
+The taint effect: NoSchedule, PreferNoSchedule, or NoExecute.
+</StarlarkMember>
+
+## key
+
+<StarlarkMember signature="kubernetes.Taint.key" type="string">
+The taint key.
+</StarlarkMember>
+
+## value
+
+<StarlarkMember signature="kubernetes.Taint.value" type="string">
+The taint value.
+</StarlarkMember>
