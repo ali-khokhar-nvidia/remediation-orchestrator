@@ -10,5 +10,5 @@ rules/swaggo/test/golden_swagger.json rules-lint-ignored
 third_party/java/maven_install.json rules-lint-ignored
 tools/go/ruleguard/third_party/dsl/** rules-lint-ignored
 # moduleforms writes these and its --check pins every byte, so the formatter
-# leaves them alone.
-**/form_generated.go rules-lint-ignored
+# leaves them alone and GitHub collapses them in review diffs.
+**/form_generated.go rules-lint-ignored linguist-generated=true
