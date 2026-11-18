@@ -1,0 +1,42 @@
+---
+title: Remediation Orchestrator Overview
+description: Automate datacenter diagnostics and remediation with durable workflows and human handoffs.
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+NVIDIA Remediation Orchestrator (NRO) runs datacenter diagnostic and remediation
+workflows. It coordinates infrastructure services, scripts, and engineers while
+recording each workflow's execution history.
+
+## Get started
+
+- [Run the local demonstration](./pages/getting-started/index.mdx).
+- [Deploy on Kubernetes](./pages/deployment/helm/index.md).
+- [Write your first workflow](./pages/guides/first-scripts-checklist.md).
+- [Troubleshoot a deployment](./pages/deployment/helm/operations/troubleshooting.md).
+
+## Use cases
+
+- Diagnose a node after a monitoring event and collect evidence for an engineer.
+- Run a reviewed remediation procedure, verify the result, and return the node
+  to service when the workflow's checks pass.
+- Coordinate a repair across services and pause for a human decision when needed.
+- Resume a long-running workflow after a process restart without losing its history.
+
+## Core concepts
+
+Workflows are Starlark scripts executed through Temporal. Modules expose the
+infrastructure operations available to those scripts. See the
+[architecture](./pages/concepts/architecture.mdx) and
+[Starlark reference](./pages/reference/starlark/overview.mdx) for the execution
+model and available APIs.
+
+## Resources
+
+- [Source code and issue tracker](https://github.com/dsx-ai-factory/remediation-orchestrator).
+- [Contribution guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/CONTRIBUTING.md).
+- [Temporal documentation](https://docs.temporal.io/) for the underlying workflow engine.

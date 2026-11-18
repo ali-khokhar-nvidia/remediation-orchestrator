@@ -95,7 +95,7 @@ bazel test //.github/guardwords:guardwords_git_test //.github/guardwords:guardwo
    | `GUARDWORDS_APP_ID` | App ID |
    | `GUARDWORDS_POLICY_REPOSITORY` | Private catalog as `owner/repository` |
    | `GUARDWORDS_APPROVAL_BOT_ID` | Numeric GitHub user ID of the approved copy-pr-bot installation |
-   | `GUARDWORDS_POLICY_APPROVAL_BRANCH` | Protected publication branch; defaults to `oss/projection` |
+   | `GUARDWORDS_POLICY_APPROVAL_BRANCH` | Maintainer-controlled publication branch; defaults to `policy/approved` |
    | `GUARDWORDS_ENABLED` | Repository-level variable: `true` enables both workflows; otherwise they remain disabled |
 
 5. Deploy both workflows to the default branch with activation off. The source
@@ -223,8 +223,10 @@ scanner here and the catalog in the private GitHub repository. Reviewed catalog
 changes update the snapshot digest and file hashes together in the application PR's
 lock. A trusted publisher in the private catalog repository must create the snapshot
 and approve its transition from the application default branch's current policy
-after publishing the intended application lock to a protected approval branch.
-Set `GUARDWORDS_POLICY_APPROVAL_BRANCH` to that branch when retiring projection;
+after publishing the intended application lock to the protected `policy/approved`
+branch. Keep this branch separate from `main` so a proposed lock can receive its
+independent policy approval before the application PR merges.
+Set `GUARDWORDS_POLICY_APPROVAL_BRANCH=policy/approved` when retiring projection;
 the controller requires its current commit throughout the scan. Changing the branch
 requires a trusted maintainer configuration change. Application PR workflows never receive policy-write
 credentials. Retire the projection path

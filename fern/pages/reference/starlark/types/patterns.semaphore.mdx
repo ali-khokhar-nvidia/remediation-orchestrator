@@ -1,0 +1,30 @@
+---
+title: "patterns.Semaphore"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A bounded concurrency token. Created by patterns.semaphore().
+
+## Members
+
+- [capacity](#capacity)
+- [release](#release)
+
+## capacity
+
+<StarlarkMember signature="patterns.Semaphore.capacity" type="int">
+The semaphore capacity.
+</StarlarkMember>
+
+## release
+
+<StarlarkMember signature="patterns.Semaphore.release()">
+Return a token to the semaphore.
+
+</StarlarkMember>

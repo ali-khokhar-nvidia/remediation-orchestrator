@@ -1,0 +1,36 @@
+---
+title: "runbooks.EnsureBootResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents the result of ensuring boot completes.
+
+## Members
+
+- [attempts](#attempts)
+- [booted](#booted)
+- [post_code](#post_code)
+
+## attempts
+
+<StarlarkMember signature="runbooks.EnsureBootResult.attempts" type="int">
+The number of boot attempts made.
+</StarlarkMember>
+
+## booted
+
+<StarlarkMember signature="runbooks.EnsureBootResult.booted" type="bool">
+Whether the node successfully booted.
+</StarlarkMember>
+
+## post_code
+
+<StarlarkMember signature="runbooks.EnsureBootResult.post_code" type="string">
+The last observed POST code.
+</StarlarkMember>

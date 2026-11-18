@@ -1,0 +1,113 @@
+---
+title: "screentest.ScreenTestStatus"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+The latest screen test status for a node
+
+## Members
+
+- [datacenter_node_id](#datacenter_node_id)
+- [event_type](#event_type)
+- [hostname](#hostname)
+- [number_of_runs](#number_of_runs)
+- [number_of_runs_by_event_type](#number_of_runs_by_event_type)
+- [occurred_at](#occurred_at)
+- [phase_name](#phase_name)
+- [phase_number](#phase_number)
+- [run_id](#run_id)
+- [script_name](#script_name)
+- [verdict_event_type](#verdict_event_type)
+- [verdict_occurred_at](#verdict_occurred_at)
+- [workflow_id](#workflow_id)
+- [workflow_name](#workflow_name)
+
+## datacenter_node_id
+
+<StarlarkMember signature="screentest.ScreenTestStatus.datacenter_node_id" type="string">
+the datacenter node ID
+</StarlarkMember>
+
+## event_type
+
+<StarlarkMember signature="screentest.ScreenTestStatus.event_type" type="string">
+the event type
+</StarlarkMember>
+
+## hostname
+
+<StarlarkMember signature="screentest.ScreenTestStatus.hostname" type="string">
+the hostname of the node
+</StarlarkMember>
+
+## number_of_runs
+
+<StarlarkMember signature="screentest.ScreenTestStatus.number_of_runs" type="int">
+the number of runs
+</StarlarkMember>
+
+## number_of_runs_by_event_type
+
+<StarlarkMember signature="screentest.ScreenTestStatus.number_of_runs_by_event_type" type="dict[string:int]">
+the number of runs by event type
+</StarlarkMember>
+
+## occurred_at
+
+<StarlarkMember signature="screentest.ScreenTestStatus.occurred_at" type="time">
+the time the event occurred
+</StarlarkMember>
+
+## phase_name
+
+<StarlarkMember signature="screentest.ScreenTestStatus.phase_name" type="string">
+the phase name
+</StarlarkMember>
+
+## phase_number
+
+<StarlarkMember signature="screentest.ScreenTestStatus.phase_number" type="int">
+the 1-based phase number
+</StarlarkMember>
+
+## run_id
+
+<StarlarkMember signature="screentest.ScreenTestStatus.run_id" type="string">
+the child run ID that produced this status
+</StarlarkMember>
+
+## script_name
+
+<StarlarkMember signature="screentest.ScreenTestStatus.script_name" type="string">
+the script name
+</StarlarkMember>
+
+## verdict_event_type
+
+<StarlarkMember signature="screentest.ScreenTestStatus.verdict_event_type" type="string">
+the latest event type among verdict\_event\_types, or empty if none
+</StarlarkMember>
+
+## verdict_occurred_at
+
+<StarlarkMember signature="screentest.ScreenTestStatus.verdict_occurred_at" type="time">
+the time the verdict event occurred
+</StarlarkMember>
+
+## workflow_id
+
+<StarlarkMember signature="screentest.ScreenTestStatus.workflow_id" type="string">
+the workflow ID that produced this status
+</StarlarkMember>
+
+## workflow_name
+
+<StarlarkMember signature="screentest.ScreenTestStatus.workflow_name" type="string">
+the workflow name
+</StarlarkMember>

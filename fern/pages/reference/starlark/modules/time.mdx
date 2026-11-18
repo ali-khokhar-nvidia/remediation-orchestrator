@@ -1,0 +1,161 @@
+---
+title: "time"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+Time-related functions and constants.
+
+## Members
+
+- [hour](#hour)
+- [microsecond](#microsecond)
+- [millisecond](#millisecond)
+- [minute](#minute)
+- [nanosecond](#nanosecond)
+- [second](#second)
+- [from_timestamp](#from_timestamp)
+- [is_valid_timezone](#is_valid_timezone)
+- [now](#now)
+- [parse_duration](#parse_duration)
+- [parse_time](#parse_time)
+- [time](#time)
+
+## hour
+
+<StarlarkMember signature="time.hour" type="time.duration">
+A duration representing one hour.
+</StarlarkMember>
+
+## microsecond
+
+<StarlarkMember signature="time.microsecond" type="time.duration">
+A duration representing one microsecond.
+</StarlarkMember>
+
+## millisecond
+
+<StarlarkMember signature="time.millisecond" type="time.duration">
+A duration representing one millisecond.
+</StarlarkMember>
+
+## minute
+
+<StarlarkMember signature="time.minute" type="time.duration">
+A duration representing one minute.
+</StarlarkMember>
+
+## nanosecond
+
+<StarlarkMember signature="time.nanosecond" type="time.duration">
+A duration representing one nanosecond.
+</StarlarkMember>
+
+## second
+
+<StarlarkMember signature="time.second" type="time.duration">
+A duration representing one second.
+</StarlarkMember>
+
+## from_timestamp
+
+<StarlarkMember signature="time.from_timestamp(sec, nsec?)">
+Converts the given Unix time corresponding to the number of seconds and (optionally) nanoseconds since January 1, 1970 UTC into a time object.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="sec" type="int">Seconds since Unix epoch</StarlarkParam>
+<StarlarkParam name="nsec" type="int" optional>Nanoseconds component (optional)</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="time.time">The corresponding time value</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## is_valid_timezone
+
+<StarlarkMember signature="time.is_valid_timezone(loc)">
+Reports whether loc is a valid time zone name.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="loc" type="string">Time zone name to validate</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="bool">True if the time zone name is valid</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## now
+
+<StarlarkMember signature="time.now()">
+Returns the current time. In workflow contexts, returns a deterministic time.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="time.time">The current time</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## parse_duration
+
+<StarlarkMember signature="time.parse_duration(d)">
+Parses a duration string (e.g. "1h30m", "300ms").
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="d" type="string">Duration string to parse</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="time.duration">The parsed duration</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## parse_time
+
+<StarlarkMember signature="time.parse_time(x, format?, location?)">
+Parses the given time string using a specific time format and location. Defaults to RFC3339 format and UTC location.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="string">Time string to parse</StarlarkParam>
+<StarlarkParam name="format" type="string" optional>Time format string (default: RFC3339)</StarlarkParam>
+<StarlarkParam name="location" type="string" optional>Time zone name (default: UTC)</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="time.time">The parsed time value</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## time
+
+<StarlarkMember signature="time.time(year?, month?, day?, hour?, minute?, second?, nanosecond?, location?)">
+Returns the time corresponding to the given date and time components in the given location. All parameters are optional.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="year" type="int" optional>Year</StarlarkParam>
+<StarlarkParam name="month" type="int" optional>Month (1-12)</StarlarkParam>
+<StarlarkParam name="day" type="int" optional>Day of the month</StarlarkParam>
+<StarlarkParam name="hour" type="int" optional>Hour (0-23)</StarlarkParam>
+<StarlarkParam name="minute" type="int" optional>Minute (0-59)</StarlarkParam>
+<StarlarkParam name="second" type="int" optional>Second (0-59)</StarlarkParam>
+<StarlarkParam name="nanosecond" type="int" optional>Nanosecond (0-999999999)</StarlarkParam>
+<StarlarkParam name="location" type="string" optional>Time zone name (default: UTC)</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="time.time">The constructed time value</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

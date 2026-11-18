@@ -237,8 +237,6 @@ func TestSingleNodeValidationDistinguishesUnavailableDCGMResult(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name         string
-		useWfrun     bool
-		flagErr      error
 		preflightErr error
 		executionErr error
 		wantCalls    int
@@ -248,8 +246,6 @@ func TestSingleNodeValidationDistinguishesUnavailableDCGMResult(t *testing.T) {
 		{name: "exhausted SSH", executionErr: errors.New("synthetic SSH failure"), wantCalls: 3},
 		{name: "timeout", executionErr: temporal.NewTimeoutError(enumspb.TIMEOUT_TYPE_START_TO_CLOSE, nil), wantCalls: 3},
 		{name: "cancellation", executionErr: temporal.NewCanceledError(), wantCalls: 1, wantCanceled: true},
-		{name: "wfrun preparation", useWfrun: true},
-		{name: "flag lookup cancellation", flagErr: temporal.NewCanceledError(), wantCanceled: true},
 	} {
 		tc := tc
 		for _, failFast := range []bool{false, true} {
@@ -261,12 +257,6 @@ func TestSingleNodeValidationDistinguishesUnavailableDCGMResult(t *testing.T) {
 					executor.responses = append(executor.responses, dcgmCommandResponse{err: tc.executionErr})
 				}
 				module := directDCGMTestModule(executor)
-				module.featureFlags = &dcgmFeatureFlagGetter{enabled: tc.useWfrun, err: tc.flagErr}
-				wfrunCalls := 0
-				module.wfrunExecImpl = func(workflow.Context, *Module, *wfrunExecArgs) (*wfrunExecResult, error) {
-					wfrunCalls++
-					return nil, errors.New("unexpected wfrun execution")
-				}
 				module.objectstore = &objectstore.Module{}
 				module.dcgmValidationImpl = dcgmValidationImpl
 				module.testSuiteGb200Impl = testSuiteGb200Impl
@@ -302,16 +292,13 @@ func TestSingleNodeValidationDistinguishesUnavailableDCGMResult(t *testing.T) {
 					if !errors.As(err, &applicationErr) || applicationErr.Type() != "DCGMResultUnavailable" || !applicationErr.NonRetryable() {
 						t.Fatalf("error = %v, want nonretryable DCGMResultUnavailable", err)
 					}
-					if tc.useWfrun && !strings.Contains(err.Error(), "DCGM image configuration is required") {
-						t.Fatalf("error = %v, want original wfrun preparation failure", err)
-					}
 				}
 				wantHealthChecks := 0
 				if !failFast && !tc.wantCanceled {
 					wantHealthChecks = 1
 				}
-				if uploads != 0 || wfrunCalls != 0 || len(executor.calls) != tc.wantCalls || healthChecks != wantHealthChecks {
-					t.Fatalf("uploads/wfrun/SSH/later tests = %d/%d/%d/%d, want 0/0/%d/%d", uploads, wfrunCalls, len(executor.calls), healthChecks, tc.wantCalls, wantHealthChecks)
+				if uploads != 0 || len(executor.calls) != tc.wantCalls || healthChecks != wantHealthChecks {
+					t.Fatalf("uploads/diagnostics/later tests = %d/%d/%d, want 0/%d/%d", uploads, len(executor.calls), healthChecks, tc.wantCalls, wantHealthChecks)
 				}
 			})
 		}
@@ -401,7 +388,7 @@ func registerDCGMTestPublisher(env *testsuite.TestWorkflowEnvironment, module *M
 		dcgmPublicationTimeout, temporalutil.WithActivityRetryPolicy(dcgmPublicationRetryPolicy()))
 }
 
-func TestDCGMPublicationReadsOnlyWfrunOptIn(t *testing.T) {
+func TestDCGMPublicationDoesNotReadRolloutFlag(t *testing.T) {
 	t.Parallel()
 	executor := &recordingDCGMExecutor{responses: []dcgmCommandResponse{{result: &command.ExecuteCommandResult{Stdout: dcgmPublicationPassOutput}}}}
 	module := directDCGMTestModule(executor)
@@ -423,8 +410,8 @@ func TestDCGMPublicationReadsOnlyWfrunOptIn(t *testing.T) {
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}
-	if len(flags.names) != 1 || flags.names[0] != dcgmWfrunFeatureFlag {
-		t.Fatalf("publication flag lookups = %v, want only wfrun opt-in", flags.names)
+	if len(flags.names) != 0 {
+		t.Fatalf("publication consulted deprecated rollout flag: %v", flags.names)
 	}
 }
 
@@ -482,8 +469,8 @@ func TestDCGMResultPublication(t *testing.T) {
 			if got == nil || got.Results.Result != tc.wantVerdict {
 				t.Fatalf("diagnostic result = %#v, want %s", got, tc.wantVerdict)
 			}
-			if len(flags.names) != 1 || flags.names[0] != dcgmWfrunFeatureFlag {
-				t.Fatalf("publication flag lookups = %v, want only wfrun opt-in", flags.names)
+			if len(flags.names) != 0 {
+				t.Fatalf("publication consulted deprecated rollout flag: %v", flags.names)
 			}
 			wantUploads := min(tc.uploadFailures+1, 3)
 			if len(uploads) != wantUploads || len(executor.calls) != len(tc.outputs) {
@@ -549,7 +536,7 @@ func TestDCGMPublicationRejectsMissingIdentityBeforeDiagnosis(t *testing.T) {
 	m.objectstore = &objectstore.Module{}
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		result, err := dcgmValidationWithPublication(ctx, m, &DcgmValidationArgs{config: &ClusterConfig{}, nodeID: "fake-node", runLevel: 2}, false)
+		result, err := dcgmValidationWithPublicationImpl(ctx, m, &DcgmValidationArgs{config: &ClusterConfig{}, nodeID: "fake-node", runLevel: 2})
 		var publication *dcgmPublicationError
 		if result != nil || !errors.As(err, &publication) || !strings.Contains(err.Error(), "resolve EUD publication test ID") {
 			t.Errorf("result=%v error=%v", result, err)
@@ -558,170 +545,5 @@ func TestDCGMPublicationRejectsMissingIdentityBeforeDiagnosis(t *testing.T) {
 	})
 	if env.GetWorkflowError() != nil || len(executor.calls) != 0 {
 		t.Fatalf("diagnoses=%d error=%v", len(executor.calls), env.GetWorkflowError())
-	}
-}
-
-func TestDCGMWfrunRequiredPublication(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name           string
-		verdict        string
-		uploadFailures int
-		wantUploads    int
-		wantError      string
-		cancel         bool
-		missingReport  bool
-	}{
-		{name: "pass", verdict: "PASS", wantUploads: 1},
-		{name: "hardware failure", verdict: "FAIL", wantUploads: 1},
-		{name: "storage retry", verdict: "PASS", uploadFailures: 1, wantUploads: 2},
-		{name: "storage exhausted", verdict: "FAIL", uploadFailures: 3, wantUploads: 3, wantError: "DCGMResultPublicationFailed"},
-		{name: "cancel storage retry", verdict: "PASS", uploadFailures: 3, wantUploads: 1, cancel: true},
-		{name: "missing report", missingReport: true, wantError: "DCGMResultUnavailable"},
-	} {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			original := fmt.Sprintf(`{"result":%q,"category":"EUD","schema":"v1.5.0","retryable":false,"wfrun":{"command":"container diagnostic","start":"2026-01-02T03:04:05Z","end":"2026-01-02T03:05:05Z","image":"registry.example.test/dcgm:v1"},"producer_extension":{"revision":7},"attempts":[{"attempt":0,"result":"FAIL","producer_extension":"retained"}]}`, tc.verdict)
-			var legacy report.LegacyReport
-			if err := json.Unmarshal([]byte(original), &legacy); err != nil {
-				t.Fatal(err)
-			}
-			legacyJSON, marshalErr := json.Marshal(legacy)
-			if marshalErr != nil {
-				t.Fatal(marshalErr)
-			}
-			executor := &recordingDCGMExecutor{}
-			module := directDCGMTestModule(executor)
-			exitCode := 0
-			if tc.verdict == "FAIL" {
-				exitCode = 1
-			}
-			stdout := "WFRUN_RESULTS_REPORT:" + original
-			if tc.missingReport {
-				stdout = "diagnostic completed without a report"
-			}
-			wfrunExecutor := &recordingDCGMExecutor{responses: []dcgmCommandResponse{{result: &command.ExecuteCommandResult{Stdout: stdout, ExitCode: exitCode}}}}
-			module.command = wfrunExecutor
-			module.wfrunExecImpl = WfrunExec
-			module.prepareTestRunnerImpl = func(workflow.Context, *Module, *prepareTestRunnerArgs) (*prepareTestRunnerResult, error) {
-				return &prepareTestRunnerResult{WfrunLocation: "/opt/bin/wfrun"}, nil
-			}
-			module.featureFlags = &dcgmFeatureFlagGetter{enabled: true}
-			module.objectstore = &objectstore.Module{}
-			module.dcgmValidationImpl = dcgmValidationImpl
-			module.testSuiteGb200Impl = testSuiteGb200Impl
-			module.validateHostPresentImpl = func(workflow.Context, *Module, *validateHostPresentArgs) (*validateHostPresentResult, error) {
-				return &validateHostPresentResult{}, nil
-			}
-			healthChecks := 0
-			module.testSuiteHealthValidationImpl = func(workflow.Context, *Module, *TestSuiteHealthValidationArgs) (*TestSuiteHealthValidationResult, error) {
-				healthChecks++
-				return &TestSuiteHealthValidationResult{Healthy: true}, nil
-			}
-			var testID TestID
-			uploads := 0
-			activities := &runbookActivities{objectstore: dcgmResultWriterFunc(func(_ context.Context, key string, reader io.ReadCloser) (*scriptrt.File, error) {
-				defer reader.Close()
-				body, readErr := io.ReadAll(reader)
-				if readErr != nil {
-					return nil, readErr
-				}
-				uploads++
-				if key != "artifacts/runs/"+string(testID)+"/logs-dcgm/results.json" || string(body) != original {
-					t.Errorf("stored key/body = %s/%s, want original producer report under invocation ID", key, body)
-				}
-				if uploads <= tc.uploadFailures {
-					return nil, errors.New("synthetic storage failure")
-				}
-				return &scriptrt.File{}, nil
-			})}
-			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
-			registerDCGMTestPublisher(env, module, activities.publishDCGMResult)
-			if tc.cancel {
-				env.RegisterDelayedCallback(env.CancelWorkflow, time.Second)
-			}
-			var result *SingleNodeValidationResult
-			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				ctx, testID = withTestID(ctx, "single_node_validation")
-				config := dcgmReplayArgs().config
-				config.WfrunArtifactVersion = "v4.5.21"
-				config.FeatureFlags = []string{FeatureFlagEud, FeatureFlagHealthcheck}
-				config.EudCleanupWait = "0s"
-				var err error
-				result, err = singleNodeValidationImpl(ctx, module, &SingleNodeValidationArgs{
-					config: config, nodeID: "fake-node", publishEUDResults: true, failFast: false,
-				})
-				return err
-			})
-			err := env.GetWorkflowError()
-			switch {
-			case tc.cancel:
-				if !temporal.IsCanceledError(err) {
-					t.Fatalf("error = %v, want cancellation", err)
-				}
-			case tc.wantError != "":
-				var app *temporal.ApplicationError
-				if !errors.As(err, &app) || app.Type() != tc.wantError || !app.NonRetryable() {
-					t.Fatalf("error = %v, want nonretryable %s", err, tc.wantError)
-				}
-				if detailsErr := app.Details(&result); detailsErr != nil {
-					t.Fatal(detailsErr)
-				}
-			default:
-				if err != nil || result == nil || result.Healthy != (tc.verdict == "PASS") {
-					t.Fatalf("result/error = %+v/%v, want diagnostic verdict %s", result, err, tc.verdict)
-				}
-			}
-			if !tc.cancel && !tc.missingReport {
-				if result == nil || len(result.TestOutputs) != 1 || string(result.TestOutputs[0].Result) != string(legacyJSON) {
-					t.Fatalf("caller result changed legacy serialization: %+v", result)
-				}
-			}
-			wantHealthChecks := 1
-			if tc.cancel {
-				wantHealthChecks = 0
-			}
-			if len(wfrunExecutor.calls) != 1 || len(executor.calls) != 0 || uploads != tc.wantUploads || healthChecks != wantHealthChecks {
-				t.Fatalf("wfrun/SSH/uploads/later tests = %d/%d/%d/%d, want 1/0/%d/%d", len(wfrunExecutor.calls), len(executor.calls), uploads, healthChecks, tc.wantUploads, wantHealthChecks)
-			}
-		})
-	}
-}
-
-func TestDCGMWfrunPublicationPreflight(t *testing.T) {
-	t.Parallel()
-	for _, missing := range []string{"objectstore", "test ID"} {
-		missing := missing
-		t.Run(missing, func(t *testing.T) {
-			t.Parallel()
-			module := directDCGMTestModule(&recordingDCGMExecutor{})
-			module.featureFlags = &dcgmFeatureFlagGetter{enabled: true}
-			if missing != "objectstore" {
-				module.objectstore = &objectstore.Module{}
-			}
-			diagnostics := 0
-			module.wfrunExecImpl = func(workflow.Context, *Module, *wfrunExecArgs) (*wfrunExecResult, error) {
-				diagnostics++
-				return &wfrunExecResult{resultsReport: report.NewReport(report.Report{Result: "PASS"})}, nil
-			}
-			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
-			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				if missing != "test ID" {
-					ctx, _ = withTestID(ctx, "single_node_validation")
-				}
-				args := dcgmReplayArgs()
-				args.publishResults = true
-				_, err := dcgmValidationImpl(ctx, module, args)
-				var publication *dcgmPublicationError
-				if !errors.As(err, &publication) || !strings.Contains(err.Error(), missing) {
-					t.Errorf("error = %v, want missing %s publication error", err, missing)
-				}
-				return nil
-			})
-			if env.GetWorkflowError() != nil || diagnostics != 0 {
-				t.Fatalf("error/diagnostics = %v/%d, want preflight before diagnosis", env.GetWorkflowError(), diagnostics)
-			}
-		})
 	}
 }

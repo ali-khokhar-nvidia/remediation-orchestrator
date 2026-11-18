@@ -1,0 +1,50 @@
+---
+title: "kubernetes.CRInfo"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A custom resource with status details
+
+## Members
+
+- [completion_time](#completion_time)
+- [conditions](#conditions)
+- [created_at](#created_at)
+- [name](#name)
+- [node_name](#node_name)
+
+## completion_time
+
+<StarlarkMember signature="kubernetes.CRInfo.completion_time" type="string">
+When the CR was marked complete, or empty string.
+</StarlarkMember>
+
+## conditions
+
+<StarlarkMember signature="kubernetes.CRInfo.conditions" type="list[kubernetes.Condition]">
+Kubernetes status conditions on the CR.
+</StarlarkMember>
+
+## created_at
+
+<StarlarkMember signature="kubernetes.CRInfo.created_at" type="string">
+When the CR was created (RFC3339).
+</StarlarkMember>
+
+## name
+
+<StarlarkMember signature="kubernetes.CRInfo.name" type="string">
+The name of the CR.
+</StarlarkMember>
+
+## node_name
+
+<StarlarkMember signature="kubernetes.CRInfo.node_name" type="string">
+The node associated with this CR.
+</StarlarkMember>

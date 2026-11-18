@@ -1,0 +1,50 @@
+---
+title: "kubernetes.Condition"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A Kubernetes status condition
+
+## Members
+
+- [last_transition_time](#last_transition_time)
+- [message](#message)
+- [reason](#reason)
+- [status](#status)
+- [type](#type)
+
+## last_transition_time
+
+<StarlarkMember signature="kubernetes.Condition.last_transition_time" type="string">
+When the condition last transitioned.
+</StarlarkMember>
+
+## message
+
+<StarlarkMember signature="kubernetes.Condition.message" type="string">
+Human-readable message.
+</StarlarkMember>
+
+## reason
+
+<StarlarkMember signature="kubernetes.Condition.reason" type="string">
+Machine-readable reason.
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="kubernetes.Condition.status" type="string">
+The condition status: True, False, or Unknown.
+</StarlarkMember>
+
+## type
+
+<StarlarkMember signature="kubernetes.Condition.type" type="string">
+The condition type.
+</StarlarkMember>

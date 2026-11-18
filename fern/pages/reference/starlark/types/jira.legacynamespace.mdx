@@ -1,0 +1,37 @@
+---
+title: "jira.LegacyNamespace"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+DEPRECATED: jirasm-compatible namespace for standard Jira. Use jira.open() for new code.
+
+## Members
+
+- [open](#open)
+
+## open
+
+<StarlarkMember signature="jira.LegacyNamespace.open(name, project_key, issue_type_name, default_create_fields?, default_query_fields?)">
+Open a standard Jira connection with jirasm-compatible interface. DEPRECATED: Use jira.open() for new code.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The connection name configured in the jira module.</StarlarkParam>
+<StarlarkParam name="project_key" type="string">Jira project key (e.g. "DEMO"). Prepended to all create\_request and query\_requests calls.</StarlarkParam>
+<StarlarkParam name="issue_type_name" type="string">Jira issue type name (e.g. "Story"). Prepended as a default to create\_request calls only.</StarlarkParam>
+<StarlarkParam name="default_create_fields" type="dict[string:any]" optional>Additional default fields for create\_request(). Merged with project\_key and issue\_type\_name; explicit fields= override these.</StarlarkParam>
+<StarlarkParam name="default_query_fields" type="dict[string:any]" optional>Additional JQL fields prepended to query\_requests(). Merged with project\_key only.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.ServiceManagementLegacyConnection">A connection with jirasm-compatible methods.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

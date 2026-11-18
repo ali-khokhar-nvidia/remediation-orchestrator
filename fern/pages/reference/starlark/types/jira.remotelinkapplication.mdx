@@ -1,0 +1,29 @@
+---
+title: "jira.RemoteLinkApplication"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A Jira remote-link application grouping. Built via jira.remote_link_application(name, type) and passed to jira.remote_link.
+
+## Members
+
+- [name](#name)
+- [type](#type)
+
+## name
+
+<StarlarkMember signature="jira.RemoteLinkApplication.name" type="string">
+The display heading shown in Jira's UI.
+</StarlarkMember>
+
+## type
+
+<StarlarkMember signature="jira.RemoteLinkApplication.type" type="string">
+The stable reverse-DNS identifier Jira uses as the group key.
+</StarlarkMember>

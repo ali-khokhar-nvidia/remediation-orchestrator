@@ -1,0 +1,91 @@
+---
+title: "ssh"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module provides functionality for executing commands over SSH. It supports authentication via ssh-agent, private key (with optional passphrase), or password. Host key verification can be done using a known_hosts file or disabled (not recommended for untrusted networks).
+
+## Members
+
+- [bash](#bash)
+- [execute](#execute)
+- [write_file](#write_file)
+
+## bash
+
+<StarlarkMember signature="ssh.bash(host, script, cluster_id?, env?, connection_strategy?, client_options_name?, timeout?, keep_descendants_alive?, node_id?)">
+Execute a bash script (one-liner or multi-line) over SSH on the specified node. The script is passed via stdin to 'bash -s'. Returns an ExecuteResult.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="host" type="string">The target host (hostname or IP address) to execute the script on.</StarlarkParam>
+<StarlarkParam name="script" type="string">The Bash script string to execute.</StarlarkParam>
+<StarlarkParam name="cluster_id" type="string" optional>The cluster ID of the target host.</StarlarkParam>
+<StarlarkParam name="env" type="dict[string:string]" optional>A dict of environment variables (string:string) to set for the script.</StarlarkParam>
+<StarlarkParam name="connection_strategy" type="string" optional>The connection strategy to use for the SSH connection. Either 'native' or 'teleport'. If not provided, the strategy is determined by modules.ssh.use\_teleport, falling back to the 'ssh\_use\_teleport' feature flag when the setting is absent. Set this explicitly when a workflow needs to override that default.</StarlarkParam>
+<StarlarkParam name="client_options_name" type="string" optional>The name of the client options to use for the SSH connection. If not provided, the default client options are used.</StarlarkParam>
+<StarlarkParam name="timeout" type="string" optional>Timeout duration as a string (e.g. '2m', '30s', '1h'). If not provided, no user timeout is applied. Instead, Temporal will timeout the activity based on the default timeout policy.</StarlarkParam>
+<StarlarkParam name="keep_descendants_alive" type="bool" optional>If true, only kill the wrapper processes (nohup, sg, sh, bash) on timeout, leaving spawned descendant processes running. If false (default), kill all descendants.</StarlarkParam>
+<StarlarkParam name="node_id" type="string" optional>Optional node-registry identity used to resolve the transport host.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="ssh.ExecuteResult">An ExecuteResult object containing stdout, stderr, and exit\_code.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## execute
+
+<StarlarkMember signature="ssh.execute(host, command, cluster_id?, env?, stdin?, node_id?, activity_timeout?, maximum_attempts?)">
+Execute a command over SSH on the specified host. Returns an ExecuteResult.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="host" type="string">The target host (hostname or IP address) for the SSH command.</StarlarkParam>
+<StarlarkParam name="command" type="string">The command string to execute.</StarlarkParam>
+<StarlarkParam name="cluster_id" type="string" optional>The cluster ID of the target host.</StarlarkParam>
+<StarlarkParam name="env" type="dict[string:string]" optional>A dict of environment variables (string:string) to set for the command.</StarlarkParam>
+<StarlarkParam name="stdin" type="string" optional>Optional string content to pass to the command's standard input.</StarlarkParam>
+<StarlarkParam name="node_id" type="string" optional>Optional node-registry identity used to resolve the transport host.</StarlarkParam>
+<StarlarkParam name="activity_timeout" type="string" optional>Optional per-call Temporal activity budget such as 31m. Both start-to-close and schedule-to-close use this value.</StarlarkParam>
+<StarlarkParam name="maximum_attempts" type="int" optional>Optional maximum Temporal activity attempts. Zero preserves the SSH module default; one disables retries.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="ssh.ExecuteResult">An ExecuteResult object containing stdout, stderr, and exit\_code.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## write_file
+
+<StarlarkMember signature="ssh.write_file(host, path, file, cluster_id?)">
+Write a file to a remote host via SFTP. Creates parent directories if needed.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="host" type="string">The target host (hostname or IP address) to write the file to.</StarlarkParam>
+<StarlarkParam name="path" type="string">The destination path on the remote host.</StarlarkParam>
+<StarlarkParam name="file" type="scriptrt.File">The File object to transfer.</StarlarkParam>
+<StarlarkParam name="cluster_id" type="string" optional>The cluster ID of the target host.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="bytes_written" type="int">Number of bytes written to the remote file.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

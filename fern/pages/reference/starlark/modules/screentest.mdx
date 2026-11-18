@@ -1,0 +1,994 @@
+---
+title: "screentest"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+The screentest module provides multi-rack screen testing orchestration capabilities
+
+## Members
+
+- [E2E_TOUCHLESS_PIPELINE_TAG](#e2e_touchless_pipeline_tag)
+- [EVENT_CANCELED](#event_canceled)
+- [EVENT_FAILED](#event_failed)
+- [EVENT_PASSED](#event_passed)
+- [EVENT_RUNNING](#event_running)
+- [EVENT_SKIPPED](#event_skipped)
+- [EVENT_UNKNOWN](#event_unknown)
+- [NODE_HEALTH_FAILED](#node_health_failed)
+- [NODE_HEALTH_PASSED](#node_health_passed)
+- [NODE_HEALTH_RESET](#node_health_reset)
+- [NODE_LOCK_MODE_ALL_OR_NOTHING](#node_lock_mode_all_or_nothing)
+- [NODE_LOCK_MODE_BEST_EFFORT](#node_lock_mode_best_effort)
+- [NODE_LOCK_MODE_NONE](#node_lock_mode_none)
+- [append_e2e_eligible_nodes_filter](#append_e2e_eligible_nodes_filter)
+- [apply_node_transition](#apply_node_transition)
+- [batch_apply_node_transition](#batch_apply_node_transition)
+- [create_e2e_domain_threshold_override](#create_e2e_domain_threshold_override)
+- [create_orchestration_event](#create_orchestration_event)
+- [create_phase_event](#create_phase_event)
+- [fixed_phase_config](#fixed_phase_config)
+- [get_active_e2e_domain_threshold_overrides](#get_active_e2e_domain_threshold_overrides)
+- [get_classified_failures](#get_classified_failures)
+- [get_e2e_dynamic_threshold_tags](#get_e2e_dynamic_threshold_tags)
+- [get_e2e_eligible_nodes_filter](#get_e2e_eligible_nodes_filter)
+- [get_failure_details](#get_failure_details)
+- [get_failure_message](#get_failure_message)
+- [get_node_failure_history](#get_node_failure_history)
+- [get_node_failure_history_by_summary](#get_node_failure_history_by_summary)
+- [get_node_lock_status](#get_node_lock_status)
+- [get_or_create_pipeline_run](#get_or_create_pipeline_run)
+- [get_screen_test_process_status](#get_screen_test_process_status)
+- [get_similar_past_failures](#get_similar_past_failures)
+- [get_status](#get_status)
+- [get_status_by_run_id](#get_status_by_run_id)
+- [get_topology_context](#get_topology_context)
+- [get_validator](#get_validator)
+- [list_claimed_nodes](#list_claimed_nodes)
+- [mark_e2e_domain_threshold_overrides_used](#mark_e2e_domain_threshold_overrides_used)
+- [mark_node_processed](#mark_node_processed)
+- [mark_node_state](#mark_node_state)
+- [node_selection_config](#node_selection_config)
+- [override_run](#override_run)
+- [parse_results](#parse_results)
+- [pipeline_node_state_args](#pipeline_node_state_args)
+- [pipeline_node_transition_args](#pipeline_node_transition_args)
+- [pipeline_notification_args](#pipeline_notification_args)
+- [pipeline_reset_domain](#pipeline_reset_domain)
+- [pipeline_reset_domain_test](#pipeline_reset_domain_test)
+- [record_group_event](#record_group_event)
+- [record_orchestration_event](#record_orchestration_event)
+- [record_phase_event](#record_phase_event)
+- [record_sniff_coverage](#record_sniff_coverage)
+- [record_sniff_tick_summary](#record_sniff_tick_summary)
+- [reparse_results](#reparse_results)
+- [send_pipeline_notification](#send_pipeline_notification)
+- [send_pipeline_notifications](#send_pipeline_notifications)
+- [set_e2e_dynamic_threshold_tags](#set_e2e_dynamic_threshold_tags)
+- [set_e2e_eligible_nodes_filter](#set_e2e_eligible_nodes_filter)
+- [sieve_config](#sieve_config)
+- [start_screen_test](#start_screen_test)
+- [validator](#validator)
+
+## E2E_TOUCHLESS_PIPELINE_TAG
+
+<StarlarkMember signature="screentest.E2E_TOUCHLESS_PIPELINE_TAG" type="string">
+Tag that marks an e2e touchless pipeline run
+</StarlarkMember>
+
+## EVENT_CANCELED
+
+<StarlarkMember signature="screentest.EVENT_CANCELED" type="string">
+Canceled event type
+</StarlarkMember>
+
+## EVENT_FAILED
+
+<StarlarkMember signature="screentest.EVENT_FAILED" type="string">
+Failed event type
+</StarlarkMember>
+
+## EVENT_PASSED
+
+<StarlarkMember signature="screentest.EVENT_PASSED" type="string">
+Passed event type
+</StarlarkMember>
+
+## EVENT_RUNNING
+
+<StarlarkMember signature="screentest.EVENT_RUNNING" type="string">
+Running event type
+</StarlarkMember>
+
+## EVENT_SKIPPED
+
+<StarlarkMember signature="screentest.EVENT_SKIPPED" type="string">
+Skipped event type
+</StarlarkMember>
+
+## EVENT_UNKNOWN
+
+<StarlarkMember signature="screentest.EVENT_UNKNOWN" type="string">
+Unknown event type
+</StarlarkMember>
+
+## NODE_HEALTH_FAILED
+
+<StarlarkMember signature="screentest.NODE_HEALTH_FAILED" type="string">
+Node failed health status
+</StarlarkMember>
+
+## NODE_HEALTH_PASSED
+
+<StarlarkMember signature="screentest.NODE_HEALTH_PASSED" type="string">
+Node passed health status
+</StarlarkMember>
+
+## NODE_HEALTH_RESET
+
+<StarlarkMember signature="screentest.NODE_HEALTH_RESET" type="string">
+Node reset health status
+</StarlarkMember>
+
+## NODE_LOCK_MODE_ALL_OR_NOTHING
+
+<StarlarkMember signature="screentest.NODE_LOCK_MODE_ALL_OR_NOTHING" type="string">
+node\_lock\_mode: acquire locks on all candidate nodes, fail if any is already locked (default)
+</StarlarkMember>
+
+## NODE_LOCK_MODE_BEST_EFFORT
+
+<StarlarkMember signature="screentest.NODE_LOCK_MODE_BEST_EFFORT" type="string">
+node\_lock\_mode: acquire locks on free nodes, drop already-locked nodes, proceed with the subset
+</StarlarkMember>
+
+## NODE_LOCK_MODE_NONE
+
+<StarlarkMember signature="screentest.NODE_LOCK_MODE_NONE" type="string">
+node\_lock\_mode: skip locking entirely; all candidate nodes proceed (relies on Slurm for exclusivity)
+</StarlarkMember>
+
+## append_e2e_eligible_nodes_filter
+
+<StarlarkMember signature="screentest.append_e2e_eligible_nodes_filter(node_id_filter, reason?, pipeline_entrypoint_name?)">
+Append to the E2E touchless pipeline eligible-node filter.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_id_filter" type="string">Non-empty Slurm node-list filter to append, e.g. node\[001-018\].</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Optional reason for the append.</StarlarkParam>
+<StarlarkParam name="pipeline_entrypoint_name" type="string" optional>Pipeline entrypoint to target. Omit for prod E2E.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.AppendPipelineEligibleNodesFilterResult">Append result with previous/current filters, warnings, created\_by, created\_at, and reason.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## apply_node_transition
+
+<StarlarkMember signature="screentest.apply_node_transition(transition_args, state_args)">
+Record a pipeline node transition and update its state projection in one transaction. The datacenter\_node\_id is resolved from Node Registry using the hostname on the transition\_args before the activity is dispatched.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="transition_args" type="screentest.NodeTransitionArgs">Typed value from screentest.pipeline\_node\_transition\_args(...).</StarlarkParam>
+<StarlarkParam name="state_args" type="screentest.NodeStateArgs">Typed value from screentest.pipeline\_node\_state\_args(...).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## batch_apply_node_transition
+
+<StarlarkMember signature="screentest.batch_apply_node_transition(transition_args, state_args, hostnames, domain_names?)">
+Record one pipeline node transition and state projection across a cohort of nodes in one activity, one transaction per node. The transition and state are given once and stamped on every hostname; hostnames are resolved to datacenter node IDs inside the activity. Errors when the batch is malformed (missing or duplicate hostname, domain\_names length mismatch); nothing is written. Hostnames with no registry row are returned as skipped and hostnames whose write failed are returned as failed; every other node is still written.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="transition_args" type="screentest.NodeTransitionArgs">Typed value from screentest.pipeline\_node\_transition\_args(...), applied to every node; its hostname/domain fields are ignored.</StarlarkParam>
+<StarlarkParam name="state_args" type="screentest.NodeStateArgs">Typed value from screentest.pipeline\_node\_state\_args(...), applied to every node; its hostname/domain fields are ignored.</StarlarkParam>
+<StarlarkParam name="hostnames" type="list[string]">Node hostnames to record the transition for; a node may appear only once.</StarlarkParam>
+<StarlarkParam name="domain_names" type="list[string]" optional>Optional domain labels positionally matching hostnames; empty list stamps no domain.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="skipped_hostnames" type="list[string]">Hostnames with no datacenter\_node\_id in the registry. These were not written; every other node was.</StarlarkParam>
+<StarlarkParam name="failed_hostnames" type="list[string]">Hostnames whose write failed. These were not written; every other node was.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## create_e2e_domain_threshold_override
+
+<StarlarkMember signature="screentest.create_e2e_domain_threshold_override(domain_name, phases, min_nodes, override_reason?, pipeline_entrypoint_name?)">
+Create E2E touchless domain-threshold overrides.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="domain_name" type="string">Topology group name to override, e.g. gpu-rack-b086 -- the phase's grouping unit (domain for every phase registered today).</StarlarkParam>
+<StarlarkParam name="phases" type="list[string]">List of phases this threshold override applies to, e.g. \["MNST", "MRST"\].</StarlarkParam>
+<StarlarkParam name="min_nodes" type="int">Approved minimum viable node count for the listed phases.</StarlarkParam>
+<StarlarkParam name="override_reason" type="string" optional>Optional audit note explaining why the reduced threshold is approved.</StarlarkParam>
+<StarlarkParam name="pipeline_entrypoint_name" type="string" optional>Pipeline entrypoint to target. Omit for prod e2e.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.CreateDomainThresholdOverrideResult">Created override rows.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## create_orchestration_event
+
+<StarlarkMember signature="screentest.create_orchestration_event(test_kind, tags?)">
+Creates a new screentest orchestration and returns its ID
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="test_kind" type="string">The test kind (e.g., 'single\_node', 'multi\_node', 'multi\_domain')</StarlarkParam>
+<StarlarkParam name="tags" type="dict[string:string]" optional>Additional tags to record with the event</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="orchestration_id" type="int">The generated orchestration ID</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## create_phase_event
+
+<StarlarkMember signature="screentest.create_phase_event(orchestration_id, phase_number, test_kind, tags?)">
+Creates a new phase within an orchestration and returns its phase number
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="orchestration_id" type="int">The orchestration ID</StarlarkParam>
+<StarlarkParam name="phase_number" type="int">The phase number (must be positive)</StarlarkParam>
+<StarlarkParam name="test_kind" type="string">The test kind (e.g., 'single\_node', 'multi\_node', 'multi\_domain')</StarlarkParam>
+<StarlarkParam name="tags" type="dict[string:string]" optional>Additional tags to record with the event</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="phase_number" type="int">The phase number that was recorded</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## fixed_phase_config
+
+<StarlarkMember signature="screentest.fixed_phase_config(name?, phase_type?, phase_settings?)">
+Create a FixedPhaseConfig for a fixed phase in screen testing
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string" optional>The name of the phase</StarlarkParam>
+<StarlarkParam name="phase_type" type="string" optional>The type of the phase</StarlarkParam>
+<StarlarkParam name="phase_settings" type="dict[string:any]" optional>The settings of the phase</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="config" type="screentest.FixedPhaseConfig">The FixedPhaseConfig instance</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_active_e2e_domain_threshold_overrides
+
+<StarlarkMember signature="screentest.get_active_e2e_domain_threshold_overrides(pipeline_entrypoint_name?)">
+Read active E2E touchless domain-threshold overrides.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pipeline_entrypoint_name" type="string" optional>Pipeline entrypoint to target. Omit for prod E2E.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.GetActiveDomainThresholdOverridesResult">Currently active override rows.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_classified_failures
+
+<StarlarkMember signature="screentest.get_classified_failures(summary_id)">
+Get every classified failure on the summary — regex\_matched / agent\_classified / agent\_errored / agent\_capped / unclassifiable. Excludes regex\_unmatched (pending-with-row), agent\_running (in-flight), and budget\_exhausted (skipped, no category). Consumed by the run-level analysis flow for run-wide context.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="summary_id" type="int">The screentest\_run\_summaries.id to read.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="dict[string:any]">Dict with 'failures' list. Each item: failure\_id, hostname, test\_name, error\_message\_excerpt, category (the label the run-level rules act on: the operator's when someone has corrected this failure, the classifier's otherwise, upper-cased so the two compare), classification\_category (the classifier's own category in canonical upper-case, or empty), operator\_category (the operator's own category when someone has already corrected this failure, else empty, upper-case), evidence\_basis (how that category was reached: 'error\_pattern', 'test\_name\_only', 'agent', or 'operator'), classifier\_source (string or empty), confidence (float or empty string when NULL), classification\_state.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_e2e_dynamic_threshold_tags
+
+<StarlarkMember signature="screentest.get_e2e_dynamic_threshold_tags()">
+Read the E2E touchless per-config dynamic-threshold hw/sw tags for this cluster (tenant-scoped). Empty hw/sw means unset.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.E2eDynamicThresholdTagsResult">Stored hw, sw, reason; empty hw/sw when unset.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_e2e_eligible_nodes_filter
+
+<StarlarkMember signature="screentest.get_e2e_eligible_nodes_filter(pipeline_entrypoint_name?)">
+Read the active eligible-node filter for the E2E touchless pipeline.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pipeline_entrypoint_name" type="string" optional>Pipeline entrypoint to target. Omit for prod E2E.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.PipelineEligibleNodesFilterResult">Persisted eligible-node filter with node\_id\_filter. Empty node\_id\_filter means no persisted row.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_failure_details
+
+<StarlarkMember signature="screentest.get_failure_details(failure_id)">
+Get diagnostic details for a single screentest failure by id. Consumed by the per-failure classification flow for per-row context.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="failure_id" type="int">The screentest\_test\_failures.id to look up.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="details" type="dict[string:any]">Dict with error\_message, test\_name, test\_step, hostname, summary\_id, created\_at. is\_err()/unwrap() pattern.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_failure_message
+
+<StarlarkMember signature="screentest.get_failure_message(run_id, datacenter_node_id?)">
+Get the best available failure message for a screen test run
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="run_id" type="string">The orchestration run ID returned by start\_screen\_test</StarlarkParam>
+<StarlarkParam name="datacenter_node_id" type="string" optional>Optional datacenter node ID filter</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.GetFailureMessageResult">Failure details keyed by datacenter node ID plus run-level summary</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_node_failure_history
+
+<StarlarkMember signature="screentest.get_node_failure_history(hostname, lookback_days)">
+Get the node's breakfix counts + recent screentest failures within a caller-supplied lookback window. Consumed by the per-failure classification flow for node-level priors.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">The node hostname to look up. Caveat: hostnames can be reused across hardware.</StarlarkParam>
+<StarlarkParam name="lookback_days" type="int">Window size in days. Must be &gt; 0. Activity rejects non-positive values.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="history" type="dict[string:any]">Dict with breakfix\_count, last\_breakfix\_at (empty string when no breakfix events), recent\_failures (list).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_node_failure_history_by_summary
+
+<StarlarkMember signature="screentest.get_node_failure_history_by_summary(summary_id)">
+Get the per-host breakfix + recent-failure history bundle fanned across every hostname participating in the summary's run. Summary-scoped, with a 30-day lookback; callers needing another window use the per-hostname get\_node\_failure\_history, which also returns every failure in the window rather than the newest few per host. Caveat: hostnames can be reused across hardware, so a bundle can mix two machines that held the same name.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="summary_id" type="int">The screentest\_run\_summaries.id to read.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="dict[string:any]">Dict with 'nodes' list. Each item: hostname, breakfix\_count, last\_breakfix\_at (empty string when no events), recent\_failures (the newest few for that host, as \{failure\_id, test\_name, error\_message\_excerpt, created\_at, classification\_state\}), recent\_failure\_count (how many the window holds, which is larger than recent\_failures where the host was clipped).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_node_lock_status
+
+<StarlarkMember signature="screentest.get_node_lock_status(nodes)">
+Gets the lock status for a list of nodes
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="nodes" type="list[string]">The hostnames of the nodes to fetch lock status for</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="node_lock_statuses" type="dict[string:screentest.ScreenTestNodeLockStatus]">A map of node hostnames to screentest.ScreenTestNodeLockStatus objects</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_or_create_pipeline_run
+
+<StarlarkMember signature="screentest.get_or_create_pipeline_run(pipeline_script_name, pipeline_entrypoint_name)">
+Get or create a pipeline run entry in the database
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pipeline_script_name" type="string">The name of the script containing the pipeline workflow.</StarlarkParam>
+<StarlarkParam name="pipeline_entrypoint_name" type="string">The entrypoint name of the pipeline workflow.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pipeline_run_id" type="int">The pipeline run ID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_screen_test_process_status
+
+<StarlarkMember signature="screentest.get_screen_test_process_status(hostnames, wait_for_noderegistry_update?)">
+Get the screen test process status for the given hostnames
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostnames" type="list[string]">The hostnames to get the process status for</StarlarkParam>
+<StarlarkParam name="wait_for_noderegistry_update" type="bool" optional>If true, wait for the node registry to be updated before looking up nodes.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="statuses" type="list[screentest.GetScreenTestProcessStatusEntry]">A list of screentest.GetScreenTestProcessStatusEntry objects</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_similar_past_failures
+
+<StarlarkMember signature="screentest.get_similar_past_failures(test_name)">
+Get operator-corrected classifications for the same test\_name in the last 90 days, ordered by corrected\_at DESC. Consumed by the per-failure classification flow for few-shot examples.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="test_name" type="string">The test\_name to search for prior corrections.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="dict[string:any]">Dict with 'failures' list. Each item: failure\_id, error\_message\_excerpt, operator\_category, corrected\_at.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_status
+
+<StarlarkMember signature="screentest.get_status(script_name, workflow_name, nodes, tags?, lookback?, apply_resets?, pipeline_script_name?, pipeline_entrypoint_name?, verdict_event_types?, phase_name?)">
+Get the screen test status for the specified nodes
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="script_name" type="string">The name of the script containing the workflows</StarlarkParam>
+<StarlarkParam name="workflow_name" type="string">The name of the validation workflow</StarlarkParam>
+<StarlarkParam name="nodes" type="list[string]">The hostnames of the nodes to get the status for</StarlarkParam>
+<StarlarkParam name="tags" type="list[string]" optional>An optional list of tags that must have been set on the underlying screen test run. If provided, only those screen test runs that have at least one tag will be returned.</StarlarkParam>
+<StarlarkParam name="lookback" type="string" optional>Optional time-based filter as a Go duration string (e.g. "72h", "30m"): ignore screentest events older than now minus this duration. Empty string disables the filter and considers all matching events.</StarlarkParam>
+<StarlarkParam name="apply_resets" type="bool" optional>If true, per-node reset timestamps recorded via pipeline\_reset\_domain are applied: events before the most recent reset for a node are excluded. Requires pipeline\_script\_name and pipeline\_entrypoint\_name.</StarlarkParam>
+<StarlarkParam name="pipeline_script_name" type="string" optional>The name of the script containing the pipeline workflow that resets are scoped to. Required when apply\_resets=True.</StarlarkParam>
+<StarlarkParam name="pipeline_entrypoint_name" type="string" optional>The entrypoint name of the pipeline workflow that resets are scoped to. Required when apply\_resets=True.</StarlarkParam>
+<StarlarkParam name="verdict_event_types" type="list[string]" optional>Optional list of event types (PASSED, FAILED, RUNNING, UNKNOWN, SKIPPED, CANCELED) considered a verdict. When set, populates verdict\_event\_type/verdict\_occurred\_at on the returned status with the latest event of one of these types, computed alongside the raw event\_type/occurred\_at fields in the same read. Ignored on the legacy replay branches.</StarlarkParam>
+<StarlarkParam name="phase_name" type="string" optional>Optional exact recorded phase name. Dispatch pipeline runs use the spec suite name. Empty string leaves phase selection unrestricted.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="statuses" type="dict[string:screentest.ScreenTestStatus]">The latest screen test status for each node</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_status_by_run_id
+
+<StarlarkMember signature="screentest.get_status_by_run_id(run_id)">
+Get the screen test status for each node in a specific screen test orchestration run
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="run_id" type="string">The orchestration run ID returned by start\_screen\_test</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="statuses" type="dict[string:screentest.ScreenTestStatus]">The map of status details by hostname for this run</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_topology_context
+
+<StarlarkMember signature="screentest.get_topology_context(summary_id)">
+Get the domain-level grouping of failed hostnames for the summary's run. Topology is a soft hint — when the tenant has no rack\_naming\_pattern configured, returns empty domains rather than erroring. Consumed by the run-level analysis flow for cluster-failure-pattern PROMPT enrichment.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="summary_id" type="int">The screentest\_run\_summaries.id to read.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="dict[string:any]">Dict with 'domains' list (each item: domain\_id, failed\_hostnames list ASC, total\_hostnames count) sorted DESC by len(failed\_hostnames), ties ASC by domain\_id; plus 'multi\_domain' bool (true when more than one domain has failures).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_validator
+
+<StarlarkMember signature="screentest.get_validator(script_name, workflow_name)">
+Get a validator for a given script and workflow
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="script_name" type="string">The name of the script containing the workflows</StarlarkParam>
+<StarlarkParam name="workflow_name" type="string">The name of the validation workflow</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="validator" type="screentest.Validator">The validator instance</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_claimed_nodes
+
+<StarlarkMember signature="screentest.list_claimed_nodes(data_hall?, status?)">
+List the validated claimed nodes screening may use: Ready instances with the external-validation claim labels, hostname resolved from the node registry by serial, and the overlay IP the machine is reachable on while claimed. The screening pipeline uses this to map selected hostnames to overlay IPs (and serials) at connect time. Example: r = screentest.list\_claimed\_nodes(); ip\_by\_host = \{n.hostname: n.overlay\_ip for n in r.nodes\}
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="data_hall" type="string" optional>Limit the listing to one data hall; empty sweeps every configured hall.</StarlarkParam>
+<StarlarkParam name="status" type="string" optional>Keep only nodes whose instance status matches (Ready also requires a dialable overlay IP); empty keeps every status so a caller can classify nodes mid-repair or still converging.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.ListClaimedNodesResult">ListClaimedNodesResult with the validated claimed nodes.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mark_e2e_domain_threshold_overrides_used
+
+<StarlarkMember signature="screentest.mark_e2e_domain_threshold_overrides_used(override_ids, pipeline_entrypoint_name?)">
+Mark E2E touchless domain-threshold overrides as used.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="override_ids" type="list[int]">Override IDs whose domains fully passed the overridden phase.</StarlarkParam>
+<StarlarkParam name="pipeline_entrypoint_name" type="string" optional>Pipeline entrypoint to target. Omit for prod E2E.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.MarkDomainThresholdOverridesUsedResult">Override rows marked used.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mark_node_processed
+
+<StarlarkMember signature="screentest.mark_node_processed(statuses, wait_for_noderegistry_update?)">
+Mark the given nodes as processed. If a node is already processed, no action will be taken. If there was a conflict detected on a node, no action will be taken.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="statuses" type="list[screentest.GetScreenTestProcessStatusEntry]">List of status entries</StarlarkParam>
+<StarlarkParam name="wait_for_noderegistry_update" type="bool" optional>If true, wait for the node registry to be updated before marking nodes processed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mark_node_state
+
+<StarlarkMember signature="screentest.mark_node_state(hostnames, state, reason?, wait_for_noderegistry_update?)">
+Records a node health state change in screentest\_node\_health\_history.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostnames" type="list[string]">List of hostnames of nodes to mark.</StarlarkParam>
+<StarlarkParam name="state" type="string">The health state: 'passed', 'failed', or 'reset'. Use screentest.NODE\_HEALTH\_PASSED etc.</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Optional reason for the state change</StarlarkParam>
+<StarlarkParam name="wait_for_noderegistry_update" type="bool" optional>If true, wait for the node registry to be updated before looking up nodes.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="list[dict[string:any]]">List of dicts, each with datacenter\_node\_id and history\_id</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## node_selection_config
+
+<StarlarkMember signature="screentest.node_selection_config(slurm_reservation?, node_states?, explicit_nodes?, hostname_regex?, regex_group_index?, target_groups?, categories?, data_hall?)">
+Create a NodeSelectionConfig for selecting nodes to test
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="slurm_reservation" type="string" optional>SLURM reservation filter</StarlarkParam>
+<StarlarkParam name="node_states" type="list[string]" optional>Filter by node states (e.g., idle, allocated)</StarlarkParam>
+<StarlarkParam name="explicit_nodes" type="list[string]" optional>Explicit list of node names</StarlarkParam>
+<StarlarkParam name="hostname_regex" type="string" optional>Regex to match hostnames</StarlarkParam>
+<StarlarkParam name="regex_group_index" type="int" optional>Which capture group contains the grouping key (1-based)</StarlarkParam>
+<StarlarkParam name="target_groups" type="list[string]" optional>Which groups to include (e.g., rack IDs)</StarlarkParam>
+<StarlarkParam name="categories" type="list[string]" optional>NodeRegistry categories to select nodes from (OR logic). Requires category\_selection\_enabled in the screentest module config.</StarlarkParam>
+<StarlarkParam name="data_hall" type="string" optional>Select every node currently claimed into this data hall's break-fix VPC. Only Ready instances with the external-validation claim labels and a current node registry row are selected (hostnames come from the registry); others are skipped with a logged reason. Requires the nico module.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="config" type="screentest.NodeSelectionConfig">The NodeSelectionConfig instance</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## override_run
+
+<StarlarkMember signature="screentest.override_run(run_id, reason, nodes?, result?)">
+Manually override a screen test run's result so the touchless pipeline picks the nodes back up. Appends a marked PASSED/FAILED event per overridable node into the run's own orchestration; only nodes whose latest result differs from `result` are flipped. A later real run or override supersedes it.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="run_id" type="string">The run\_id of the run to override (from the runs list).</StarlarkParam>
+<StarlarkParam name="reason" type="string">Why the override is applied; recorded as the event `reason` tag for audit.</StarlarkParam>
+<StarlarkParam name="nodes" type="string" optional>Optional SLURM node-list (e.g. "node\[001-003\]") to override a subset; empty overrides every overridable node in the run.</StarlarkParam>
+<StarlarkParam name="result" type="string" optional>Target result, PASSED or FAILED. Defaults to PASSED.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes_overridden" type="int">Number of node events written.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## parse_results
+
+<StarlarkMember signature="screentest.parse_results(result_file)">
+Parse and store screentest results from a screen test results json file. Test type is automatically inferred from the data. The run\_id is automatically extracted from the workflow context. Failures (parse errors, override conflicts, invalid input) will fail the workflow with a non-retryable error. Transient failures (database errors, file I/O) will be automatically retried by Temporal.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="result_file" type="scriptrt.File">The file reference from validation.aggregate\_results\_to\_file().results\_file</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.ParseAndStoreResultsResult">Parse result with summary\_id, is\_overall\_passed, failed\_hostnames, failed\_tests, and test counts</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## pipeline_node_state_args
+
+<StarlarkMember signature="screentest.pipeline_node_state_args(hostname, current_phase, current_phase_status, next_step, domain_name?, current_test_workflow_name?, current_screentest_orchestration_id?)">
+Construct a typed node\_state args value for apply\_node\_transition
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">Node hostname; resolved to datacenter\_node\_id via node registry in apply\_node\_transition.</StarlarkParam>
+<StarlarkParam name="current_phase" type="string">One of screentest.PHASE\_\*.</StarlarkParam>
+<StarlarkParam name="current_phase_status" type="string">One of screentest.STATUS\_\*.</StarlarkParam>
+<StarlarkParam name="next_step" type="string">One of screentest.PHASE\_\*.</StarlarkParam>
+<StarlarkParam name="domain_name" type="string" optional>Optional domain name.</StarlarkParam>
+<StarlarkParam name="current_test_workflow_name" type="string" optional>Optional current test workflow.</StarlarkParam>
+<StarlarkParam name="current_screentest_orchestration_id" type="string" optional>Optional current orchestration.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pipeline_node_state_args" type="screentest.NodeStateArgs">Typed pipeline\_node\_state\_args value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## pipeline_node_transition_args
+
+<StarlarkMember signature="screentest.pipeline_node_transition_args(pipeline_run_id, hostname, transition_type, phase, domain_name?, from_reservation?, to_reservation?, test_workflow_name?, screentest_orchestration_id?, reason_code?, reason?)">
+Construct a typed transition args value for apply\_node\_transition
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pipeline_run_id" type="int">The pipeline run ID.</StarlarkParam>
+<StarlarkParam name="hostname" type="string">Node hostname.</StarlarkParam>
+<StarlarkParam name="transition_type" type="string">One of screentest.TRANSITION\_\*.</StarlarkParam>
+<StarlarkParam name="phase" type="string">One of screentest.PHASE\_\*.</StarlarkParam>
+<StarlarkParam name="domain_name" type="string" optional>Optional domain name.</StarlarkParam>
+<StarlarkParam name="from_reservation" type="string" optional>Optional source reservation.</StarlarkParam>
+<StarlarkParam name="to_reservation" type="string" optional>Optional destination reservation.</StarlarkParam>
+<StarlarkParam name="test_workflow_name" type="string" optional>Optional test workflow name.</StarlarkParam>
+<StarlarkParam name="screentest_orchestration_id" type="string" optional>Optional orchestration ID.</StarlarkParam>
+<StarlarkParam name="reason_code" type="string" optional>One of screentest.REASON\_\*.</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Optional free-form reason.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pipeline_node_transition_args" type="screentest.NodeTransitionArgs">Typed pipeline\_node\_transition\_args value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## pipeline_notification_args
+
+<StarlarkMember signature="screentest.pipeline_notification_args(phase, test_name, node_hostnames, status?, reason?, action?, footer_link_label?, footer_link_path?, notification_key?, domain_name?, rack_name?)">
+Construct pipeline notification arguments registered by Module.StarTypes for send\_pipeline\_notifications
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="phase" type="string">Pipeline phase</StarlarkParam>
+<StarlarkParam name="test_name" type="string">Operator-facing test identifier associated with the pipeline condition</StarlarkParam>
+<StarlarkParam name="node_hostnames" type="list[string]">Affected node hostnames</StarlarkParam>
+<StarlarkParam name="status" type="string" optional>Notification status shown in the message header</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Reason shown in the notification</StarlarkParam>
+<StarlarkParam name="action" type="string" optional>Action shown in the notification</StarlarkParam>
+<StarlarkParam name="footer_link_label" type="string" optional>Optional Remediation Orchestrator footer link label</StarlarkParam>
+<StarlarkParam name="footer_link_path" type="string" optional>Optional Remediation Orchestrator footer link path</StarlarkParam>
+<StarlarkParam name="notification_key" type="string" optional>Stable notification identity across pipeline runs. Explicit Domain or Rack scopes must use distinct keys. Empty disables database notification-state tracking</StarlarkParam>
+<StarlarkParam name="domain_name" type="string" optional>Domain associated with the notification</StarlarkParam>
+<StarlarkParam name="rack_name" type="string" optional>Rack associated with the notification. Requires domain\_name</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="pipeline_notification_args" type="screentest.PipelineNotificationArgs">Pipeline notification arguments</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## pipeline_reset_domain
+
+<StarlarkMember signature="screentest.pipeline_reset_domain(pipeline_script_name, pipeline_entrypoint_name, hostname, rack_name?)">
+Records a reset timestamp for every node in the topology domain containing the given hostname, scoped to the (pipeline\_script\_name, pipeline\_entrypoint\_name) pipeline. Subsequent calls to get\_status for the same pipeline with apply\_resets=True will only consider screentest events that occurred after the most recent reset per node. The reset also closes the domain's threshold override and the overrides of the racks its nodes sit in.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pipeline_script_name" type="string">The name of the script containing the pipeline workflow that is recording the reset.</StarlarkParam>
+<StarlarkParam name="pipeline_entrypoint_name" type="string">The entrypoint name of the pipeline workflow that is recording the reset. Stored as-is; no screen-test prefix is applied.</StarlarkParam>
+<StarlarkParam name="hostname" type="string">Any hostname in the target domain. The topology provider expands this to the domain's membership, or the rack's when rack\_name is set.</StarlarkParam>
+<StarlarkParam name="rack_name" type="string" optional>Optional rack within the domain. When set, the reset narrows to that rack's nodes alone and the markers name the rack; the overrides closed are still the domain's and those of the racks the reset nodes sit in. A rack with no nodes in the domain is refused.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.PipelineResetResult">Reset result with domain\_name, reset\_hostnames, skipped, and reset\_at.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## pipeline_reset_domain_test
+
+<StarlarkMember signature="screentest.pipeline_reset_domain_test(pipeline_script_name, pipeline_entrypoint_name, test_script_name, test_workflow_name, phase, hostname, node_subset?, rack_name?, suite_name?)">
+Resets a single screen test workflow for the domain containing hostname (optionally restricted to node\_subset), scoped to the (pipeline\_script\_name, pipeline\_entrypoint\_name) pipeline. The reset is status-agnostic: any recorded test is resettable regardless of where the target nodes' projections sit, and the one refusal is a target with no recorded history for the test. Subsequent get\_status calls for the same pipeline+test with apply\_resets=True only consider events after this reset per node. When node\_subset is omitted the reset auto-expands to the whole domain.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pipeline_script_name" type="string">The name of the script containing the pipeline workflow recording the reset.</StarlarkParam>
+<StarlarkParam name="pipeline_entrypoint_name" type="string">The entrypoint name of the pipeline workflow recording the reset. Stored as-is.</StarlarkParam>
+<StarlarkParam name="test_script_name" type="string">The script name of the screen test to reset (e.g. the value passed to get\_status).</StarlarkParam>
+<StarlarkParam name="test_workflow_name" type="string">The workflow name of the screen test to reset (e.g. the value passed to get\_status). Accepted with or without the screen\_test\_ prefix.</StarlarkParam>
+<StarlarkParam name="phase" type="string">The pipeline phase the test belongs to (e.g. MRST). Recorded on the reset marker and used to flip FAILED/CANCELED projections at this phase back to IN\_PROGRESS.</StarlarkParam>
+<StarlarkParam name="hostname" type="string">Any hostname in the target domain. The topology provider expands this to the domain's membership, or the rack's when rack\_name is set.</StarlarkParam>
+<StarlarkParam name="node_subset" type="list[string]" optional>Optional list of hostnames to restrict the reset to, within the domain, or the rack when rack\_name is set. When set, every listed hostname must resolve in the node registry or the reset fails.</StarlarkParam>
+<StarlarkParam name="rack_name" type="string" optional>Optional rack within the domain. When set, the reset covers that rack's nodes alone (node\_subset then narrows within the rack) and the markers name the rack; a rack with no nodes in the domain is refused.</StarlarkParam>
+<StarlarkParam name="suite_name" type="string" optional>Optional pipeline suite whose dispatch invocations ran the test. When set, the reset applies only to history recorded under that suite name, and get\_status sees it only when called with phase\_name set to that suite; a target with no history under that suite is refused. When empty, the reset applies to the test in every phase.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.PipelineResetResult">Reset result with domain\_name, reset\_hostnames, skipped, and reset\_at.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## record_group_event
+
+<StarlarkMember signature="screentest.record_group_event(orchestration_id, phase_number, phase_name, group_id, test_kind, event_type, hostname?, tags?)">
+Records a screentest group-level event
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="orchestration_id" type="int">The orchestration ID</StarlarkParam>
+<StarlarkParam name="phase_number" type="int">The phase number</StarlarkParam>
+<StarlarkParam name="phase_name" type="string">The phase name</StarlarkParam>
+<StarlarkParam name="group_id" type="string">The group ID</StarlarkParam>
+<StarlarkParam name="test_kind" type="string">The test kind (e.g., 'single\_node', 'multi\_node', 'multi\_domain')</StarlarkParam>
+<StarlarkParam name="event_type" type="string">The event type (RUNNING, PASSED, FAILED, UNKNOWN, SKIPPED)</StarlarkParam>
+<StarlarkParam name="hostname" type="string" optional>The hostname (optional for group-level events)</StarlarkParam>
+<StarlarkParam name="tags" type="dict[string:string]" optional>Additional tags to record with the event</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## record_orchestration_event
+
+<StarlarkMember signature="screentest.record_orchestration_event(orchestration_id, test_kind, event_type, tags?)">
+Records a screentest orchestration-level event
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="orchestration_id" type="int">The orchestration ID</StarlarkParam>
+<StarlarkParam name="test_kind" type="string">The test kind (e.g., 'single\_node', 'multi\_node', 'multi\_domain')</StarlarkParam>
+<StarlarkParam name="event_type" type="string">The event type (RUNNING, PASSED, FAILED, UNKNOWN, SKIPPED)</StarlarkParam>
+<StarlarkParam name="tags" type="dict[string:string]" optional>Additional tags to record with the event</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## record_phase_event
+
+<StarlarkMember signature="screentest.record_phase_event(orchestration_id, phase_number, phase_name, test_kind, event_type, tags?)">
+Records a screentest phase-level event
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="orchestration_id" type="int">The orchestration ID</StarlarkParam>
+<StarlarkParam name="phase_number" type="int">The phase number</StarlarkParam>
+<StarlarkParam name="phase_name" type="string">The phase name</StarlarkParam>
+<StarlarkParam name="test_kind" type="string">The test kind (e.g., 'single\_node', 'multi\_node', 'multi\_domain')</StarlarkParam>
+<StarlarkParam name="event_type" type="string">The event type (RUNNING, PASSED, FAILED, UNKNOWN, SKIPPED)</StarlarkParam>
+<StarlarkParam name="tags" type="dict[string:string]" optional>Additional tags to record with the event</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## record_sniff_coverage
+
+<StarlarkMember signature="screentest.record_sniff_coverage(test_name, occurred_at, rows, launches?)">
+Record one sniff dispatcher tick's observations for one test. Upserts the per-(node, test) coverage snapshot and appends the events the tick implies (a disposition change on an existing row, and each launch outcome) in one transaction. Rows whose content is unchanged are not written, so repeating a tick is a no-op.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="test_name" type="string">The SNIFF\_TESTS entry name, the label the freshness gauge uses</StarlarkParam>
+<StarlarkParam name="occurred_at" type="string">RFC3339 time the dispatcher made these decisions (its workflow time)</StarlarkParam>
+<StarlarkParam name="rows" type="list[dict[string:any]]">One dict per node the tick saw: hostname, disposition, bucket, and optionally datacenter\_node\_id, eligibility\_reason, latest\_verdict (PASSED or FAILED) with latest\_verdict\_at (RFC3339)</StarlarkParam>
+<StarlarkParam name="launches" type="list[dict[string:any]]" optional>One dict per start\_screen\_test call this tick: hostname plus workflow\_id and run\_id, or hostname plus error; optional dry\_run</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="events_written" type="int">Events appended to the decision log</StarlarkParam>
+<StarlarkParam name="rows_written" type="int">Snapshot rows inserted or changed</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## record_sniff_tick_summary
+
+<StarlarkMember signature="screentest.record_sniff_tick_summary(occurred_at, details)">
+Record the one tick-scoped TICK\_SUMMARY event for a sniff dispatcher tick. Fleet-wide counts (nodes per disposition, in flight, cap, due, launched, held back) belong here rather than on per-node events.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="occurred_at" type="string">RFC3339 time of the tick (the dispatcher's workflow time)</StarlarkParam>
+<StarlarkParam name="details" type="dict[string:any]">Tick counts and flags, stored as the event details</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="event_id" type="int">Id of the TICK\_SUMMARY event</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## reparse_results
+
+<StarlarkMember signature="screentest.reparse_results(run_id)">
+Reparses the screentest results file if screentest.parse\_result() was called in the original run. This function will update the database with the reparsed results on success. If any parsing errors occur during reparsing, existing results will not be modified.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="run_id" type="string">The run ID of the screen test that was originally parsed.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.ParseAndStoreResultsResult">Parse result with summary\_id, is\_overall\_passed, failed\_hostnames, failed\_tests, and test counts</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## send_pipeline_notification
+
+<StarlarkMember signature="screentest.send_pipeline_notification(channel, script_name, entrypoint_name, pipeline_run_id, phase, test_name, node_hostnames, status?, reason?, action?, footer_link_label?, footer_link_path?, notification_key?, domain_name?, rack_name?)">
+Best-effort send of a formatted screentest pipeline notification to Slack
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="channel" type="string">Slack channel alias configured in Remediation Orchestrator</StarlarkParam>
+<StarlarkParam name="script_name" type="string">Pipeline script name</StarlarkParam>
+<StarlarkParam name="entrypoint_name" type="string">Pipeline entrypoint name</StarlarkParam>
+<StarlarkParam name="pipeline_run_id" type="int">Pipeline run ID</StarlarkParam>
+<StarlarkParam name="phase" type="string">Pipeline phase</StarlarkParam>
+<StarlarkParam name="test_name" type="string">Operator-facing test identifier associated with the pipeline condition</StarlarkParam>
+<StarlarkParam name="node_hostnames" type="list[string]">Affected node hostnames</StarlarkParam>
+<StarlarkParam name="status" type="string" optional>Notification status shown in the message header</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Reason shown in the notification</StarlarkParam>
+<StarlarkParam name="action" type="string" optional>Action shown in the notification</StarlarkParam>
+<StarlarkParam name="footer_link_label" type="string" optional>Optional Remediation Orchestrator footer link label</StarlarkParam>
+<StarlarkParam name="footer_link_path" type="string" optional>Optional Remediation Orchestrator footer link path</StarlarkParam>
+<StarlarkParam name="notification_key" type="string" optional>Stable notification identity across pipeline runs. Explicit Domain or Rack scopes must use distinct keys. Empty disables database notification-state tracking</StarlarkParam>
+<StarlarkParam name="domain_name" type="string" optional>Domain associated with the notification</StarlarkParam>
+<StarlarkParam name="rack_name" type="string" optional>Rack associated with the notification. Requires domain\_name</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## send_pipeline_notifications
+
+<StarlarkMember signature="screentest.send_pipeline_notifications(channel, script_name, entrypoint_name, pipeline_run_id, notifications)">
+Best-effort send of formatted screentest pipeline notifications to Slack in one activity
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="channel" type="string">Slack channel alias configured in Remediation Orchestrator</StarlarkParam>
+<StarlarkParam name="script_name" type="string">Pipeline script name</StarlarkParam>
+<StarlarkParam name="entrypoint_name" type="string">Pipeline entrypoint name</StarlarkParam>
+<StarlarkParam name="pipeline_run_id" type="int">Pipeline run ID</StarlarkParam>
+<StarlarkParam name="notifications" type="list[screentest.PipelineNotificationArgs]">Values from screentest.pipeline\_notification\_args</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_e2e_dynamic_threshold_tags
+
+<StarlarkMember signature="screentest.set_e2e_dynamic_threshold_tags(hw, sw, reason?)">
+Set the E2E touchless per-config dynamic-threshold hw/sw tags for this cluster (tenant-scoped, live; no redeploy). An empty value injects no tag for that dimension.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hw" type="string">Bare hardware config value, e.g. "gb200"; "" injects no hw tag.</StarlarkParam>
+<StarlarkParam name="sw" type="string">Bare software config value, e.g. "fw-580.126.20"; "" injects no sw tag.</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Optional reason for the set.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.E2eDynamicThresholdTagsResult">Stored hw, sw, reason.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## set_e2e_eligible_nodes_filter
+
+<StarlarkMember signature="screentest.set_e2e_eligible_nodes_filter(node_id_filter, reason?, pipeline_entrypoint_name?)">
+Set the E2E touchless pipeline eligible-node filter.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="node_id_filter" type="string">Slurm node-list filter to store exactly. Empty clears to no eligible nodes; "\*" screens all observed nodes.</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Optional reason for the set.</StarlarkParam>
+<StarlarkParam name="pipeline_entrypoint_name" type="string" optional>Pipeline entrypoint to target. Omit for prod E2E.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="screentest.SetPipelineEligibleNodesFilterResult">Set result with previous/current filters, warnings, created\_by, created\_at, and reason.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## sieve_config
+
+<StarlarkMember signature="screentest.sieve_config(sieve_enabled?, minimum_group_size?, max_node_attempts?)">
+Create a SieveConfig for sieve-based node filtering
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="sieve_enabled" type="bool" optional>Whether sieve filtering is enabled</StarlarkParam>
+<StarlarkParam name="minimum_group_size" type="int" optional>Minimum nodes per test group</StarlarkParam>
+<StarlarkParam name="max_node_attempts" type="int" optional>Maximum times a node can fail before being permanently excluded</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="config" type="screentest.SieveConfig">The SieveConfig instance</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## start_screen_test
+
+<StarlarkMember signature="screentest.start_screen_test(script_name, workflow_name, node_selection, max_parallel_tests?, fixed_phase_configs?, sieve_config?, launch_args?, tags?, custom_workflow_id_prefix?, node_lock_mode?, run_async?)">
+Start a screen test workflow with the given options
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="script_name" type="string">Name of the script containing the workflows</StarlarkParam>
+<StarlarkParam name="workflow_name" type="string">Name of the validation workflow</StarlarkParam>
+<StarlarkParam name="node_selection" type="screentest.NodeSelectionConfig">Node selection configuration - one of slurm\_reservation, explicit\_nodes, or categories must be set</StarlarkParam>
+<StarlarkParam name="max_parallel_tests" type="int" optional>Maximum concurrent validations</StarlarkParam>
+<StarlarkParam name="fixed_phase_configs" type="list[any]" optional>Fixed phase configurations</StarlarkParam>
+<StarlarkParam name="sieve_config" type="screentest.SieveConfig" optional>Sieve configuration</StarlarkParam>
+<StarlarkParam name="launch_args" type="dict[string:any]" optional>Launch arguments to pass to the entrypoint workflow</StarlarkParam>
+<StarlarkParam name="tags" type="list[string]" optional>Tags to add to the screen test run</StarlarkParam>
+<StarlarkParam name="custom_workflow_id_prefix" type="string" optional>Custom workflow ID prefix</StarlarkParam>
+<StarlarkParam name="node_lock_mode" type="string" optional>How the orchestrator acquires per-node locks: one of screentest.NODE\_LOCK\_MODE\_ALL\_OR\_NOTHING (default), NODE\_LOCK\_MODE\_BEST\_EFFORT, NODE\_LOCK\_MODE\_NONE</StarlarkParam>
+<StarlarkParam name="run_async" type="bool" optional>Whether to launch the screen test run asynchronously</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workflow_id" type="string">The workflow ID</StarlarkParam>
+<StarlarkParam name="run_id" type="string">The run ID</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## validator
+
+<StarlarkMember signature="screentest.validator(validation_workflow, on_node_pass?, on_node_fail?, preset_config_json?, launch_args_config?, can_launch?, node_lock_mode?, contract?)">
+Register a screen test validator workflow (single node, multi node, multi rack)
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="validation_workflow" type="workflows.Workflow">The workflow to validate node groups. The workflow must take a required screentest.NodeGroup argument, an optional dict\[string:any\] argument for the launch\_args, and return a dict with the following keys: result, failure\_reason, failed\_test, repro\_cmd, log\_path, known\_bad\_nodes</StarlarkParam>
+<StarlarkParam name="on_node_pass" type="workflows.Workflow" optional>Optional workflow to handle passed nodes</StarlarkParam>
+<StarlarkParam name="on_node_fail" type="workflows.Workflow" optional>Optional workflow to handle failed nodes</StarlarkParam>
+<StarlarkParam name="preset_config_json" type="string" optional>Optional preset config JSON</StarlarkParam>
+<StarlarkParam name="launch_args_config" type="list[dict[string:any]]" optional>Optional launch args config for the validator workflow. This should be a list of dicts, each with the following keys: name(required), type(required, string/number/boolean), default(required), description(optional), group(optional, the UI form section), choices(optional, list of legal string values -&gt; a select), multi(optional bool, with choices: multi-select whose value stays a comma-separated string), order(optional, integer render-order hint, lower first), multiline(optional bool, string args without choices: always render a textarea), placeholder(optional string, HTML placeholder hint on text/number/textarea inputs; not for boolean args). Refer to the `screentest.LaunchArgDefinition` type for more information. Example: \[\{\\"name\\": \\"test\_arg\\", \\"type\\": \\"string\\", \\"description\\": \\"A test argument\\", \\"default\\": \\"default value\\", \\"group\\": \\"Tuning\\"\}\]</StarlarkParam>
+<StarlarkParam name="can_launch" type="function" optional>Optional function to check if the screen test can be launched. The function will be invoked with a list of hostnames and must return a list of hostnames, which the test can be launched on. If no function is provided, it will be assumed that the screen test can be launched.</StarlarkParam>
+<StarlarkParam name="node_lock_mode" type="string" optional>How the orchestrator acquires per-node locks for runs of this validator: one of screentest.NODE\_LOCK\_MODE\_ALL\_OR\_NOTHING (default), NODE\_LOCK\_MODE\_BEST\_EFFORT, NODE\_LOCK\_MODE\_NONE</StarlarkParam>
+<StarlarkParam name="contract" type="string" optional>Optional validator protocol. Use "dispatch" for dispatch requests and result-record File references. Example: screentest.validator(validation\_workflow, contract="dispatch"). Empty string declares no contract.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

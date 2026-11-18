@@ -1,0 +1,50 @@
+---
+title: "screentest.ScreenTestNodeLockStatus"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+The lock status of a node for screen testing purposes
+
+## Members
+
+- [created_at](#created_at)
+- [hostname](#hostname)
+- [is_locked](#is_locked)
+- [run_id](#run_id)
+- [workflow_id](#workflow_id)
+
+## created_at
+
+<StarlarkMember signature="screentest.ScreenTestNodeLockStatus.created_at" type="string">
+lock row time (RFC3339), empty if not locked
+</StarlarkMember>
+
+## hostname
+
+<StarlarkMember signature="screentest.ScreenTestNodeLockStatus.hostname" type="string">
+the hostname
+</StarlarkMember>
+
+## is_locked
+
+<StarlarkMember signature="screentest.ScreenTestNodeLockStatus.is_locked" type="bool">
+whether the node is locked
+</StarlarkMember>
+
+## run_id
+
+<StarlarkMember signature="screentest.ScreenTestNodeLockStatus.run_id" type="string">
+run ID holding the lock, empty if not locked
+</StarlarkMember>
+
+## workflow_id
+
+<StarlarkMember signature="screentest.ScreenTestNodeLockStatus.workflow_id" type="string">
+workflow holding the lock, empty if not locked
+</StarlarkMember>

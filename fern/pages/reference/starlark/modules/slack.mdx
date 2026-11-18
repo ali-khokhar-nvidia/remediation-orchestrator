@@ -1,0 +1,45 @@
+---
+title: "slack"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+This module provides functionality for interacting with Slack.
+
+## Members
+
+- [send_message](#send_message)
+
+## send_message
+
+<StarlarkMember signature="slack.send_message(message, channel?, thread_ts?, broadcast?, use_thread_for_workflow?)">
+Send a message to Slack.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="message" type="string">The message to send.</StarlarkParam>
+<StarlarkParam name="channel" type="string" optional>The channel to send the message to.</StarlarkParam>
+<StarlarkParam name="thread_ts" type="string" optional>The thread timestamp to reply to (for threaded messages).</StarlarkParam>
+<StarlarkParam name="broadcast" type="bool" optional>Whether to broadcast threaded replies to the channel (only applies when thread\_ts is set).</StarlarkParam>
+<StarlarkParam name="use_thread_for_workflow" type="bool" optional>Automatically manage threading per workflow and channel. When true, messages to the same channel in the same workflow will be threaded together.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="thread_ts" type="string">The thread timestamp of the sent message (use this to reply in a thread).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

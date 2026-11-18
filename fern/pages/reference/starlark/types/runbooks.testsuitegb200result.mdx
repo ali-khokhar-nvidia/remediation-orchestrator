@@ -1,0 +1,29 @@
+---
+title: "runbooks.TestSuiteGb200Result"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents the results of running GB200 test suite.
+
+## Members
+
+- [healthy](#healthy)
+- [test_outputs](#test_outputs)
+
+## healthy
+
+<StarlarkMember signature="runbooks.TestSuiteGb200Result.healthy" type="bool">
+Whether the node is healthy.
+</StarlarkMember>
+
+## test_outputs
+
+<StarlarkMember signature="runbooks.TestSuiteGb200Result.test_outputs" type="list[runbooks.TestOutput]">
+The test outputs from the GB200 test suite.
+</StarlarkMember>

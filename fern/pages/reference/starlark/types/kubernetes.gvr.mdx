@@ -1,0 +1,36 @@
+---
+title: "kubernetes.GVR"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+A Kubernetes GroupVersionResource for specifying CR types
+
+## Members
+
+- [group](#group)
+- [resource](#resource)
+- [version](#version)
+
+## group
+
+<StarlarkMember signature="kubernetes.GVR.group" type="string">
+API group (e.g., 'workflow.example.com')
+</StarlarkMember>
+
+## resource
+
+<StarlarkMember signature="kubernetes.GVR.resource" type="string">
+resource name in plural form (e.g., 'nodeactions')
+</StarlarkMember>
+
+## version
+
+<StarlarkMember signature="kubernetes.GVR.version" type="string">
+API version (e.g., 'v1alpha1')
+</StarlarkMember>

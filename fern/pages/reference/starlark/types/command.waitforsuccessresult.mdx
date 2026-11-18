@@ -1,0 +1,43 @@
+---
+title: "command.WaitForSuccessResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Wait for success result.
+
+## Members
+
+- [attempts](#attempts)
+- [last_error](#last_error)
+- [result](#result)
+- [success](#success)
+
+## attempts
+
+<StarlarkMember signature="command.WaitForSuccessResult.attempts" type="int">
+How many attempts were made.
+</StarlarkMember>
+
+## last_error
+
+<StarlarkMember signature="command.WaitForSuccessResult.last_error" type="string">
+If not successful, the last error encountered.
+</StarlarkMember>
+
+## result
+
+<StarlarkMember signature="command.WaitForSuccessResult.result" type="command.ExecuteCommandResult">
+The successful command result, or None if the command did not succeed.
+</StarlarkMember>
+
+## success
+
+<StarlarkMember signature="command.WaitForSuccessResult.success" type="bool">
+Whether the command succeeded.
+</StarlarkMember>

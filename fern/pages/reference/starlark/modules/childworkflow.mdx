@@ -1,0 +1,49 @@
+---
+title: "childworkflow"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+Launch child workflows. Returns a handle that can be awaited directly via get() or used as an event source with patterns.select().
+
+## Members
+
+- [ParentClosePolicy](#parentclosepolicy)
+- [run_workflow](#run_workflow)
+
+## ParentClosePolicy
+
+<StarlarkMember signature="childworkflow.ParentClosePolicy" type="childworkflow.ParentClosePolicy">
+Temporal policies controlling a child when its parent closes.
+</StarlarkMember>
+
+## run_workflow
+
+<StarlarkMember signature="childworkflow.run_workflow(script_name, workflow_name, args, workflow_id?, detached?, parent_close_policy?)">
+Launch a child workflow. Returns immediately with a handle. Call handle.get() to block for the result, or use the handle as a key in patterns.select() for event-driven composition.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="script_name" type="string">Registered Remediation Orchestrator script containing the workflow.</StarlarkParam>
+<StarlarkParam name="workflow_name" type="string">Starlark function name to invoke in the child script.</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]">Arguments dict passed to the child workflow function.</StarlarkParam>
+<StarlarkParam name="workflow_id" type="string" optional>Explicit Temporal workflow ID. If empty, uses the workflow's id\_function or generates one.</StarlarkParam>
+<StarlarkParam name="detached" type="bool" optional>If true, use a disconnected workflow context so parent-context cancellation, including REPL cell exit, does not propagate to the child. The parent\_close\_policy still applies when the parent closes. To survive both, use detached=True with ParentClosePolicy.ABANDON.</StarlarkParam>
+<StarlarkParam name="parent_close_policy" type="int" optional>A childworkflow.ParentClosePolicy value applied to a running child after its parent closes, including completion, failure, cancellation, or termination. Applies even when detached=True. ABANDON does not prevent cancellation through an attached parent context. Omitted or unsupported values use ABANDON.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="handle" type="childworkflow.ChildWorkflowHandle">ChildWorkflowHandle with get() method and patterns.select() compatibility.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

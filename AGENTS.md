@@ -23,7 +23,7 @@ Remediation Orchestrator manages automated diagnostic and remediation workflows 
 
 ## Working Agreements
 
-- Use Bazel for builds and tests. Check `MODULE.bazel`, `BUILD.bazel` files, `.bazelrc`, and `.bazel/*.bazelrc` for configuration. Commands below run from the standalone repository root; in the primary monorepo, use its root Bazel workspace and corresponding targets.
+- Use Bazel for builds and tests. Check `MODULE.bazel`, `BUILD.bazel` files, `.bazelrc`, and `.bazel/*.bazelrc` for configuration. Commands below run from this repository root; consuming workspaces use their own Bazel root and external-module targets.
 - GitHub CI workflows are defined in `.github/workflows/`. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for the current contribution status, fork workflow, signed commits, DCO sign-off, and pull-request CI.
 - This file and the `.claude/`, `.cursor/` and `.agents/` agent files are generated. Edit `.rules-source/` and run `bazel run //.rules-source:generate-rules`.
 - Commit messages and PR titles must follow Conventional Commits.
@@ -74,7 +74,7 @@ cutoff := time.Now().Add(-time.Minute)
 
 ## Open Source Readiness
 
-This repository contains a generated snapshot of the primary source tree. Changes made directly here can be replaced by the next projection. See [CONTRIBUTING.md](CONTRIBUTING.md) for the current contribution status.
+Remediation Orchestrator is maintained in this GitHub repository. Submit shared code changes through the fork and pull-request process in [CONTRIBUTING.md](CONTRIBUTING.md). Consuming workspaces track approved revisions independently.
 
 ### Assume Every Change Is Public
 

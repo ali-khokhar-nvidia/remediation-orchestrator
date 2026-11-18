@@ -17,3 +17,6 @@ ui/ampli/wrapper/index.ts
 
 # Editable ontology exports are generated locally.
 validation/schemas/*/ontology_*.excalidraw
+
+# Python cache files created by local tooling.
+__pycache__/

@@ -1,0 +1,66 @@
+---
+title: "jira.Asset"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+An Atlassian Assets object. Returned by workspace.objects(aql) and workspace.object(id).
+
+## Members
+
+- [global_id](#global_id)
+- [id](#id)
+- [workspace_id](#workspace_id)
+- [fields](#fields)
+- [ref](#ref)
+
+## global_id
+
+<StarlarkMember signature="jira.Asset.global_id" type="string">
+The globally-unique id (workspaceID:objectID).
+</StarlarkMember>
+
+## id
+
+<StarlarkMember signature="jira.Asset.id" type="string">
+The numeric object id.
+</StarlarkMember>
+
+## workspace_id
+
+<StarlarkMember signature="jira.Asset.workspace_id" type="string">
+The workspace this object belongs to.
+</StarlarkMember>
+
+## fields
+
+<StarlarkMember signature="jira.Asset.fields(fields)">
+Fetch specific field values for this asset.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="fields" type="list[string]">Field names to fetch. Empty list returns all fields.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="values" type="dict[string:any]">A dict of field name to value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## ref
+
+<StarlarkMember signature="jira.Asset.ref()">
+Return a reference dict for use in Asset-type Jira fields.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="ref" type="dict[string:any]">\{"id": globalID, "objectId": id, "workspaceId": wsID\}</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

@@ -1,0 +1,50 @@
+---
+title: "objectstore.VerifiedObject"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Metadata for an immutable object verified by SHA-256.
+
+## Members
+
+- [generation](#generation)
+- [object_path](#object_path)
+- [sha256](#sha256)
+- [size](#size)
+- [uri](#uri)
+
+## generation
+
+<StarlarkMember signature="objectstore.VerifiedObject.generation" type="int">
+The immutable GCS object generation.
+</StarlarkMember>
+
+## object_path
+
+<StarlarkMember signature="objectstore.VerifiedObject.object_path" type="string">
+The physical object path, including any tenant scope.
+</StarlarkMember>
+
+## sha256
+
+<StarlarkMember signature="objectstore.VerifiedObject.sha256" type="string">
+The verified lowercase SHA-256 digest.
+</StarlarkMember>
+
+## size
+
+<StarlarkMember signature="objectstore.VerifiedObject.size" type="int">
+The verified object size in bytes.
+</StarlarkMember>
+
+## uri
+
+<StarlarkMember signature="objectstore.VerifiedObject.uri" type="string">
+The provider-native URI for the exact object.
+</StarlarkMember>

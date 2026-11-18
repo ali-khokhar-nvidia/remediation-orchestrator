@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("//rules/go:defs.bzl", "go_test")
+
+go_test(
+    name = "docsci_test",
+    srcs = [
+        "deployment_test.go",
+        "workflow_test.go",
+    ],
+    data = [
+        "//:github_files",
+        "//docs:projection_test_guides",
+        "//fern:sources",
+        "//tools:check-docs-paths",
+    ],
+    deps = [
+        "@in_gopkg_yaml_v3//:yaml_v3",
+        "@rules_go//go/runfiles",
+    ],
+)

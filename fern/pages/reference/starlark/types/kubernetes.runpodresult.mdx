@@ -1,0 +1,36 @@
+---
+title: "kubernetes.RunPodResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Result of running a command in a Kubernetes pod
+
+## Members
+
+- [exit_code](#exit_code)
+- [logs](#logs)
+- [termination_message](#termination_message)
+
+## exit_code
+
+<StarlarkMember signature="kubernetes.RunPodResult.exit_code" type="int">
+Exit code of the command
+</StarlarkMember>
+
+## logs
+
+<StarlarkMember signature="kubernetes.RunPodResult.logs" type="string">
+Pod logs (stdout and stderr combined)
+</StarlarkMember>
+
+## termination_message
+
+<StarlarkMember signature="kubernetes.RunPodResult.termination_message" type="string">
+Container termination error message
+</StarlarkMember>

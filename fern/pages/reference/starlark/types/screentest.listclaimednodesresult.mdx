@@ -1,0 +1,29 @@
+---
+title: "screentest.ListClaimedNodesResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Result of screentest.list_claimed_nodes()
+
+## Members
+
+- [count](#count)
+- [nodes](#nodes)
+
+## count
+
+<StarlarkMember signature="screentest.ListClaimedNodesResult.count" type="int">
+Number of claimed nodes returned
+</StarlarkMember>
+
+## nodes
+
+<StarlarkMember signature="screentest.ListClaimedNodesResult.nodes" type="list[any]">
+Claimed nodes screening may use (validated, registry-resolved hostnames; Ready only under the default status filter)
+</StarlarkMember>

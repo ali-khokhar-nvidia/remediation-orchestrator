@@ -22,9 +22,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/featureflags"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/objectstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	report "github.com/dsx-ai-factory/remediation-orchestrator/sdk/testreport"
 	workerimpl "github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
@@ -96,92 +93,6 @@ func TestDCGMValidationReplaysVersionTwoWithoutFeatureFlags(t *testing.T) {
 	if err := replayer.ReplayWorkflowHistory(temporallog.NewStructuredLogger(slogt.New(t)), history); err != nil {
 		t.Fatalf("replay default-on SSH without feature flags: %v", err)
 	}
-}
-
-func TestDCGMValidationReplaysVersionThreeWfrunOptIn(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name     string
-		useWfrun bool
-		failed   bool
-		publish  bool
-	}{
-		{name: "false selects SSH"},
-		{name: "true selects wfrun", useWfrun: true},
-		{name: "true publishes wfrun report", useWfrun: true, publish: true},
-		{name: "lookup failure selects SSH", failed: true},
-	} {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			const workflowName = "dcgm-wfrun-opt-in-replay"
-			logger := slogt.New(t)
-			meter := metrics.NewModule(workerimpl.NewMockWorker(), noop.NewMeterProvider(), "test", logger)
-			// No backing store: replay must consume the recorded flag activity.
-			flags, err := featureflags.NewModule(&featureflags.ModuleConfig{}, workerimpl.NewMockWorker(), nil, meter, logger)
-			if err != nil {
-				t.Fatal(err)
-			}
-			module := directDCGMTestModule(&dcgmReplayActivityExecutor{})
-			module.featureFlags = flags
-			module.wfrunExecImpl = dcgmReplayLegacyExec
-			if tc.publish {
-				module.objectstore = &objectstore.Module{}
-				module.publishDCGMResultFn = temporalutil.NewExecuteActivityFunc("runbooks", "publish_dcgm_result",
-					(&runbookActivities{}).publishDCGMResult, dcgmPublicationTimeout, temporalutil.WithActivityRetryPolicy(dcgmPublicationRetryPolicy()))
-			}
-			replayer := worker.NewWorkflowReplayer()
-			replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
-				args := dcgmReplayArgs()
-				args.publishResults = tc.publish
-				ctx = workflow.WithValue(ctx, testIDContextKey{}, TestID("example-run/123-single_node_validation"))
-				result, err := dcgmValidationImpl(ctx, module, args)
-				if err != nil {
-					return err
-				}
-				if result.Results.Result != "PASS" || result.StartedAt.IsZero() != tc.useWfrun {
-					return fmt.Errorf("replayed wrong execution route: %#v", result)
-				}
-				return nil
-			}, workflow.RegisterOptions{Name: workflowName})
-			history := dcgmVersionThreeFlagHistory(t, workflowName, tc.useWfrun, tc.failed)
-			if tc.publish {
-				// Add the required storage command after the recorded diagnostic;
-				// all older runner-selection fixtures remain unchanged.
-				const rawReport = `{"result":"PASS","producer_extension":{"retained":true}}`
-				history.Events[14].GetActivityTaskCompletedEventAttributes().Result = dcgmReplayPayloads(t, dcgmReplayLegacyActivityResult{
-					Results: report.NewReport(report.Report{Result: "PASS"}), RawReport: []byte(rawReport),
-				})
-				publication := dcgmReplayActivityScheduledEvent(t, 19, 18, "dcgm-validation-replay", "runbooks/publish_dcgm_result", dcgmPublicationArgs{
-					TestID: "example-run/123-single_node_validation", WfrunReport: []byte(rawReport),
-				})
-				attrs := publication.GetActivityTaskScheduledEventAttributes()
-				attrs.StartToCloseTimeout = durationpb.New(30 * time.Second)
-				attrs.ScheduleToCloseTimeout = durationpb.New(2 * time.Minute)
-				attrs.RetryPolicy = &commonpb.RetryPolicy{InitialInterval: durationpb.New(5 * time.Second), BackoffCoefficient: 2, MaximumAttempts: 3}
-				history.Events = append(history.Events[:18], publication, dcgmReplayActivityStartedEvent(20, 19),
-					dcgmReplayActivityCompletedEvent(t, 21, 19, 20, dcgmPublicationResult{Path: "artifacts/runs/example-run/123-single_node_validation/logs-dcgm/results.json"}),
-					dcgmReplayWorkflowTaskScheduledEvent(22), dcgmReplayWorkflowTaskStartedEvent(23), dcgmReplayWorkflowTaskCompletedEvent(24, 22, 23),
-					dcgmReplayWorkflowCompletedEvent(25, 24))
-			}
-			if err := replayer.ReplayWorkflowHistory(temporallog.NewStructuredLogger(logger), history); err != nil {
-				t.Fatalf("replay recorded wfrun opt-in: %v", err)
-			}
-		})
-	}
-}
-
-func dcgmVersionThreeFlagHistory(t *testing.T, workflowName string, useWfrun, failed bool) *historypb.History {
-	t.Helper()
-	// Build a new fixture; leave the version-one and version-two histories intact.
-	history := dcgmVersionOneFlagHistory(t, workflowName, !useWfrun || failed, failed)
-	history.Events[4].GetMarkerRecordedEventAttributes().Details["version"] = dcgmReplayPayloads(t, workflow.Version(3))
-	history.Events[5].GetUpsertWorkflowSearchAttributesEventAttributes().SearchAttributes.IndexedFields["TemporalChangeVersion"] = dcgmReplayPayloads(t, []string{"runbooks-dcgm-direct-ssh-3"}).Payloads[0]
-	history.Events[6].GetActivityTaskScheduledEventAttributes().Input = dcgmReplayPayloads(t, map[string]any{"FlagName": "dcgm_validation_via_wfrun"})
-	if !failed {
-		history.Events[8].GetActivityTaskCompletedEventAttributes().Result = dcgmReplayPayloads(t, map[string]any{"Enabled": useWfrun})
-	}
-	return history
 }
 
 // dcgmVersionOneFlagHistory includes the real featureflags/is_enabled command

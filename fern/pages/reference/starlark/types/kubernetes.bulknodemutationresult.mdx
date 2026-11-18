@@ -1,0 +1,22 @@
+---
+title: "kubernetes.BulkNodeMutationResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Per-node failures returned by bulk node mutation calls
+
+## Members
+
+- [failures](#failures)
+
+## failures
+
+<StarlarkMember signature="kubernetes.BulkNodeMutationResult.failures" type="dict[string:string]">
+Per-node failure reasons keyed by node name; nodes absent from the map succeeded.
+</StarlarkMember>

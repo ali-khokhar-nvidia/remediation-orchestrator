@@ -276,6 +276,7 @@ jobs:
             //... \
             -//docs:build \
             -//docs:docusaurus_test \
+            -//docs:gen_fern_reference \
             -//docs:docusynx_build \
             -//docs:publish
 

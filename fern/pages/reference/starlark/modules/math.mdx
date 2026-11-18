@@ -1,0 +1,486 @@
+---
+title: "math"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+Mathematical functions and constants.
+
+## Members
+
+- [e](#e)
+- [pi](#pi)
+- [acos](#acos)
+- [acosh](#acosh)
+- [asin](#asin)
+- [asinh](#asinh)
+- [atan](#atan)
+- [atan2](#atan2)
+- [atanh](#atanh)
+- [ceil](#ceil)
+- [copysign](#copysign)
+- [cos](#cos)
+- [cosh](#cosh)
+- [degrees](#degrees)
+- [exp](#exp)
+- [fabs](#fabs)
+- [floor](#floor)
+- [gamma](#gamma)
+- [hypot](#hypot)
+- [log](#log)
+- [mod](#mod)
+- [pow](#pow)
+- [radians](#radians)
+- [remainder](#remainder)
+- [round](#round)
+- [sin](#sin)
+- [sinh](#sinh)
+- [sqrt](#sqrt)
+- [tan](#tan)
+- [tanh](#tanh)
+
+## e
+
+<StarlarkMember signature="math.e" type="float">
+The mathematical constant e (approximately 2.71828).
+</StarlarkMember>
+
+## pi
+
+<StarlarkMember signature="math.pi" type="float">
+The mathematical constant pi (approximately 3.14159).
+</StarlarkMember>
+
+## acos
+
+<StarlarkMember signature="math.acos(x)">
+Returns the arccosine, in radians, of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## acosh
+
+<StarlarkMember signature="math.acosh(x)">
+Returns the inverse hyperbolic cosine of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## asin
+
+<StarlarkMember signature="math.asin(x)">
+Returns the arcsine, in radians, of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## asinh
+
+<StarlarkMember signature="math.asinh(x)">
+Returns the inverse hyperbolic sine of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## atan
+
+<StarlarkMember signature="math.atan(x)">
+Returns the arctangent, in radians, of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## atan2
+
+<StarlarkMember signature="math.atan2(x, y)">
+Returns the arctangent of y/x, using the signs to determine the quadrant.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">First input value</StarlarkParam>
+<StarlarkParam name="y" type="float | int">Second input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## atanh
+
+<StarlarkMember signature="math.atanh(x)">
+Returns the inverse hyperbolic tangent of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## ceil
+
+<StarlarkMember signature="math.ceil(x)">
+Returns the least integer value greater than or equal to x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## copysign
+
+<StarlarkMember signature="math.copysign(x, y)">
+Returns a value with the magnitude of x and the sign of y.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">First input value</StarlarkParam>
+<StarlarkParam name="y" type="float | int">Second input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## cos
+
+<StarlarkMember signature="math.cos(x)">
+Returns the cosine of the radian argument x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## cosh
+
+<StarlarkMember signature="math.cosh(x)">
+Returns the hyperbolic cosine of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## degrees
+
+<StarlarkMember signature="math.degrees(x)">
+Converts angle x from radians to degrees.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## exp
+
+<StarlarkMember signature="math.exp(x)">
+Returns e raised to the power of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## fabs
+
+<StarlarkMember signature="math.fabs(x)">
+Returns the absolute value of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## floor
+
+<StarlarkMember signature="math.floor(x)">
+Returns the greatest integer value less than or equal to x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## gamma
+
+<StarlarkMember signature="math.gamma(x)">
+Returns the Gamma function of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## hypot
+
+<StarlarkMember signature="math.hypot(x, y)">
+Returns the square root of x\*x + y\*y.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">First input value</StarlarkParam>
+<StarlarkParam name="y" type="float | int">Second input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## log
+
+<StarlarkMember signature="math.log(x, base?)">
+Returns the natural logarithm of x, or the logarithm of x in the given base.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Value to take the logarithm of</StarlarkParam>
+<StarlarkParam name="base" type="float | int" optional>Logarithm base (default: e)</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The logarithm of x</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## mod
+
+<StarlarkMember signature="math.mod(x, y)">
+Returns the floating-point remainder of x/y.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">First input value</StarlarkParam>
+<StarlarkParam name="y" type="float | int">Second input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## pow
+
+<StarlarkMember signature="math.pow(x, y)">
+Returns x raised to the power of y.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">First input value</StarlarkParam>
+<StarlarkParam name="y" type="float | int">Second input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## radians
+
+<StarlarkMember signature="math.radians(x)">
+Converts angle x from degrees to radians.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remainder
+
+<StarlarkMember signature="math.remainder(x, y)">
+Returns the IEEE 754 floating-point remainder of x/y.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">First input value</StarlarkParam>
+<StarlarkParam name="y" type="float | int">Second input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## round
+
+<StarlarkMember signature="math.round(x)">
+Returns the nearest integer, rounding half away from zero.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## sin
+
+<StarlarkMember signature="math.sin(x)">
+Returns the sine of the radian argument x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## sinh
+
+<StarlarkMember signature="math.sinh(x)">
+Returns the hyperbolic sine of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## sqrt
+
+<StarlarkMember signature="math.sqrt(x)">
+Returns the square root of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## tan
+
+<StarlarkMember signature="math.tan(x)">
+Returns the tangent of the radian argument x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## tanh
+
+<StarlarkMember signature="math.tanh(x)">
+Returns the hyperbolic tangent of x.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="x" type="float | int">Input value</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="float">The computed result</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

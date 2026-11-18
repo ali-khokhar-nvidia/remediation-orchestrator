@@ -1,0 +1,29 @@
+---
+title: "kubernetes.NodeDetailList"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+List of nodes returned by list_node_details
+
+## Members
+
+- [cluster](#cluster)
+- [nodes](#nodes)
+
+## cluster
+
+<StarlarkMember signature="kubernetes.NodeDetailList.cluster" type="string">
+The cluster the nodes were read from.
+</StarlarkMember>
+
+## nodes
+
+<StarlarkMember signature="kubernetes.NodeDetailList.nodes" type="list[kubernetes.NodeDetail]">
+List of node details.
+</StarlarkMember>

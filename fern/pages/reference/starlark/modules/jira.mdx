@@ -1,0 +1,205 @@
+---
+title: "jira"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+<Note>
+This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
+</Note>
+
+Jira module
+
+## Members
+
+- [ATTRIBUTION](#attribution)
+- [MAESTRO_REMOTE_LINK_APPLICATION](#maestro_remote_link_application)
+- [PUBLIC_COMMENT](#public_comment)
+- [connections](#connections)
+- [legacy](#legacy)
+- [sm](#sm)
+- [comment_properties](#comment_properties)
+- [comment_visibility](#comment_visibility)
+- [field_value](#field_value)
+- [open](#open)
+- [property](#property)
+- [remote_link](#remote_link)
+- [remote_link_application](#remote_link_application)
+- [transition](#transition)
+
+## ATTRIBUTION
+
+<StarlarkMember signature="jira.ATTRIBUTION" type="string">
+Metadata key for a comment attribution block. The value is Jira wiki markup that is prepended to the comment body as an attribution block. If the body already starts with the same attribution, it is not duplicated.
+</StarlarkMember>
+
+## MAESTRO_REMOTE_LINK_APPLICATION
+
+<StarlarkMember signature="jira.MAESTRO_REMOTE_LINK_APPLICATION" type="jira.RemoteLinkApplication">
+Default remote-link application grouping for Remediation Orchestrator links. Equivalent to jira.remote\_link\_application("Maestro", "com.nvidia.maestro").
+</StarlarkMember>
+
+## PUBLIC_COMMENT
+
+<StarlarkMember signature="jira.PUBLIC_COMMENT" type="dict[string:any]">
+Metadata that declares a Jira Service Management comment to be public.
+</StarlarkMember>
+
+## connections
+
+<StarlarkMember signature="jira.connections" type="list[string]">
+Sorted names of all configured Jira connections. Pass one to jira.open() to obtain a connection.
+</StarlarkMember>
+
+## legacy
+
+<StarlarkMember signature="jira.legacy" type="jira.LegacyNamespace">
+jirasm-compatible interface for standard Jira Cloud/on-prem. DEPRECATED: Use jira.open() for new code.
+</StarlarkMember>
+
+## sm
+
+<StarlarkMember signature="jira.sm" type="jira.ServiceManagementNamespace">
+Jira Service Management namespace.
+</StarlarkMember>
+
+## comment_properties
+
+<StarlarkMember signature="jira.comment_properties(properties)">
+Create metadata that attaches custom properties to a Jira comment when written. Properties are key-value pairs stored alongside the comment, useful for tagging synced comments with their source so echo detection survives body edits. Property values must be JSON objects (dicts), not scalars. Atlassian's comment-property validator rejects scalar values like strings, numbers, or booleans with a 400 "not a valid JSON" error even though the JSON spec and their own docs say they should be allowed. Wrap scalars in a dict, e.g. \{"sync\_source": \{"url": "..."\}\} not \{"sync\_source": "..."\}.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="properties" type="dict[string:any]">A dict of property name to dict value. Each value must be a JSON object — Atlassian rejects scalar values.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="headers" type="dict[string:any]">Metadata headers for messaging.comment(..., headers=...).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## comment_visibility
+
+<StarlarkMember signature="jira.comment_visibility(value, type?)">
+Create metadata that restricts a Jira comment to a visibility role or group, or pass None to clear an existing visibility on edit.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="value" type="any">The Jira role or group name that can see the comment, or None to clear visibility on a comment edit.</StarlarkParam>
+<StarlarkParam name="type" type="string" optional>The Jira comment visibility type, "role" or "group". Ignored when value is None.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="headers" type="dict[string:any]">Metadata headers for messaging.comment(..., headers=...).</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## field_value
+
+<StarlarkMember signature="jira.field_value(revisions, name, format?)">
+Get the value of a field from a set of revisions.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="revisions" type="list[messaging.Revision]">The set of revisions.</StarlarkParam>
+<StarlarkParam name="name" type="string">The name of the field.</StarlarkParam>
+<StarlarkParam name="format" type="string" optional>The format ot retrieve.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="any">The field value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## open
+
+<StarlarkMember signature="jira.open(name)">
+Open a Jira connection.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the connection.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="connection" type="jira.Connection">The connection</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## property
+
+<StarlarkMember signature="jira.property(name, value)">
+Create a Jira property revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the property.</StarlarkParam>
+<StarlarkParam name="value" type="any">The property value.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">The property revision</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remote_link
+
+<StarlarkMember signature="jira.remote_link(url, title, global_id?, relationship?, summary?, application?)">
+Create a Jira remote-link revision. When written to a work item it creates (or updates, when global\_id is supplied) a remote link pointing at the given URL.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="url" type="string">The URL the link points to.</StarlarkParam>
+<StarlarkParam name="title" type="string">The display title for the link.</StarlarkParam>
+<StarlarkParam name="global_id" type="string" optional>Stable identifier for idempotency. Repeated writes with the same global\_id update the existing link rather than creating a duplicate. Omit to let Jira assign a new link each time.</StarlarkParam>
+<StarlarkParam name="relationship" type="string" optional>Optional relationship text (e.g. 'blocks', 'relates to', 'causes').</StarlarkParam>
+<StarlarkParam name="summary" type="string" optional>Optional summary/description shown beneath the title.</StarlarkParam>
+<StarlarkParam name="application" type="jira.RemoteLinkApplication" optional>An application reference from jira.remote\_link\_application() or a pre-bound constant like jira.MAESTRO\_REMOTE\_LINK\_APPLICATION. Controls which section heading the link appears under in Jira's UI. Pass None to leave the link in Jira's default "Web links" group.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">The remote-link revision</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## remote_link_application
+
+<StarlarkMember signature="jira.remote_link_application(name, type)">
+Create a Jira remote-link application reference used with jira.remote\_link. The name is the section heading shown in Jira's UI; the type is the stable reverse-DNS identifier Jira groups links by. Both are required.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">Display heading shown in Jira's UI (e.g. "Remediation Orchestrator").</StarlarkParam>
+<StarlarkParam name="type" type="string">Stable reverse-DNS identifier (e.g. "com.nvidia.maestro").</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="application" type="jira.RemoteLinkApplication">A remote-link application reference.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## transition
+
+<StarlarkMember signature="jira.transition(name)">
+Create a Jira state transition revision.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the state to transition to, or the name of the a transition.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="revision" type="messaging.Revision">The property revision</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

@@ -1,0 +1,57 @@
+---
+title: "runbooks.ResultsReport"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+This struct represents the results report from an operation.
+
+## Members
+
+- [category](#category)
+- [exit_code](#exit_code)
+- [message](#message)
+- [result](#result)
+- [retryable](#retryable)
+- [test_output](#test_output)
+
+## category
+
+<StarlarkMember signature="runbooks.ResultsReport.category" type="string">
+The category of the result.
+</StarlarkMember>
+
+## exit_code
+
+<StarlarkMember signature="runbooks.ResultsReport.exit_code" type="int">
+The exit code of the operation.
+</StarlarkMember>
+
+## message
+
+<StarlarkMember signature="runbooks.ResultsReport.message" type="string">
+The message associated with the result.
+</StarlarkMember>
+
+## result
+
+<StarlarkMember signature="runbooks.ResultsReport.result" type="string">
+The result status of the operation.
+</StarlarkMember>
+
+## retryable
+
+<StarlarkMember signature="runbooks.ResultsReport.retryable" type="bool">
+Whether the operation is retryable.
+</StarlarkMember>
+
+## test_output
+
+<StarlarkMember signature="runbooks.ResultsReport.test_output" type="runbooks.TestOutput">
+The test output, sorted by priority.
+</StarlarkMember>

@@ -1,0 +1,50 @@
+---
+title: "screentest.E2eDynamicThresholdTagsResult"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+E2E dynamic-threshold hw/sw config tags
+
+## Members
+
+- [hw](#hw)
+- [reason](#reason)
+- [set_by](#set_by)
+- [sw](#sw)
+- [tags](#tags)
+
+## hw
+
+<StarlarkMember signature="screentest.E2eDynamicThresholdTagsResult.hw" type="string">
+hardware config value; empty when unset
+</StarlarkMember>
+
+## reason
+
+<StarlarkMember signature="screentest.E2eDynamicThresholdTagsResult.reason" type="string">
+operator-supplied reason for the last set
+</StarlarkMember>
+
+## set_by
+
+<StarlarkMember signature="screentest.E2eDynamicThresholdTagsResult.set_by" type="string">
+actor that last set this config; empty when unknown
+</StarlarkMember>
+
+## sw
+
+<StarlarkMember signature="screentest.E2eDynamicThresholdTagsResult.sw" type="string">
+software config value; empty when unset
+</StarlarkMember>
+
+## tags
+
+<StarlarkMember signature="screentest.E2eDynamicThresholdTagsResult.tags" type="list[string]">
+fully-formed run tags (hw\_config:/sw\_config:), empties omitted
+</StarlarkMember>

@@ -1,0 +1,143 @@
+---
+title: "noderegistry"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+This module provides functionality for interacting with the node registry.
+
+## Members
+
+- [dangerously_insert_node](#dangerously_insert_node)
+- [get_node](#get_node)
+- [get_node_by_hostname](#get_node_by_hostname)
+- [get_node_by_system_node_id](#get_node_by_system_node_id)
+- [get_nodes_with_duplicate_cluster_hostname](#get_nodes_with_duplicate_cluster_hostname)
+- [get_nodes_with_duplicate_datacenter_node_id](#get_nodes_with_duplicate_datacenter_node_id)
+- [list_nodes](#list_nodes)
+- [wait_for_noderegistry_update](#wait_for_noderegistry_update)
+
+## dangerously_insert_node
+
+<StarlarkMember signature="noderegistry.dangerously_insert_node(datacenter_node_id, cluster_id?, hostname, identifiers)">
+DANGER: Manually insert a node into the node registry, bypassing normal registration flows. Only use this if you ABSOLUTELY know what you are doing, as incorrect usage can lead to data inconsistency. This should only be used in exceptional circumstances like when a node is offline after a cold swap, and we need the new serial to continue a workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="datacenter_node_id" type="string">The datacenter node ID of the node.</StarlarkParam>
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated and ignored; the deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="hostname" type="string">The hostname of the node.</StarlarkParam>
+<StarlarkParam name="identifiers" type="dict[string:string]">A map of system name to system node ID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_node
+
+<StarlarkMember signature="noderegistry.get_node(datacenter_node_id)">
+Get a node by its datacenter node ID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="datacenter_node_id" type="string">The datacenter node ID of the node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="datacenter_node" type="noderegistry.DatacenterNode">The datacenter node object.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_node_by_hostname
+
+<StarlarkMember signature="noderegistry.get_node_by_hostname(cluster_id?, hostname)">
+Get a node by its hostname.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated and ignored; the deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="hostname" type="string">The hostname of the node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="datacenter_node" type="noderegistry.DatacenterNode">The datacenter node object.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_node_by_system_node_id
+
+<StarlarkMember signature="noderegistry.get_node_by_system_node_id(cluster_id?, system_name, system_node_id)">
+Get a node by its system node ID.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster_id" type="any" optional>Deprecated and ignored; the deployment cluster ID is resolved internally.</StarlarkParam>
+<StarlarkParam name="system_name" type="string">The system name of the node.</StarlarkParam>
+<StarlarkParam name="system_node_id" type="string">The system node ID of the node.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="datacenter_node" type="noderegistry.DatacenterNode">The datacenter node object.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_nodes_with_duplicate_cluster_hostname
+
+<StarlarkMember signature="noderegistry.get_nodes_with_duplicate_cluster_hostname()">
+Get all nodes that have multiple datacenter node IDs for the same cluster ID and hostname.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes" type="list[noderegistry.DatacenterNode]">The list of conflicting nodes.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_nodes_with_duplicate_datacenter_node_id
+
+<StarlarkMember signature="noderegistry.get_nodes_with_duplicate_datacenter_node_id()">
+Get all nodes that have multiple cluster IDs or hostnames for the same datacenter node ID.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes" type="list[noderegistry.DatacenterNode]">The list of conflicting nodes.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## list_nodes
+
+<StarlarkMember signature="noderegistry.list_nodes(datacenter_node_id?, cluster_id?, hostname?, sync_status?, exact_datacenter_node_ids?, exact_cluster_ids?, exact_hostnames?, exact_tags?, exact_categories?)">
+List all nodes in the node registry.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="datacenter_node_id" type="string" optional>Filter by datacenter node ID.</StarlarkParam>
+<StarlarkParam name="cluster_id" type="string" optional>Filter by cluster ID.</StarlarkParam>
+<StarlarkParam name="hostname" type="string" optional>Filter by hostname.</StarlarkParam>
+<StarlarkParam name="sync_status" type="string" optional>Filter by sync status ('current', 'stale', 'unknown').</StarlarkParam>
+<StarlarkParam name="exact_datacenter_node_ids" type="list[string]" optional>Filter by exact list of datacenter node IDs.</StarlarkParam>
+<StarlarkParam name="exact_cluster_ids" type="list[string]" optional>Filter by exact list of cluster IDs.</StarlarkParam>
+<StarlarkParam name="exact_hostnames" type="list[string]" optional>Filter by exact list of hostnames.</StarlarkParam>
+<StarlarkParam name="exact_tags" type="list[string]" optional>Filter by list of tags.</StarlarkParam>
+<StarlarkParam name="exact_categories" type="list[string]" optional>Filter by list of categories (OR logic — nodes matching any of the specified categories are returned).</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="nodes" type="iterator[noderegistry.DatacenterNode]">Iterator over the list of datacenter node objects.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## wait_for_noderegistry_update
+
+<StarlarkMember signature="noderegistry.wait_for_noderegistry_update()">
+Wait for the node registry to complete a full sync cycle (populate\_node\_registry workflow).
+
+</StarlarkMember>

@@ -1,0 +1,142 @@
+---
+title: "temporal"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+This module provides functionality for interacting with Temporal.
+
+## Members
+
+- [cancel_host_workflows](#cancel_host_workflows)
+- [hostname](#hostname)
+- [on_circuit_breaker_toggled](#on_circuit_breaker_toggled)
+- [on_workflow_toggle](#on_workflow_toggle)
+- [run_id](#run_id)
+- [schedule](#schedule)
+- [url](#url)
+- [workflow_id](#workflow_id)
+
+## cancel_host_workflows
+
+<StarlarkMember signature="temporal.cancel_host_workflows(hostname, script_name?, exclude_self?, wait_timeout?)">
+Cancel running script workflows for a single host. Matches by the Hostname search attribute (workflows started without it are skipped) and triggers on\_cancel handlers. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">Target hostname (e.g., 'node-001').</StarlarkParam>
+<StarlarkParam name="script_name" type="string" optional>Only cancel workflows from this script (e.g., 'breakfix.star'). Empty cancels all matching workflows.</StarlarkParam>
+<StarlarkParam name="exclude_self" type="bool" optional>If true, skip the calling workflow even if its ID matches the hostname. Prevents accidental self-cancellation.</StarlarkParam>
+<StarlarkParam name="wait_timeout" type="string" optional>Max total time for on\_cancel handlers to finish, parallel (e.g. '30s', '5m', '72h'). Use '0' for fire-and-forget.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="cancelled_ids" type="list[string]">List of workflow IDs that were cancelled. Use len() for the count.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## hostname
+
+<StarlarkMember signature="temporal.hostname()">
+Gets the hostname of the Remediation Orchestrator instance. This is configured via the MAESTRO\_HOSTNAME environment variable.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="hostname" type="string">The hostname of the Remediation Orchestrator instance.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_circuit_breaker_toggled
+
+<StarlarkMember signature="temporal.on_circuit_breaker_toggled(name, workflow, target_script?, target_workflow?, args?)">
+Register a callback workflow to be launched when a circuit breaker trips or resets. Cannot be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the entrypoint</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object to register the entrypoint for</StarlarkParam>
+<StarlarkParam name="target_script" type="string" optional>The script name to monitor for circuit breaker state changes (e.g., 'monitoring.star'). Leave empty to monitor all scripts.</StarlarkParam>
+<StarlarkParam name="target_workflow" type="string" optional>The workflow name to monitor for circuit breaker state changes (e.g., 'health\_check'). Leave empty to monitor all workflows.</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]" optional>The arguments to pass to the workflow.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## on_workflow_toggle
+
+<StarlarkMember signature="temporal.on_workflow_toggle(name, workflow, target_script?, target_workflow?, args?)">
+Register a callback workflow to be launched when a workflow is enabled or disabled through the Remediation Orchestrator UI. Cannot be called from within a Temporal workflow.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the entrypoint</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object to register the entrypoint for</StarlarkParam>
+<StarlarkParam name="target_script" type="string" optional>The script name to monitor for workflow toggles (e.g., 'monitoring.star'). Leave empty to monitor all scripts.</StarlarkParam>
+<StarlarkParam name="target_workflow" type="string" optional>The workflow name to monitor for toggles (e.g., 'health\_check'). Leave empty to monitor all workflows.</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]" optional>The arguments to pass to the workflow.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## run_id
+
+<StarlarkMember signature="temporal.run_id()">
+Gets the run ID of the current workflow. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="run_id" type="string">The run ID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## schedule
+
+<StarlarkMember signature="temporal.schedule(schedule_name, workflow, crons, args?, skip_indexing?, overlap?, catchup_window?)">
+Creates a Temporal schedule for a workflow. Cannot be called from within a Temporal workflow. Polling schedules should set overlap='skip' and a finite catchup\_window.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="schedule_name" type="string">The name of the schedule. This will be used in the Temporal schedule ID.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object to schedule.</StarlarkParam>
+<StarlarkParam name="crons" type="list[string]">The cron expressions to schedule the workflow with.</StarlarkParam>
+<StarlarkParam name="args" type="dict[string:any]" optional>The arguments to pass to the workflow.</StarlarkParam>
+<StarlarkParam name="skip_indexing" type="bool" optional>If true, runs started by this schedule are flagged skip\_indexing=true: the indexer does not pull events into script\_workflow\_events and the run uses the shorter SkippedWorkflowRetention. Use for high-frequency internal schedules whose per-run history is not needed in the workflow runs dashboard. Defaults to false.</StarlarkParam>
+<StarlarkParam name="overlap" type="string" optional>Overlap policy. Empty preserves the existing default; 'skip' prevents a new run while the prior run is active.</StarlarkParam>
+<StarlarkParam name="catchup_window" type="string" optional>Finite duration in which a missed action may catch up. Empty preserves the existing default.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="schedule" type="temporal.Schedule">The schedule object.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## url
+
+<StarlarkMember signature="temporal.url()">
+Gets the URL to the Temporal UI for the current workflow. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="url" type="string">The URL to the Temporal UI.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## workflow_id
+
+<StarlarkMember signature="temporal.workflow_id()">
+Gets the ID of the current workflow. Can only be called from within a Temporal workflow.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="workflow_id" type="string">The workflow ID.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>

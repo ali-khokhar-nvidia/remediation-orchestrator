@@ -1,0 +1,61 @@
+---
+title: "cycletracker"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+import { StarlarkParams } from "../../../../components/StarlarkParams";
+import { StarlarkParam } from "../../../../components/StarlarkParam";
+
+<Warning>
+Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
+</Warning>
+
+A module for tracking cycles.
+
+## Members
+
+- [fail_if](#fail_if)
+- [get](#get)
+- [increment](#increment)
+- [reset](#reset)
+
+## fail_if
+
+<StarlarkMember signature="cycletracker.fail_if(num)">
+Fail if the count is greater than the given number.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="num" type="int">The number to compare the count to.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get
+
+<StarlarkMember signature="cycletracker.get()">
+Get the count.
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="count" type="int">The current count.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## increment
+
+<StarlarkMember signature="cycletracker.increment()">
+Increment the count.
+
+</StarlarkMember>
+
+## reset
+
+<StarlarkMember signature="cycletracker.reset()">
+Reset the count.
+
+</StarlarkMember>
