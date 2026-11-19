@@ -20,9 +20,10 @@ var tree = app.Tree{
 	Header: `// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 `,
-	Regenerate: "Run `bazel run //tools/moduleaudit`, then `bazel run //tools/gazelle`, in the remediation-orchestrator workspace.",
-	NotModules: notModules,
-	LinkPoints: linkPoints,
+	Regenerate:    "Run `bazel run //tools/moduleaudit`, then `bazel run //tools/gazelle`, in the remediation-orchestrator workspace.",
+	LinkLibraries: []string{"integration"},
+	NotModules:    notModules,
+	LinkPoints:    linkPoints,
 }
 
 func main() {
