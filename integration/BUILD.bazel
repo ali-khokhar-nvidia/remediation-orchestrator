@@ -2,7 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@rules_go//go:def.bzl", "go_library")
+load("//rules/go:defs.bzl", "go_test")
 
+# Gazelle creates one target per integration test file so each test remains directly runnable.
+# The Maestro integration plugin groups compatible stable tests into deterministic bucket targets
+# and marks their individual targets manual, so `bazel test //...` runs shared binaries instead of
+# relinking every test separately. Non-script tests use stable_integration_bucket_* targets;
+# script_* tests use script_integration_bucket_* targets, while mcs_ci remains a separately selected
+# suite. Flaky and enormous tests, plus non-script tests that are intentionally manual or use custom
+# rule attributes, stay independent; enormous tests keep their original unsharded execution profile.
+# Add or update tests normally, then run `bazel run //tools/gazelle`; do not edit generated bucket
+# targets or membership by hand.
 # gazelle:go_test file
 
 go_library(
@@ -69,5 +79,2500 @@ go_library(
         "@org_golang_google_grpc//credentials",
         "@org_golang_google_grpc//status",
         "@org_golang_google_protobuf//types/known/timestamppb",
+    ],
+)
+
+# MCS CI gate: the MCS-backed integration tests, grouped so a failure is
+# attributable to the simulator rather than buried in the global `bazel test
+# //...` run. Run with `bazel test //integration:mcs_ci`. Add new
+# MCS-backed test targets here as they land.
+test_suite(
+    name = "mcs_ci",
+    tags = ["manual"],
+    tests = [
+        ":integration_agent_workflow_test",
+        ":script_mcs_breakfix_test",
+        ":script_mcs_reservation_test",
+        ":script_mcs_runbooks_test",
+        ":script_mcs_spec_pipeline_banked_test",
+        ":script_mcs_spec_pipeline_core_test",
+        ":script_mcs_spec_pipeline_exclusion_test",
+        ":script_mcs_spec_pipeline_holds_test",
+        ":script_mcs_spec_pipeline_inplace_test",
+        ":script_mcs_spec_pipeline_intake_test",
+        ":script_mcs_spec_pipeline_livestate_test",
+        ":script_mcs_spec_pipeline_multirackdomain_test",
+        ":script_mcs_spec_pipeline_pairs_test",
+        ":script_mcs_spec_pipeline_rack_test",
+        ":script_mcs_spec_pipeline_reconcile_test",
+        ":script_mcs_spec_pipeline_release_test",
+        ":script_mcs_spec_pipeline_retest_test",
+        ":script_mcs_spec_pipeline_retestrack_test",
+        ":script_mcs_spec_pipeline_returns_test",
+        ":script_mcs_spec_pipeline_singleres_test",
+        ":script_mcs_spec_pipeline_snstdomain_test",
+    ],
+)
+
+go_test(
+    name = "integration_test",
+    size = "small",
+    srcs = ["integration_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/core",
+        "//sdk/scriptrt",
+        "//sdk/scriptworkflow",
+        "//sdk/store",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//third_party/starlark-go/starlark",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//log",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_circuitbreaker_test",
+    srcs = ["integration_circuitbreaker_test.go"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = ["@io_temporal_go_api//workflowservice/v1:workflowservice"],
+)
+
+go_test(
+    name = "integration_gcp_test",
+    size = "large",
+    srcs = ["integration_gcp_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/bcmsim",
+        "//integration/sim/gcpsim",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@com_google_cloud_go_compute//apiv1/computepb",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@org_golang_google_protobuf//proto",
+    ],
+)
+
+go_test(
+    name = "integration_nebius_test",
+    srcs = ["integration_nebius_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/nebiussim",
+        "//moduleloader",
+        "//modules/nebius",
+        "//sdk/core",
+        "//sdk/temporaltest",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+    ],
+)
+
+go_test(
+    name = "integration_llm_provider_test",
+    srcs = ["integration_llm_provider_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@com_github_neilotoole_slogt//:slogt"],
+)
+
+go_test(
+    name = "integration_featureflags_test",
+    srcs = ["integration_featureflags_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/featureflags",
+        "//sdk/scriptrt",
+        "//sdk/scriptworkflow",
+        "//sdk/store",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_featureflags_mt_test",
+    srcs = ["integration_featureflags_mt_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/router",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_repl_featureflags_test",
+    srcs = ["integration_repl_featureflags_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+)
+
+go_test(
+    name = "integration_authz_test",
+    srcs = ["integration_authz_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/auth/authz",
+        "//sdk/auth/rbac",
+        "//sdk/scriptindexer",
+        "//sdk/tenant",
+    ],
+)
+
+go_test(
+    name = "integration_kubernetes_test",
+    size = "large",
+    srcs = ["integration_kubernetes_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:8",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/kwok",
+        "//moduleloader",
+        "//modules/kubernetes",
+        "//sdk/core",
+        "//sdk/temporaltest",
+        "//sdk/tenant",
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_apiextensions_apiserver//pkg/apis/apiextensions/v1:apiextensions",
+        "@io_k8s_apimachinery//pkg/api/errors",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1/unstructured",
+        "@io_k8s_apimachinery//pkg/runtime",
+        "@io_k8s_apimachinery//pkg/runtime/schema",
+        "@io_k8s_apimachinery//pkg/util/wait",
+        "@io_k8s_client_go//dynamic",
+        "@io_k8s_client_go//tools/clientcmd",
+        "@io_k8s_client_go//util/retry",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@org_golang_x_sync//errgroup",
+    ],
+)
+
+go_test(
+    name = "integration_slurm_test",
+    srcs = ["integration_slurm_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@io_temporal_go_api//enums/v1:enums"],
+)
+
+go_test(
+    name = "integration_noderegistry_test",
+    srcs = ["integration_noderegistry_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/noderegistry",
+        "//sdk/temporaltest",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_runbooks_test",
+    size = "enormous",
+    srcs = ["integration_runbooks_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/sshsim",
+        "//modules/noderegistry",
+        "//modules/noderegistry/registryhelper",
+        "@com_github_jackc_pgx_v5//pgxpool",
+    ],
+)
+
+go_test(
+    name = "integration_oci_test",
+    srcs = ["integration_oci_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/bcmsim",
+        "//integration/sim/oci/ocicomputesim",
+        "//integration/sim/oci/ocisrsim",
+        "//moduleloader",
+        "//modules",
+        "//modules/oci/ocicompute",
+        "//modules/oci/ocisr",
+        "//sdk/core",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "//sdk/worker",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@com_github_oracle_oci_go_sdk_v65//cims",
+        "@com_github_oracle_oci_go_sdk_v65//common",
+        "@com_github_oracle_oci_go_sdk_v65//core",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+    ],
+)
+
+go_test(
+    name = "integration_temporal_test",
+    srcs = ["integration_temporal_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules/temporal",
+        "//sdk/core",
+        "//sdk/temporaltest",
+        "//sdk/temporalutil",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@io_temporal_go_api//common/v1:common",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//converter",
+    ],
+)
+
+go_test(
+    name = "integration_analysis_test",
+    srcs = ["integration_analysis_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/scriptrt",
+        "//sdk/scriptworkflow",
+        "//third_party/starlark-go/starlark",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//log",
+    ],
+)
+
+go_test(
+    name = "integration_agent_workflow_test",
+    size = "large",
+    srcs = ["integration_agent_workflow_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/llmsim",
+        "//integration/sim/sshsim",
+        "//mcs",
+        "//mcs/render",
+        "//mcs/simcore",
+        "//modules/agent",
+        "//modules/noderegistry",
+        "//modules/noderegistry/registryhelper",
+        "//sdk/core",
+        "@com_github_jackc_pgx_v5//pgxpool",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_slack_test",
+    srcs = ["integration_slack_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = ["//integration/sim/slacksim"],
+)
+
+go_test(
+    name = "integration_dynamic_activity_test",
+    srcs = ["integration_dynamic_activity_test.go"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules",
+        "//sdk/core",
+        "//sdk/scriptrt",
+        "//sdk/secrets",
+        "//sdk/temporalutil",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/worker",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_http_test",
+    srcs = ["integration_http_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@io_temporal_go_api//enums/v1:enums"],
+)
+
+go_test(
+    name = "integration_dynamic_workflow_test",
+    srcs = ["integration_dynamic_workflow_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules",
+        "//sdk/scriptrt",
+        "//sdk/worker",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_bcm_test",
+    srcs = ["integration_bcm_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/bcmsim",
+        "//modules/bcm",
+        "//sdk/temporaltest",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+    ],
+)
+
+go_test(
+    name = "integration_archive_test",
+    srcs = ["integration_archive_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+)
+
+go_test(
+    name = "integration_history_test",
+    srcs = ["integration_history_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "//sdk/worker",
+        "@com_github_neilotoole_slogt//:slogt",
+    ],
+)
+
+go_test(
+    name = "integration_metrics_test",
+    srcs = ["integration_metrics_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+)
+
+go_test(
+    name = "integration_functional_test",
+    size = "large",
+    srcs = ["integration_functional_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/scriptrt",
+        "//third_party/starlark-go/starlark",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_objectstore_test",
+    size = "large",
+    srcs = ["integration_objectstore_test.go"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:3",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/s3rustfssim",
+        "//moduleloader",
+        "//modules",
+        "//sdk/scriptrt",
+        "//sdk/temporalutil",
+        "//sdk/worker",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_nautobot_test",
+    srcs = ["integration_nautobot_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/nautobotsim",
+        "//modules/nautobot",
+        "//sdk/temporaltest",
+    ],
+)
+
+go_test(
+    name = "integration_ssh_test",
+    size = "large",
+    srcs = ["integration_ssh_test.go"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:3",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/sshdockersim",
+        "//integration/sim/sshsim",
+    ],
+)
+
+go_test(
+    name = "integration_cycletracker_test",
+    srcs = ["integration_cycletracker_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@io_temporal_go_api//enums/v1:enums"],
+)
+
+go_test(
+    name = "integration_claim_test",
+    srcs = ["integration_claim_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/temporaltest",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_screentest_test",
+    size = "large",
+    srcs = ["integration_screentest_test.go"],
+    args = ["-test.parallel=5"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/tracker",
+        "//sdk/core",
+        "//sdk/store",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_api//enums/v1:enums",
+    ],
+)
+
+go_test(
+    name = "integration_screentest_concurrency_test",
+    srcs = ["integration_screentest_concurrency_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//sdk/tenant",
+        "@com_github_jackc_pgx_v5//pgxpool",
+    ],
+)
+
+go_test(
+    name = "integration_screentest_results_test",
+    size = "large",
+    srcs = ["integration_screentest_results_test.go"],
+    data = [
+        "//validation/schemas/1.0.1:screen_test_results_schema",
+        "//validation/schemas/1.0.2:examples",
+        "//validation/schemas/1.0.2:screen_test_results_schema",
+        "//validation/schemas/2.0.0:definitions",
+        "//validation/schemas/2.0.0:screen_test_results_schema",
+        "//validation/schemas/3.0.0:definitions",
+        "//validation/schemas/3.0.0:results_examples",
+        "//validation/schemas/3.0.0:screen_test_results_schema",
+        "//validation/schemas/3.0.0:vocabularies",
+    ],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:3",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/s3rustfssim",
+        "//modules/screentest/results",
+        "//sdk/tenant",
+        "@rules_go//go/runfiles",
+    ],
+)
+
+go_test(
+    name = "integration_recidivism_test",
+    srcs = ["integration_recidivism_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "@io_temporal_go_api//enums/v1:enums",
+    ],
+)
+
+go_test(
+    name = "integration_provider_recidivism_test",
+    srcs = ["integration_provider_recidivism_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+    ],
+)
+
+go_test(
+    name = "integration_patterns_test",
+    srcs = ["integration_patterns_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/patterns",
+        "//sdk/scriptrt",
+        "//third_party/starlark-go/starlark",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_coordinator_test",
+    srcs = ["integration_coordinator_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/core",
+        "//sdk/scriptrt",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//workflow",
+        "@org_golang_x_sync//errgroup",
+    ],
+)
+
+go_test(
+    name = "integration_scriptindexer_test",
+    srcs = ["integration_scriptindexer_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/core",
+        "//sdk/indexer",
+        "//sdk/scriptindexer",
+        "//sdk/scriptrt",
+        "//sdk/scriptworkflow",
+        "//sdk/store",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//third_party/starlark-go/starlark",
+        "@com_github_google_uuid//:uuid",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_archived_workflows_test",
+    srcs = ["integration_archived_workflows_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/core",
+        "//sdk/store",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+    ],
+)
+
+go_test(
+    name = "integration_ssh_docker_test",
+    size = "large",
+    srcs = ["integration_ssh_docker_test.go"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:3",
+        "no-remote",
+    ],
+    deps = ["//integration/sim/sshdockersim"],
+)
+
+go_test(
+    name = "integration_workflow_toggle_test",
+    srcs = ["integration_workflow_toggle_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+    ],
+)
+
+go_test(
+    name = "integration_ssh_docker_permission_test",
+    size = "large",
+    srcs = ["integration_ssh_docker_permission_test.go"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:3",
+        "no-remote",
+    ],
+    deps = ["//integration/sim/sshdockersim"],
+)
+
+go_test(
+    name = "integration_bulk_operations_test",
+    srcs = ["integration_bulk_operations_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/scriptserver",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_secrets_test",
+    size = "large",
+    srcs = ["integration_secrets_test.go"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:3",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/sshdockersim",
+        "@com_github_google_uuid//:uuid",
+    ],
+)
+
+go_test(
+    name = "integration_blue_green_test",
+    srcs = ["integration_blue_green_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules/temporal",
+        "//sdk/core",
+        "//sdk/scriptrt",
+        "//sdk/store",
+        "//sdk/temporaltest",
+        "//sdk/tenant",
+        "@com_github_google_uuid//:uuid",
+    ],
+)
+
+go_test(
+    name = "integration_kubernetes_idle_blocker_reconcile_test",
+    size = "large",
+    srcs = ["integration_kubernetes_idle_blocker_reconcile_test.go"],
+    args = ["-test.timeout=170s"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:8",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/k3s",
+        "//modules/kubernetes",
+        "//sdk/temporaltest",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+    ],
+)
+
+go_test(
+    name = "integration_kubernetes_exec_test",
+    size = "large",
+    srcs = ["integration_kubernetes_exec_test.go"],
+    args = ["-test.timeout=170s"],
+    embed = [":integration"],
+    flaky = True,
+    tags = [
+        "cpu:8",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/k3s",
+    ],
+)
+
+go_test(
+    name = "integration_jira_entrypoints_test",
+    srcs = ["integration_jira_entrypoints_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/jirasim",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+    ],
+)
+
+go_test(
+    name = "integration_multitenant_test",
+    srcs = ["integration_multitenant_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/noderegistry",
+        "//sdk/core",
+        "//sdk/router",
+        "//sdk/scriptrt",
+        "//sdk/store",
+        "//sdk/tenantcontext",
+        "@com_github_google_uuid//:uuid",
+    ],
+)
+
+go_test(
+    name = "integration_dynamic_module_validation_test",
+    srcs = ["integration_dynamic_module_validation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/llmsim",
+        "//moduleloader",
+        "//modules/insights",
+        "//modules/noderegistry",
+        "//sdk/core",
+        "//sdk/temporaltest",
+        "//sdk/temporalutil",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_api//common/v1:common",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//converter",
+        "@io_temporal_go_sdk//temporal",
+    ],
+)
+
+go_test(
+    name = "integration_repl_mt_test",
+    srcs = ["integration_repl_mt_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@com_github_google_uuid//:uuid"],
+)
+
+go_test(
+    name = "integration_search_attributes_test",
+    srcs = ["integration_search_attributes_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/core",
+        "//sdk/identity",
+        "//sdk/store",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//temporal",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "integration_childworkflows_test",
+    size = "medium",
+    srcs = ["integration_childworkflows_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_slurm_dynamic_test",
+    srcs = ["integration_slurm_dynamic_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "//sdk/tenantcontext",
+        "//sdk/topology",
+        "//sdk/workflowexec",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//temporal",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "script_mcs_breakfix_test",
+    srcs = ["script_mcs_breakfix_test.go"],
+    data = ["//mcs/testdata:breakfix.star"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//mcs",
+        "//mcs/render",
+        "//modules/slurm",
+        "@rules_go//go/runfiles",
+    ],
+)
+
+go_test(
+    name = "script_mcs_runbooks_test",
+    srcs = ["script_mcs_runbooks_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "script-integration-bucketed",
+    ],
+    deps = ["//mcs"],
+)
+
+go_test(
+    name = "integration_repl_mt_isolation_test",
+    srcs = ["integration_repl_mt_isolation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/scriptrt",
+        "@com_github_google_uuid//:uuid",
+    ],
+)
+
+go_test(
+    name = "integration_screentest_mt_test",
+    srcs = ["integration_screentest_mt_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules/screentest",
+        "//sdk/core",
+        "//sdk/scriptrt",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
+    ],
+)
+
+go_test(
+    name = "integration_dynamic_mux_test",
+    srcs = ["integration_dynamic_mux_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules",
+        "//sdk/auth/authz",
+        "//sdk/router",
+        "//sdk/scriptrt",
+        "//sdk/temporalutil",
+        "//sdk/worker",
+        "@com_github_google_uuid//:uuid",
+    ],
+)
+
+go_test(
+    name = "integration_screentest_dynamic_dispatch_test",
+    srcs = ["integration_screentest_dynamic_dispatch_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//sdk/core",
+        "//sdk/dbtest",
+        "//sdk/tenantcontext",
+        "//testenv",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_screentest_mt_pipeline_isolation_test",
+    srcs = ["integration_screentest_mt_pipeline_isolation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@com_github_google_uuid//:uuid"],
+)
+
+go_test(
+    name = "integration_screentest_mt_orchestration_test",
+    size = "large",
+    srcs = ["integration_screentest_mt_orchestration_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//sdk/core",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//converter",
+    ],
+)
+
+go_test(
+    name = "integration_kubernetes_noderegistry_test",
+    size = "large",
+    srcs = ["integration_kubernetes_noderegistry_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:8",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/kwok",
+        "//modules/kubernetes",
+        "//modules/noderegistry",
+        "//sdk/temporaltest",
+        "@com_github_google_uuid//:uuid",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_client_go//kubernetes",
+        "@io_k8s_client_go//tools/clientcmd",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_jira_dynamic_tenant_scope_test",
+    srcs = ["integration_jira_dynamic_tenant_scope_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/jirasim",
+        "@com_github_google_uuid//:uuid",
+    ],
+)
+
+go_test(
+    name = "integration_smokescripts_test",
+    srcs = ["integration_smokescripts_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules",
+        "//sdk/onboarding",
+        "//sdk/smokescripts",
+        "//sdk/tenant",
+    ],
+)
+
+go_test(
+    name = "integration_metrics_no_activity_test",
+    srcs = ["integration_metrics_no_activity_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@io_temporal_go_api//enums/v1:enums"],
+)
+
+go_test(
+    name = "integration_screentest_mt_onboarding_test",
+    srcs = ["integration_screentest_mt_onboarding_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules",
+        "//modules/screentest",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
+    ],
+)
+
+go_test(
+    name = "integration_noderegistry_scale_test",
+    srcs = ["integration_noderegistry_scale_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+)
+
+go_test(
+    name = "integration_mqtt_test",
+    srcs = ["integration_mqtt_test.go"],
+    embed = [":integration"],
+    embedsrcs = ["test_data/integration_mqtt.star"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/mqttsim",
+        "//sdk/signalstore",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_agent_hydration_test",
+    srcs = ["integration_agent_hydration_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/llmsim",
+        "//modules/agent",
+        "//sdk/core",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_mt_config_isolation_test",
+    srcs = ["integration_mt_config_isolation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
+    ],
+)
+
+go_test(
+    name = "integration_maintenance_setter_test",
+    srcs = ["integration_maintenance_setter_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+)
+
+go_test(
+    name = "integration_screentest_mt_concurrent_isolation_test",
+    srcs = ["integration_screentest_mt_concurrent_isolation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//sdk/core",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "integration_global_schedule_bootstrap_identity_test",
+    srcs = ["integration_global_schedule_bootstrap_identity_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/identity",
+        "//sdk/temporaltest",
+        "@io_temporal_go_api//common/v1:common",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//history/v1:history",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//converter",
+    ],
+)
+
+go_test(
+    name = "integration_mcp_tenant_isolation_test",
+    srcs = ["integration_mcp_tenant_isolation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@com_github_google_uuid//:uuid"],
+)
+
+go_test(
+    name = "integration_sniff_coverage_record_test",
+    srcs = ["integration_sniff_coverage_record_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@com_github_jackc_pgx_v5//:pgx"],
+)
+
+go_test(
+    name = "integration_runbooks_dcgm_test",
+    srcs = ["integration_runbooks_dcgm_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/sshsim",
+        "//modules/noderegistry",
+        "//modules/noderegistry/registryhelper",
+    ],
+)
+
+go_test(
+    name = "integration_ssh_cancellation_test",
+    size = "large",
+    srcs = ["integration_ssh_cancellation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "cpu:3",
+        "manual",
+        "no-remote",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//integration/sim/sshdockersim",
+        "@io_k8s_apimachinery//pkg/util/wait",
+    ],
+)
+
+go_test(
+    name = "script_mcs_reservation_test",
+    srcs = ["script_mcs_reservation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//mcs",
+        "//mcs/render",
+    ],
+)
+
+go_test(
+    name = "integration_dpu_test",
+    srcs = ["integration_dpu_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = ["@io_temporal_go_sdk//client"],
+)
+
+go_test(
+    name = "integration_dpu_live_runner_test",
+    srcs = ["integration_dpu_live_runner_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//moduleloader",
+        "//sdk/dpulivetest",
+        "@io_temporal_go_api//enums/v1:enums",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_core_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_core_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "//modules/noderegistry",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/testnames",
+        "//modules/screentest/touchless",
+        "//sdk/scriptrt",
+        "//sdk/tenant",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_pairs_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_pairs_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_snstdomain_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_snstdomain_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/testnames",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_intake_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_intake_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//mcs",
+        "//modules/command",
+        "//modules/history",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/touchless",
+        "//sdk/tenant",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_release_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_release_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//modules/screentest/history",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_returns_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_returns_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/testnames",
+        "//sdk/tenant",
+        "@com_github_jackc_pgx_v5//:pgx",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_multirackdomain_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_multirackdomain_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//sdk/tenant",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_rack_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_rack_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_retest_test",
+    timeout = "eternal",
+    srcs = ["script_mcs_spec_pipeline_retest_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/testnames",
+        "//sdk/tenant",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_retestrack_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_retestrack_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//sdk/tenant",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_exclusion_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_exclusion_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//sdk/tenant",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_inplace_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_inplace_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_livestate_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_livestate_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/touchless",
+        "//modules/slurm",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_reconcile_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_reconcile_test.go"],
+    embed = [":integration"],
+    shard_count = 5,
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//mcs",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/testnames",
+        "//sdk/tenant",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_holds_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_holds_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_singleres_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_singleres_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/command",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/touchless",
+        "//modules/slurm",
+        "//sdk/tenant",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "script_mcs_spec_pipeline_banked_test",
+    timeout = "long",
+    srcs = ["script_mcs_spec_pipeline_banked_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "script-integration-bucketed",
+    ],
+    deps = [
+        "//modules/history",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//sdk/tenant",
+    ],
+)
+
+go_test(
+    name = "integration_patterns_cancellation_test",
+    srcs = ["integration_patterns_cancellation_test.go"],
+    embed = [":integration"],
+    tags = [
+        "manual",
+        "stable-integration-bucketed",
+    ],
+    deps = [
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_sdk//temporal",
+    ],
+)
+
+go_test(
+    name = "script_integration_bucket_1_test",
+    timeout = "eternal",
+    srcs = [
+        "script_mcs_breakfix_test.go",
+        "script_mcs_reservation_test.go",
+        "script_mcs_runbooks_test.go",
+        "script_mcs_spec_pipeline_banked_test.go",
+        "script_mcs_spec_pipeline_core_test.go",
+        "script_mcs_spec_pipeline_exclusion_test.go",
+        "script_mcs_spec_pipeline_holds_test.go",
+        "script_mcs_spec_pipeline_inplace_test.go",
+        "script_mcs_spec_pipeline_intake_test.go",
+        "script_mcs_spec_pipeline_livestate_test.go",
+    ],
+    args = [
+        "-test.parallel=10",
+        "-test.v",
+        "-test.timeout=3590s",
+    ],
+    data = ["//mcs/testdata:breakfix.star"],
+    embed = [":integration"],
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//mcs",
+        "//mcs/render",
+        "//modules/command",
+        "//modules/history",
+        "//modules/noderegistry",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/testnames",
+        "//modules/screentest/touchless",
+        "//modules/slurm",
+        "//sdk/scriptrt",
+        "//sdk/tenant",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_sdk//workflow",
+        "@rules_go//go/runfiles",
+    ],
+)
+
+go_test(
+    name = "script_integration_bucket_2_test",
+    timeout = "eternal",
+    srcs = [
+        "script_mcs_spec_pipeline_multirackdomain_test.go",
+        "script_mcs_spec_pipeline_pairs_test.go",
+        "script_mcs_spec_pipeline_rack_test.go",
+        "script_mcs_spec_pipeline_reconcile_test.go",
+        "script_mcs_spec_pipeline_release_test.go",
+        "script_mcs_spec_pipeline_retest_test.go",
+        "script_mcs_spec_pipeline_retestrack_test.go",
+        "script_mcs_spec_pipeline_returns_test.go",
+        "script_mcs_spec_pipeline_singleres_test.go",
+        "script_mcs_spec_pipeline_snstdomain_test.go",
+    ],
+    args = [
+        "-test.parallel=10",
+        "-test.v",
+        "-test.timeout=3590s",
+    ],
+    embed = [":integration"],
+    deps = [
+        "//mcs",
+        "//modules/command",
+        "//modules/history",
+        "//modules/screentest",
+        "//modules/screentest/history",
+        "//modules/screentest/pipeline",
+        "//modules/screentest/testnames",
+        "//modules/screentest/touchless",
+        "//modules/slurm",
+        "//sdk/tenant",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+test_suite(
+    name = "script_integration_buckets",
+    tags = ["manual"],
+    tests = [
+        ":script_integration_bucket_1_test",
+        ":script_integration_bucket_2_test",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_01_01_test",
+    timeout = "long",
+    srcs = [
+        "integration_dpu_live_runner_test.go",
+        "integration_provider_recidivism_test.go",
+        "integration_slurm_dynamic_test.go",
+        "integration_sniff_coverage_record_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 4,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//moduleloader",
+        "//modules/history",
+        "//sdk/dpulivetest",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "//sdk/tenantcontext",
+        "//sdk/topology",
+        "//sdk/workflowexec",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//temporal",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_02_01_test",
+    size = "large",
+    timeout = "long",
+    srcs = [
+        "integration_gcp_test.go",
+        "integration_mqtt_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    embedsrcs = ["test_data/integration_mqtt.star"],
+    shard_count = 2,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/bcmsim",
+        "//integration/sim/gcpsim",
+        "//integration/sim/mqttsim",
+        "//sdk/scriptrt",
+        "//sdk/signalstore",
+        "//sdk/temporaltest",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@com_google_cloud_go_compute//apiv1/computepb",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@org_golang_google_protobuf//proto",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_03_01_test",
+    size = "small",
+    timeout = "eternal",
+    srcs = [
+        "integration_dynamic_workflow_test.go",
+        "integration_featureflags_mt_test.go",
+        "integration_mt_config_isolation_test.go",
+        "integration_patterns_test.go",
+        "integration_runbooks_dcgm_test.go",
+        "integration_screentest_mt_concurrent_isolation_test.go",
+        "integration_slurm_test.go",
+        "integration_smokescripts_test.go",
+        "integration_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=3590s",
+    ],
+    embed = [":integration"],
+    shard_count = 9,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/sshsim",
+        "//moduleloader",
+        "//modules",
+        "//modules/noderegistry",
+        "//modules/noderegistry/registryhelper",
+        "//modules/patterns",
+        "//modules/screentest",
+        "//sdk/core",
+        "//sdk/onboarding",
+        "//sdk/router",
+        "//sdk/scriptrt",
+        "//sdk/scriptworkflow",
+        "//sdk/smokescripts",
+        "//sdk/store",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/worker",
+        "//sdk/workflowexec",
+        "//third_party/starlark-go/starlark",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//log",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_04_01_test",
+    timeout = "long",
+    srcs = [
+        "integration_claim_test.go",
+        "integration_dynamic_module_validation_test.go",
+        "integration_dynamic_mux_test.go",
+        "integration_jira_dynamic_tenant_scope_test.go",
+        "integration_repl_mt_isolation_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 5,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/jirasim",
+        "//integration/sim/llmsim",
+        "//moduleloader",
+        "//modules",
+        "//modules/insights",
+        "//modules/noderegistry",
+        "//sdk/auth/authz",
+        "//sdk/core",
+        "//sdk/router",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "//sdk/temporalutil",
+        "//sdk/tenantcontext",
+        "//sdk/worker",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_api//common/v1:common",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//converter",
+        "@io_temporal_go_sdk//temporal",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_05_01_test",
+    size = "large",
+    timeout = "long",
+    srcs = [
+        "integration_featureflags_test.go",
+        "integration_functional_test.go",
+        "integration_llm_provider_test.go",
+        "integration_multitenant_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 4,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//modules/featureflags",
+        "//modules/noderegistry",
+        "//sdk/core",
+        "//sdk/router",
+        "//sdk/scriptrt",
+        "//sdk/scriptworkflow",
+        "//sdk/store",
+        "//sdk/tenantcontext",
+        "//third_party/starlark-go/starlark",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_06_01_test",
+    size = "large",
+    timeout = "long",
+    srcs = [
+        "integration_analysis_test.go",
+        "integration_bcm_test.go",
+        "integration_cycletracker_test.go",
+        "integration_kubernetes_noderegistry_test.go",
+        "integration_noderegistry_scale_test.go",
+        "integration_scriptindexer_test.go",
+        "integration_workflow_toggle_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 7,
+    tags = [
+        "cpu:8",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/bcmsim",
+        "//integration/sim/kwok",
+        "//modules/bcm",
+        "//modules/kubernetes",
+        "//modules/noderegistry",
+        "//sdk/core",
+        "//sdk/indexer",
+        "//sdk/scriptindexer",
+        "//sdk/scriptrt",
+        "//sdk/scriptworkflow",
+        "//sdk/store",
+        "//sdk/temporaltest",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//third_party/starlark-go/starlark",
+        "@com_github_google_uuid//:uuid",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_client_go//kubernetes",
+        "@io_k8s_client_go//tools/clientcmd",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//log",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_07_01_test",
+    timeout = "long",
+    srcs = [
+        "integration_archived_workflows_test.go",
+        "integration_bulk_operations_test.go",
+        "integration_dpu_test.go",
+        "integration_global_schedule_bootstrap_identity_test.go",
+        "integration_maintenance_setter_test.go",
+        "integration_noderegistry_test.go",
+        "integration_repl_mt_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 7,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//modules/noderegistry",
+        "//sdk/core",
+        "//sdk/identity",
+        "//sdk/scriptserver",
+        "//sdk/store",
+        "//sdk/temporaltest",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@io_temporal_go_api//common/v1:common",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//history/v1:history",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//converter",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_08_01_test",
+    size = "large",
+    timeout = "long",
+    srcs = [
+        "integration_history_test.go",
+        "integration_http_test.go",
+        "integration_kubernetes_test.go",
+        "integration_nebius_test.go",
+        "integration_screentest_concurrency_test.go",
+        "integration_screentest_mt_pipeline_isolation_test.go",
+        "integration_screentest_mt_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 7,
+    tags = [
+        "cpu:8",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/kwok",
+        "//integration/sim/nebiussim",
+        "//moduleloader",
+        "//modules/history",
+        "//modules/kubernetes",
+        "//modules/nebius",
+        "//modules/screentest",
+        "//sdk/core",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "//sdk/tenant",
+        "//sdk/worker",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//pgxpool",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_apiextensions_apiserver//pkg/apis/apiextensions/v1:apiextensions",
+        "@io_k8s_apimachinery//pkg/api/errors",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1/unstructured",
+        "@io_k8s_apimachinery//pkg/runtime",
+        "@io_k8s_apimachinery//pkg/runtime/schema",
+        "@io_k8s_apimachinery//pkg/util/wait",
+        "@io_k8s_client_go//dynamic",
+        "@io_k8s_client_go//tools/clientcmd",
+        "@io_k8s_client_go//util/retry",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@org_golang_x_sync//errgroup",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_09_01_test",
+    timeout = "long",
+    srcs = [
+        "integration_metrics_test.go",
+        "integration_oci_test.go",
+        "integration_screentest_dynamic_dispatch_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 3,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/bcmsim",
+        "//integration/sim/oci/ocicomputesim",
+        "//integration/sim/oci/ocisrsim",
+        "//moduleloader",
+        "//modules",
+        "//modules/oci/ocicompute",
+        "//modules/oci/ocisr",
+        "//modules/screentest",
+        "//sdk/core",
+        "//sdk/dbtest",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "//sdk/tenantcontext",
+        "//sdk/worker",
+        "//testenv",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@com_github_oracle_oci_go_sdk_v65//cims",
+        "@com_github_oracle_oci_go_sdk_v65//common",
+        "@com_github_oracle_oci_go_sdk_v65//core",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_10_01_test",
+    size = "large",
+    timeout = "long",
+    srcs = [
+        "integration_archive_test.go",
+        "integration_coordinator_test.go",
+        "integration_mcp_tenant_isolation_test.go",
+        "integration_nautobot_test.go",
+        "integration_screentest_mt_orchestration_test.go",
+        "integration_temporal_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 6,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/nautobotsim",
+        "//moduleloader",
+        "//modules/nautobot",
+        "//modules/screentest",
+        "//modules/temporal",
+        "//sdk/core",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "//sdk/temporalutil",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@io_temporal_go_api//common/v1:common",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//converter",
+        "@io_temporal_go_sdk//workflow",
+        "@org_golang_x_sync//errgroup",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_11_01_test",
+    timeout = "long",
+    srcs = [
+        "integration_metrics_no_activity_test.go",
+        "integration_patterns_cancellation_test.go",
+        "integration_recidivism_test.go",
+        "integration_repl_featureflags_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=890s",
+    ],
+    embed = [":integration"],
+    shard_count = 4,
+    tags = [
+        "cpu:2",
+        "no-remote",
+    ],
+    deps = [
+        "//modules/history",
+        "//sdk/scriptrt",
+        "//sdk/temporaltest",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_sdk//temporal",
+    ],
+)
+
+go_test(
+    name = "stable_integration_bucket_12_01_test",
+    size = "large",
+    timeout = "eternal",
+    srcs = [
+        "integration_agent_hydration_test.go",
+        "integration_authz_test.go",
+        "integration_blue_green_test.go",
+        "integration_childworkflows_test.go",
+        "integration_jira_entrypoints_test.go",
+        "integration_screentest_mt_onboarding_test.go",
+        "integration_search_attributes_test.go",
+        "integration_slack_test.go",
+        "integration_ssh_cancellation_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.v",
+        "-test.timeout=3590s",
+    ],
+    embed = [":integration"],
+    shard_count = 9,
+    tags = [
+        "cpu:3",
+        "no-remote",
+    ],
+    deps = [
+        "//integration/sim/jirasim",
+        "//integration/sim/llmsim",
+        "//integration/sim/slacksim",
+        "//integration/sim/sshdockersim",
+        "//moduleloader",
+        "//modules",
+        "//modules/agent",
+        "//modules/screentest",
+        "//modules/temporal",
+        "//sdk/auth/authz",
+        "//sdk/auth/rbac",
+        "//sdk/core",
+        "//sdk/identity",
+        "//sdk/scriptindexer",
+        "//sdk/scriptrt",
+        "//sdk/store",
+        "//sdk/temporaltest",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/workflowexec",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@io_k8s_apimachinery//pkg/util/wait",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//workflowservice/v1:workflowservice",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//temporal",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+test_suite(
+    name = "stable_integration_buckets",
+    tags = ["manual"],
+    tests = [
+        ":stable_integration_bucket_01_01_test",
+        ":stable_integration_bucket_02_01_test",
+        ":stable_integration_bucket_03_01_test",
+        ":stable_integration_bucket_04_01_test",
+        ":stable_integration_bucket_05_01_test",
+        ":stable_integration_bucket_06_01_test",
+        ":stable_integration_bucket_07_01_test",
+        ":stable_integration_bucket_08_01_test",
+        ":stable_integration_bucket_09_01_test",
+        ":stable_integration_bucket_10_01_test",
+        ":stable_integration_bucket_11_01_test",
+        ":stable_integration_bucket_12_01_test",
     ],
 )

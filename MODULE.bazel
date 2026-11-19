@@ -178,6 +178,7 @@ use_repo(
     "dev_abhg_go_goldmark_toc",
     "in_gopkg_yaml_v3",
     "io_k8s_api",
+    "io_k8s_apiextensions_apiserver",
     "io_k8s_apimachinery",
     "io_k8s_apiserver",
     "io_k8s_cli_runtime",

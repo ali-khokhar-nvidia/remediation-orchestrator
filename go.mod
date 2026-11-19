@@ -120,6 +120,7 @@ require (
 	honnef.co/go/tools v0.7.0
 	jaytaylor.com/html2text v0.0.0-20260303211410-1a4bdc82ecec
 	k8s.io/api v0.35.4
+	k8s.io/apiextensions-apiserver v0.29.0
 	k8s.io/apimachinery v0.37.1
 	k8s.io/apiserver v0.35.0
 	k8s.io/cli-runtime v0.32.1
