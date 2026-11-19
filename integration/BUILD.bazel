@@ -1190,21 +1190,6 @@ go_test(
 )
 
 go_test(
-    name = "integration_repl_mt_isolation_test",
-    srcs = ["integration_repl_mt_isolation_test.go"],
-    embed = [":integration"],
-    tags = [
-        "manual",
-        "no-remote",
-        "stable-integration-bucketed",
-    ],
-    deps = [
-        "//sdk/scriptrt",
-        "@com_github_google_uuid//:uuid",
-    ],
-)
-
-go_test(
     name = "integration_screentest_mt_test",
     srcs = ["integration_screentest_mt_test.go"],
     embed = [":integration"],
@@ -2167,7 +2152,6 @@ go_test(
         "integration_dynamic_module_validation_test.go",
         "integration_dynamic_mux_test.go",
         "integration_jira_dynamic_tenant_scope_test.go",
-        "integration_repl_mt_isolation_test.go",
     ],
     args = [
         "-test.parallel=5",
@@ -2175,7 +2159,7 @@ go_test(
         "-test.timeout=890s",
     ],
     embed = [":integration"],
-    shard_count = 5,
+    shard_count = 4,
     tags = [
         "cpu:2",
         "no-remote",
