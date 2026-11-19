@@ -1324,7 +1324,7 @@ def test_single_node_validation():
 		wfrun_artifact_version = "1.0.0",
 		wfrun_image_download_timeout = "1m",
 		artifactory_user = "test-user",
-		bmc_network = "bmcnet.vrfipmi.cw-dfw-cs-001.cluster",
+		bmc_network = "bmcnet.vrfipmi.example-dc-cs-001.cluster",
 		bmc_redfish_user = "test-user",
 		bmc_route = "` + expectedBMCRoute + `",
 		control_hostnames = ["` + controlHosts[0] + `", "` + controlHosts[1] + `"],

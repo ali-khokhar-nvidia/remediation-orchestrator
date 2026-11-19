@@ -749,7 +749,7 @@ func TestGCP_ListOrphanInstances_WithFilter(t *testing.T) {
 	// GCP filter syntax reference: computepb.ListInstancesRequest documents two modes:
 	//   AIP-160:    field = value  (exact equality, no wildcards)
 	//   Regex mode: field eq "re2pattern"  (GoogleRE2, must match the entire field value)
-	// For prefix matching use a trailing `.*`, e.g. `name eq "gcp-iad-cs-001-v1-nvl72.*"`.
+	// For prefix matching use a trailing `.*`, e.g. `name eq "example-dc-cs-001-v1-nvl72.*"`.
 	// For suffix matching use a leading `.*`, e.g. `name eq ".*nvl72"`.
 	// The machineType field value is a full resource URL, so regex mode is required:
 	//   `machineType eq ".*NVL72"`  matches the URL segment ending in "NVL72".
@@ -765,7 +765,7 @@ def test_list_orphan_instances_with_filter():
 	testing.assert("instance-orphan-nvl72", nvl72_orphans[0].name)
 
 	# Regex prefix filter on name — matches "instance-orphan-nvl72" and nothing else.
-	# In production this pattern would be e.g. "gcp-iad-cs-001-v1-nvl72.*"
+	# In production this pattern would be e.g. "example-dc-cs-001-v1-nvl72.*"
 	nvl72_by_name = gcp.list_orphan_instances(instance_filter="name eq \"instance-orphan-nvl72.*\"")
 	testing.assert(1, len(nvl72_by_name))
 	testing.assert("instance-orphan-nvl72", nvl72_by_name[0].name)
