@@ -6,6 +6,7 @@ package screentest
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -40,10 +41,11 @@ const (
 	// gate cannot outlast the heartbeat and fail the whole call
 	launchGateTimeout = time.Minute
 	// launchStartBudget bounds one start, a single frontend request, so a hung
-	// start fails its own request instead of outlasting the heartbeat
+	// start fails its own request instead of outlasting the heartbeat. A test
+	// load, a few store reads, gets the same budget for the same reason
 	launchStartBudget = 30 * time.Second
-	// launchHeartbeatTimeout outlives the longest silent step, one gate or one
-	// start
+	// launchHeartbeatTimeout outlives the longest silent step, one load, one
+	// gate or one start
 	launchHeartbeatTimeout = 2 * launchGateTimeout
 	// launchStaggerSlice keeps a long stagger from starving the heartbeat
 	launchStaggerSlice = launchGateTimeout / 2
@@ -79,9 +81,13 @@ const (
 	LaunchScreenTestPartial LaunchScreenTestResultKind = "partial"
 	// LaunchScreenTestRefused is the gate's verdict below the floor, not an error
 	LaunchScreenTestRefused LaunchScreenTestResultKind = "refused"
-	// LaunchScreenTestErrored started nothing for this request, unless its start
-	// or its whole call failed, in which case it may have started
+	// LaunchScreenTestErrored started nothing: the request was refused before
+	// its start was sent
 	LaunchScreenTestErrored LaunchScreenTestResultKind = "errored"
+	// LaunchScreenTestUnknown may have started the test: its start failed after
+	// it may have reached the frontend, or its whole call failed or answered
+	// unusably. Treating it as nothing started risks launching the test twice
+	LaunchScreenTestUnknown LaunchScreenTestResultKind = "unknown"
 )
 
 // LaunchScreenTestRequest is one gated launch. It carries identifiers only:
@@ -157,7 +163,7 @@ type (
 
 // LaunchScreenTests gates and starts a phase's screen tests, one activity call
 // per chunk, and answers every request in request order. Each request fails on
-// its own; a call that fails whole fails each of its requests
+// its own; a call that fails whole answers each of its requests as unknown
 func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsCall) []LaunchScreenTestResult {
 	results := make([]LaunchScreenTestResult, len(call.Requests))
 	if call.StaggerSeconds < 1 {
@@ -193,6 +199,8 @@ func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsC
 			temporalutil.WithActivityStartToCloseTimeout(timeout.StartToClose),
 			temporalutil.WithActivityScheduleToCloseTimeout(timeout.ScheduleToClose),
 		).Get(ctx)
+		// a call that answered at all ran its starts, so a malformed answer leaves
+		// them as unknown as a failed call does
 		if err == nil && (out == nil || len(out.Results) != len(chunk.requests)) {
 			got := 0
 			if out != nil {
@@ -206,11 +214,11 @@ func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsC
 		}
 		for j, index := range chunk.indexes {
 			if err != nil {
-				results[index] = erroredLaunch(fmt.Errorf("launch call for %d screen tests: %w", len(chunk.requests), err))
+				results[index] = unknownLaunch(fmt.Errorf("launch call for %d screen tests: %w", len(chunk.requests), err))
 				continue
 			}
 			results[index] = out.Results[j]
-			if kind := out.Results[j].Kind; kind == LaunchScreenTestLaunched || kind == LaunchScreenTestPartial {
+			if kind := out.Results[j].Kind; kind == LaunchScreenTestLaunched || kind == LaunchScreenTestPartial || kind == LaunchScreenTestUnknown {
 				startedEarlier = true
 			}
 		}
@@ -223,11 +231,19 @@ func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsC
 const maxLaunchErrorBytes = 1024
 
 func erroredLaunch(err error) LaunchScreenTestResult {
+	return failedLaunch(LaunchScreenTestErrored, err)
+}
+
+func unknownLaunch(err error) LaunchScreenTestResult {
+	return failedLaunch(LaunchScreenTestUnknown, err)
+}
+
+func failedLaunch(kind LaunchScreenTestResultKind, err error) LaunchScreenTestResult {
 	text := err.Error()
 	if len(text) > maxLaunchErrorBytes {
 		text = text[:maxLaunchErrorBytes] + " [truncated]"
 	}
-	return LaunchScreenTestResult{Kind: LaunchScreenTestErrored, Error: text}
+	return LaunchScreenTestResult{Kind: kind, Error: text}
 }
 
 type launchChunk struct {
@@ -325,6 +341,7 @@ func (sta *screentestActivities) launchScreenTests(ctx context.Context, args lau
 		temporalClient:          func(ctx context.Context) client.Client { return activity.GetClient(ctx) },
 		taskQueue:               m.Worker.TaskQueue(),
 		defaultMaxParallelTests: func() int { return m.config.MaxParallelTests },
+		loadTimeout:             launchStartBudget,
 		gateTimeout:             launchGateTimeout,
 		startTimeout:            launchStartBudget,
 		sleep:                   sleepContext,
@@ -356,6 +373,7 @@ type screenTestBatchLauncher struct {
 	temporalClient          func(context.Context) client.Client
 	taskQueue               string
 	defaultMaxParallelTests func() int
+	loadTimeout             time.Duration
 	gateTimeout             time.Duration
 	startTimeout            time.Duration
 	sleep                   func(context.Context, time.Duration) error
@@ -380,7 +398,8 @@ func (l *screenTestBatchLauncher) run(ctx context.Context, args launchScreenTest
 		if err != nil {
 			return nil, err
 		}
-		if result.Kind == LaunchScreenTestLaunched || result.Kind == LaunchScreenTestPartial {
+		// a start that may have happened paces the next like one that did
+		if result.Kind == LaunchScreenTestLaunched || result.Kind == LaunchScreenTestPartial || result.Kind == LaunchScreenTestUnknown {
 			started = true
 		}
 		results = append(results, result)
@@ -426,8 +445,21 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 	key := [2]string{req.ScriptName, entrypointName}
 	entry, ok := loaded[key]
 	if !ok {
-		entry.test, entry.err = l.loadTest(ctx, req.ScriptName, entrypointName)
+		// a stalled store read would otherwise outlast the heartbeat and fail the
+		// whole call, losing the answers of requests already started. A timed-out
+		// load is kept like any failed load, so the test's later requests in this
+		// call fail fast instead of each waiting out the budget
+		loadCtx, cancel := context.WithTimeout(ctx, l.loadTimeout)
+		entry.test, entry.err = l.loadTest(loadCtx, req.ScriptName, entrypointName)
+		cancel()
+		if ctx.Err() != nil {
+			return LaunchScreenTestResult{}, ctx.Err()
+		}
+		if entry.err != nil && errors.Is(loadCtx.Err(), context.DeadlineExceeded) {
+			entry.err = fmt.Errorf("loading the test did not finish within %s: %w", l.loadTimeout, entry.err)
+		}
 		loaded[key] = entry
+		activity.RecordHeartbeat(ctx, "loaded "+test)
 	}
 	if entry.err != nil {
 		return fail("%w", entry.err)
@@ -527,7 +559,9 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 		},
 	}, ScreenTestOrchestrationWorkflowName, options)
 	if err != nil {
-		return fail("start on %d launchable nodes: %w", len(accepted), err)
+		// the start may have reached the frontend before failing, and an
+		// already-started answer may be this start's own retried request
+		return unknownLaunch(fmt.Errorf("launch %s for group %s: start on %d launchable nodes: %w", test, req.Group, len(accepted), err)), nil
 	}
 	kind := LaunchScreenTestLaunched
 	if subset != nil {

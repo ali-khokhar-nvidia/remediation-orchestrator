@@ -47,9 +47,12 @@ var launchTestEpoch = time.Unix(1700000000, 0)
 // dispatch builder, the stagger sleep and the launcher's clock. Starts are
 // keyed by their first node, which every test keeps distinct
 type launchHarness struct {
-	t           *testing.T
-	gate        func(script string, hostnames []string) ([]string, error)
-	loadErr     map[string]error
+	t       *testing.T
+	gate    func(script string, hostnames []string) ([]string, error)
+	loadErr map[string]error
+	// hangLoad holds a load of these scripts until its context ends
+	hangLoad    map[string]bool
+	loadTimeout time.Duration
 	startErr    map[string]error
 	sleepErr    error
 	gateTimeout time.Duration
@@ -105,11 +108,24 @@ func (h *launchHarness) launcher(executor *workflowexec.TenantExecutor) *screenT
 	if startTimeout == 0 {
 		startTimeout = launchStartBudget
 	}
+	loadTimeout := h.loadTimeout
+	if loadTimeout == 0 {
+		loadTimeout = launchStartBudget
+	}
 	return &screenTestBatchLauncher{
-		loadTest: func(_ context.Context, scriptName, entrypointName string) (*launchableScreenTest, error) {
+		loadTest: func(ctx context.Context, scriptName, entrypointName string) (*launchableScreenTest, error) {
 			h.mu.Lock()
 			h.loads[scriptName+"/"+entrypointName]++
 			h.mu.Unlock()
+			if h.hangLoad[scriptName] {
+				// bounded, so a missing deadline fails the assertion instead of hanging
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-time.After(5 * time.Second):
+					return nil, errors.New("load was never given a deadline")
+				}
+			}
 			if err := h.loadErr[scriptName]; err != nil {
 				return nil, err
 			}
@@ -131,6 +147,7 @@ func (h *launchHarness) launcher(executor *workflowexec.TenantExecutor) *screenT
 		},
 		taskQueue:               "screen-queue",
 		defaultMaxParallelTests: func() int { return 7 },
+		loadTimeout:             loadTimeout,
 		gateTimeout:             gateTimeout,
 		startTimeout:            startTimeout,
 		sleep: func(_ context.Context, d time.Duration) error {
@@ -285,7 +302,7 @@ func TestLaunchScreenTestsAnswersEachRequestOnItsOwn(t *testing.T) {
 		{kind: LaunchScreenTestRefused, accepted: []string{"refused-a"}},
 		{kind: LaunchScreenTestErrored, err: "gate exploded"},
 		{kind: LaunchScreenTestErrored, err: "not a tag!"},
-		{kind: LaunchScreenTestErrored, err: "frontend unavailable"},
+		{kind: LaunchScreenTestUnknown, err: "frontend unavailable"},
 		{kind: LaunchScreenTestErrored, err: "carries no invocations"},
 		{kind: LaunchScreenTestErrored, err: `"elsewhere"`},
 		{kind: LaunchScreenTestErrored, err: `"twice-a" twice`},
@@ -359,8 +376,8 @@ func TestLaunchScreenTestsLoadsEachTestOnce(t *testing.T) {
 }
 
 // One rule set paces a phase's starts, whether its requests share a call or
-// span several: wait only once a start succeeded, wait before the gate, and
-// let that wait keep two starts' names apart
+// span several: wait only once a start may have happened, wait before the
+// gate, and let that wait keep two starts' names apart
 func TestLaunchScreenTestsPacing(t *testing.T) {
 	t.Parallel()
 	refused := launchTestRequest("refused", "refused-a", "refused-b")
@@ -391,10 +408,11 @@ func TestLaunchScreenTestsPacing(t *testing.T) {
 			wantSleeps: []time.Duration{5 * time.Second, 5 * time.Second, 5 * time.Second},
 		},
 		{
-			name:       "a failed start does not start pacing",
+			name:       "an unknown start paces the next",
 			stagger:    5,
 			requests:   []LaunchScreenTestRequest{startError, launchTestRequest("a", "a")},
-			wantEvents: []string{"gate:start-error", "start:start-error", "gate:a", "start:a"},
+			wantEvents: []string{"gate:start-error", "start:start-error", "sleep", "gate:a", "start:a"},
+			wantSleeps: []time.Duration{5 * time.Second},
 		},
 		{
 			name:       "a malformed request fails without waiting",
@@ -505,6 +523,7 @@ func TestLaunchScreenTestsPacing(t *testing.T) {
 	}{
 		{name: "a call that failed may have started, so the next is paced", firstFails: true, wantStarted: []bool{false, true, true}},
 		{name: "a start in the first call paces the next", firstKind: LaunchScreenTestLaunched, wantStarted: []bool{false, true, true}},
+		{name: "an unknown start in the first call paces the next", firstKind: LaunchScreenTestUnknown, wantStarted: []bool{false, true, true}},
 		{name: "a refusal leaves pacing unstarted", firstKind: LaunchScreenTestRefused, wantStarted: []bool{false, false, false}},
 		{name: "the caller's earlier start carries into the first call", earlier: true, firstKind: LaunchScreenTestRefused, wantStarted: []bool{true, true, true}},
 	}
@@ -730,8 +749,10 @@ func TestLaunchScreenTestsSameSecondCollisionFailsOnlyItsRequest(t *testing.T) {
 	if results[0].Kind != LaunchScreenTestLaunched || results[2].Kind != LaunchScreenTestLaunched {
 		t.Errorf("results = %+v, want the first start and the other test launched", results)
 	}
-	if results[1].Kind != LaunchScreenTestErrored || !strings.Contains(results[1].Error, "already started") || results[1].WorkflowID != "" {
-		t.Errorf("colliding result = %+v, want it failed, not reported as the first request's run", results[1])
+	// a frontend's already-started answer cannot tell a collision from this
+	// start's own retried request, so the collision stays unknown
+	if results[1].Kind != LaunchScreenTestUnknown || !strings.Contains(results[1].Error, "already started") || results[1].WorkflowID != "" {
+		t.Errorf("colliding result = %+v, want it unknown, not reported as the first request's run", results[1])
 	}
 }
 
@@ -888,11 +909,44 @@ func TestLaunchScreenTestsHungStartFailsOnlyItsRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("launch call: %v", err)
 	}
-	if results[0].Kind != LaunchScreenTestErrored || !strings.Contains(results[0].Error, context.DeadlineExceeded.Error()) {
-		t.Errorf("hung start result = %+v, want it failed at its own deadline", results[0])
+	if results[0].Kind != LaunchScreenTestUnknown || !strings.Contains(results[0].Error, context.DeadlineExceeded.Error()) {
+		t.Errorf("hung start result = %+v, want it unknown at its own deadline, since the start may have landed", results[0])
 	}
 	if results[1].Kind != LaunchScreenTestLaunched {
 		t.Errorf("later result = %+v, want it launched after the hung start", results[1])
+	}
+}
+
+// A stalled load must not outlast the heartbeat and fail the whole call, which
+// would lose the answer of a request the call already started
+func TestLaunchScreenTestsSlowLoadFailsOnlyItsTest(t *testing.T) {
+	t.Parallel()
+	h := newLaunchHarness(t)
+	h.loadTimeout = 20 * time.Millisecond
+	h.hangLoad = map[string]bool{"stuck.star": true}
+	stuck := launchTestRequest("stuck", "stuck")
+	stuck.ScriptName = "stuck.star"
+	other := launchTestRequest("other", "other")
+	other.ScriptName = "other.star"
+	results, err := runLaunchActivity(t, h.launcher(singleTenantWorkflowExecutor()), nil, launchScreenTestsArgs{
+		StaggerSeconds: 1,
+		Requests:       []LaunchScreenTestRequest{launchTestRequest("first", "first"), stuck, other},
+	})
+	if err != nil {
+		t.Fatalf("launch call: %v", err)
+	}
+	if results[0].Kind != LaunchScreenTestLaunched || results[0].WorkflowID != h.startedID("first") {
+		t.Errorf("first result = %+v, want the start made before the stalled load", results[0])
+	}
+	if results[1].Kind != LaunchScreenTestErrored || !strings.Contains(results[1].Error, "did not finish") ||
+		!strings.Contains(results[1].Error, context.DeadlineExceeded.Error()) {
+		t.Errorf("stalled load result = %+v, want errored at the load's deadline", results[1])
+	}
+	if results[2].Kind != LaunchScreenTestLaunched {
+		t.Errorf("later result = %+v, want it launched after the stalled load", results[2])
+	}
+	if slices.Contains(h.gated, "stuck") || len(h.starts) != 2 {
+		t.Errorf("gated = %v, starts = %d; want the stalled test never gated or started", h.gated, len(h.starts))
 	}
 }
 
@@ -1124,7 +1178,7 @@ func TestLaunchScreenTestsSendsRequestsAsGiven(t *testing.T) {
 	}
 }
 
-func TestLaunchScreenTestsFailsEveryRequestOfAFailedCall(t *testing.T) {
+func TestLaunchScreenTestsAnswersEveryRequestOfAFailedCallAsUnknown(t *testing.T) {
 	t.Parallel()
 	requests := []LaunchScreenTestRequest{
 		{Group: "a", ScriptName: "screen.star", WorkflowName: "check", Hostnames: []string{"a"}, MinLaunchable: 1, Tags: []string{E2ETouchlessPipelineTag}},
@@ -1168,8 +1222,8 @@ func TestLaunchScreenTestsFailsEveryRequestOfAFailedCall(t *testing.T) {
 				t.Fatalf("results = %d, want %d", len(results), len(requests))
 			}
 			for i, result := range results {
-				if result.Kind != LaunchScreenTestErrored || !strings.Contains(result.Error, tt.wantErr) {
-					t.Errorf("result %d = %+v, want failed with %q", i, result, tt.wantErr)
+				if result.Kind != LaunchScreenTestUnknown || !strings.Contains(result.Error, tt.wantErr) {
+					t.Errorf("result %d = %+v, want unknown with %q: the call may have started it", i, result, tt.wantErr)
 				}
 			}
 		})
