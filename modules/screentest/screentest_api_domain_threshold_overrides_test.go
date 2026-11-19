@@ -15,16 +15,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline/pipelinetest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/token"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/router"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/topology"
 )
 
@@ -61,7 +60,12 @@ func TestHandleCreateDomainThresholdOverride(t *testing.T) {
 	})
 	domainBlock := topology.NewBlock(0, "dom1", "", []string{"n1", "n2"})
 	domainBlock.DomainName = "dom1"
-	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope())
+	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+		{Name: pipeline.PhaseSNST, ScopeLevel: pipeline.ScopeLevelDomain},
+		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
+		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
+		{Name: pipeline.PhaseWLST, ScopeLevel: pipeline.ScopeLevelDomain},
+	})
 	module := &Module{
 		logger: slogt.New(t),
 		pool:   pool,
@@ -101,7 +105,10 @@ func TestHandleCreateDomainThresholdOverrideNormalizesPhaseCase(t *testing.T) {
 	})
 	domainBlock := topology.NewBlock(0, "dom1", "", []string{"n1", "n2"})
 	domainBlock.DomainName = "dom1"
-	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope())
+	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
+		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
+	})
 	module := &Module{
 		logger: slogt.New(t),
 		pool:   pool,
@@ -143,8 +150,12 @@ func TestDomainThresholdOverridePipelineIsolation(t *testing.T) {
 	})
 	block := topology.NewBlock(0, "domain-a", "", []string{"node-a", "node-b"})
 	block.DomainName = "domain-a"
-	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope())
-	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineSpecScope())
+	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+		{Name: pipeline.PhaseWLST, ScopeLevel: pipeline.ScopeLevelDomain},
+	})
+	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag, []pipeline.SpecPhase{
+		{Name: pipeline.PhaseWLST, ScopeLevel: pipeline.ScopeLevelDomain},
+	})
 	module := &Module{logger: slogt.New(t), pool: pool, topologyProvider: &mockTopologyProvider{
 		topology: &topology.Topology{Blocks: []*topology.Block{block}},
 	}}
@@ -210,7 +221,10 @@ func TestHandleCreateDomainThresholdOverrideRejectsInvalidRequest(t *testing.T) 
 	})
 	domainBlock := topology.NewBlock(0, "dom1", "", []string{"n1"})
 	domainBlock.DomainName = "dom1"
-	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope())
+	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
+		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
+	})
 	module := &Module{
 		logger: slogt.New(t),
 		pool:   pool,
@@ -252,7 +266,10 @@ func TestHandleRevokeDomainThresholdOverride(t *testing.T) {
 		SelectedTenants: []uuid.UUID{tenant.DefaultTenantUUID},
 	})
 	ctx = token.ContextWithClaims(ctx, &token.Claims{Email: "reviewer@example.com"})
-	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope())
+	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
+		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
+	})
 	module := &Module{logger: slogt.New(t), pool: pool}
 
 	created, err := pipeline.CreatePipelineDomainThresholdOverride(ctx, pool, "creator@example.com", pipeline.CreatePipelineDomainThresholdOverrideArgs{
@@ -341,45 +358,5 @@ func TestDomainThresholdOverrideRevokeRouteRequiresManageScope(t *testing.T) {
 	}
 	if len(authorizer.scopes) != 1 || authorizer.scopes[0] != ScopeScreentestManage {
 		t.Fatalf("authorized scopes = %v, want [%q]", authorizer.scopes, ScopeScreentestManage)
-	}
-}
-
-// registerCatalogPipeline registers scope the way a tick does, with a spec of
-// the phases the catalog lists for it, so the store answers for scope as for
-// a ticking pipeline
-func registerCatalogPipeline(t *testing.T, ctx context.Context, pool *pgxpool.Pool, scope pipeline.PipelineScope) {
-	t.Helper()
-	tenantUUID := tenantcontext.ResolveUUIDFromContext(ctx)
-	if tenantUUID == nil {
-		t.Fatal("no tenant in context")
-	}
-	var scriptID uuid.UUID
-	if err := pool.QueryRow(ctx, `INSERT INTO scripts (tenant_uuid, name, contents) VALUES ($1, $2, $3) RETURNING id`,
-		*tenantUUID, scope.ScriptName, "# "+uuid.NewString()).Scan(&scriptID); err != nil {
-		t.Fatal(err)
-	}
-	registered, err := pipeline.RegisteredPhases(scope)
-	if err != nil {
-		t.Fatal(err)
-	}
-	phases := make([]any, 0, len(registered))
-	for _, phase := range registered {
-		phases = append(phases, map[string]any{"name": string(phase.Name), "grouping": map[string]any{"unit": string(phase.ScopeLevel)}})
-	}
-	// a cataloged pipeline's name is its catalog tag, as begin_tick requires
-	var name string
-	for _, entry := range pipeline.RegisteredPipelines() {
-		if entry.Scope == scope {
-			name = entry.RunSelectionTags[0]
-		}
-	}
-	spec, err := pipeline.EncodeSpec(map[string]any{"name": name, "phases": phases})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = pipeline.RegisterPipeline(ctx, pool, pipeline.RegisterPipelineArgs{
-		Scope: scope, ScriptID: scriptID, Name: name, Spec: spec,
-	}); err != nil {
-		t.Fatal(err)
 	}
 }

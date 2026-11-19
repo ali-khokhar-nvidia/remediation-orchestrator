@@ -15,6 +15,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline/pipelinetest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 )
 
@@ -237,6 +238,14 @@ nodes_per_rack = 1
 				env.T.Fatalf("failed to seed %s notifications: %v", registered.Label, err)
 			}
 		}
+
+		// the store takes overrides only for a pipeline a tick has registered
+		pipelinetest.RegisterPipeline(env.T, ctx, env.Pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+			{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
+		})
+		pipelinetest.RegisterPipeline(env.T, ctx, env.Pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag, []pipeline.SpecPhase{
+			{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
+		})
 
 		if _, err := pipeline.CreatePipelineDomainThresholdOverride(ctx, env.Pool, "ui-test@example.com", pipeline.CreatePipelineDomainThresholdOverrideArgs{
 			Scope: pipeline.TouchlessPipelineScope(), DomainName: domainsSummaryDomain,

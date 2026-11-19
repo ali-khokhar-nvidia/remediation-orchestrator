@@ -167,11 +167,11 @@ func ResetPipelineTests(ctx context.Context, db txBeginner, createdBy string, ar
 		return nil, fmt.Errorf("reset pipeline test: %w", err)
 	}
 	domainName := strings.TrimSpace(args.DomainName)
-	registered, err := pipelineRegistered(ctx, db, tenantUUID, args.Scope)
+	registered, err := specPhases(ctx, db, tenantUUID, args.Scope)
 	if err != nil {
 		return nil, fmt.Errorf("reset pipeline test: %w", err)
 	}
-	if registered && domainName == "" {
+	if registered != nil && domainName == "" {
 		return nil, fmt.Errorf("reset pipeline test: %w: domain_name is required for registered pipeline scope", ErrResetValidation)
 	}
 
@@ -342,7 +342,7 @@ func InsertResetTransitions(ctx context.Context, db pgConn, scope PipelineScope,
 	if err != nil {
 		return fmt.Errorf("insert reset transitions: %w", err)
 	}
-	hostnames, err := resetTransitionHostnames(ctx, db, tenantUUID, scope, datacenterNodeIDs, datacenterNodeHostnames)
+	hostnames, err := resetTransitionHostnames(datacenterNodeIDs, datacenterNodeHostnames)
 	if err != nil {
 		return fmt.Errorf("insert reset transitions: %w", err)
 	}
@@ -380,7 +380,7 @@ func InsertResetTransitions(ctx context.Context, db pgConn, scope PipelineScope,
 	return nil
 }
 
-func resetTransitionHostnames(ctx context.Context, db pgConn, tenantUUID uuid.UUID, scope PipelineScope, datacenterNodeIDs []string, datacenterNodeHostnames map[string]string) ([]string, error) {
+func resetTransitionHostnames(datacenterNodeIDs []string, datacenterNodeHostnames map[string]string) ([]string, error) {
 	hostnames := make([]string, len(datacenterNodeIDs))
 	if datacenterNodeHostnames == nil {
 		// Reset activities scheduled before hostname reset markers existed deserialize
@@ -389,20 +389,16 @@ func resetTransitionHostnames(ctx context.Context, db pgConn, tenantUUID uuid.UU
 		// validated below.
 		return hostnames, nil
 	}
-	registered, err := pipelineRegistered(ctx, db, tenantUUID, scope)
-	if err != nil {
-		return nil, err
-	}
 	var missing []string
 	for i, id := range datacenterNodeIDs {
 		hostname := strings.TrimSpace(datacenterNodeHostnames[id])
 		hostnames[i] = hostname
-		if registered && hostname == "" {
+		if hostname == "" {
 			missing = append(missing, id)
 		}
 	}
 	if len(missing) > 0 {
-		return nil, fmt.Errorf("%w: hostnames are required for registered pipeline reset markers: %s", ErrResetValidation, strings.Join(missing, ", "))
+		return nil, fmt.Errorf("%w: hostnames are required for reset markers: %s", ErrResetValidation, strings.Join(missing, ", "))
 	}
 	return hostnames, nil
 }
@@ -579,11 +575,11 @@ func ResetPipelineDomain(ctx context.Context, db txBeginner, createdBy string, a
 		return fmt.Errorf("reset pipeline domain: %w", err)
 	}
 	domainName := strings.TrimSpace(args.DomainName)
-	registered, err := pipelineRegistered(ctx, db, tenantUUID, args.Scope)
+	registered, err := specPhases(ctx, db, tenantUUID, args.Scope)
 	if err != nil {
 		return fmt.Errorf("reset pipeline domain: %w", err)
 	}
-	if registered && domainName == "" {
+	if registered != nil && domainName == "" {
 		return fmt.Errorf("reset pipeline domain: %w: domain_name is required for registered pipeline scope", ErrResetValidation)
 	}
 
@@ -610,9 +606,10 @@ func ResetPipelineDomain(ctx context.Context, db txBeginner, createdBy string, a
 	if err != nil {
 		return fmt.Errorf("reset pipeline domain: %w", err)
 	}
-	// Reset is generic pipeline history cleanup, but threshold overrides only
-	// exist for registered pipeline scopes.
-	if domainName != "" && registered {
+	// rows filed before the registry outlive it for a scope that has not
+	// ticked since, and a reset must not leave them approving a fresh run; the
+	// update matches nothing where the scope has none
+	if domainName != "" {
 		_, err = invalidatePipelineDomainThresholdOverrides(ctx, tx, tenantUUID, pipelineDomainThresholdOverrideInvalidationArgs{
 			mode:          pipelineDomainThresholdOverrideInvalidationByDomains,
 			scope:         args.Scope,
@@ -979,7 +976,7 @@ func ApplyNodeTransition(ctx context.Context, db txBeginner, transitionArgs Node
 		return nil, nil, fmt.Errorf("transition and state must reference the same node: transition=%s state=%s",
 			transitionArgs.DatacenterNodeID, stateArgs.DatacenterNodeID)
 	}
-	// Resolved via db (not a transaction) so phase validation below is scope-aware
+	// Resolved via db (not a transaction) so a missing or malformed run is refused
 	// before any write begins -- pgConn is satisfied before Begin().
 	scope, err := resolvePipelineScope(ctx, db, tenantUUID, transitionArgs.PipelineRunID)
 	if err != nil {
@@ -992,12 +989,7 @@ func ApplyNodeTransition(ctx context.Context, db txBeginner, transitionArgs Node
 		return nil, nil, fmt.Errorf("apply node transition (pipeline_run_id=%d, datacenter_node_id=%s): %w",
 			transitionArgs.PipelineRunID, transitionArgs.DatacenterNodeID, scopeErr)
 	}
-	registered, err := transitionPhases(ctx, db, tenantUUID, scope)
-	if err != nil {
-		return nil, nil, fmt.Errorf("apply node transition (pipeline_run_id=%d, datacenter_node_id=%s): %w",
-			transitionArgs.PipelineRunID, transitionArgs.DatacenterNodeID, err)
-	}
-	if validateErr := validateTransitionAndStateFields(scope, registered, transitionArgs, stateArgs); validateErr != nil {
+	if validateErr := validateTransitionAndStateFields(transitionArgs, stateArgs); validateErr != nil {
 		return nil, nil, validateErr
 	}
 
@@ -1063,30 +1055,23 @@ func BatchApplyNodeTransition(ctx context.Context, db txBeginner, args []ApplyNo
 
 	pipelineRunID := args[0].Transition.PipelineRunID
 
-	// Resolved once for the batch, before validation, rather than inside each transaction:
-	// every entry shares a pipeline_run_id, so N lookups would return the same row N times,
-	// and phase validation below needs scope to be scope-aware.
+	// Resolved once for the batch rather than inside each transaction: every entry shares a
+	// pipeline_run_id, so N lookups would return the same row N times.
 	scope, err := resolvePipelineScope(ctx, db, tenantUUID, pipelineRunID)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("apply node transition batch (pipeline_run_id=%d, node_count=%d): %w",
 			pipelineRunID, len(args), err)
 	}
-	registered, err := transitionPhases(ctx, db, tenantUUID, scope)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("apply node transition batch (pipeline_run_id=%d, node_count=%d): %w",
-			pipelineRunID, len(args), err)
-	}
-
-	return batchApplyNodeTransitionInScope(ctx, db, tenantUUID, scope, registered, args)
+	return batchApplyNodeTransitionInScope(ctx, db, tenantUUID, scope, args)
 }
 
-// batchApplyNodeTransitionInScope is BatchApplyNodeTransition with the pipeline scope and its
-// spec phases already resolved by the caller. Activities.BatchApplyNodeTransition needs scope early anyway, to
+// batchApplyNodeTransitionInScope is BatchApplyNodeTransition with the pipeline scope already
+// resolved by the caller. Activities.BatchApplyNodeTransition needs scope early anyway, to
 // validate the shared transition/state header before spending effort on hostname resolution --
 // calling here instead of the exported entry point avoids resolving the same pipeline_run_id a
 // second time.
 func batchApplyNodeTransitionInScope(
-	ctx context.Context, db txBeginner, tenantUUID uuid.UUID, scope PipelineScope, registered []SpecPhase, args []ApplyNodeTransitionArgs,
+	ctx context.Context, db txBeginner, tenantUUID uuid.UUID, scope PipelineScope, args []ApplyNodeTransitionArgs,
 ) ([]*NodeTransition, []*NodeState, []NodeTransitionFailure, error) {
 	if len(args) == 0 {
 		return nil, nil, nil, nil
@@ -1106,7 +1091,7 @@ func batchApplyNodeTransitionInScope(
 		}
 		// a node may repeat (a pass and the move after it); the transition upsert keys on
 		// (run, node, type, phase), so a re-emitted fact collapses to one row
-		if validateErr := validateTransitionAndStateFields(scope, registered, item.Transition, item.State); validateErr != nil {
+		if validateErr := validateTransitionAndStateFields(item.Transition, item.State); validateErr != nil {
 			return nil, nil, nil, validateErr
 		}
 	}
@@ -1225,7 +1210,7 @@ func mutatePipelineEligibleNodesFilter(ctx context.Context, db txBeginner, creat
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errPrefix, err)
 	}
-	if err = requireRegisteredPipeline(ctx, db, tenantUUID, scope, pipelineEligibleNodesFilterValidationError); err != nil {
+	if _, err = requireRegisteredPipeline(ctx, db, tenantUUID, scope, pipelineEligibleNodesFilterValidationError); err != nil {
 		return nil, fmt.Errorf("%s: %w", errPrefix, err)
 	}
 
@@ -1337,10 +1322,7 @@ func CreatePipelineDomainThresholdOverride(ctx context.Context, db txBeginner, c
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errPrefix, err)
 	}
-	if err = requireRegisteredPipeline(ctx, db, tenantUUID, args.Scope, pipelineDomainThresholdOverrideValidationError); err != nil {
-		return nil, fmt.Errorf("%s: %w", errPrefix, err)
-	}
-	registered, err := specPhases(ctx, db, tenantUUID, args.Scope)
+	registered, err := requireRegisteredPipeline(ctx, db, tenantUUID, args.Scope, pipelineDomainThresholdOverrideValidationError)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errPrefix, err)
 	}
@@ -1418,9 +1400,6 @@ func CreatePipelineDomainThresholdOverride(ctx context.Context, db txBeginner, c
 	if err != nil {
 		return nil, fmt.Errorf("%s: commit transaction: %w", errPrefix, err)
 	}
-	if err = annotateDanglingPipelineDomainThresholdOverrides(ctx, db, tenantUUID, args.Scope, overrides); err != nil {
-		return nil, err
-	}
 	return &CreatePipelineDomainThresholdOverrideResult{
 		Overrides: overrides,
 	}, nil
@@ -1444,16 +1423,15 @@ func MarkPipelineDomainThresholdOverridesUsed(ctx context.Context, db pgConn, ar
 	if err != nil {
 		return nil, fmt.Errorf("mark pipeline domain threshold overrides used: %w", err)
 	}
-	if err = requireRegisteredPipeline(ctx, db, tenantUUID, args.Scope, pipelineDomainThresholdOverrideValidationError); err != nil {
+	registered, err := requireRegisteredPipeline(ctx, db, tenantUUID, args.Scope, pipelineDomainThresholdOverrideValidationError)
+	if err != nil {
 		return nil, fmt.Errorf("mark pipeline domain threshold overrides used: %w", err)
 	}
 	overrides, err := markPipelineDomainThresholdOverridesUsed(ctx, db, tenantUUID, args.Scope, args.OverrideIDs, usedAt)
 	if err != nil {
 		return nil, err
 	}
-	if err = annotateDanglingPipelineDomainThresholdOverrides(ctx, db, tenantUUID, args.Scope, overrides); err != nil {
-		return nil, err
-	}
+	annotateDanglingPipelineDomainThresholdOverrides(args.Scope, registered, overrides)
 	return &MarkPipelineDomainThresholdOverridesUsedResult{Overrides: overrides}, nil
 }
 
@@ -1474,7 +1452,8 @@ func InvalidatePipelineDomainThresholdOverrides(ctx context.Context, db pgConn, 
 	if err != nil {
 		return nil, fmt.Errorf("invalidate pipeline domain threshold overrides: %w", err)
 	}
-	if err = requireRegisteredPipeline(ctx, db, tenantUUID, args.Scope, pipelineDomainThresholdOverrideValidationError); err != nil {
+	registered, err := requireRegisteredPipeline(ctx, db, tenantUUID, args.Scope, pipelineDomainThresholdOverrideValidationError)
+	if err != nil {
 		return nil, fmt.Errorf("invalidate pipeline domain threshold overrides: %w", err)
 	}
 	overrides, err := invalidatePipelineDomainThresholdOverrides(ctx, db, tenantUUID, pipelineDomainThresholdOverrideInvalidationArgs{
@@ -1487,9 +1466,7 @@ func InvalidatePipelineDomainThresholdOverrides(ctx context.Context, db pgConn, 
 	if err != nil {
 		return nil, err
 	}
-	if err = annotateDanglingPipelineDomainThresholdOverrides(ctx, db, tenantUUID, args.Scope, overrides); err != nil {
-		return nil, err
-	}
+	annotateDanglingPipelineDomainThresholdOverrides(args.Scope, registered, overrides)
 	return &InvalidatePipelineDomainThresholdOverridesResult{Overrides: overrides}, nil
 }
 
@@ -1512,7 +1489,8 @@ func InvalidateActivePipelineDomainThresholdOverridesForDomains(ctx context.Cont
 	if err != nil {
 		return nil, fmt.Errorf("invalidate active pipeline domain threshold overrides for domains: %w", err)
 	}
-	if err = requireRegisteredPipeline(ctx, db, tenantUUID, args.Scope, pipelineDomainThresholdOverrideValidationError); err != nil {
+	registered, err := requireRegisteredPipeline(ctx, db, tenantUUID, args.Scope, pipelineDomainThresholdOverrideValidationError)
+	if err != nil {
 		return nil, fmt.Errorf("invalidate active pipeline domain threshold overrides for domains: %w", err)
 	}
 	overrides, err := invalidatePipelineDomainThresholdOverrides(ctx, db, tenantUUID, pipelineDomainThresholdOverrideInvalidationArgs{
@@ -1525,9 +1503,7 @@ func InvalidateActivePipelineDomainThresholdOverridesForDomains(ctx context.Cont
 	if err != nil {
 		return nil, err
 	}
-	if err = annotateDanglingPipelineDomainThresholdOverrides(ctx, db, tenantUUID, args.Scope, overrides); err != nil {
-		return nil, err
-	}
+	annotateDanglingPipelineDomainThresholdOverrides(args.Scope, registered, overrides)
 	return &InvalidateActivePipelineDomainThresholdOverridesForDomainsResult{Overrides: overrides}, nil
 }
 
@@ -1573,9 +1549,11 @@ func GetActivePipelineDomainThresholdOverrides(ctx context.Context, db pgConn, a
 	if err != nil {
 		return nil, err
 	}
-	if err = annotateDanglingPipelineDomainThresholdOverrides(ctx, db, tenantUUID, args.Scope, overrides); err != nil {
+	registered, err := specPhases(ctx, db, tenantUUID, args.Scope)
+	if err != nil {
 		return nil, err
 	}
+	annotateDanglingPipelineDomainThresholdOverrides(args.Scope, registered, overrides)
 	return &GetActivePipelineDomainThresholdOverridesResult{Overrides: overrides}, nil
 }
 
@@ -1599,9 +1577,11 @@ func GetLatestPipelineDomainThresholdOverridesForDomain(ctx context.Context, db 
 	if err != nil {
 		return nil, err
 	}
-	if err = annotateDanglingPipelineDomainThresholdOverrides(ctx, db, tenantUUID, args.Scope, overrides); err != nil {
+	registered, err := specPhases(ctx, db, tenantUUID, args.Scope)
+	if err != nil {
 		return nil, err
 	}
+	annotateDanglingPipelineDomainThresholdOverrides(args.Scope, registered, overrides)
 	return &GetLatestPipelineDomainThresholdOverridesForDomainResult{Overrides: overrides}, nil
 }
 
@@ -1623,10 +1603,12 @@ func GetPipelineDomainThresholdOverride(ctx context.Context, db pgConn, args Get
 	if err != nil || override == nil {
 		return override, err
 	}
-	overrides := []PipelineDomainThresholdOverride{*override}
-	if err = annotateDanglingPipelineDomainThresholdOverrides(ctx, db, tenantUUID, args.Scope, overrides); err != nil {
+	registered, err := specPhases(ctx, db, tenantUUID, args.Scope)
+	if err != nil {
 		return nil, err
 	}
+	overrides := []PipelineDomainThresholdOverride{*override}
+	annotateDanglingPipelineDomainThresholdOverrides(args.Scope, registered, overrides)
 	*override = overrides[0]
 	return override, nil
 }
@@ -1634,28 +1616,22 @@ func GetPipelineDomainThresholdOverride(ctx context.Context, db pgConn, args Get
 // annotateDanglingPipelineDomainThresholdOverrides sets Dangling on every override:
 // the stored phase is no longer in the scope's spec, or its current scope level
 // no longer matches the scope_level stored at write time. Every function in this file
-// that returns override rows to a caller -- Starlark or HTTP -- calls this before
-// returning, so dangling status is surfaced everywhere an override is read, never
-// silently matched or deleted. There is no single choke point these calls funnel
-// through (some are Starlark-exposed, some are HTTP-only), so each caller is
-// responsible for calling this itself; a regression test covers each function that
-// can actually produce a stale row (Create cannot -- its scope_level is derived fresh
-// from the spec at insert time, so there is no stale state for it to return)
-func annotateDanglingPipelineDomainThresholdOverrides(ctx context.Context, db pgConn, tenantUUID uuid.UUID, scope PipelineScope, overrides []PipelineDomainThresholdOverride) error {
-	if len(overrides) == 0 {
-		return nil
-	}
-	registered, err := specPhases(ctx, db, tenantUUID, scope)
+// that returns existing override rows to a caller -- Starlark or HTTP -- calls this
+// before returning, so dangling status is surfaced everywhere an override is read, never
+// silently matched or deleted. Create skips it: its rows take their scope_level from the
+// same spec phases moments earlier, so none can dangle. It takes the spec phases rather
+// than reading them so a writer reads the spec before its write: a read after the commit
+// could fail and report a committed write as failed, and the retry would write it twice
+func annotateDanglingPipelineDomainThresholdOverrides(scope PipelineScope, registered []SpecPhase, overrides []PipelineDomainThresholdOverride) {
 	// rows filed before the registry existed outlive it for a scope that has
 	// not ticked since, and there is no spec yet to judge them against
-	if err != nil || registered == nil {
-		return err
+	if registered == nil {
+		return
 	}
 	for i := range overrides {
 		level, levelErr := specPhaseLevel(scope, registered, overrides[i].Phase)
 		overrides[i].Dangling = levelErr != nil || level != overrides[i].ScopeLevel
 	}
-	return nil
 }
 
 // GetNodeState reads the current projection row for a node, scoped to the tenant resolved from context
@@ -3119,58 +3095,29 @@ func resolvePipelineScope(ctx context.Context, db pgConn, tenantUUID uuid.UUID, 
 	return scope, nil
 }
 
-func validateTransitionAndStateFields(scope PipelineScope, registered []SpecPhase, transitionArgs NodeTransitionArgs, stateArgs NodeStateArgs) error {
+// validateTransitionAndStateFields holds phases to token well-formedness only:
+// the engine validated its own spec, and checking against the current spec
+// would refuse an in-flight older run's transitions once a phase is removed
+func validateTransitionAndStateFields(transitionArgs NodeTransitionArgs, stateArgs NodeStateArgs) error {
 	if !transitionArgs.TransitionType.Valid() {
 		return fmt.Errorf("invalid transition_type: %q", transitionArgs.TransitionType)
 	}
-	if err := validatePhaseForScopeOrUnregistered(scope, registered, transitionArgs.Phase); err != nil {
-		return fmt.Errorf("invalid transition.phase: %w", err)
+	if !transitionArgs.Phase.Valid() {
+		return fmt.Errorf("invalid transition.phase: invalid phase: %q", transitionArgs.Phase)
 	}
 	if !transitionArgs.ReasonCode.Valid() {
 		return fmt.Errorf("invalid transition.reason_code: %q", transitionArgs.ReasonCode)
 	}
-	if err := validatePhaseForScopeOrUnregistered(scope, registered, stateArgs.CurrentPhase); err != nil {
-		return fmt.Errorf("invalid state.current_phase: %w", err)
+	if !stateArgs.CurrentPhase.Valid() {
+		return fmt.Errorf("invalid state.current_phase: invalid phase: %q", stateArgs.CurrentPhase)
 	}
 	if !stateArgs.CurrentPhaseStatus.Valid() {
 		return fmt.Errorf("invalid state.current_phase_status: %q", stateArgs.CurrentPhaseStatus)
 	}
-	if err := validatePhaseForScopeOrUnregistered(scope, registered, stateArgs.NextStep); err != nil {
-		return fmt.Errorf("invalid state.next_step: %w", err)
+	if !stateArgs.NextStep.Valid() {
+		return fmt.Errorf("invalid state.next_step: invalid phase: %q", stateArgs.NextStep)
 	}
 	return nil
-}
-
-// transitionPhases is the spec phases a scope's transition writes are checked
-// against, nil for a scope no tick has registered
-func transitionPhases(ctx context.Context, db pgConn, tenantUUID uuid.UUID, scope PipelineScope) ([]SpecPhase, error) {
-	registered, err := pipelineRegistered(ctx, db, tenantUUID, scope)
-	if err != nil || !registered {
-		return nil, err
-	}
-	return specPhases(ctx, db, tenantUUID, scope)
-}
-
-// validatePhaseForScopeOrUnregistered holds a registered scope's phases to its spec,
-// and falls back to token well-formedness when the scope is not registered. This is
-// the one deliberate non-fail-fast branch in this area: the transitions log accepts
-// writes from any script workflow, including pipelines no tick has registered, and
-// existing cross-pipeline-isolation tests depend on that. A registered scope still
-// gets the full check -- this only widens the gate for unregistered scopes, it never
-// narrows it for registered ones. PhaseNone is valid everywhere: it is the universal
-// no-phase value, not a pipeline stage
-func validatePhaseForScopeOrUnregistered(scope PipelineScope, registered []SpecPhase, phase PhaseType) error {
-	if registered == nil {
-		if !phase.Valid() {
-			return fmt.Errorf("invalid phase: %q", phase)
-		}
-		return nil
-	}
-	if phase == PhaseNone {
-		return nil
-	}
-	_, err := specPhaseLevel(scope, registered, phase)
-	return err
 }
 
 // handoffReservationArgs emits parallel (transition_type, reservation_name) arrays from the

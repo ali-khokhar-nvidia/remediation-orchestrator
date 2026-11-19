@@ -143,34 +143,19 @@ func registerPipelineTx(ctx context.Context, db txBeginner, tenantUUID uuid.UUID
 	return nil
 }
 
-// pipelineRegistered reports whether a tick has registered scope: a scope
-// owns pipeline state only once its pipeline is known by its own spec
-func pipelineRegistered(ctx context.Context, db pgConn, tenantUUID uuid.UUID, scope PipelineScope) (bool, error) {
-	var registered bool
-	err := db.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM screentest_pipelines
-			WHERE tenant_uuid = @tenant_uuid AND script_name = @script_name AND entrypoint_name = @entrypoint_name)`,
-		pgx.NamedArgs{"tenant_uuid": tenantUUID, "script_name": scope.ScriptName, "entrypoint_name": scope.EntrypointName},
-	).Scan(&registered)
+// requireRegisteredPipeline refuses a scope no tick has registered and
+// returns its spec phases, so a writer reads the spec once, before its write.
+// classify marks only the refusal as the caller's mistake: a failed read is
+// left unclassified so a retry can still succeed
+func requireRegisteredPipeline(ctx context.Context, db pgConn, tenantUUID uuid.UUID, scope PipelineScope, classify func(error) error) ([]SpecPhase, error) {
+	registered, err := specPhases(ctx, db, tenantUUID, scope)
 	if err != nil {
-		return false, fmt.Errorf("read pipeline %s/%s registration: %w", scope.ScriptName, scope.EntrypointName, err)
+		return nil, err
+	}
+	if registered == nil {
+		return nil, classify(fmt.Errorf("unregistered pipeline scope %s/%s; no tick of it has registered its pipeline", scope.ScriptName, scope.EntrypointName))
 	}
 	return registered, nil
-}
-
-// requireRegisteredPipeline refuses a scope no tick has registered. classify
-// marks only the refusal as the caller's mistake: a failed read is left
-// unclassified so a retry can still succeed
-func requireRegisteredPipeline(ctx context.Context, db pgConn, tenantUUID uuid.UUID, scope PipelineScope, classify func(error) error) error {
-	registered, err := pipelineRegistered(ctx, db, tenantUUID, scope)
-	if err != nil {
-		return err
-	}
-	if !registered {
-		return classify(fmt.Errorf("unregistered pipeline scope %s/%s; no tick of it has registered its pipeline", scope.ScriptName, scope.EntrypointName))
-	}
-	return nil
 }
 
 // SpecPhase is a registered spec's phase as far as the store reads it
@@ -229,8 +214,7 @@ func DecodeSpecPhases(encoded []byte) ([]SpecPhase, error) {
 	}
 	phases := make([]SpecPhase, 0, len(spec.Phases))
 	for _, phase := range spec.Phases {
-		// node-grouped phases file at the domain, as every phase but a
-		// rack-grouped one always has; an absent unit is the parser's domain
+		// an override files at the rack for a rack-grouped phase, else at the domain, the parser's default when the unit is absent
 		level := ScopeLevelDomain
 		if ScopeLevel(phase.Grouping.Unit) == ScopeLevelRack {
 			level = ScopeLevelRack

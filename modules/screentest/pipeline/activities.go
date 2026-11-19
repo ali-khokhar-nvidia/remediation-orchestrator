@@ -216,18 +216,11 @@ func (a *Activities) applyRecords(ctx context.Context, args ApplyTransitionRecor
 		return nil, fmt.Errorf("batch apply node transition: %w", err)
 	}
 	// A blank scope can only come from a malformed screentest_pipeline_runs row --
-	// never a legitimate uncataloged pipeline -- so it must be rejected explicitly
-	// rather than left to phase validation's more permissive fallback for real
-	// unregistered scopes.
+	// never a legitimate uncataloged pipeline -- so it must be rejected explicitly.
 	if err = scope.Validate(); err != nil {
 		return nil, temporal.NewNonRetryableApplicationError(
 			fmt.Sprintf("batch apply node transition: %v", err), "InvalidArgument", err)
 	}
-	registered, err := transitionPhases(ctx, a.pool, tenantUUID, scope)
-	if err != nil {
-		return nil, fmt.Errorf("batch apply node transition: %w", err)
-	}
-
 	var hostnames []string
 	seenAcross := map[string]struct{}{}
 	for r, record := range args.Records {
@@ -239,7 +232,7 @@ func (a *Activities) applyRecords(ctx context.Context, args ApplyTransitionRecor
 				r, record.Transition.PipelineRunID, pipelineRunID)
 			return nil, temporal.NewNonRetryableApplicationError(runErr.Error(), "InvalidArgument", runErr)
 		}
-		if err = validateTransitionAndStateFields(scope, registered, record.Transition, record.State); err != nil {
+		if err = validateTransitionAndStateFields(record.Transition, record.State); err != nil {
 			return nil, temporal.NewNonRetryableApplicationError(
 				fmt.Sprintf("batch apply node transition: %v", err), "InvalidArgument", err)
 		}
@@ -307,7 +300,7 @@ func (a *Activities) applyRecords(ctx context.Context, args ApplyTransitionRecor
 		return results, nil
 	}
 
-	transitions, states, failures, err := batchApplyNodeTransitionInScope(ctx, a.pool, tenantUUID, scope, registered, batch)
+	transitions, states, failures, err := batchApplyNodeTransitionInScope(ctx, a.pool, tenantUUID, scope, batch)
 	if err != nil {
 		return nil, err
 	}

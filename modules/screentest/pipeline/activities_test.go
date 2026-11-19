@@ -220,9 +220,8 @@ func TestActivitiesBatchApplyNodeTransitionRejectsUnknownPipelineRunID(t *testin
 // A screentest_pipeline_runs row with a blank script_name/entrypoint_name can only
 // come from data corruption -- GetOrCreatePipelineRun itself rejects a blank scope,
 // so the only way to construct one is to insert directly, simulating an already-bad
-// row. It must be rejected explicitly rather than falling into
-// validatePhaseForScopeOrUnregistered's permissive fallback for real unregistered
-// scopes, which would otherwise accept it silently.
+// row. It must be rejected explicitly, since phase validation alone would accept it
+// silently.
 func TestActivitiesBatchApplyNodeTransitionRejectsEmptyPipelineScope(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewMaestroTestDB(t)
@@ -354,39 +353,45 @@ func TestActivitiesResetPipelineDomain_CreatedBy(t *testing.T) {
 	}
 }
 
-// A phase valid on another registered scope but not the run's own scope must be
-// rejected non-retryably at the activity boundary, before any hostname resolution or
-// store call -- the same scope-aware check the store layer applies, not a narrowed
-// well-formedness-only pre-check.
-func TestActivitiesBatchApplyNodeTransitionRejectsPhaseFromAnotherScope(t *testing.T) {
+// The activity holds phases to token well-formedness only, like the store: a
+// phase the run's current spec no longer lists is an in-flight older run's, and
+// a malformed token is still refused before any hostname resolution
+func TestActivitiesBatchApplyNodeTransitionAcceptsPhaseOutsideTheCurrentSpec(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewMaestroTestDB(t)
 
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
-	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
-	liveRun := createPipelineRun(t, ctx, pool, tenantUUID, "activity-cross-scope-phase")
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), []SpecPhase{{Name: PhaseMNST, ScopeLevel: ScopeLevelDomain}})
+	run := createPipelineRun(t, ctx, pool, tenantUUID, "activity-phase-outside-current-spec")
 
+	var resolverCalls int
 	resolver := func(_ context.Context, _ []string) (map[string]string, error) {
-		t.Fatal("resolver must not be called for a rejected batch")
-		return nil, nil
+		resolverCalls++
+		return map[string]string{"dcn-act-outside-spec-host": "dcn-act-outside-spec"}, nil
 	}
 	acts := NewActivities(pool, nil, resolver)
 
+	if _, err := acts.BatchApplyNodeTransition(ctx, BatchApplyNodeTransitionArgs{
+		Transition: baseTransitionArgs(run.ID, "", NodeTransitionPhaseStarted, PhaseMRST),
+		State:      baseStateArgs("", PhaseMRST, PhaseStatusInProgress, PhaseMRST),
+		Nodes:      []BatchNodeTransitionNode{{Hostname: "dcn-act-outside-spec-host"}},
+	}); err != nil {
+		t.Fatalf("BatchApplyNodeTransition should accept MRST though the current spec lists only MNST: %v", err)
+	}
+
+	resolverCalls = 0
 	_, err := acts.BatchApplyNodeTransition(ctx, BatchApplyNodeTransitionArgs{
-		Transition: baseTransitionArgs(liveRun.ID, "", NodeTransitionPhaseStarted, PhaseFastInDomain),
-		State:      baseStateArgs("", PhaseFastInDomain, PhaseStatusInProgress, PhaseFastInDomain),
-		Nodes:      []BatchNodeTransitionNode{{Hostname: "dcn-act-cross-scope-host"}},
+		Transition: baseTransitionArgs(run.ID, "", NodeTransitionPhaseStarted, PhaseType("bad-phase")),
+		State:      baseStateArgs("", PhaseMRST, PhaseStatusInProgress, PhaseMRST),
+		Nodes:      []BatchNodeTransitionNode{{Hostname: "dcn-act-outside-spec-host"}},
 	})
 	if err == nil {
-		t.Fatal("BatchApplyNodeTransition should reject a spec-only phase on a live-scope run")
+		t.Fatal("BatchApplyNodeTransition should refuse a malformed phase token")
 	}
 	assertNonRetryable(t, err)
-	if !strings.Contains(err.Error(), string(PhaseFastInDomain)) {
-		t.Errorf("error %q should name the rejected phase", err)
-	}
-	if !strings.Contains(err.Error(), TouchlessPipelineEntrypointName) {
-		t.Errorf("error %q should name the scope", err)
+	if resolverCalls != 0 {
+		t.Errorf("resolver calls = %d, want none for a refused batch", resolverCalls)
 	}
 }
 

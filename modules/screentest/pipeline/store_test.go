@@ -229,11 +229,12 @@ func TestInsertResetTransitions_RecordsTheRack(t *testing.T) {
 	}
 }
 
-func TestInsertResetTransitions_RequiresHostnamesForRegisteredScope(t *testing.T) {
+// every producer builds reset node IDs from hostnames, so a missing one is a
+// producer bug whether or not a tick has registered the scope
+func TestInsertResetTransitions_RequiresHostnames(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), "00000000-0000-0000-0000-000000000001")
-	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	scope := PipelineScope{ScriptName: "e2e_touchless_pipeline.star", EntrypointName: "pipeline_main_live"}
 	resetAt := time.Date(2026, 7, 23, 0, 0, 0, 0, time.UTC)
@@ -1437,6 +1438,49 @@ func TestResetPipelineDomainInvalidatesDomainThresholdOverrides(t *testing.T) {
 		FROM screentest_pipeline_domain_threshold_overrides
 		WHERE domain_name = 'gpu-rack-b086'
 	`).Scan(&invalidatedAt, &invalidatedReason); err != nil {
+		t.Fatalf("query reset override: %v", err)
+	}
+	if invalidatedAt == nil || !invalidatedAt.Equal(resetAt) || invalidatedReason != "domain reset" {
+		t.Fatalf("reset invalidation = at %v reason %q, want at %s reason domain reset", invalidatedAt, invalidatedReason, resetAt)
+	}
+}
+
+// rows filed before the registry outlive it for a scope that has not ticked
+// since, so a reset still closes them rather than leave them approving a fresh
+// run
+func TestResetPipelineDomainInvalidatesUnregisteredScopeOverrides(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewMaestroTestDB(t)
+	tenantUUID := uuid.New()
+	ctx := ctxWithTenant(t, tenantUUID)
+	scope := testPipelineScope()
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO screentest_pipeline_domain_threshold_overrides (
+			tenant_uuid, script_name, entrypoint_name, domain_name, phase, scope_level,
+			min_nodes, override_reason, created_by, created_at
+		) VALUES ($1, $2, $3, 'gpu-rack-b086', 'MRST', 'domain', 15, '', 'user@fixture.example.com', $4)`,
+		tenantUUID, scope.ScriptName, scope.EntrypointName, time.Date(2026, 7, 10, 11, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatalf("insert pre-registry override: %v", err)
+	}
+
+	resetAt := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
+	if err := ResetPipelineDomain(ctx, pool, "user@fixture.example.com", ResetPipelineDomainArgs{
+		Scope:                   scope,
+		DomainName:              "gpu-rack-b086",
+		DatacenterNodeIDs:       []string{"dcn-reset-override"},
+		DatacenterNodeHostnames: map[string]string{"dcn-reset-override": "gpu-rack-b086-T01"},
+		ResetAt:                 resetAt,
+	}); err != nil {
+		t.Fatalf("ResetPipelineDomain: %v", err)
+	}
+
+	var invalidatedAt *time.Time
+	var invalidatedReason string
+	if err := pool.QueryRow(ctx, `
+		SELECT invalidated_at, invalidated_reason
+		FROM screentest_pipeline_domain_threshold_overrides
+		WHERE tenant_uuid = $1 AND domain_name = 'gpu-rack-b086'
+	`, tenantUUID).Scan(&invalidatedAt, &invalidatedReason); err != nil {
 		t.Fatalf("query reset override: %v", err)
 	}
 	if invalidatedAt == nil || !invalidatedAt.Equal(resetAt) || invalidatedReason != "domain reset" {
@@ -3993,35 +4037,33 @@ func TestNodeLastTransitionProdReadiness(t *testing.T) {
 	}
 }
 
-// A phase valid on the spec scope must be rejected when applied to a run created
-// under the live scope. The negative case is the test that matters -- a gate only
-// ever fed valid input is indistinguishable from no gate.
-func TestApplyNodeTransitionRejectsPhaseFromAnotherPipelineScope(t *testing.T) {
+// The store holds a transition's phases to token well-formedness only: a phase
+// the scope's current spec no longer lists is an in-flight older run's, and
+// refusing it would strand that run, while a malformed token is still refused
+func TestApplyNodeTransitionAcceptsPhaseOutsideTheCurrentSpec(t *testing.T) {
+	t.Parallel()
 	pool := dbtest.NewMaestroTestDB(t)
 
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
-	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
-	liveRun := createPipelineRun(t, ctx, pool, tenantUUID, "cross-scope-phase-reject")
-	nodeID := "dcn-cross-scope-phase-reject"
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), []SpecPhase{{Name: PhaseMNST, ScopeLevel: ScopeLevelDomain}})
+	run := createPipelineRun(t, ctx, pool, tenantUUID, "phase-outside-current-spec")
+	nodeID := "dcn-phase-outside-current-spec"
 
-	transitionArgs := baseTransitionArgs(liveRun.ID, nodeID, NodeTransitionPhaseStarted, PhaseFastInDomain)
-	stateArgs := baseStateArgs(nodeID, PhaseFastInDomain, PhaseStatusInProgress, PhaseFastInDomain)
+	transitionArgs := baseTransitionArgs(run.ID, nodeID, NodeTransitionPhaseStarted, PhaseMRST)
+	stateArgs := baseStateArgs(nodeID, PhaseMRST, PhaseStatusInProgress, PhaseMRST)
+	if _, _, err := ApplyNodeTransition(ctx, pool, transitionArgs, stateArgs); err != nil {
+		t.Fatalf("ApplyNodeTransition should accept MRST though the current spec lists only MNST: %v", err)
+	}
 
-	_, _, err := ApplyNodeTransition(ctx, pool, transitionArgs, stateArgs)
-	if err == nil {
-		t.Fatal("ApplyNodeTransition should reject a spec-only phase on a live-scope run")
-	}
-	if !strings.Contains(err.Error(), string(PhaseFastInDomain)) {
-		t.Errorf("error %q should name the rejected phase", err)
-	}
-	if !strings.Contains(err.Error(), TouchlessPipelineEntrypointName) {
-		t.Errorf("error %q should name the scope", err)
+	malformed := baseTransitionArgs(run.ID, nodeID, NodeTransitionPhaseStarted, PhaseType("bad-phase"))
+	_, _, err := ApplyNodeTransition(ctx, pool, malformed, stateArgs)
+	if err == nil || !strings.Contains(err.Error(), "invalid transition.phase") {
+		t.Fatalf("error = %v, want the malformed phase token refused", err)
 	}
 }
 
-// The companion positive case: the same phase applied to a run of a scope whose
-// registered spec runs it succeeds, though the scope is in no catalog
+// a phase the run's registered spec runs is accepted, though the scope is in no catalog
 func TestApplyNodeTransitionAcceptsPhaseRegisteredForTheRunScope(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 
@@ -4041,10 +4083,8 @@ func TestApplyNodeTransitionAcceptsPhaseRegisteredForTheRunScope(t *testing.T) {
 	}
 }
 
-// The registry governs registered scopes only. The transitions log accepts writes from
-// any script workflow, and unregistered scopes must still accept well-formed phase
-// tokens -- this is the one deliberate non-fail-fast branch in the scope-aware
-// validation added by this change.
+// The transitions log accepts writes from any script workflow, so a scope no tick
+// has registered still takes well-formed phase tokens
 func TestApplyNodeTransitionAcceptsWellFormedPhaseOnUnregisteredScope(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 
@@ -4238,6 +4278,69 @@ func TestMarkUsedAndInvalidateOverridesAlsoMarkDangling(t *testing.T) {
 	}
 	if len(invalidateForDomainsResult.Overrides) != 1 || !invalidateForDomainsResult.Overrides[0].Dangling {
 		t.Fatalf("invalidate-for-domains overrides = %+v, want exactly one marked Dangling", invalidateForDomainsResult.Overrides)
+	}
+}
+
+// specReadOnce answers the first spec read and fails every later one, so a
+// writer that reads the spec again after its write reports that write failed
+type specReadOnce struct {
+	txBeginner
+	reads int
+}
+
+func (d *specReadOnce) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if strings.Contains(sql, "screentest_pipeline_specs") {
+		d.reads++
+		if d.reads > 1 {
+			return failedRow{}
+		}
+	}
+	return d.txBeginner.QueryRow(ctx, sql, args...)
+}
+
+type failedRow struct{}
+
+func (failedRow) Scan(...any) error { return errors.New("simulated spec read failure") }
+
+// an override writer reads the spec once, before its write: a read after the
+// commit could fail and report a committed write as failed, and the retry
+// would write it again
+func TestOverrideWritersReadTheSpecOnceBeforeTheirWrite(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewMaestroTestDB(t)
+	ctx := ctxWithTenant(t, uuid.New())
+	scope := testPipelineScope()
+	registerTestPipeline(t, ctx, pool, scope, testLivePhases())
+	now := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
+
+	created, err := CreatePipelineDomainThresholdOverride(ctx, &specReadOnce{txBeginner: pool}, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
+		Scope: scope, DomainName: "domain-a", Phases: []PhaseType{PhaseMNST, PhaseMRST}, MinNodes: 1, CreatedAt: now,
+	})
+	if err != nil || len(created.Overrides) != 2 {
+		t.Fatalf("create = %+v, %v, want two rows and one spec read", created, err)
+	}
+	used, err := MarkPipelineDomainThresholdOverridesUsed(ctx, &specReadOnce{txBeginner: pool}, MarkPipelineDomainThresholdOverridesUsedArgs{
+		Scope: scope, OverrideIDs: []int64{created.Overrides[0].ID}, UsedAt: now,
+	})
+	if err != nil || len(used.Overrides) != 1 {
+		t.Fatalf("mark used = %+v, %v, want one row and one spec read", used, err)
+	}
+	invalidated, err := InvalidatePipelineDomainThresholdOverrides(ctx, &specReadOnce{txBeginner: pool}, InvalidatePipelineDomainThresholdOverridesArgs{
+		Scope: scope, OverrideIDs: []int64{created.Overrides[1].ID}, InvalidatedAt: now, InvalidatedReason: "reason",
+	})
+	if err != nil || len(invalidated.Overrides) != 1 {
+		t.Fatalf("invalidate = %+v, %v, want one row and one spec read", invalidated, err)
+	}
+	if _, err = CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
+		Scope: scope, DomainName: "domain-b", Phases: []PhaseType{PhaseMRST}, MinNodes: 1, CreatedAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	forDomains, err := InvalidateActivePipelineDomainThresholdOverridesForDomains(ctx, &specReadOnce{txBeginner: pool}, InvalidateActivePipelineDomainThresholdOverridesForDomainsArgs{
+		Scope: scope, DomainNames: []string{"domain-b"}, InvalidatedAt: now, InvalidatedReason: "reason",
+	})
+	if err != nil || len(forDomains.Overrides) != 1 {
+		t.Fatalf("invalidate for domains = %+v, %v, want one row and one spec read", forDomains, err)
 	}
 }
 

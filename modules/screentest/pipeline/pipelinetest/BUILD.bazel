@@ -1,0 +1,15 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "pipelinetest",
+    srcs = ["register.go"],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline/pipelinetest",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//modules/screentest/pipeline",
+        "//sdk/tenantcontext",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@com_github_jackc_pgx_v5//pgxpool",
+    ],
+)

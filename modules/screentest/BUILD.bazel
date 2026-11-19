@@ -366,6 +366,7 @@ go_test(
         "//modules/screentest/domainnotes",
         "//modules/screentest/history",
         "//modules/screentest/pipeline",
+        "//modules/screentest/pipeline/pipelinetest",
         "//modules/screentest/results",
         "//modules/screentest/results/parser",
         "//modules/screentest/results/parser/factory",

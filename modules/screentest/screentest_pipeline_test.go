@@ -23,6 +23,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline/pipelinetest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/sharedresultstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
@@ -540,7 +541,9 @@ func TestPipelineActivityValidationErrorsAreNonRetryable(t *testing.T) {
 
 	// a phase outside the registered spec is the caller's mistake
 	tenantCtx := tenant.NewContext(ctx, &tenant.TenantContext{SelectedTenants: []uuid.UUID{tenant.DefaultTenantUUID}})
-	registerCatalogPipeline(t, tenantCtx, pool, pipeline.TouchlessPipelineScope())
+	pipelinetest.RegisterPipeline(t, tenantCtx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
+	})
 	_, err = sta.createPipelineDomainThresholdOverride(tenantCtx, pipeline.CreatePipelineDomainThresholdOverrideArgs{
 		Scope:      pipeline.TouchlessPipelineScope(),
 		DomainName: "gpu-rack-b086",
@@ -561,7 +564,7 @@ func TestSetPipelineEligibleNodesFilterWithoutSlurm(t *testing.T) {
 	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), tenant.DefaultTenantUUID.String())
 	ctx = identity.WithIdentity(ctx, identity.ForUser("user@fixture.example.com", ""))
 	// a filter is pipeline state, which only a registered pipeline holds
-	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope())
+	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, nil)
 
 	result, err := sta.setPipelineEligibleNodesFilter(ctx, pipeline.SetPipelineEligibleNodesFilterArgs{
 		Scope:        pipeline.TouchlessPipelineScope(),

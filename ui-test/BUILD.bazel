@@ -160,6 +160,7 @@ go_library(
         "//modules/screentest",
         "//modules/screentest/history",
         "//modules/screentest/pipeline",
+        "//modules/screentest/pipeline/pipelinetest",
         "//modules/screentest/results",
         "//modules/screentest/results/parser",
         "//modules/slurm",
