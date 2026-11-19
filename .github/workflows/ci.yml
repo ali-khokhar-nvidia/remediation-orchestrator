@@ -82,7 +82,7 @@ jobs:
             -- \
             //... \
             -//docs:docusaurus_test \
-            -//integration/... \
+            -//integration:all \
             -//ui-test/...
           bazel_status=$?
           set -e
@@ -351,9 +351,27 @@ jobs:
   # The integration tests start simulators and containers, so they run apart
   # from the other tests.
   integration-test:
-    name: Integration test
+    name: Integration test (${{ matrix.group }})
     runs-on: linux-amd64-cpu32
     timeout-minutes: 120
+    # The groups split the tests by target name, the same way as the GitLab
+    # no-remote integration jobs.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: heavy
+            query: >-
+              filter(".*(kubernetes|docker|minislurm|ssh|slurm|sniff).*", attr("tags", "no-remote", tests(//integration/...)))
+          - group: stable
+            query: >-
+              filter(".*stable_integration_bucket_.*", attr("tags", "no-remote", tests(//integration/...))) except filter(".*(kubernetes|docker|minislurm|ssh|slurm|sniff).*", attr("tags", "no-remote", tests(//integration/...)))
+          - group: script
+            query: >-
+              filter(".*script_.*", attr("tags", "no-remote", tests(//integration/...))) except filter(".*(kubernetes|docker|minislurm|ssh|slurm|sniff).*", attr("tags", "no-remote", tests(//integration/...))) except filter(".*stable_integration_bucket_.*", attr("tags", "no-remote", tests(//integration/...)))
+          - group: other
+            query: >-
+              attr("tags", "no-remote", tests(//integration/...)) except filter(".*stable_integration_bucket_.*", attr("tags", "no-remote", tests(//integration/...))) except filter(".*script_.*", attr("tags", "no-remote", tests(//integration/...))) except filter(".*(kubernetes|docker|minislurm|ssh|slurm|sniff).*", attr("tags", "no-remote", tests(//integration/...)))
     permissions:
       contents: read
       # Publishing the test report creates a check run.
@@ -387,7 +405,18 @@ jobs:
       - name: Test
         id: test
         shell: bash
+        env:
+          QUERY: ${{ matrix.query }}
+          GROUP: ${{ matrix.group }}
         run: |
+          # Bazel query includes manual-tagged tests, while `bazel test //...` does not.
+          targets="$("${RUNNER_TEMP}/bazelisk" query "(${QUERY}) except attr(\"tags\", \"manual\", tests(//integration/...))")"
+          if [[ -z "${targets}" ]]; then
+            echo "::error::No integration test targets matched the ${GROUP} query."
+            exit 1
+          fi
+          echo "${targets}"
+
           resource_log="${RUNNER_TEMP}/bazel-resource-monitor.log"
           kernel_log="${RUNNER_TEMP}/kernel.log"
           monitor_resources() {
@@ -404,9 +433,10 @@ jobs:
           monitor_pid=$!
 
           set +e
+          # shellcheck disable=SC2086 # Each target is a separate argument.
           "${RUNNER_TEMP}/bazelisk" test --config=ci \
             -- \
-            //integration/...
+            ${targets}
           bazel_status=$?
           set -e
 
@@ -483,7 +513,7 @@ jobs:
         uses: mikepenz/action-junit-report@a9170d5795813c01ab4901ffb045b52bab4ab09d # v6.5.0
         with:
           report_paths: junit_reports/**/test.xml
-          check_name: Integration test results
+          check_name: Integration test results (${{ matrix.group }})
           detailed_summary: true
           group_suite: true
 
@@ -491,7 +521,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: integration-test-reports-${{ github.run_attempt }}
+          name: integration-test-reports-${{ matrix.group }}-${{ github.run_attempt }}
           path: |
             junit_reports/**/test.xml
             test_logs/**/test.log
@@ -502,7 +532,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: integration-test-failure-diagnostics-${{ github.run_attempt }}
+          name: integration-test-failure-diagnostics-${{ matrix.group }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/bazel-resource-monitor.log
             ${{ runner.temp }}/kernel.log
