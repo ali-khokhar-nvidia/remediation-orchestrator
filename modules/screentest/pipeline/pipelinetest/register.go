@@ -16,10 +16,10 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
 
-// RegisterPipeline registers scope the way a tick does, with a spec named
+// SeedRegisteredPipeline registers scope the way a tick does, with a spec named
 // name grouping each phase at its scope level, so the store answers for scope
 // as for a ticking pipeline
-func RegisterPipeline(t testing.TB, ctx context.Context, pool *pgxpool.Pool, scope pipeline.PipelineScope, name string, phases []pipeline.SpecPhase) {
+func SeedRegisteredPipeline(t testing.TB, ctx context.Context, pool *pgxpool.Pool, scope pipeline.PipelineScope, name string, phases []pipeline.SpecPhase) {
 	t.Helper()
 	tenantUUID := tenantcontext.ResolveUUIDFromContext(ctx)
 	if tenantUUID == nil {

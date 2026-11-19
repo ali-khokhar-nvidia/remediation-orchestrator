@@ -541,7 +541,7 @@ func TestPipelineActivityValidationErrorsAreNonRetryable(t *testing.T) {
 
 	// a phase outside the registered spec is the caller's mistake
 	tenantCtx := tenant.NewContext(ctx, &tenant.TenantContext{SelectedTenants: []uuid.UUID{tenant.DefaultTenantUUID}})
-	pipelinetest.RegisterPipeline(t, tenantCtx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, tenantCtx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
 	})
 	_, err = sta.createPipelineDomainThresholdOverride(tenantCtx, pipeline.CreatePipelineDomainThresholdOverrideArgs{
@@ -564,7 +564,7 @@ func TestSetPipelineEligibleNodesFilterWithoutSlurm(t *testing.T) {
 	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), tenant.DefaultTenantUUID.String())
 	ctx = identity.WithIdentity(ctx, identity.ForUser("user@fixture.example.com", ""))
 	// a filter is pipeline state, which only a registered pipeline holds
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, nil)
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, nil)
 
 	result, err := sta.setPipelineEligibleNodesFilter(ctx, pipeline.SetPipelineEligibleNodesFilterArgs{
 		Scope:        pipeline.TouchlessPipelineScope(),

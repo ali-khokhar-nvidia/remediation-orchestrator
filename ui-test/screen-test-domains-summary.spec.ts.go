@@ -240,10 +240,10 @@ nodes_per_rack = 1
 		}
 
 		// the store takes overrides only for a pipeline a tick has registered
-		pipelinetest.RegisterPipeline(env.T, ctx, env.Pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+		pipelinetest.SeedRegisteredPipeline(env.T, ctx, env.Pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
 			{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
 		})
-		pipelinetest.RegisterPipeline(env.T, ctx, env.Pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag, []pipeline.SpecPhase{
+		pipelinetest.SeedRegisteredPipeline(env.T, ctx, env.Pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag, []pipeline.SpecPhase{
 			{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
 		})
 

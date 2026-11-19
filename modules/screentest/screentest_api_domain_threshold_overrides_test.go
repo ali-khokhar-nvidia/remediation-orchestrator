@@ -60,7 +60,7 @@ func TestHandleCreateDomainThresholdOverride(t *testing.T) {
 	})
 	domainBlock := topology.NewBlock(0, "dom1", "", []string{"n1", "n2"})
 	domainBlock.DomainName = "dom1"
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseSNST, ScopeLevel: pipeline.ScopeLevelDomain},
 		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
 		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
@@ -105,7 +105,7 @@ func TestHandleCreateDomainThresholdOverrideNormalizesPhaseCase(t *testing.T) {
 	})
 	domainBlock := topology.NewBlock(0, "dom1", "", []string{"n1", "n2"})
 	domainBlock.DomainName = "dom1"
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
 		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
 	})
@@ -150,10 +150,10 @@ func TestDomainThresholdOverridePipelineIsolation(t *testing.T) {
 	})
 	block := topology.NewBlock(0, "domain-a", "", []string{"node-a", "node-b"})
 	block.DomainName = "domain-a"
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseWLST, ScopeLevel: pipeline.ScopeLevelDomain},
 	})
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseWLST, ScopeLevel: pipeline.ScopeLevelDomain},
 	})
 	module := &Module{logger: slogt.New(t), pool: pool, topologyProvider: &mockTopologyProvider{
@@ -221,7 +221,7 @@ func TestHandleCreateDomainThresholdOverrideRejectsInvalidRequest(t *testing.T) 
 	})
 	domainBlock := topology.NewBlock(0, "dom1", "", []string{"n1"})
 	domainBlock.DomainName = "dom1"
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
 		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
 	})
@@ -266,7 +266,7 @@ func TestHandleRevokeDomainThresholdOverride(t *testing.T) {
 		SelectedTenants: []uuid.UUID{tenant.DefaultTenantUUID},
 	})
 	ctx = token.ContextWithClaims(ctx, &token.Claims{Email: "reviewer@example.com"})
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
 		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
 	})

@@ -519,11 +519,11 @@ func TestGetDomainsSummaryData(t *testing.T) {
 		nodeRegistryProvider: registry,
 	}
 	// the overrides below are writes, which need the pipelines registered
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
 		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
 	})
-	pipelinetest.RegisterPipeline(t, ctx, pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag, []pipeline.SpecPhase{
+	pipelinetest.SeedRegisteredPipeline(t, ctx, pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag, []pipeline.SpecPhase{
 		{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
 	})
 	if _, err := pipeline.CreatePipelineDomainThresholdOverride(ctx, pool, "operator@example.com", pipeline.CreatePipelineDomainThresholdOverrideArgs{
