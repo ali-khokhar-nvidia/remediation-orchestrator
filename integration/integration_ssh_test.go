@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/sshsim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/sshdockersim"
+	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/sshsim"
 )
 
 func TestSSHModule_Configs(t *testing.T) {

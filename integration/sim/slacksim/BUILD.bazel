@@ -5,7 +5,10 @@ load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "slacksim",
-    srcs = ["simulator.go"],
+    srcs = [
+        "simulator.go",
+        "simulator_helpers.go",
+    ],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/slacksim",
     visibility = ["//visibility:public"],
 )

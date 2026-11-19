@@ -18,9 +18,9 @@ import (
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/workflowservice/v1"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/bcmsim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/oci/ocicomputesim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/oci/ocisrsim"
-	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/bcmsim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/oci/ocicompute"
