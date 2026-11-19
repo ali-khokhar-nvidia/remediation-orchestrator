@@ -44,11 +44,6 @@ func TestTouchlessSpecPipelineIsRegistered(t *testing.T) {
 			t.Errorf("spec pipeline selects runs by %v, want its own tag alone", registered.RunSelectionTags)
 		}
 	}
-	for _, phase := range []PhaseType{PhaseSNST, PhaseMNST, PhaseMRST, PhaseWLST} {
-		if err := ValidatePhaseForScope(TouchlessPipelineSpecScope(), phase); err != nil {
-			t.Errorf("phase %s under the spec scope: %v", phase, err)
-		}
-	}
 }
 
 // The synthetic fixture keeps the workflow-facing entrypoint contract independent

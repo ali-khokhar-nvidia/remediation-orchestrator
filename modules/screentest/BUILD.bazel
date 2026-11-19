@@ -294,7 +294,6 @@ go_test(
         "screentest_authz_boundary_test.go",
         "screentest_correction_metrics_test.go",
         "screentest_data_test.go",
-        "screentest_domain_threshold_overrides_test.go",
         "screentest_entrypoint_test.go",
         "screentest_failure_analysis_test.go",
         "screentest_kg_test.go",

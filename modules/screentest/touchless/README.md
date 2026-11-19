@@ -347,6 +347,18 @@ mints the tick's run id (none on a dry run) and snapshots the tick: standing
 notices, threshold overrides, launch tags, run participation, and the nodes
 the routing record last sent to breakfix.
 
+The registered spec is the store's word on a pipeline's phases: the spec the
+tenant's active script ticks with, or the newest recorded spec until that
+script ticks (`specPhases`, ../pipeline/pipeline_registry.go). Threshold
+override and eligible-node filter writes refuse a scope no tick has
+registered. An override may name any phase of the spec and is filed at the
+rack level for a rack-grouped phase, at the domain level otherwise; reads
+mark it dangling once the spec drops its phase or moves its level. A
+registered scope's transitions are held to its spec's phases and its resets
+require a domain and hostnames; an unregistered scope's transitions are held
+only to the phase token form. A tick recorded before registration still
+checks its spec's phases against the catalog.
+
 ## How a member is judged
 
 ### Member states

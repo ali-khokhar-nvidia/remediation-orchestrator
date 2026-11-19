@@ -417,3 +417,41 @@ func TestRackDetailRequiresTopology(t *testing.T) {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
 }
+
+// no registry row is a normal state, a tenant that never ran the pipeline or
+// none since the deploy, so the default view's domain pages still render
+func TestDomainPagesRenderWithNoRegisteredPipeline(t *testing.T) {
+	t.Parallel()
+	hierarchy, err := topology.NewHierarchy([]topology.NodeLocation{
+		{NodeName: "node-01", DomainName: "domain-a", RackName: "domain-a"},
+		{NodeName: "node-02", DomainName: "domain-a", RackName: "domain-a"},
+	})
+	if err != nil {
+		t.Fatalf("NewHierarchy() error = %v", err)
+	}
+	registry := newMockNodeRegistryProvider()
+	registry.AddNode("", "node-01", "dcn-node-01")
+	registry.AddNode("", "node-02", "dcn-node-02")
+	block := topology.NewBlock(0, "domain-a", "", []string{"node-01", "node-02"})
+	block.DomainName = "domain-a"
+	module := &Module{
+		logger:    slogt.New(t),
+		pool:      dbtest.NewMaestroTestDB(t),
+		mainStore: mockstore.NewMockStore(mockstore.MockStoreData{}),
+		topologyProvider: &mockTopologyProvider{
+			topology:  &topology.Topology{Blocks: []*topology.Block{block}},
+			hierarchy: hierarchy,
+		},
+		nodeRegistryProvider: registry,
+	}
+
+	domainDetailPage(t, module, "domain-a", http.StatusOK)
+	ctx := tenant.NewContext(t.Context(), &tenant.TenantContext{SelectedTenants: []uuid.UUID{tenant.DefaultTenantUUID}})
+	data, err := module.getDomainsSummaryData(ctx, htmlutil.TableRequest{Page: 1, PageSize: 50, Filters: map[string]string{}})
+	if err != nil {
+		t.Fatalf("getDomainsSummaryData() error = %v", err)
+	}
+	if len(data.Rows) != 1 {
+		t.Errorf("domains summary rows = %d, want domain-a", len(data.Rows))
+	}
+}

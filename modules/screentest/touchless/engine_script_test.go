@@ -148,19 +148,13 @@ func TestBeginTickResolvesItsScopeFromTheRunningWorkflow(t *testing.T) {
 	}
 }
 
-// a run outside the catalog, and a context running no script workflow at all
-// (the REPL's), are refused before any capability is reached
+// a context running no script workflow at all (the REPL's) is refused
+// before any capability is reached
 func TestTickPrimitivesRefuseAnUnresolvableRunningWorkflow(t *testing.T) {
 	contexts := map[string]struct {
 		run  func(workflow.Context) workflow.Context
 		want string
 	}{
-		"unregistered workflow": {
-			run: func(ctx workflow.Context) workflow.Context {
-				return runningWorkflowCtx(ctx, "engine_smoke.star", "open_tick")
-			},
-			want: "unregistered pipeline scope",
-		},
 		"no running workflow": {
 			run: func(ctx workflow.Context) workflow.Context {
 				return scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))

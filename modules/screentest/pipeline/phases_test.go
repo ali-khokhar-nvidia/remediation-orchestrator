@@ -4,7 +4,6 @@
 package pipeline
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -18,50 +17,6 @@ func TestRegisteredPhasesAreScopeSpecific(t *testing.T) {
 	if len(phases) == 0 {
 		t.Fatal("live scope has no registered phases")
 	}
-
-	if err = ValidatePhaseForScope(live, PhaseSNST); err != nil {
-		t.Errorf("SNST should be valid on the live scope: %v", err)
-	}
-	if err = ValidatePhaseForScope(live, PhaseNone); err != nil {
-		t.Errorf("NONE should be valid on every scope: %v", err)
-	}
-}
-
-// A phase registered on one scope must be rejected on another. Without this the
-// registry is a global allowlist wearing a scope-shaped signature.
-func TestPhaseValidOnOneScopeIsRejectedOnAnother(t *testing.T) {
-	spec := TouchlessPipelineSpecScope()
-
-	if err := ValidatePhaseForScope(spec, PhaseFastInDomain); err != nil {
-		t.Fatalf("FAST_IN_DOMAIN should be valid on the spec scope: %v", err)
-	}
-
-	err := ValidatePhaseForScope(TouchlessPipelineScope(), PhaseFastInDomain)
-	if err == nil {
-		t.Fatal("FAST_IN_DOMAIN should be rejected on the live scope")
-	}
-	if !strings.Contains(err.Error(), string(PhaseFastInDomain)) {
-		t.Errorf("error %q should name the rejected phase", err)
-	}
-	if !strings.Contains(err.Error(), TouchlessPipelineEntrypointName) {
-		t.Errorf("error %q should name the scope", err)
-	}
-}
-
-func TestSpecScopeRegistersItsOwnPhases(t *testing.T) {
-	spec, live := TouchlessPipelineSpecScope(), TouchlessPipelineScope()
-	for _, phase := range []PhaseType{PhaseFastInRack} {
-		if err := ValidatePhaseForScope(spec, phase); err != nil {
-			t.Errorf("%s should be valid on the spec scope: %v", phase, err)
-		}
-		if err := ValidatePhaseForScope(live, phase); err == nil {
-			t.Errorf("%s should be rejected on the live scope", phase)
-		}
-	}
-	level, err := ScopeLevelForPhase(spec, PhaseFastInRack)
-	if err != nil || level != ScopeLevelRack {
-		t.Errorf("ScopeLevelForPhase(FAST_IN_RACK) = (%q, %v), want rack", level, err)
-	}
 }
 
 // An unregistered scope is an error, not an empty set. An empty set would make every
@@ -71,9 +26,6 @@ func TestUnregisteredScopeIsAnError(t *testing.T) {
 
 	if _, err := RegisteredPhases(unregistered); err == nil {
 		t.Fatal("RegisteredPhases on an unregistered scope should error")
-	}
-	if err := ValidatePhaseForScope(unregistered, PhaseSNST); err == nil {
-		t.Fatal("ValidatePhaseForScope on an unregistered scope should error")
 	}
 }
 
@@ -89,36 +41,6 @@ func TestEveryRegisteredPhaseCarriesAScopeLevel(t *testing.T) {
 			}
 			if phase.Label == "" {
 				t.Errorf("%s phase %s has no display label", pipeline.ID, phase.Name)
-			}
-		}
-	}
-}
-
-// every live-config phase's ReservationConfigKey must name a variable the
-// default pipeline config defines. The spec scope is exempt: specs bind
-// reservations themselves
-func TestRegisteredPhaseReservationConfigKeysAreNonEmpty(t *testing.T) {
-	knownConfigKeys := map[string]bool{
-		"SNST_MNST_RESERVATION": true,
-		"MRST_WLST_RESERVATION": true,
-	}
-
-	for _, pipeline := range RegisteredPipelines() {
-		phases, err := RegisteredPhases(pipeline.Scope)
-		if err != nil {
-			t.Fatalf("RegisteredPhases(%s): %v", pipeline.ID, err)
-		}
-		for _, phase := range phases {
-			if phase.Name == PhaseNone || pipeline.Scope == TouchlessPipelineSpecScope() {
-				continue
-			}
-			if phase.ReservationConfigKey == "" {
-				t.Errorf("%s phase %s has no reservation config key", pipeline.ID, phase.Name)
-				continue
-			}
-			if !knownConfigKeys[phase.ReservationConfigKey] {
-				t.Errorf("%s phase %s reservation config key %q is not a config variable any pipeline config defines",
-					pipeline.ID, phase.Name, phase.ReservationConfigKey)
 			}
 		}
 	}

@@ -80,13 +80,6 @@ func (m *Module) handleCreateDomainThresholdOverride(w http.ResponseWriter, r *h
 		http.Error(w, "min_nodes must be greater than 0", http.StatusBadRequest)
 		return
 	}
-	// Normalizes req.Phases in place, so a lowercase phase doesn't fail the allowlist
-	// check below with a message that reads like a policy rejection, not a case mismatch.
-	if err = validateThresholdOverridePhases(scope, req.Phases); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
 	hostnames, err := m.domainHostnames(ctx, req.Domain)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to resolve domain for threshold override", "error", err, "domain", req.Domain)

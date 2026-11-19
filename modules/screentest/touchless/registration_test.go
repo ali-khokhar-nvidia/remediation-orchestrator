@@ -276,3 +276,128 @@ func TestSpecEncodingIsTheRawDict(t *testing.T) {
 		t.Fatalf("encodings = %s, %s, %s; want equal dicts equal and a changed knob different", first.encoded, again.encoded, changed.encoded)
 	}
 }
+
+// pipeline.DecodeSpecPhases cannot import this parser, so it copies two of its
+// rules: a phase's name is NormalizePhaseToken of its "name", and its scope
+// level is rack only for grouping.unit rack, else domain. The two must never
+// drift, or the store would file overrides and check transitions against
+// phases no tick runs
+func TestDecodeSpecPhasesAgreesWithTheParser(t *testing.T) {
+	t.Parallel()
+	// phase builds a phase dict on the one test role; grouping "" leaves the
+	// key out, and next "" makes the phase terminal
+	phase := func(name, grouping, launch, next string, minNodes int) map[string]any {
+		out := map[string]any{
+			"name": name, "role": "screening", "suites": []any{strings.ToLower(strings.TrimSpace(name))},
+			"launch": map[string]any{"unit": launch}, "min_nodes": minNodes, "max_test_runs": 1,
+			"on_pass": map[string]any{"to_role": "screening"},
+		}
+		if grouping != "" {
+			out["grouping"] = map[string]any{"unit": grouping}
+		}
+		if next != "" {
+			out["on_pass"] = map[string]any{"to": next, "via": "history"}
+		}
+		return out
+	}
+	spec := func(phases ...map[string]any) map[string]any {
+		suites := map[string]any{}
+		raw := make([]any, 0, len(phases))
+		for _, p := range phases {
+			suite := p["suites"].([]any)[0].(string)
+			suites[suite] = map[string]any{"script_name": "st", "workflow_name": suite}
+			raw = append(raw, p)
+		}
+		return map[string]any{
+			"name": pipeline.E2ETouchlessPipelineTag,
+			"bindings": map[string]any{
+				"role_bindings":        map[string]any{"screening": "r-screening"},
+				"notification_channel": "#pipeline-alerts",
+			},
+			"suites": suites,
+			"phases": raw,
+		}
+	}
+	cases := map[string]struct {
+		raw  map[string]any
+		want []pipeline.SpecPhase
+	}{
+		"rack-grouped": {
+			raw:  spec(phase("fast_in_rack", "rack", "rack", "", 2)),
+			want: []pipeline.SpecPhase{{Name: pipeline.PhaseFastInRack, ScopeLevel: pipeline.ScopeLevelRack}},
+		},
+		"node-grouped": {
+			raw:  spec(phase("SNST", "node", "node", "", 1)),
+			want: []pipeline.SpecPhase{{Name: pipeline.PhaseSNST, ScopeLevel: pipeline.ScopeLevelDomain}},
+		},
+		"no grouping unit": {
+			raw:  spec(phase("MNST", "", "domain", "", 2)),
+			want: []pipeline.SpecPhase{{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain}},
+		},
+		"five phases": {
+			raw: spec(
+				phase(" snst ", "node", "node", "FAST_IN_RACK", 1),
+				phase("FAST_IN_RACK", "rack", "rack", "MNST", 2),
+				phase("MNST", "", "domain", "MRST", 2),
+				phase("MRST", "domain", "domain", "WLST", 2),
+				phase("WLST", "domain", "domain", "", 2),
+			),
+			want: []pipeline.SpecPhase{
+				{Name: pipeline.PhaseSNST, ScopeLevel: pipeline.ScopeLevelDomain},
+				{Name: pipeline.PhaseFastInRack, ScopeLevel: pipeline.ScopeLevelRack},
+				{Name: pipeline.PhaseMNST, ScopeLevel: pipeline.ScopeLevelDomain},
+				{Name: pipeline.PhaseMRST, ScopeLevel: pipeline.ScopeLevelDomain},
+				{Name: pipeline.PhaseWLST, ScopeLevel: pipeline.ScopeLevelDomain},
+			},
+		},
+	}
+	for name, tc := range cases {
+		name, tc := name, tc
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			parsed, err := parseTestSpec(tc.raw)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			fromParser := make([]pipeline.SpecPhase, 0, len(parsed.Phases))
+			for _, p := range parsed.Phases {
+				scopeLevel := pipeline.ScopeLevelDomain
+				if p.GroupingUnit == groupingUnitRack {
+					scopeLevel = pipeline.ScopeLevelRack
+				}
+				fromParser = append(fromParser, pipeline.SpecPhase{Name: p.Name, ScopeLevel: scopeLevel})
+			}
+			decoded, err := pipeline.DecodeSpecPhases(parsed.encoded)
+			if err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if !slices.Equal(decoded, fromParser) {
+				t.Errorf("decoded %+v, parser %+v; want them equal", decoded, fromParser)
+			}
+			if !slices.Equal(fromParser, tc.want) {
+				t.Errorf("parser %+v, want %+v", fromParser, tc.want)
+			}
+		})
+	}
+}
+
+// a tick recorded after registration takes any workflow a script runs as for
+// a pipeline: no catalog entry is needed to register it and mint its run
+func TestLiveTickRegistersAnUncatalogedWorkflow(t *testing.T) {
+	t.Parallel()
+	running := pipeline.PipelineScope{ScriptName: "engine_smoke.star", EntrypointName: "run_live"}
+	cluster := newFakeCluster().withRole("screening", "n1", "n2")
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
+	err := runScriptEntrypoint(rt, registrationScript, "run_live", func(ctx workflow.Context) workflow.Context {
+		return runningWorkflowCtx(ctx, running.ScriptName, running.EntrypointName)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cluster.registered) != 1 || cluster.registered[0].Scope != running {
+		t.Fatalf("registered = %+v, want %v", cluster.registered, running)
+	}
+	if len(cluster.runScopes) != 1 || cluster.runScopes[0] != running {
+		t.Errorf("runs minted under %v, want %v", cluster.runScopes, running)
+	}
+}

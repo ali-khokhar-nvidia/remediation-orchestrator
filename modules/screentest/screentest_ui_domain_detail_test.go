@@ -187,6 +187,9 @@ func TestHandleDomainDetail(t *testing.T) {
 		topologyProvider:     topologyProvider,
 		nodeRegistryProvider: registry,
 	}
+	// the overrides below are writes, which need the pipelines registered
+	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineScope())
+	registerCatalogPipeline(t, ctx, pool, pipeline.TouchlessPipelineSpecScope())
 	createdOverride, err := pipeline.CreatePipelineDomainThresholdOverride(ctx, pool, "operator@example.com", pipeline.CreatePipelineDomainThresholdOverrideArgs{
 		Scope:          pipeline.TouchlessPipelineScope(),
 		DomainName:     "dom1",

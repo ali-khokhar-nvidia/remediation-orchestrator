@@ -223,6 +223,10 @@ func (a *Activities) applyRecords(ctx context.Context, args ApplyTransitionRecor
 		return nil, temporal.NewNonRetryableApplicationError(
 			fmt.Sprintf("batch apply node transition: %v", err), "InvalidArgument", err)
 	}
+	registered, err := transitionPhases(ctx, a.pool, tenantUUID, scope)
+	if err != nil {
+		return nil, fmt.Errorf("batch apply node transition: %w", err)
+	}
 
 	var hostnames []string
 	seenAcross := map[string]struct{}{}
@@ -235,7 +239,7 @@ func (a *Activities) applyRecords(ctx context.Context, args ApplyTransitionRecor
 				r, record.Transition.PipelineRunID, pipelineRunID)
 			return nil, temporal.NewNonRetryableApplicationError(runErr.Error(), "InvalidArgument", runErr)
 		}
-		if err = validateTransitionAndStateFields(scope, record.Transition, record.State); err != nil {
+		if err = validateTransitionAndStateFields(scope, registered, record.Transition, record.State); err != nil {
 			return nil, temporal.NewNonRetryableApplicationError(
 				fmt.Sprintf("batch apply node transition: %v", err), "InvalidArgument", err)
 		}
@@ -303,7 +307,7 @@ func (a *Activities) applyRecords(ctx context.Context, args ApplyTransitionRecor
 		return results, nil
 	}
 
-	transitions, states, failures, err := batchApplyNodeTransitionInScope(ctx, a.pool, tenantUUID, scope, batch)
+	transitions, states, failures, err := batchApplyNodeTransitionInScope(ctx, a.pool, tenantUUID, scope, registered, batch)
 	if err != nil {
 		return nil, err
 	}

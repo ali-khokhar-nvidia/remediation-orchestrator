@@ -233,6 +233,7 @@ func TestInsertResetTransitions_RequiresHostnamesForRegisteredScope(t *testing.T
 	t.Parallel()
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), "00000000-0000-0000-0000-000000000001")
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	scope := PipelineScope{ScriptName: "e2e_touchless_pipeline.star", EntrypointName: "pipeline_main_live"}
 	resetAt := time.Date(2026, 7, 23, 0, 0, 0, 0, time.UTC)
@@ -523,6 +524,7 @@ func TestResetPipelineDomainRetryPreservesPostResetState(t *testing.T) {
 func TestAppendPipelineEligibleNodesFilterAndRead(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := ctxWithTenant(t, uuid.New())
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	first, err := AppendPipelineEligibleNodesFilter(ctx, pool, "user@fixture.example.com", AppendPipelineEligibleNodesFilterArgs{
 		Scope:        testPipelineScope(),
@@ -587,6 +589,7 @@ func TestAppendPipelineEligibleNodesFilterAndRead(t *testing.T) {
 func TestAppendPipelineEligibleNodesFilterIsIdempotent(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := ctxWithTenant(t, uuid.New())
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	first, err := AppendPipelineEligibleNodesFilter(ctx, pool, "user@fixture.example.com", AppendPipelineEligibleNodesFilterArgs{
 		Scope:        testPipelineScope(),
@@ -654,6 +657,7 @@ func TestSetPipelineEligibleNodesFilterControlValues(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := ctxWithTenant(t, uuid.New())
+			registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 			result, err := SetPipelineEligibleNodesFilter(ctx, pool, "user@fixture.example.com", SetPipelineEligibleNodesFilterArgs{
 				Scope:        testPipelineScope(),
 				NodeIDFilter: tt.in,
@@ -679,6 +683,7 @@ func TestSetPipelineEligibleNodesFilterControlValues(t *testing.T) {
 func TestAppendPipelineEligibleNodesFilterAfterControlValues(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := ctxWithTenant(t, uuid.New())
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	if _, err := SetPipelineEligibleNodesFilter(ctx, pool, "user@fixture.example.com", SetPipelineEligibleNodesFilterArgs{
 		Scope:        testPipelineScope(),
@@ -768,6 +773,8 @@ func TestAppendPipelineEligibleNodesFilterTenantIsolation(t *testing.T) {
 	tenantB := uuid.New()
 	ctxA := ctxWithTenant(t, tenantA)
 	ctxB := ctxWithTenant(t, tenantB)
+	registerTestPipeline(t, ctxA, pool, testPipelineScope(), testLivePhases())
+	registerTestPipeline(t, ctxB, pool, testPipelineScope(), testLivePhases())
 
 	if _, err := AppendPipelineEligibleNodesFilter(ctxA, pool, "a@fixture.example.com", AppendPipelineEligibleNodesFilterArgs{
 		Scope:        testPipelineScope(),
@@ -893,6 +900,7 @@ func TestAppendPipelineEligibleNodesFilterWarnsWhenPipelineRunning(t *testing.T)
 	pool := dbtest.NewMaestroTestDB(t)
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 	run := createPipelineRun(t, ctx, pool, tenantUUID, "running-filter")
 	if _, err := pool.Exec(ctx, `
 		UPDATE script_workflow_runs
@@ -917,6 +925,7 @@ func TestAppendPipelineEligibleNodesFilterWarnsWhenPipelineRunning(t *testing.T)
 func TestPipelineDomainThresholdOverrideLifecycle(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := ctxWithTenant(t, uuid.New())
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 	createdAt := time.Date(2026, 7, 10, 11, 0, 0, 0, time.UTC)
 
 	created, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
@@ -1065,6 +1074,7 @@ func TestCreatePipelineDomainThresholdOverrideSupersedesSameDomainPhase(t *testi
 	pool := dbtest.NewMaestroTestDB(t)
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 	createdAt := time.Date(2026, 7, 10, 11, 0, 0, 0, time.UTC)
 
 	first, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
@@ -1290,15 +1300,6 @@ func TestPipelineDomainThresholdOverrideValidation(t *testing.T) {
 			},
 		},
 		{
-			name: "get active unregistered scope",
-			run: func() error {
-				_, err := GetActivePipelineDomainThresholdOverrides(ctx, pool, GetActivePipelineDomainThresholdOverridesArgs{
-					Scope: PipelineScope{ScriptName: "other_pipeline.star", EntrypointName: "pipeline_main_live"},
-				})
-				return err
-			},
-		},
-		{
 			name: "latest domain overrides missing domain",
 			run: func() error {
 				_, err := GetLatestPipelineDomainThresholdOverridesForDomain(ctx, pool, GetLatestPipelineDomainThresholdOverridesForDomainArgs{
@@ -1328,6 +1329,8 @@ func TestPipelineDomainThresholdOverrideTenantIsolation(t *testing.T) {
 	tenantB := uuid.New()
 	ctxA := ctxWithTenant(t, tenantA)
 	ctxB := ctxWithTenant(t, tenantB)
+	registerTestPipeline(t, ctxA, pool, testPipelineScope(), testLivePhases())
+	registerTestPipeline(t, ctxB, pool, testPipelineScope(), testLivePhases())
 	createdAt := time.Date(2026, 7, 10, 11, 0, 0, 0, time.UTC)
 
 	if _, err := CreatePipelineDomainThresholdOverride(ctxA, pool, "a@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
@@ -1368,6 +1371,7 @@ func TestPipelineDomainThresholdOverrideTenantIsolation(t *testing.T) {
 func TestResetPipelineDomainRegisteredScopeRequiresDomainName(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := ctxWithTenant(t, uuid.New())
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	err := ResetPipelineDomain(ctx, pool, "user@fixture.example.com", ResetPipelineDomainArgs{
 		Scope:             testPipelineScope(),
@@ -1385,6 +1389,7 @@ func TestResetPipelineDomainRegisteredScopeRequiresDomainName(t *testing.T) {
 func TestResetPipelineDomainInvalidatesDomainThresholdOverrides(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := ctxWithTenant(t, uuid.New())
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 	createdAt := time.Date(2026, 7, 10, 11, 0, 0, 0, time.UTC)
 
 	if _, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
@@ -3583,6 +3588,53 @@ func testPipelineScope() PipelineScope {
 	}
 }
 
+// testLivePhases is the live pipeline's phases, every one domain-grouped
+func testLivePhases() []SpecPhase {
+	return []SpecPhase{
+		{Name: PhaseSNST, ScopeLevel: ScopeLevelDomain},
+		{Name: PhaseMNST, ScopeLevel: ScopeLevelDomain},
+		{Name: PhaseMRST, ScopeLevel: ScopeLevelDomain},
+		{Name: PhaseWLST, ScopeLevel: ScopeLevelDomain},
+	}
+}
+
+// registerTestPipeline registers scope the way a tick does, with a spec of
+// phases, so the store answers for it as for a ticking pipeline
+func registerTestPipeline(t *testing.T, ctx context.Context, pool *pgxpool.Pool, scope PipelineScope, phases []SpecPhase) {
+	t.Helper()
+	tenantUUID, err := resolveTenantFromContext(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scriptID uuid.UUID
+	if err = pool.QueryRow(ctx, `
+		INSERT INTO scripts (tenant_uuid, name, contents) VALUES (@tenant_uuid, @name, @contents) RETURNING id`,
+		pgx.NamedArgs{"tenant_uuid": tenantUUID, "name": scope.ScriptName, "contents": "# " + uuid.NewString()},
+	).Scan(&scriptID); err != nil {
+		t.Fatal(err)
+	}
+	if err = RegisterPipeline(ctx, pool, RegisterPipelineArgs{
+		Scope: scope, ScriptID: scriptID, Name: scope.EntrypointName,
+		Spec: testSpec(t, scope.EntrypointName, phases),
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// testSpec is a spec named name grouping each phase at its scope level
+func testSpec(t *testing.T, name string, phases []SpecPhase) []byte {
+	t.Helper()
+	rawPhases := make([]any, 0, len(phases))
+	for _, phase := range phases {
+		rawPhases = append(rawPhases, map[string]any{"name": string(phase.Name), "grouping": map[string]any{"unit": string(phase.ScopeLevel)}})
+	}
+	spec, err := EncodeSpec(map[string]any{"name": name, "phases": rawPhases})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return spec
+}
+
 func createPipelineRun(t *testing.T, ctx context.Context, pool *pgxpool.Pool, tenantUUID uuid.UUID, suffix string) *PipelineRun {
 	t.Helper()
 	return createPipelineRunWithIdentity(t, ctx, pool, tenantUUID, suffix, testPipelineScriptName, testPipelineEntrypointName)
@@ -3949,6 +4001,7 @@ func TestApplyNodeTransitionRejectsPhaseFromAnotherPipelineScope(t *testing.T) {
 
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 	liveRun := createPipelineRun(t, ctx, pool, tenantUUID, "cross-scope-phase-reject")
 	nodeID := "dcn-cross-scope-phase-reject"
 
@@ -3967,14 +4020,17 @@ func TestApplyNodeTransitionRejectsPhaseFromAnotherPipelineScope(t *testing.T) {
 	}
 }
 
-// The companion positive case: the same phase applied to a spec-scope run succeeds.
+// The companion positive case: the same phase applied to a run of a scope whose
+// registered spec runs it succeeds, though the scope is in no catalog
 func TestApplyNodeTransitionAcceptsPhaseRegisteredForTheRunScope(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
+	registerTestPipeline(t, ctx, pool, PipelineScope{ScriptName: testPipelineScriptName, EntrypointName: "uncataloged_main"},
+		[]SpecPhase{{Name: PhaseFastInDomain, ScopeLevel: ScopeLevelDomain}})
 	specRun := createPipelineRunWithIdentity(t, ctx, pool, tenantUUID, "cross-scope-phase-accept",
-		testPipelineScriptName, TouchlessPipelineSpecEntrypointName)
+		testPipelineScriptName, "uncataloged_main")
 	nodeID := "dcn-cross-scope-phase-accept"
 
 	transitionArgs := baseTransitionArgs(specRun.ID, nodeID, NodeTransitionPhaseStarted, PhaseFastInDomain)
@@ -4011,6 +4067,7 @@ func TestApplyNodeTransitionAcceptsWellFormedPhaseOnUnregisteredScope(t *testing
 func TestCreatePipelineDomainThresholdOverrideRejectsPhaseFromAnotherScope(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := ctxWithTenant(t, uuid.New())
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	_, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
 		Scope:          testPipelineScope(),
@@ -4034,6 +4091,7 @@ func TestCreatePipelineDomainThresholdOverrideRejectsPhaseFromAnotherScope(t *te
 func TestCreatePipelineDomainThresholdOverrideDerivesScopeLevel(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	ctx := ctxWithTenant(t, uuid.New())
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	created, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
 		Scope:          testPipelineScope(),
@@ -4049,12 +4107,8 @@ func TestCreatePipelineDomainThresholdOverrideDerivesScopeLevel(t *testing.T) {
 	if len(created.Overrides) != 1 {
 		t.Fatalf("created %d overrides, want 1", len(created.Overrides))
 	}
-	wantUnit, unitErr := ScopeLevelForPhase(testPipelineScope(), PhaseMNST)
-	if unitErr != nil {
-		t.Fatalf("ScopeLevelForPhase: %v", unitErr)
-	}
-	if created.Overrides[0].ScopeLevel != wantUnit {
-		t.Errorf("scope level = %q, want %q", created.Overrides[0].ScopeLevel, wantUnit)
+	if created.Overrides[0].ScopeLevel != ScopeLevelDomain {
+		t.Errorf("scope level = %q, want the spec's %q", created.Overrides[0].ScopeLevel, ScopeLevelDomain)
 	}
 }
 
@@ -4062,6 +4116,7 @@ func TestActiveOverrideWithStaleScopeLevelIsDangling(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	created, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
 		Scope:          testPipelineScope(),
@@ -4102,6 +4157,7 @@ func TestMarkUsedAndInvalidateOverridesAlsoMarkDangling(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	created, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
 		Scope:          testPipelineScope(),
@@ -4193,6 +4249,7 @@ func TestGetLatestAndGetByIDOverridesAlsoMarkDangling(t *testing.T) {
 	pool := dbtest.NewMaestroTestDB(t)
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 
 	created, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
 		Scope:          testPipelineScope(),
@@ -4844,67 +4901,103 @@ func TestResetPipelineTests_AdmitsCanceledParkShape(t *testing.T) {
 	}
 }
 
-// the threshold-override functions, the eligible-node filter writes and the
-// phase registry refuse a scope outside the catalog before any read or write,
-// so a pipeline missing from the UI and notification links owns no operator state
+// the threshold-override and eligible-node filter writes refuse a scope no
+// tick has registered before any write, naming it, so a pipeline that never
+// ticked owns no operator state
 func TestStoreRefusesUnregisteredScopeAtOverrideFilterAndPhaseSites(t *testing.T) {
-	ctx := context.Background()
-	scope := PipelineScope{ScriptName: "other_pipeline.star", EntrypointName: "pipeline_main_live"}
+	t.Parallel()
+	pool := dbtest.NewMaestroTestDB(t)
+	ctx := ctxWithTenant(t, uuid.New())
+	// a cataloged scope: the catalog no longer answers, the registry does
+	scope := TouchlessPipelineScope()
 	now := time.Now()
 	sites := map[string]func() error{
 		"append eligible nodes filter": func() error {
-			_, err := AppendPipelineEligibleNodesFilter(ctx, nil, "user@fixture.example.com", AppendPipelineEligibleNodesFilterArgs{Scope: scope, NodeIDFilter: "node[01-18]"})
+			_, err := AppendPipelineEligibleNodesFilter(ctx, pool, "user@fixture.example.com", AppendPipelineEligibleNodesFilterArgs{Scope: scope, NodeIDFilter: "node[01-18]"})
 			return err
 		},
 		"set eligible nodes filter": func() error {
-			_, err := SetPipelineEligibleNodesFilter(ctx, nil, "user@fixture.example.com", SetPipelineEligibleNodesFilterArgs{Scope: scope, NodeIDFilter: "node[01-18]"})
+			_, err := SetPipelineEligibleNodesFilter(ctx, pool, "user@fixture.example.com", SetPipelineEligibleNodesFilterArgs{Scope: scope, NodeIDFilter: "node[01-18]"})
 			return err
 		},
 		"create threshold override": func() error {
-			_, err := CreatePipelineDomainThresholdOverride(ctx, nil, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
+			_, err := CreatePipelineDomainThresholdOverride(ctx, pool, "user@fixture.example.com", CreatePipelineDomainThresholdOverrideArgs{
 				Scope: scope, DomainName: "domain-a", Phases: []PhaseType{PhaseMRST}, MinNodes: 15, CreatedAt: now,
 			})
 			return err
 		},
 		"mark threshold overrides used": func() error {
-			_, err := MarkPipelineDomainThresholdOverridesUsed(ctx, nil, MarkPipelineDomainThresholdOverridesUsedArgs{Scope: scope, OverrideIDs: []int64{1}, UsedAt: now})
+			_, err := MarkPipelineDomainThresholdOverridesUsed(ctx, pool, MarkPipelineDomainThresholdOverridesUsedArgs{Scope: scope, OverrideIDs: []int64{1}, UsedAt: now})
 			return err
 		},
 		"invalidate threshold overrides": func() error {
-			_, err := InvalidatePipelineDomainThresholdOverrides(ctx, nil, InvalidatePipelineDomainThresholdOverridesArgs{
+			_, err := InvalidatePipelineDomainThresholdOverrides(ctx, pool, InvalidatePipelineDomainThresholdOverridesArgs{
 				Scope: scope, OverrideIDs: []int64{1}, InvalidatedAt: now, InvalidatedReason: "reason",
 			})
 			return err
 		},
 		"invalidate active threshold overrides for domains": func() error {
-			_, err := InvalidateActivePipelineDomainThresholdOverridesForDomains(ctx, nil, InvalidateActivePipelineDomainThresholdOverridesForDomainsArgs{
+			_, err := InvalidateActivePipelineDomainThresholdOverridesForDomains(ctx, pool, InvalidateActivePipelineDomainThresholdOverridesForDomainsArgs{
 				Scope: scope, DomainNames: []string{"domain-a"}, InvalidatedAt: now, InvalidatedReason: "reason",
 			})
 			return err
 		},
-		"get active threshold overrides": func() error {
-			_, err := GetActivePipelineDomainThresholdOverrides(ctx, nil, GetActivePipelineDomainThresholdOverridesArgs{Scope: scope})
-			return err
-		},
-		"get latest threshold overrides for domain": func() error {
-			_, err := GetLatestPipelineDomainThresholdOverridesForDomain(ctx, nil, GetLatestPipelineDomainThresholdOverridesForDomainArgs{Scope: scope, DomainName: "domain-a"})
-			return err
-		},
-		"get threshold override": func() error {
-			_, err := GetPipelineDomainThresholdOverride(ctx, nil, GetPipelineDomainThresholdOverrideArgs{Scope: scope, OverrideID: 1})
-			return err
-		},
-		"phases for scope": func() error {
-			_, err := RegisteredPhases(scope)
-			return err
-		},
 	}
 	for name, run := range sites {
+		name, run := name, run
 		t.Run(name, func(t *testing.T) {
-			if err := run(); err == nil || !strings.Contains(err.Error(), "unregistered pipeline scope") {
+			t.Parallel()
+			if err := run(); err == nil || !strings.Contains(err.Error(), "unregistered pipeline scope "+scope.ScriptName+"/"+scope.EntrypointName) {
 				t.Errorf("error = %v, want the unregistered scope refused", err)
 			}
 		})
+	}
+}
+
+// no registry row is a normal state: a tenant that never ran the pipeline, or
+// none since the deploy. Its reads answer with what exists, which is nothing
+func TestThresholdOverrideReadsOfAnUnregisteredScopeAreEmpty(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewMaestroTestDB(t)
+	ctx := ctxWithTenant(t, uuid.New())
+	scope := TouchlessPipelineScope()
+	active, err := GetActivePipelineDomainThresholdOverrides(ctx, pool, GetActivePipelineDomainThresholdOverridesArgs{Scope: scope})
+	if err != nil || len(active.Overrides) != 0 {
+		t.Errorf("active = %+v, %v; want none and no error", active, err)
+	}
+	latest, err := GetLatestPipelineDomainThresholdOverridesForDomain(ctx, pool, GetLatestPipelineDomainThresholdOverridesForDomainArgs{Scope: scope, DomainName: "domain-a"})
+	if err != nil || len(latest.Overrides) != 0 {
+		t.Errorf("latest = %+v, %v; want none and no error", latest, err)
+	}
+	byID, err := GetPipelineDomainThresholdOverride(ctx, pool, GetPipelineDomainThresholdOverrideArgs{Scope: scope, OverrideID: 1})
+	if err != nil || byID != nil {
+		t.Errorf("by id = %+v, %v; want none and no error", byID, err)
+	}
+}
+
+// a row filed before the registry existed is read back as stored while its
+// scope has no spec to judge it against
+func TestThresholdOverrideFiledBeforeRegistrationReadsAsStored(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewMaestroTestDB(t)
+	ctx := ctxWithTenant(t, uuid.New())
+	tenantUUID, err := resolveTenantFromContext(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `
+		INSERT INTO screentest_pipeline_domain_threshold_overrides
+			(tenant_uuid, script_name, entrypoint_name, domain_name, phase, scope_level, min_nodes, created_by, created_at)
+		VALUES (@tenant_uuid, @script_name, @entrypoint_name, 'domain-a', 'MNST', 'domain', 1, 'operator@example.com', NOW())`,
+		pgx.NamedArgs{"tenant_uuid": tenantUUID, "script_name": testPipelineScriptName, "entrypoint_name": testPipelineEntrypointName}); err != nil {
+		t.Fatal(err)
+	}
+	active, err := GetActivePipelineDomainThresholdOverrides(ctx, pool, GetActivePipelineDomainThresholdOverridesArgs{Scope: testPipelineScope()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(active.Overrides) != 1 || active.Overrides[0].Dangling {
+		t.Errorf("active = %+v, want the one row, not dangling", active.Overrides)
 	}
 }
 
@@ -5058,6 +5151,10 @@ func TestGetPipelineRetestMarks_CarriesTheRoutingFromThePhase(t *testing.T) {
 func resetOverrideFixture(t *testing.T, ctx context.Context, pool *pgxpool.Pool) PipelineScope {
 	t.Helper()
 	scope := TouchlessPipelineSpecScope()
+	registerTestPipeline(t, ctx, pool, scope, []SpecPhase{
+		{Name: PhaseSNST, ScopeLevel: ScopeLevelDomain},
+		{Name: PhaseFastInRack, ScopeLevel: ScopeLevelRack},
+	})
 	createdAt := time.Date(2026, 7, 10, 11, 0, 0, 0, time.UTC)
 	for _, override := range []struct {
 		label string

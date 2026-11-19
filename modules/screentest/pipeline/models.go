@@ -160,7 +160,7 @@ const (
 // Valid reports whether p is a well-formed phase token -- non-empty, uppercase
 // alphanumerics and underscores. It does not report whether the phase is valid for
 // any particular pipeline: the vocabulary is open, so that question can only be
-// answered with a scope in hand, by ValidatePhaseForScope in phases.go.
+// answered with a scope in hand, against the phases of its registered spec
 func (p PhaseType) Valid() bool {
 	if p == "" {
 		return false

@@ -1,15 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-// This file defines the phase registry: which phases each registered pipeline scope
-// runs, in order, with the display metadata and scope level the operator surfaces
-// need. Phase validity is scope-specific -- a phase name meaningful to one pipeline is
-// not automatically meaningful to another -- so validation needs the scope in hand and
-// cannot live on the phase type alone.
+// This file defines the phase registry the operator views still read: which phases
+// each cataloged pipeline scope runs, in order, with their display metadata. The
+// store validates phases against the pipeline's registered spec instead
 package pipeline
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -30,11 +27,6 @@ type RegisteredPhase struct {
 	// ScopeLevel is the unit this phase groups nodes by. A threshold override's
 	// stored scope level derives from it at write time.
 	ScopeLevel ScopeLevel
-	// ReservationConfigKey names the pipeline config variable that resolves to this
-	// phase's Slurm reservation. The reservation itself is per-datacenter -- different
-	// clusters set different values -- so the registry carries the key and the caller
-	// resolves it against the loaded pipeline config.
-	ReservationConfigKey string
 }
 
 // RegisteredPhases returns the ordered phase set for scope. An unregistered scope is
@@ -46,42 +38,6 @@ func RegisteredPhases(scope PipelineScope) ([]RegisteredPhase, error) {
 		return nil, validateRegisteredPipelineScope(scope)
 	}
 	return phases, nil
-}
-
-// ValidatePhaseForScope reports whether phase is one scope runs. PhaseNone is valid
-// everywhere -- it is the universal no-phase value, not a pipeline stage.
-func ValidatePhaseForScope(scope PipelineScope, phase PhaseType) error {
-	phases, err := RegisteredPhases(scope)
-	if err != nil {
-		return err
-	}
-	if phase == PhaseNone {
-		return nil
-	}
-	known := make([]string, 0, len(phases))
-	for _, registered := range phases {
-		if registered.Name == phase {
-			return nil
-		}
-		known = append(known, string(registered.Name))
-	}
-	return fmt.Errorf("phase %q is not registered for pipeline scope %s/%s; registered phases: %s",
-		phase, scope.ScriptName, scope.EntrypointName, strings.Join(known, ", "))
-}
-
-// ScopeLevelForPhase returns the unit phase groups by within scope.
-func ScopeLevelForPhase(scope PipelineScope, phase PhaseType) (ScopeLevel, error) {
-	phases, err := RegisteredPhases(scope)
-	if err != nil {
-		return "", err
-	}
-	for _, registered := range phases {
-		if registered.Name == phase {
-			return registered.ScopeLevel, nil
-		}
-	}
-	return "", fmt.Errorf("phase %q is not registered for pipeline scope %s/%s",
-		phase, scope.ScriptName, scope.EntrypointName)
 }
 
 // NormalizePhaseToken canonicalizes a phase name arriving from outside Go -- a
@@ -102,38 +58,33 @@ func registeredPhasesByScope() map[PipelineScope][]RegisteredPhase {
 func livePipelinePhases() []RegisteredPhase {
 	return []RegisteredPhase{
 		{
-			Name:                 PhaseSNST,
-			Label:                "SNST",
-			ColorToken:           "blue-cobalt",
-			ScopeLevel:           ScopeLevelDomain,
-			ReservationConfigKey: "SNST_MNST_RESERVATION",
+			Name:       PhaseSNST,
+			Label:      "SNST",
+			ColorToken: "blue-cobalt",
+			ScopeLevel: ScopeLevelDomain,
 		},
 		{
-			Name:                 PhaseMNST,
-			Label:                "MNST",
-			ColorToken:           "purple-violet",
-			ScopeLevel:           ScopeLevelDomain,
-			ReservationConfigKey: "SNST_MNST_RESERVATION",
+			Name:       PhaseMNST,
+			Label:      "MNST",
+			ColorToken: "purple-violet",
+			ScopeLevel: ScopeLevelDomain,
 		},
 		{
-			Name:                 PhaseMRST,
-			Label:                "MRST",
-			ColorToken:           "teal-cyan",
-			ScopeLevel:           ScopeLevelDomain,
-			ReservationConfigKey: "MRST_WLST_RESERVATION",
+			Name:       PhaseMRST,
+			Label:      "MRST",
+			ColorToken: "teal-cyan",
+			ScopeLevel: ScopeLevelDomain,
 		},
 		{
-			Name:                 PhaseWLST,
-			Label:                "WLST",
-			ColorToken:           "green-grass",
-			ScopeLevel:           ScopeLevelDomain,
-			ReservationConfigKey: "MRST_WLST_RESERVATION",
+			Name:       PhaseWLST,
+			Label:      "WLST",
+			ColorToken: "green-grass",
+			ScopeLevel: ScopeLevelDomain,
 		},
 	}
 }
 
-// specPipelinePhases is the spec-driven pipeline's catalog. Specs bind
-// reservations to roles themselves, so no phase here names a config key
+// specPipelinePhases is the spec-driven pipeline's catalog
 func specPipelinePhases() []RegisteredPhase {
 	return []RegisteredPhase{
 		{Name: PhaseSNST, Label: "SNST", ColorToken: "blue-cobalt", ScopeLevel: ScopeLevelDomain},

@@ -364,6 +364,7 @@ func TestActivitiesBatchApplyNodeTransitionRejectsPhaseFromAnotherScope(t *testi
 
 	tenantUUID := uuid.New()
 	ctx := ctxWithTenant(t, tenantUUID)
+	registerTestPipeline(t, ctx, pool, testPipelineScope(), testLivePhases())
 	liveRun := createPipelineRun(t, ctx, pool, tenantUUID, "activity-cross-scope-phase")
 
 	resolver := func(_ context.Context, _ []string) (map[string]string, error) {

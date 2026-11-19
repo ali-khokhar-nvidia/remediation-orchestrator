@@ -113,16 +113,20 @@ func TestPipelineRegistry(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewMaestroTestDB(t)
 	for name, test := range map[string]func(*testing.T, *registryFixture){
-		"first tick records both rows":                testRegisterPipelineFirstTickRecordsBothRows,
-		"unchanged retick is a no-op":                 testRegisterPipelineUnchangedRetickIsANoOp,
-		"records each spec it ticks with":             testRegisterPipelineRecordsEachSpecItTicksWith,
-		"updates a renamed pipeline":                  testRegisterPipelineUpdatesARenamedPipeline,
-		"refuses a name another pipeline holds":       testRegisterPipelineRefusesANameAnotherPipelineHolds,
-		"retry succeeds once the holder renames":      testRegisterPipelineRetrySucceedsOnceTheHolderRenames,
-		"refuses an empty name":                       testRegisterPipelineRefusesAnEmptyName,
-		"fails on a database fault":                   testRegisterPipelineFailsOnADatabaseFault,
-		"name index refuses a second pipeline":        testPipelineNameIndexRefusesASecondPipeline,
-		"two tenants register one name independently": testRegisterPipelineTwoTenantsRegisterOneNameIndependently,
+		"first tick records both rows":                       testRegisterPipelineFirstTickRecordsBothRows,
+		"unchanged retick is a no-op":                        testRegisterPipelineUnchangedRetickIsANoOp,
+		"records each spec it ticks with":                    testRegisterPipelineRecordsEachSpecItTicksWith,
+		"updates a renamed pipeline":                         testRegisterPipelineUpdatesARenamedPipeline,
+		"refuses a name another pipeline holds":              testRegisterPipelineRefusesANameAnotherPipelineHolds,
+		"retry succeeds once the holder renames":             testRegisterPipelineRetrySucceedsOnceTheHolderRenames,
+		"refuses an empty name":                              testRegisterPipelineRefusesAnEmptyName,
+		"fails on a database fault":                          testRegisterPipelineFailsOnADatabaseFault,
+		"name index refuses a second pipeline":               testPipelineNameIndexRefusesASecondPipeline,
+		"two tenants register one name independently":        testRegisterPipelineTwoTenantsRegisterOneNameIndependently,
+		"spec phases read the active script's spec":          testSpecPhasesReadsTheActiveScriptsSpec,
+		"failed registry read is not a validation error":     testFailedRegistryReadIsNotAValidationError,
+		"threshold override phases come from the spec":       testThresholdOverridePhasesComeFromTheSpec,
+		"threshold override dangles against the active spec": testThresholdOverrideDanglesAgainstTheActiveSpec,
 	} {
 		name, test := name, test
 		t.Run(name, func(t *testing.T) {
@@ -297,5 +301,124 @@ func testRegisterPipelineTwoTenantsRegisterOneNameIndependently(t *testing.T, f 
 	if mine, theirs := f.specKnobs(t), other.specKnobs(t); len(mine) != 1 || !strings.HasSuffix(mine[0], ":mine") ||
 		len(theirs) != 1 || !strings.HasSuffix(theirs[0], ":theirs") {
 		t.Errorf("specs = %v and %v, want each tenant's own", mine, theirs)
+	}
+}
+
+// activeTenant makes the fixture's tenant a live one, so its scripts show in
+// the active-script view
+func (f *registryFixture) activeTenant(t *testing.T) {
+	t.Helper()
+	if _, err := f.pool.Exec(f.ctx, `INSERT INTO tenants (uuid, id, status) VALUES (@tenant_uuid, @id, 'active')`,
+		pgx.NamedArgs{"tenant_uuid": f.tenant, "id": "registry-" + f.tenant}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *registryFixture) registerPhases(t *testing.T, scriptID uuid.UUID, phases []SpecPhase) {
+	t.Helper()
+	f.register(t, RegisterPipelineArgs{
+		Scope: registryScope, ScriptID: scriptID, Name: "nightly",
+		Spec: testSpec(t, "nightly", phases),
+	})
+}
+
+func (f *registryFixture) specPhases(t *testing.T) []SpecPhase {
+	t.Helper()
+	phases, err := specPhases(f.ctx, f.pool, uuid.MustParse(f.tenant), registryScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return phases
+}
+
+// the active script's spec answers even when an older script ticked since;
+// an active script that has not ticked yet leaves the newest spec answering
+func testSpecPhasesReadsTheActiveScriptsSpec(t *testing.T, f *registryFixture) {
+	f.activeTenant(t)
+	older := f.script(t, registryScope.ScriptName)
+	active := f.script(t, registryScope.ScriptName)
+	activePhases := []SpecPhase{{Name: PhaseSNST, ScopeLevel: ScopeLevelDomain}}
+	olderPhases := []SpecPhase{{Name: PhaseFastInRack, ScopeLevel: ScopeLevelRack}}
+	f.registerPhases(t, active, activePhases)
+	f.registerPhases(t, older, olderPhases)
+	if got := f.specPhases(t); !slices.Equal(got, activePhases) {
+		t.Fatalf("phases = %+v, want the active script's %+v", got, activePhases)
+	}
+	f.script(t, registryScope.ScriptName)
+	if got := f.specPhases(t); !slices.Equal(got, olderPhases) {
+		t.Fatalf("phases = %+v, want the newest spec's %+v while the active script has none", got, olderPhases)
+	}
+}
+
+// a failed registry read is not the caller's mistake, so it must stay
+// retryable rather than read as a validation refusal
+func testFailedRegistryReadIsNotAValidationError(t *testing.T, f *registryFixture) {
+	ctx, cancel := context.WithCancel(f.ctx)
+	cancel()
+	_, err := GetActivePipelineDomainThresholdOverrides(ctx, f.pool, GetActivePipelineDomainThresholdOverridesArgs{Scope: registryScope})
+	if err == nil || IsPipelineDomainThresholdOverrideValidationError(err) {
+		t.Fatalf("error = %v, want an unclassified read failure", err)
+	}
+}
+
+// any phase in the spec takes an override, filed at the spec's scope level;
+// a phase outside it is refused naming the spec's phases
+func testThresholdOverridePhasesComeFromTheSpec(t *testing.T, f *registryFixture) {
+	f.registerPhases(t, f.script(t, registryScope.ScriptName), []SpecPhase{
+		{Name: PhaseSNST, ScopeLevel: ScopeLevelDomain},
+		{Name: PhaseFastInRack, ScopeLevel: ScopeLevelRack},
+	})
+	create := func(phases ...PhaseType) (*CreatePipelineDomainThresholdOverrideResult, error) {
+		return CreatePipelineDomainThresholdOverride(f.ctx, f.pool, "operator@example.com", CreatePipelineDomainThresholdOverrideArgs{
+			Scope: registryScope, DomainName: "dom1", Phases: phases, MinNodes: 1, OverrideReason: "approved", CreatedAt: time.Now(),
+		})
+	}
+	created, err := create("snst", PhaseFastInRack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	levels := map[PhaseType]ScopeLevel{}
+	for _, override := range created.Overrides {
+		if override.Dangling {
+			t.Errorf("fresh override on %s is dangling", override.Phase)
+		}
+		levels[override.Phase] = override.ScopeLevel
+	}
+	if levels[PhaseSNST] != ScopeLevelDomain || levels[PhaseFastInRack] != ScopeLevelRack {
+		t.Errorf("scope levels = %v, want SNST at the domain and FAST_IN_RACK at the rack", levels)
+	}
+	_, err = create(PhaseMNST)
+	if !IsPipelineDomainThresholdOverrideValidationError(err) || !strings.Contains(err.Error(), "its phases: SNST, FAST_IN_RACK") {
+		t.Errorf("error = %v, want MNST refused naming the spec's phases", err)
+	}
+}
+
+// an override dangles once the spec the active script ticks with drops its
+// phase or files it at another level
+func testThresholdOverrideDanglesAgainstTheActiveSpec(t *testing.T, f *registryFixture) {
+	f.activeTenant(t)
+	f.registerPhases(t, f.script(t, registryScope.ScriptName), []SpecPhase{
+		{Name: PhaseMNST, ScopeLevel: ScopeLevelDomain},
+		{Name: PhaseFastInRack, ScopeLevel: ScopeLevelRack},
+	})
+	if _, err := CreatePipelineDomainThresholdOverride(f.ctx, f.pool, "operator@example.com", CreatePipelineDomainThresholdOverrideArgs{
+		Scope: registryScope, DomainName: "dom1", Phases: []PhaseType{PhaseMNST, PhaseFastInRack}, MinNodes: 1, OverrideReason: "approved", CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.registerPhases(t, f.script(t, registryScope.ScriptName), []SpecPhase{
+		{Name: PhaseFastInRack, ScopeLevel: ScopeLevelDomain},
+	})
+	active, err := GetActivePipelineDomainThresholdOverrides(f.ctx, f.pool, GetActivePipelineDomainThresholdOverridesArgs{Scope: registryScope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(active.Overrides) != 2 {
+		t.Fatalf("overrides = %+v, want both", active.Overrides)
+	}
+	for _, override := range active.Overrides {
+		if !override.Dangling {
+			t.Errorf("override on %s at %s is not dangling against the active spec", override.Phase, override.ScopeLevel)
+		}
 	}
 }

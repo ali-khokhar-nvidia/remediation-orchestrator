@@ -122,12 +122,6 @@ func (sta *screentestActivities) createPipelineDomainThresholdOverride(ctx conte
 		err := fmt.Errorf("create pipeline domain threshold override: created_by identity is unavailable")
 		return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidArgument", err)
 	}
-	// Validate at the activity boundary so UI and REPL callers apply the same
-	// pipeline-specific feature policy before writing an override.
-	if err := validateThresholdOverridePhases(args.Scope, args.Phases); err != nil {
-		err = fmt.Errorf("create pipeline domain threshold override: %w", err)
-		return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidArgument", err)
-	}
 	result, err := pipeline.CreatePipelineDomainThresholdOverride(ctx, sta.module.pool, createdBy, args)
 	if err != nil {
 		if pipeline.IsPipelineDomainThresholdOverrideValidationError(err) {

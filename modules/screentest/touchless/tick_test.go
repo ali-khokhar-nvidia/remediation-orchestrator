@@ -288,22 +288,45 @@ func resolvedScopeOf(t *testing.T, scope pipeline.PipelineScope) pipeline.Resolv
 	return resolved
 }
 
-// begin_tick runs the check: a rack-level spec phase under the live scope
-// stops the tick before any run is minted
-func TestBeginTickRefusesAPhaseTheRunningScopeDoesNotRegister(t *testing.T) {
-	cluster := newFakeCluster()
-	module := New(cluster.deps())
-	spec := &pipelineSpec{Phases: []phaseSpec{{Name: pipeline.PhaseFastInRack, GroupingUnit: groupingUnitRack}}}
-	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
-	var beginErr error
-	wf := func(ctx workflow.Context) error {
-		_, beginErr = module.beginTick(ctx, spec, liveScope(t), false)
-		return nil
-	}
-	env.RegisterWorkflow(wf)
-	env.ExecuteWorkflow(wf)
-	if beginErr == nil || !strings.Contains(beginErr.Error(), "not registered") || len(cluster.runScopes) != 0 {
-		t.Errorf("err = %v runs = %v, want the phase refused before a run is minted", beginErr, cluster.runScopes)
+// a tick recorded before registration replays the catalog check: a phase
+// the live scope's catalog entry does not list stops it before any run is
+// minted. A tick recorded after runs the phase its spec names
+func TestBeginTickChecksPhasesAgainstTheCatalogOnlyBeforeRegistration(t *testing.T) {
+	t.Parallel()
+	for name, version := range map[string]workflow.Version{"recorded before": workflow.DefaultVersion, "recorded after": 1} {
+		name, version := name, version
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cluster := newFakeCluster()
+			module := New(cluster.deps())
+			raw := engineRootDict()
+			phase := raw["phases"].([]any)[0].(map[string]any)
+			phase["name"] = string(pipeline.PhaseFastInRack)
+			phase["grouping"] = map[string]any{"unit": "rack"}
+			phase["launch"] = map[string]any{"unit": "rack"}
+			spec, err := module.resolveSpec(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+			env.OnGetVersion(pipelineRegistrationChangeID, workflow.DefaultVersion, 1).Return(version)
+			var beginErr error
+			wf := func(ctx workflow.Context) error {
+				_, beginErr = module.beginTick(ctx, spec, liveScope(t), false)
+				return nil
+			}
+			env.RegisterWorkflow(wf)
+			env.ExecuteWorkflow(wf)
+			if version == workflow.DefaultVersion {
+				if beginErr == nil || !strings.Contains(beginErr.Error(), "not registered") || len(cluster.runScopes) != 0 {
+					t.Errorf("err = %v runs = %v, want the phase refused before a run is minted", beginErr, cluster.runScopes)
+				}
+				return
+			}
+			if beginErr != nil || len(cluster.runScopes) != 1 {
+				t.Errorf("err = %v runs = %v, want the tick opened and its run minted", beginErr, cluster.runScopes)
+			}
+		})
 	}
 }
 
