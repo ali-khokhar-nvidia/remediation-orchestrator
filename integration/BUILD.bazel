@@ -1560,6 +1560,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1601,6 +1602,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1624,6 +1626,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1640,6 +1643,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1657,6 +1661,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1680,6 +1685,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1695,6 +1701,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1715,6 +1722,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1732,6 +1740,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1747,6 +1756,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1766,6 +1776,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1783,6 +1794,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1800,6 +1812,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1817,6 +1830,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1837,6 +1851,7 @@ go_test(
     shard_count = 5,
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1856,6 +1871,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1872,6 +1888,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1893,6 +1910,7 @@ go_test(
     embed = [":integration"],
     tags = [
         "manual",
+        "no-remote",
         "script-integration-bucketed",
     ],
     deps = [
@@ -1987,6 +2005,7 @@ go_test(
         "-test.timeout=3590s",
     ],
     embed = [":integration"],
+    tags = ["no-remote"],
     deps = [
         "//mcs",
         "//modules/command",
