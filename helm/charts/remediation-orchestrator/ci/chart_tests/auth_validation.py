@@ -371,40 +371,82 @@ def test_invalid_authorization_and_admin_groups():
     has_env(s.out, "MAESTRO_SITE_ADMIN_GROUPS", "platform admins,a")
 
 
+SITE_LISTS = [("groupMappings", "group"), ("roleMappings", "claimRole"), ("clientMappings", "clientId")]
+
+
+def site_list(field, *entries):
+    """Return values JSON that sets one auth.siteRoleMappings list to the given entries."""
+    return json.dumps({"auth": {"siteRoleMappings": {field: list(entries)}}})
+
+
 def test_invalid_site_role_mappings():
     s = ChartTest()
-    group = '{"auth":{"siteRoleMappings":{"groupMappings":[{"group":"platform-operators","role":"operator"}]}}}'
-    rbac_only = (
-        "auth.siteRoleMappings requires auth.authorizationProvider=rbac outside auth.mode=developmentNone: "
-        "the service applies site role mappings only with RBAC"
-    )
-    s.guard(merge_json(group, '{"auth":{"authorizationProvider":"none","siteAdminGroups":[]}}'), rbac_only)
-    s.guard(group, rbac_only, files=LOCAL)
-
-    # Duplicate keys fail at render, as the service would fail at startup; one row per list.
-    for field, key in [("groupMappings", "group"), ("roleMappings", "claimRole"), ("clientMappings", "clientId")]:
-        entry = '{"' + key + '":"dup","role":"viewer"}'
+    for field, key in SITE_LISTS:
+        mapping = site_list(field, {key: "platform-operators", "role": "viewer"})
+        # The service reads the site file only with rbac, so each list alone trips the guard.
         s.guard(
-            '{"auth":{"siteRoleMappings":{"' + field + '":[' + entry + "," + entry + "]}}}",
-            "auth.siteRoleMappings."
-            + field
-            + " lists "
-            + key
-            + ' "dup" more than once: the service rejects duplicate mapping keys',
+            merge_json(mapping, '{"auth":{"authorizationProvider":"none","siteAdminGroups":[]}}'),
+            "auth.siteRoleMappings must be empty when auth.authorizationProvider=none: "
+            "site role mappings exist only with rbac",
         )
+        s.guard(mapping, "auth.siteRoleMappings must be empty when auth.mode=developmentNone", files=LOCAL)
+
+        # Keys match claims exactly. Padding never matches, and the schema's pattern lets
+        # Unicode-only whitespace through, so the template trims to catch both.
+        for value, shown in [
+            (" platform-operators", '" platform-operators"'),
+            ("platform-operators\u00a0", '"platform-operators\\u00a0"'),
+            ("\u00a0", '"\\u00a0"'),
+        ]:
+            s.guard(
+                site_list(field, {key: value, "role": "viewer"}),
+                f"auth.siteRoleMappings.{field} lists {key} {shown} with surrounding whitespace: "
+                "token claims match exactly, so it would never match",
+            )
+        s.guard(
+            site_list(field, {key: "ops\u007fteam", "role": "viewer"}),
+            f'auth.siteRoleMappings.{field} lists {key} "ops\\x7fteam" with a control character, '
+            "which no token claim carries",
+        )
+
+        # Duplicate keys fail at render, as the service would fail at startup.
+        s.guard(
+            site_list(field, {key: "dup", "role": "viewer"}, {key: "dup", "role": "operator"}),
+            f'auth.siteRoleMappings.{field} lists {key} "dup" more than once: '
+            "the service rejects duplicate mapping keys",
+        )
+
+        # The schema rejects what the service would, at the entry's own pointer.
+        at = f"at '/auth/siteRoleMappings/{field}/0"
+        s.neg(site_list(field, {key: "ops", "role": "owner"}), at + "/role': value must be one of")
+        s.neg(site_list(field, {key: " ", "role": "viewer"}), at + f"/{key}': ' ' does not match pattern")
+        s.neg(site_list(field, {"role": "viewer"}), at + f"': missing property '{key}'")
+        s.neg(site_list(field, {key: "ops"}), at + "': missing property 'role'")
+        s.neg(site_list(field, {key: "ops", "role": "viewer", "x": 1}), at + "': additional properties 'x' not allowed")
+
     # The same key in two lists is two mappings, not a duplicate.
     s.render(
-        '{"auth":{"siteRoleMappings":{"groupMappings":[{"group":"dup","role":"viewer"}],'
-        '"clientMappings":[{"clientId":"dup","role":"viewer"}]}}}'
+        json.dumps(
+            {
+                "auth": {
+                    "siteRoleMappings": {
+                        "groupMappings": [{"group": "dup", "role": "viewer"}],
+                        "clientMappings": [{"clientId": "dup", "role": "viewer"}],
+                    }
+                }
+            }
+        )
+    )
+    s.neg(
+        '{"auth":{"siteRoleMappings":{"defaultRole":"viewer"}}}',
+        "at '/auth/siteRoleMappings': additional properties 'defaultRole' not allowed",
     )
 
-    # The schema rejects what the service would: unknown roles, blank keys and unknown fields.
-    s.neg('{"auth":{"siteRoleMappings":{"groupMappings":[{"group":"ops","role":"owner"}]}}}', "value must be one of")
-    s.neg('{"auth":{"siteRoleMappings":{"groupMappings":[{"group":" ","role":"viewer"}]}}}', "does not match pattern")
-    s.neg('{"auth":{"siteRoleMappings":{"roleMappings":[{"role":"viewer"}]}}}', "missing property 'claimRole'")
-    s.neg('{"auth":{"siteRoleMappings":{"defaultRole":"viewer"}}}', "additional properties 'defaultRole' not allowed")
-
-    # The chart owns the site RBAC volume name and mount path.
+    # The chart owns the site RBAC variable, volume name and mount path, with or without mappings.
+    s.neg(
+        '{"extensions":{"a":{"env":[{"name":"MAESTRO_SITE_CONFIG_FILE","value":"/etc/site/site.toml"}]}}}',
+        "extensions.a.env[0] sets MAESTRO_SITE_CONFIG_FILE, which the chart already sets",
+    )
     s.neg(
         '{"extraVolumes":[{"name":"site-rbac","emptyDir":{}}]}', "extraVolumes name site-rbac is reserved by the chart"
     )

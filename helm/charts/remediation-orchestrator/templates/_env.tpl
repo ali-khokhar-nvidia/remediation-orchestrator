@@ -39,7 +39,6 @@ Every other mode requires UI auth, which refuses REPL sessions to a caller witho
   "MAESTRO_REQUIRE_UI_AUTH" (toString (ne $authMode "developmentNone"))
   "MAESTRO_AUTHORIZATION_PROVIDER" $authorization
   "MAESTRO_SITE_ADMIN_GROUPS" (join "," .Values.auth.siteAdminGroups)
-  "MAESTRO_SITE_CONFIG_FILE" (ternary "/etc/remediation-orchestrator-site/site.toml" "" (ne (include "remediation-orchestrator.siteRbac" .) ""))
   "MAESTRO_ENABLE_ONBOARDING_UI" (toString .Values.features.onboarding)
   "MAESTRO_ENABLE_DYNAMIC_MODULES" (toString .Values.features.dynamicModules)
   "MAESTRO_CONFIG_FILE" (ternary "/etc/remediation-orchestrator/config.toml" "/etc/remediation-orchestrator/absent/config.toml" (eq .Values.config.mode "managedFile"))
@@ -69,6 +68,8 @@ Every other mode requires UI auth, which refuses REPL sessions to a caller witho
 {{- if and $teleport .Values.auth.teleport.jwksUrl }}{{- $_ := set $env "MAESTRO_TELEPORT_JWKS_URL" .Values.auth.teleport.jwksUrl }}{{- end }}
 {{- if .Values.telemetry.metricsEndpoint }}{{- $_ := set $env "MAESTRO_OPEN_TELEMETRY_METRICS_DESTINATION" .Values.telemetry.metricsEndpoint }}{{- end }}
 {{- if .Values.telemetry.tracesEndpoint }}{{- $_ := set $env "MAESTRO_OPEN_TELEMETRY_TRACES_DESTINATION" .Values.telemetry.tracesEndpoint }}{{- end }}
+{{- /* Unset without mappings, so an extraEnvFrom source can still supply a site file. */ -}}
+{{- if include "remediation-orchestrator.siteRbac" . }}{{- $_ := set $env "MAESTRO_SITE_CONFIG_FILE" "/etc/remediation-orchestrator-site/site.toml" }}{{- end }}
 {{- if gt (int .Values.database.poolMaxConnections) 0 }}{{- $_ := set $env "MAESTRO_DB_POOL_MAX_CONNECTIONS" (toString (int .Values.database.poolMaxConnections)) }}{{- end }}
 {{- toJson $env -}}
 {{- end -}}

@@ -489,9 +489,12 @@ auth:
     clientMappings: []
 ```
 
-A tenant's own mappings take precedence over these. Mappings need `rbac` outside
-developmentNone mode, and a key repeated within one list fails the render. With no
-mappings, the chart mounts nothing and sets `MAESTRO_SITE_CONFIG_FILE` to an empty value.
+A tenant's own mappings take precedence over these. With no tenant match, the service
+checks `groupMappings`, then `roleMappings`, then `clientMappings`, and within a list the
+first match wins. Mappings must be empty with `auth.authorizationProvider: none` and in
+developmentNone mode. Keys match token claims exactly, so the render fails on a key repeated
+within one list and on a key with surrounding whitespace or a control character. Without
+mappings, the chart mounts nothing and leaves `MAESTRO_SITE_CONFIG_FILE` unset.
 
 ### Temporal credentials
 
@@ -820,8 +823,8 @@ For extra environment variables and volumes:
   configuration.
 - `extraEnv` names must be unique, cannot start with `MAESTRO_` and cannot repeat an
   extension's env name.
-- `extraVolumes` cannot use `tmp`, `config`, `temporal-tls` or an extension's volume
-  names.
+- `extraVolumes` cannot use `tmp`, `config`, `temporal-tls`, `site-rbac` or an extension's
+  volume names.
 - `extraVolumeMounts` cannot overlap the chart's paths or an extension's mounts.
 
 ## NetworkPolicy
@@ -884,6 +887,10 @@ Helm deletes a key set to `null` in a later values file instead of restoring the
 default. The schema therefore requires every key that has a default, at every level, and
 a null override fails with `at '/path': missing property 'key'`. Remove the override
 instead. Schema validation is required; `--skip-schema-validation` is unsupported.
+
+For the same reason, `helm upgrade --reuse-values` fails once a newer chart adds a key,
+because Helm keeps the previous chart's defaults and the new key is missing. Upgrade with
+`--reset-then-reuse-values`, or pass your values files again.
 
 Null is allowed only in these places:
 

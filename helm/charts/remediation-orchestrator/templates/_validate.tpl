@@ -198,14 +198,19 @@ case is an explicit opt-in, and the flag must go once groups are set so it never
 {{- if and $v.auth.siteAdminGroups $v.auth.allowEmptySiteAdminGroups }}{{ fail "auth.allowEmptySiteAdminGroups: true has no effect when auth.siteAdminGroups is set; remove it" }}{{ end }}
 {{- end }}
 {{- /* The service reads the site RBAC file only with rbac, so mappings anywhere else would be
-dropped without a word. Duplicate keys fail here as they would fail the service at startup. */ -}}
+dropped without a word. Keys match token claims exactly: padding would never match, no claim
+carries a control character, and the service refuses duplicates at startup. */ -}}
 {{- $siteMappings := $v.auth.siteRoleMappings }}
-{{- $siteRbac := or $siteMappings.groupMappings $siteMappings.roleMappings $siteMappings.clientMappings }}
-{{- if and $siteRbac (or (eq $v.auth.authorizationProvider "none") (eq $v.auth.mode "developmentNone")) }}{{ fail "auth.siteRoleMappings requires auth.authorizationProvider=rbac outside auth.mode=developmentNone: the service applies site role mappings only with RBAC" }}{{ end }}
+{{- if or $siteMappings.groupMappings $siteMappings.roleMappings $siteMappings.clientMappings }}
+{{- if eq $v.auth.mode "developmentNone" }}{{ fail "auth.siteRoleMappings must be empty when auth.mode=developmentNone" }}{{ end }}
+{{- if eq $v.auth.authorizationProvider "none" }}{{ fail "auth.siteRoleMappings must be empty when auth.authorizationProvider=none: site role mappings exist only with rbac" }}{{ end }}
+{{- end }}
 {{- range $field, $key := dict "groupMappings" "group" "roleMappings" "claimRole" "clientMappings" "clientId" }}
 {{- $seen := dict }}
 {{- range index $siteMappings $field }}
 {{- $value := index . $key }}
+{{- if ne (trim $value) $value }}{{ fail (printf "auth.siteRoleMappings.%s lists %s %q with surrounding whitespace: token claims match exactly, so it would never match" $field $key $value) }}{{ end }}
+{{- if regexMatch "[[:cntrl:]]" $value }}{{ fail (printf "auth.siteRoleMappings.%s lists %s %q with a control character, which no token claim carries" $field $key $value) }}{{ end }}
 {{- if hasKey $seen $value }}{{ fail (printf "auth.siteRoleMappings.%s lists %s %q more than once: the service rejects duplicate mapping keys" $field $key $value) }}{{ end }}
 {{- $_ := set $seen $value true }}
 {{- end }}
@@ -275,8 +280,8 @@ This also rejects a top-level temporal_ui_base_url in config.toml or config.extr
 {{- /* Env names: chart-set names first, then each extension, then extraEnv. The value is the owner, for messages. */ -}}
 {{- $envOwners := dict }}
 {{- range include "remediation-orchestrator.chartEnv" . | fromYamlArray }}{{ $_ := set $envOwners .name "the chart" }}{{ end }}
-{{- /* Teleport settings are chart-owned in every mode, including those that leave them unset. */ -}}
-{{- range list "MAESTRO_TELEPORT_ISSUER" "MAESTRO_TELEPORT_AUDIENCE" "MAESTRO_TELEPORT_JWKS_URL" }}{{ $_ := set $envOwners . "the chart" }}{{ end }}
+{{- /* Teleport settings and the site RBAC file are chart-owned in every mode, including those that leave them unset. */ -}}
+{{- range list "MAESTRO_TELEPORT_ISSUER" "MAESTRO_TELEPORT_AUDIENCE" "MAESTRO_TELEPORT_JWKS_URL" "MAESTRO_SITE_CONFIG_FILE" }}{{ $_ := set $envOwners . "the chart" }}{{ end }}
 {{- $reservedNames := list "tmp" "config" "temporal-tls" "site-rbac" }}
 {{- $reservedPaths := list "/tmp" "/etc/remediation-orchestrator" "/etc/remediation-orchestrator-site" "/var/remediation-orchestrator/temporal-tls" "/bin/maestro" "/var/static" }}
 {{- /* An extension also may not cover the service account token or the system trust store: either

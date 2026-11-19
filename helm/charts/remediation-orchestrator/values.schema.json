@@ -409,58 +409,62 @@
                 },
                 "siteRoleMappings": {
                     "type": "object",
-                    "required": ["groupMappings", "roleMappings", "clientMappings"],
+                    "required": [
+                        "groupMappings",
+                        "roleMappings",
+                        "clientMappings"
+                    ],
                     "properties": {
                         "groupMappings": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "required": ["group", "role"],
-                            "properties": {
-                                "group": {
-                                    "type": "string",
-                                    "pattern": "\\S"
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": ["group", "role"],
+                                "properties": {
+                                    "group": {
+                                        "type": "string",
+                                        "pattern": "\\S"
+                                    },
+                                    "role": {
+                                        "$ref": "#/definitions/rbacRole"
+                                    }
                                 },
-                                "role": {
-                                    "$ref": "#/definitions/rbacRole"
-                                }
-                            },
-                            "additionalProperties": false
-                        }
+                                "additionalProperties": false
+                            }
                         },
                         "roleMappings": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "required": ["claimRole", "role"],
-                            "properties": {
-                                "claimRole": {
-                                    "type": "string",
-                                    "pattern": "\\S"
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": ["claimRole", "role"],
+                                "properties": {
+                                    "claimRole": {
+                                        "type": "string",
+                                        "pattern": "\\S"
+                                    },
+                                    "role": {
+                                        "$ref": "#/definitions/rbacRole"
+                                    }
                                 },
-                                "role": {
-                                    "$ref": "#/definitions/rbacRole"
-                                }
-                            },
-                            "additionalProperties": false
-                        }
+                                "additionalProperties": false
+                            }
                         },
                         "clientMappings": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "required": ["clientId", "role"],
-                            "properties": {
-                                "clientId": {
-                                    "type": "string",
-                                    "pattern": "\\S"
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": ["clientId", "role"],
+                                "properties": {
+                                    "clientId": {
+                                        "type": "string",
+                                        "pattern": "\\S"
+                                    },
+                                    "role": {
+                                        "$ref": "#/definitions/rbacRole"
+                                    }
                                 },
-                                "role": {
-                                    "$ref": "#/definitions/rbacRole"
-                                }
-                            },
-                            "additionalProperties": false
-                        }
+                                "additionalProperties": false
+                            }
                         }
                     },
                     "additionalProperties": false
@@ -1421,7 +1425,14 @@
         },
         "rbacRole": {
             "type": "string",
-            "enum": ["no-access", "viewer", "operator", "maintainer", "admin", "script-uploader"]
+            "enum": [
+                "no-access",
+                "viewer",
+                "operator",
+                "maintainer",
+                "admin",
+                "script-uploader"
+            ]
         }
     }
 }

@@ -310,10 +310,12 @@ auth:
   siteAdminGroups: []
   # Role mappings that apply in every tenant, such as an operations group that works across all
   # of them. The chart writes them to a site RBAC file and restarts the pods when they change.
-  # A tenant's own mappings take precedence; with no tenant match the service checks
-  # groupMappings, then roleMappings, then clientMappings. Each role is one of no-access,
-  # viewer, operator, maintainer, admin or script-uploader, and each key appears at most once
-  # per list. Requires authorizationProvider rbac outside developmentNone. Empty by default.
+  # A tenant's own mappings take precedence. With no tenant match the service checks
+  # groupMappings, then roleMappings, then clientMappings, and within a list the first match
+  # wins. Each role is one of no-access, viewer, operator, maintainer, admin or script-uploader.
+  # Keys match token claims exactly, so a key appears at most once per list and has no
+  # surrounding whitespace or control character. Must be empty with authorizationProvider none
+  # and in developmentNone. Empty by default.
   #   groupMappings:  [{group, role}]      group from the token's groups claim
   #   roleMappings:   [{claimRole, role}]  role from the token's roles claim
   #   clientMappings: [{clientId, role}]   authenticated application client ID
@@ -571,7 +573,7 @@ kubernetesAccess:
 extraEnv: []
 # Extra envFrom sources. Explicit chart and extension env values take precedence.
 extraEnvFrom: []
-# Extra pod volumes and container mounts. Names tmp, config and temporal-tls,
+# Extra pod volumes and container mounts. Names tmp, config, temporal-tls and site-rbac,
 # the chart's own mount paths, and every extension's volume names and mount paths
 # are reserved. Each extraVolumeMounts entry must name an extraVolumes entry.
 extraVolumes: []

@@ -7,6 +7,8 @@ The chart suite asserts runtime environment settings, identity-related Service
 metadata and operator notes, complementing the invalid-input checks in auth_validation.
 """
 
+import json
+
 from nrotest.chart import LOCAL, PROD, ROUTE, ChartTest, has_env, has_kind, merge_json, query
 from nrotest.helpers import check, has, lacks
 
@@ -269,65 +271,99 @@ and X-Nvproxy-Auth-Token headers and the nvproxyIdToken cookie on every request.
     check.true(s.negatives >= 1, "negative coverage dropped")
 
 
+SITE_RBAC_CONFIGMAP = "custom-remediation-orchestrator-site-rbac"
+SITE_FILE = "/etc/remediation-orchestrator-site/site.toml"
+# The service's built-in roles, every value the schema's rbacRole enum must keep.
+ROLES = ["no-access", "viewer", "operator", "maintainer", "admin", "script-uploader"]
+
+
 def site_toml(text):
-    """Return the site.toml data of the rendered site RBAC ConfigMap, or "" when absent."""
-    return query(
-        [
-            "yq",
-            "-r",
-            'select(.kind == "ConfigMap" and .metadata.name == "custom-remediation-orchestrator-site-rbac") | .data["site.toml"]',
-        ],
-        text,
-    ).strip()
+    """Return the site.toml data of the rendered site RBAC ConfigMap."""
+    selector = 'select(.kind == "ConfigMap" and .metadata.name == "' + SITE_RBAC_CONFIGMAP + '")'
+    return query(["yq", "-r", selector + ' | .data["site.toml"]'], text).strip()
+
+
+def site_mappings(**lists):
+    """Return values JSON that sets the given auth.siteRoleMappings lists."""
+    return json.dumps({"auth": {"siteRoleMappings": lists}})
 
 
 def test_site_role_mappings():
     s = ChartTest()
-    site_path = "/etc/remediation-orchestrator-site/site.toml"
 
-    # The default lists no mapping, so the chart renders no file and the service loads none.
+    # Without mappings the chart renders no file and leaves the variable unset, so an
+    # extraEnvFrom source can still supply it.
     base = s.render()
-    has_env(base, "MAESTRO_SITE_CONFIG_FILE", "")
-    check.eq(site_toml(base), "", "no site RBAC ConfigMap without mappings")
+    lacks(base, "MAESTRO_SITE_CONFIG_FILE")
     lacks(base, "checksum/site-rbac")
+    s.jq_check(
+        '[.[] | select(.kind == "ConfigMap" and .metadata.name == "' + SITE_RBAC_CONFIGMAP + '")] | length == 0',
+        "no site RBAC ConfigMap without mappings",
+    )
     s.deploy_jq('[$pod.volumes[].name, $c.volumeMounts[].name] | index("site-rbac") == null', "no site RBAC volume")
 
-    # Each list renders as the service's TOML table, and a quote in a key stays one string.
-    mappings = (
-        '{"auth":{"siteRoleMappings":{'
-        '"groupMappings":[{"group":"platform-operators","role":"operator"}],'
-        '"roleMappings":[{"claimRole":"workflow-maintainer","role":"maintainer"}],'
-        '"clientMappings":[{"clientId":"reporting \\"client\\"","role":"viewer"}]}}}'
+    # Each list renders as the service's TOML table, in list order. Quotes, backslashes,
+    # HTML-sensitive and non-ASCII characters in any key stay one string.
+    tricky = 'a "quoted" \\ <&> \u00e9'
+    out = s.render(
+        site_mappings(
+            groupMappings=[
+                {"group": "platform-operators", "role": "operator"},
+                {"group": "g " + tricky, "role": "viewer"},
+            ],
+            roleMappings=[
+                {"claimRole": "workflow-maintainer", "role": "maintainer"},
+                {"claimRole": "r " + tricky, "role": "viewer"},
+            ],
+            clientMappings=[{"clientId": "c " + tricky, "role": "viewer"}],
+        )
     )
-    out = s.render(mappings)
-    has_env(out, "MAESTRO_SITE_CONFIG_FILE", site_path)
-    query(
-        [
-            "jq",
-            "-e",
-            '. == {"rbac": {'
-            '"group_mappings": [{"group": "platform-operators", "role": "operator"}],'
-            '"role_mappings": [{"claim_role": "workflow-maintainer", "role": "maintainer"}],'
-            '"client_mappings": [{"client_id": "reporting \\"client\\"", "role": "viewer"}]}}',
-        ],
-        s.toml_json(site_toml(out)),
+    has_env(out, "MAESTRO_SITE_CONFIG_FILE", SITE_FILE)
+    check.eq(
+        json.loads(s.toml_json(site_toml(out))),
+        {
+            "rbac": {
+                "group_mappings": [
+                    {"group": "platform-operators", "role": "operator"},
+                    {"group": "g " + tricky, "role": "viewer"},
+                ],
+                "role_mappings": [
+                    {"claim_role": "workflow-maintainer", "role": "maintainer"},
+                    {"claim_role": "r " + tricky, "role": "viewer"},
+                ],
+                "client_mappings": [{"client_id": "c " + tricky, "role": "viewer"}],
+            }
+        },
+        "site.toml must hold every mapping with its key unchanged",
     )
     s.deploy_jq(
         '($pod.volumes[] | select(.name == "site-rbac") | .configMap)'
-        ' == {"name": "custom-remediation-orchestrator-site-rbac",'
-        ' "items": [{"key": "site.toml", "path": "site.toml"}]}'
+        ' == {"name": "' + SITE_RBAC_CONFIGMAP + '", "items": [{"key": "site.toml", "path": "site.toml"}]}'
         ' and ($c.volumeMounts[] | select(.name == "site-rbac"))'
         ' == {"name": "site-rbac", "mountPath": "/etc/remediation-orchestrator-site", "readOnly": true}',
         "site RBAC file mounted read-only at the path MAESTRO_SITE_CONFIG_FILE names",
     )
 
-    # The service reads the file only at startup, so a changed mapping must change the pod template.
-    checksums = set()
-    for role in ["operator", "viewer"]:
-        s.render(
-            '{"auth":{"siteRoleMappings":{"groupMappings":[{"group":"platform-operators","role":"' + role + '"}]}}}'
+    # The site ConfigMap carries commonAnnotations like every other chart resource.
+    s.render(
+        merge_json(
+            '{"commonAnnotations":{"example.org/owner":"platform"}}',
+            site_mappings(groupMappings=[{"group": "platform-operators", "role": "viewer"}]),
         )
-        has(s.out, "checksum/site-rbac:")
+    )
+    s.jq_check(
+        '(.[] | select(.kind == "ConfigMap" and .metadata.name == "' + SITE_RBAC_CONFIGMAP + '")'
+        ' | .metadata.annotations["example.org/owner"]) == "platform"',
+        "site RBAC ConfigMap carries commonAnnotations",
+    )
+
+    # Every built-in role renders, and the service reads the file only at startup, so each
+    # change must give the pod template a new checksum.
+    checksums = set()
+    for role in ROLES:
+        s.render(site_mappings(groupMappings=[{"group": "platform-operators", "role": role}]))
+        rendered = json.loads(s.toml_json(site_toml(s.out)))["rbac"]["group_mappings"][0]["role"]
+        check.eq(rendered, role, "site.toml role")
         checksums.add(
             query(
                 [
@@ -338,4 +374,4 @@ def test_site_role_mappings():
                 s.out,
             )
         )
-    check.eq(len(checksums), 2, "a changed site mapping must change checksum/site-rbac")
+    check.eq(len(checksums), len(ROLES), "each site mapping change must change checksum/site-rbac")
