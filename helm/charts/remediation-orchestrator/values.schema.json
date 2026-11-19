@@ -376,6 +376,7 @@
                 "allowEmptySiteAdminGroups",
                 "mode",
                 "siteAdminGroups",
+                "siteRoleMappings",
                 "trustedJwtIssuers",
                 "teleport",
                 "dex"
@@ -405,6 +406,64 @@
                         "minLength": 1,
                         "pattern": "^[^,\\s]([^,]*[^,\\s])?$"
                     }
+                },
+                "siteRoleMappings": {
+                    "type": "object",
+                    "required": ["groupMappings", "roleMappings", "clientMappings"],
+                    "properties": {
+                        "groupMappings": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["group", "role"],
+                            "properties": {
+                                "group": {
+                                    "type": "string",
+                                    "pattern": "\\S"
+                                },
+                                "role": {
+                                    "$ref": "#/definitions/rbacRole"
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                        },
+                        "roleMappings": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["claimRole", "role"],
+                            "properties": {
+                                "claimRole": {
+                                    "type": "string",
+                                    "pattern": "\\S"
+                                },
+                                "role": {
+                                    "$ref": "#/definitions/rbacRole"
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                        },
+                        "clientMappings": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["clientId", "role"],
+                            "properties": {
+                                "clientId": {
+                                    "type": "string",
+                                    "pattern": "\\S"
+                                },
+                                "role": {
+                                    "$ref": "#/definitions/rbacRole"
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                        }
+                    },
+                    "additionalProperties": false
                 },
                 "trustedJwtIssuers": {
                     "type": "array",
@@ -1359,6 +1418,10 @@
             "type": "string",
             "maxLength": 255,
             "pattern": "^$|^(?:(?:(?:[a-z0-9]|[a-z0-9][a-z0-9-]*[a-z0-9])(?:\\.(?:[a-z0-9]|[a-z0-9][a-z0-9-]*[a-z0-9]))*|\\[[a-f0-9:]+\\])(?::[0-9]+)?/)?[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$"
+        },
+        "rbacRole": {
+            "type": "string",
+            "enum": ["no-access", "viewer", "operator", "maintainer", "admin", "script-uploader"]
         }
     }
 }

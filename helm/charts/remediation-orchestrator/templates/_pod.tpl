@@ -11,6 +11,10 @@ metadata:
   {{- if and (eq .Values.config.mode "managedFile") .Values.config.toml }}
   {{- $_ := set $annotations "checksum/config" (include "remediation-orchestrator.config" . | sha256sum) }}
   {{- end }}
+  {{- /* The service reads the site RBAC file only at startup, so a change must roll the pods. */}}
+  {{- with include "remediation-orchestrator.siteRbac" . }}
+  {{- $_ := set $annotations "checksum/site-rbac" (. | sha256sum) }}
+  {{- end }}
   {{- with $annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -95,6 +99,11 @@ spec:
           mountPath: /etc/remediation-orchestrator
           readOnly: true
         {{- end }}
+        {{- if include "remediation-orchestrator.siteRbac" . }}
+        - name: site-rbac
+          mountPath: /etc/remediation-orchestrator-site
+          readOnly: true
+        {{- end }}
         {{- if eq .Values.temporal.auth.mode "mtls" }}
         - name: temporal-tls
           mountPath: /var/remediation-orchestrator/temporal-tls
@@ -119,6 +128,14 @@ spec:
         items:
           - key: config.toml
             path: config.toml
+    {{- end }}
+    {{- if include "remediation-orchestrator.siteRbac" . }}
+    - name: site-rbac
+      configMap:
+        name: {{ printf "%s-site-rbac" (include "remediation-orchestrator.fullname" .) | quote }}
+        items:
+          - key: site.toml
+            path: site.toml
     {{- end }}
     {{- if eq .Values.temporal.auth.mode "mtls" }}
     - name: temporal-tls

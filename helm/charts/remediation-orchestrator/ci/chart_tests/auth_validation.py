@@ -369,3 +369,48 @@ def test_invalid_authorization_and_admin_groups():
         )
     s.render('{"auth":{"siteAdminGroups":["platform admins","a"]}}')
     has_env(s.out, "MAESTRO_SITE_ADMIN_GROUPS", "platform admins,a")
+
+
+def test_invalid_site_role_mappings():
+    s = ChartTest()
+    group = '{"auth":{"siteRoleMappings":{"groupMappings":[{"group":"platform-operators","role":"operator"}]}}}'
+    rbac_only = (
+        "auth.siteRoleMappings requires auth.authorizationProvider=rbac outside auth.mode=developmentNone: "
+        "the service applies site role mappings only with RBAC"
+    )
+    s.guard(merge_json(group, '{"auth":{"authorizationProvider":"none","siteAdminGroups":[]}}'), rbac_only)
+    s.guard(group, rbac_only, files=LOCAL)
+
+    # Duplicate keys fail at render, as the service would fail at startup; one row per list.
+    for field, key in [("groupMappings", "group"), ("roleMappings", "claimRole"), ("clientMappings", "clientId")]:
+        entry = '{"' + key + '":"dup","role":"viewer"}'
+        s.guard(
+            '{"auth":{"siteRoleMappings":{"' + field + '":[' + entry + "," + entry + "]}}}",
+            "auth.siteRoleMappings."
+            + field
+            + " lists "
+            + key
+            + ' "dup" more than once: the service rejects duplicate mapping keys',
+        )
+    # The same key in two lists is two mappings, not a duplicate.
+    s.render(
+        '{"auth":{"siteRoleMappings":{"groupMappings":[{"group":"dup","role":"viewer"}],'
+        '"clientMappings":[{"clientId":"dup","role":"viewer"}]}}}'
+    )
+
+    # The schema rejects what the service would: unknown roles, blank keys and unknown fields.
+    s.neg('{"auth":{"siteRoleMappings":{"groupMappings":[{"group":"ops","role":"owner"}]}}}', "value must be one of")
+    s.neg('{"auth":{"siteRoleMappings":{"groupMappings":[{"group":" ","role":"viewer"}]}}}', "does not match pattern")
+    s.neg('{"auth":{"siteRoleMappings":{"roleMappings":[{"role":"viewer"}]}}}', "missing property 'claimRole'")
+    s.neg('{"auth":{"siteRoleMappings":{"defaultRole":"viewer"}}}', "additional properties 'defaultRole' not allowed")
+
+    # The chart owns the site RBAC volume name and mount path.
+    s.neg(
+        '{"extraVolumes":[{"name":"site-rbac","emptyDir":{}}]}', "extraVolumes name site-rbac is reserved by the chart"
+    )
+    s.neg(
+        '{"extraVolumes":[{"name":"x","emptyDir":{}}],'
+        '"extraVolumeMounts":[{"name":"x","mountPath":"/etc/remediation-orchestrator-site"}]}',
+        "extraVolumeMounts mountPath /etc/remediation-orchestrator-site overlaps chart-managed path "
+        "/etc/remediation-orchestrator-site",
+    )

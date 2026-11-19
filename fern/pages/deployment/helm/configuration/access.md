@@ -30,6 +30,11 @@ Every mode except `developmentNone` also needs administrator groups in
 [chart's mode table](../reference/application-chart.md#authentication-modes)
 says who verifies the identity in each mode and what each one requires.
 
+To grant a role in every tenant, such as `operator` for a group that works across all
+of them, list it under `auth.siteRoleMappings`
+([Authorization](../reference/application-chart.md#authorization)). A tenant's own
+mappings take precedence.
+
 For `dex`, follow the [Dex sign-in](../quick-start/shared-k8s.md#dex-sign-in) step of the
 Shared K8s quick start. To accept verified NVProxy tokens alongside Dex, set
 `auth.trustedJwtIssuers` at the top level of your state file as described in the

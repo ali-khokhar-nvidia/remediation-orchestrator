@@ -136,8 +136,8 @@ temporal:
 
 # Passed whole to the NRO chart. Only mode has a state default, because environment
 # validation reads it. The other keys (siteAdminGroups, authorizationProvider,
-# allowEmptySiteAdminGroups, trustedJwtIssuers, teleport.*, dex.*) take the chart's
-# defaults and rules: charts/remediation-orchestrator/values.yaml, auth.
+# allowEmptySiteAdminGroups, siteRoleMappings, trustedJwtIssuers, teleport.*, dex.*) take
+# the chart's defaults and rules: charts/remediation-orchestrator/values.yaml, auth.
 auth:
   # dex: sign in through an existing Dex. developmentNone: no login, local only.
   # nvproxy, teleport and oidcProxy are the proxy modes: an identity layer in front of the

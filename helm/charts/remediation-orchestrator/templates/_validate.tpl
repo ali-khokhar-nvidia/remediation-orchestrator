@@ -197,6 +197,19 @@ case is an explicit opt-in, and the flag must go once groups are set so it never
 {{- if and (not $v.auth.siteAdminGroups) (not $v.auth.allowEmptySiteAdminGroups) }}{{ fail "auth.siteAdminGroups is empty with auth.authorizationProvider=rbac: every administrator route is unreachable; list at least one group, or set auth.allowEmptySiteAdminGroups: true to deploy that way on purpose" }}{{ end }}
 {{- if and $v.auth.siteAdminGroups $v.auth.allowEmptySiteAdminGroups }}{{ fail "auth.allowEmptySiteAdminGroups: true has no effect when auth.siteAdminGroups is set; remove it" }}{{ end }}
 {{- end }}
+{{- /* The service reads the site RBAC file only with rbac, so mappings anywhere else would be
+dropped without a word. Duplicate keys fail here as they would fail the service at startup. */ -}}
+{{- $siteMappings := $v.auth.siteRoleMappings }}
+{{- $siteRbac := or $siteMappings.groupMappings $siteMappings.roleMappings $siteMappings.clientMappings }}
+{{- if and $siteRbac (or (eq $v.auth.authorizationProvider "none") (eq $v.auth.mode "developmentNone")) }}{{ fail "auth.siteRoleMappings requires auth.authorizationProvider=rbac outside auth.mode=developmentNone: the service applies site role mappings only with RBAC" }}{{ end }}
+{{- range $field, $key := dict "groupMappings" "group" "roleMappings" "claimRole" "clientMappings" "clientId" }}
+{{- $seen := dict }}
+{{- range index $siteMappings $field }}
+{{- $value := index . $key }}
+{{- if hasKey $seen $value }}{{ fail (printf "auth.siteRoleMappings.%s lists %s %q more than once: the service rejects duplicate mapping keys" $field $key $value) }}{{ end }}
+{{- $_ := set $seen $value true }}
+{{- end }}
+{{- end }}
 
 {{- /* Temporal credentials */ -}}
 {{- $t := $v.temporal.auth }}
@@ -264,8 +277,8 @@ This also rejects a top-level temporal_ui_base_url in config.toml or config.extr
 {{- range include "remediation-orchestrator.chartEnv" . | fromYamlArray }}{{ $_ := set $envOwners .name "the chart" }}{{ end }}
 {{- /* Teleport settings are chart-owned in every mode, including those that leave them unset. */ -}}
 {{- range list "MAESTRO_TELEPORT_ISSUER" "MAESTRO_TELEPORT_AUDIENCE" "MAESTRO_TELEPORT_JWKS_URL" }}{{ $_ := set $envOwners . "the chart" }}{{ end }}
-{{- $reservedNames := list "tmp" "config" "temporal-tls" }}
-{{- $reservedPaths := list "/tmp" "/etc/remediation-orchestrator" "/var/remediation-orchestrator/temporal-tls" "/bin/maestro" "/var/static" }}
+{{- $reservedNames := list "tmp" "config" "temporal-tls" "site-rbac" }}
+{{- $reservedPaths := list "/tmp" "/etc/remediation-orchestrator" "/etc/remediation-orchestrator-site" "/var/remediation-orchestrator/temporal-tls" "/bin/maestro" "/var/static" }}
 {{- /* An extension also may not cover the service account token or the system trust store: either
 would let a contribution swap credentials or trusted CAs. Operators keep extraVolumeMounts there. */ -}}
 {{- $extensionReservedPaths := list "/var/run/secrets/kubernetes.io/serviceaccount" "/etc/ssl/certs" }}

@@ -108,6 +108,8 @@ A site-wide RBAC file grants roles in every tenant without repeating the same ma
 
 Set `MAESTRO_SITE_CONFIG_FILE` (or the `--site-config` flag) to the path of a deployment-managed TOML file. In a container, use an absolute path to the mounted file. The file is read only when `MAESTRO_AUTHORIZATION_PROVIDER=rbac`, and only at startup, so restart Remediation Orchestrator after changing it.
 
+With the Helm chart, list the mappings under `auth.siteRoleMappings` instead. The chart writes and mounts the file, sets the variable and restarts the pods when the mappings change.
+
 The file supports the same mapping types as tenant RBAC:
 
 ```toml

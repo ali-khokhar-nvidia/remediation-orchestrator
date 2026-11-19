@@ -39,6 +39,7 @@ Every other mode requires UI auth, which refuses REPL sessions to a caller witho
   "MAESTRO_REQUIRE_UI_AUTH" (toString (ne $authMode "developmentNone"))
   "MAESTRO_AUTHORIZATION_PROVIDER" $authorization
   "MAESTRO_SITE_ADMIN_GROUPS" (join "," .Values.auth.siteAdminGroups)
+  "MAESTRO_SITE_CONFIG_FILE" (ternary "/etc/remediation-orchestrator-site/site.toml" "" (ne (include "remediation-orchestrator.siteRbac" .) ""))
   "MAESTRO_ENABLE_ONBOARDING_UI" (toString .Values.features.onboarding)
   "MAESTRO_ENABLE_DYNAMIC_MODULES" (toString .Values.features.dynamicModules)
   "MAESTRO_CONFIG_FILE" (ternary "/etc/remediation-orchestrator/config.toml" "/etc/remediation-orchestrator/absent/config.toml" (eq .Values.config.mode "managedFile"))

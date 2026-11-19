@@ -209,7 +209,7 @@ authentication, exposure and runtime options.
 | `temporal.uiUrl` | Link to the namespace in the Temporal UI; derived when the proxy is on. Its rules are below the table. |
 | `temporal.ui.service`, `temporal.uiProxy.enabled` | Temporal UI Service and the nginx `/temporal` proxy. `temporal.uiProxy.image` takes exactly one of tag or digest. |
 | `auth.mode`, `auth.dex.*`, `auth.teleport.*`, `auth.trustedJwtIssuers` | How users sign in: `dex` (default), `developmentNone`, `nvproxy`, `teleport` or `oidcProxy`. `auth.dex` and `auth.teleport` hold the settings of those two modes, and `auth.trustedJwtIssuers` the token issuers of `nvproxy` and `oidcProxy`; see [Authentication modes](#authentication-modes). |
-| `auth.authorizationProvider`, `auth.siteAdminGroups`, `auth.allowEmptySiteAdminGroups` | Who administers NRO; see [Authorization](#authorization). |
+| `auth.authorizationProvider`, `auth.siteAdminGroups`, `auth.allowEmptySiteAdminGroups`, `auth.siteRoleMappings` | Who administers NRO and which roles apply in every tenant; see [Authorization](#authorization). |
 | `config.mode`, `config.toml`, `config.extraToml`, `config.existingConfigMap` | Tenant configuration source. |
 | `relatedEnvironments` | Links to other NRO environments, rendered as `[[environments]]`. |
 | `telemetry.metricsEndpoint`, `telemetry.tracesEndpoint` | OTLP/HTTP `host:port`; unset when empty. |
@@ -472,6 +472,26 @@ exceptions are in [Environment by mode](#environment-by-mode) and
 provider, always renders `none` and rejects `auth.allowEmptySiteAdminGroups: true`.
 Outside developmentNone mode, `helm install` and `helm upgrade` warn when authorization
 is disabled or the administrator group list is explicitly allowed to be empty.
+
+`auth.siteRoleMappings` grants a role in every tenant, for example to an operations
+group that works across all of them. The chart writes the mappings to a ConfigMap,
+mounts it read-only at `/etc/remediation-orchestrator-site/site.toml` and points
+`MAESTRO_SITE_CONFIG_FILE` there. The service reads the file only at startup, so a
+`checksum/site-rbac` annotation rolls the pods when the mappings change:
+
+```yaml
+auth:
+  siteRoleMappings:
+    groupMappings:
+      - group: platform-operators
+        role: operator
+    roleMappings: []
+    clientMappings: []
+```
+
+A tenant's own mappings take precedence over these. Mappings need `rbac` outside
+developmentNone mode, and a key repeated within one list fails the render. With no
+mappings, the chart mounts nothing and sets `MAESTRO_SITE_CONFIG_FILE` to an empty value.
 
 ### Temporal credentials
 

@@ -308,6 +308,19 @@ auth:
   # allowEmptySiteAdminGroups is true. Must be empty with authorizationProvider none and in
   # developmentNone, which also rejects allowEmptySiteAdminGroups: true.
   siteAdminGroups: []
+  # Role mappings that apply in every tenant, such as an operations group that works across all
+  # of them. The chart writes them to a site RBAC file and restarts the pods when they change.
+  # A tenant's own mappings take precedence; with no tenant match the service checks
+  # groupMappings, then roleMappings, then clientMappings. Each role is one of no-access,
+  # viewer, operator, maintainer, admin or script-uploader, and each key appears at most once
+  # per list. Requires authorizationProvider rbac outside developmentNone. Empty by default.
+  #   groupMappings:  [{group, role}]      group from the token's groups claim
+  #   roleMappings:   [{claimRole, role}]  role from the token's roles claim
+  #   clientMappings: [{clientId, role}]   authenticated application client ID
+  siteRoleMappings:
+    groupMappings: []
+    roleMappings: []
+    clientMappings: []
   # Identity providers whose tokens the service accepts in dex, nvproxy and
   # oidcProxy modes, as {issuer, audience, jwksUrl} entries, one per issuer. The service
   # verifies each token's signature, issuer, audience and expiry against its issuer's entry.

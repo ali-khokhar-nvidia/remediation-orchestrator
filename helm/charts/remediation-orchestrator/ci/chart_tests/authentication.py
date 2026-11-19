@@ -267,3 +267,75 @@ and X-Nvproxy-Auth-Token headers and the nvproxyIdToken cookie on every request.
     s.render(merge_json(OIDC_PROXY, '{"features":{"onboarding":true,"dynamicModules":true}}'))
     has_env(s.out, "MAESTRO_ENABLE_ONBOARDING_UI", "true")
     check.true(s.negatives >= 1, "negative coverage dropped")
+
+
+def site_toml(text):
+    """Return the site.toml data of the rendered site RBAC ConfigMap, or "" when absent."""
+    return query(
+        [
+            "yq",
+            "-r",
+            'select(.kind == "ConfigMap" and .metadata.name == "custom-remediation-orchestrator-site-rbac") | .data["site.toml"]',
+        ],
+        text,
+    ).strip()
+
+
+def test_site_role_mappings():
+    s = ChartTest()
+    site_path = "/etc/remediation-orchestrator-site/site.toml"
+
+    # The default lists no mapping, so the chart renders no file and the service loads none.
+    base = s.render()
+    has_env(base, "MAESTRO_SITE_CONFIG_FILE", "")
+    check.eq(site_toml(base), "", "no site RBAC ConfigMap without mappings")
+    lacks(base, "checksum/site-rbac")
+    s.deploy_jq('[$pod.volumes[].name, $c.volumeMounts[].name] | index("site-rbac") == null', "no site RBAC volume")
+
+    # Each list renders as the service's TOML table, and a quote in a key stays one string.
+    mappings = (
+        '{"auth":{"siteRoleMappings":{'
+        '"groupMappings":[{"group":"platform-operators","role":"operator"}],'
+        '"roleMappings":[{"claimRole":"workflow-maintainer","role":"maintainer"}],'
+        '"clientMappings":[{"clientId":"reporting \\"client\\"","role":"viewer"}]}}}'
+    )
+    out = s.render(mappings)
+    has_env(out, "MAESTRO_SITE_CONFIG_FILE", site_path)
+    query(
+        [
+            "jq",
+            "-e",
+            '. == {"rbac": {'
+            '"group_mappings": [{"group": "platform-operators", "role": "operator"}],'
+            '"role_mappings": [{"claim_role": "workflow-maintainer", "role": "maintainer"}],'
+            '"client_mappings": [{"client_id": "reporting \\"client\\"", "role": "viewer"}]}}',
+        ],
+        s.toml_json(site_toml(out)),
+    )
+    s.deploy_jq(
+        '($pod.volumes[] | select(.name == "site-rbac") | .configMap)'
+        ' == {"name": "custom-remediation-orchestrator-site-rbac",'
+        ' "items": [{"key": "site.toml", "path": "site.toml"}]}'
+        ' and ($c.volumeMounts[] | select(.name == "site-rbac"))'
+        ' == {"name": "site-rbac", "mountPath": "/etc/remediation-orchestrator-site", "readOnly": true}',
+        "site RBAC file mounted read-only at the path MAESTRO_SITE_CONFIG_FILE names",
+    )
+
+    # The service reads the file only at startup, so a changed mapping must change the pod template.
+    checksums = set()
+    for role in ["operator", "viewer"]:
+        s.render(
+            '{"auth":{"siteRoleMappings":{"groupMappings":[{"group":"platform-operators","role":"' + role + '"}]}}}'
+        )
+        has(s.out, "checksum/site-rbac:")
+        checksums.add(
+            query(
+                [
+                    "yq",
+                    "-r",
+                    'select(.kind == "Deployment") | .spec.template.metadata.annotations["checksum/site-rbac"]',
+                ],
+                s.out,
+            )
+        )
+    check.eq(len(checksums), 2, "a changed site mapping must change checksum/site-rbac")

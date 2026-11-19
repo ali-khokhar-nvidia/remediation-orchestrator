@@ -147,6 +147,26 @@ frontend; then auth.teleport.serviceLabels and serviceAnnotations, with teleport
 {{- end -}}
 
 {{/*
+Site RBAC file from auth.siteRoleMappings, in the TOML the service reads from
+MAESTRO_SITE_CONFIG_FILE. Renders nothing when no mapping is listed, so the chart
+then mounts no file and the service applies no site-wide roles.
+*/}}
+{{- define "remediation-orchestrator.siteRbac" -}}
+{{- $m := .Values.auth.siteRoleMappings -}}
+{{- $blocks := list -}}
+{{- range $m.groupMappings -}}
+{{- $blocks = append $blocks (printf "[[rbac.group_mappings]]\ngroup = %s\nrole = %s" (.group | toJson) (.role | toJson)) -}}
+{{- end -}}
+{{- range $m.roleMappings -}}
+{{- $blocks = append $blocks (printf "[[rbac.role_mappings]]\nclaim_role = %s\nrole = %s" (.claimRole | toJson) (.role | toJson)) -}}
+{{- end -}}
+{{- range $m.clientMappings -}}
+{{- $blocks = append $blocks (printf "[[rbac.client_mappings]]\nclient_id = %s\nrole = %s" (.clientId | toJson) (.role | toJson)) -}}
+{{- end -}}
+{{- join "\n\n" $blocks -}}
+{{- end -}}
+
+{{/*
 Managed config.toml source: the effective temporal.uiUrl (when known), config.toml,
 config.extraToml, then one [[environments]] block per relatedEnvironments entry.
 These are the exact bytes rendered when no extension contributes configuration.
