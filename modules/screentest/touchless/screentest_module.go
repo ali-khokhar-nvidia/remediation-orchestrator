@@ -111,6 +111,9 @@ type screentestModule interface {
 	// script/entrypoint identity
 	GetOrCreatePipelineRun(ctx workflow.Context, scope pipeline.PipelineScope) (int64, error)
 
+	// RegisterPipeline records a pipeline and the spec it ticks with
+	RegisterPipeline(ctx workflow.Context, args pipeline.RegisterPipelineArgs) error
+
 	// ResetPipelineTests resets the given screen tests for the given nodes in one transaction
 	ResetPipelineTests(ctx workflow.Context, args pipeline.ResetPipelineTestsArgs) error
 

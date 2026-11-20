@@ -46,6 +46,7 @@ type DCGMExecutionEvidence struct {
 const (
 	dcgmTestName                  = "dcgmi"
 	dcgmDirectSSHFeatureFlag      = "dcgm_validation_via_ssh"
+	dcgmWfrunFeatureFlag          = "dcgm_validation_via_wfrun"
 	dcgmFeatureFlagFallbackMetric = "maestro_runbooks_dcgm_feature_flag_fallback_total"
 	dcgmExecutionGroupTimeout     = 179 * time.Minute
 	dcgmExecutionAttempts         = 4
@@ -60,8 +61,19 @@ type dcgmOuterRetryPolicy struct {
 	BackoffFactor   float64
 }
 
-func dcgmValidationImpl(ctx workflow.Context, m *Module, args *DcgmValidationArgs) (*DcgmValidationResult, error) {
-	version := workflow.GetVersion(ctx, "runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2)
+func dcgmValidationImpl(ctx workflow.Context, m *Module, args *DcgmValidationArgs) (result *DcgmValidationResult, err error) {
+	version := workflow.GetVersion(ctx, "runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 4)
+	if version == 3 && args.publishResults {
+		// Version 3 histories returned every failure that was not a publication
+		// failure as a missing result. Keep that error for their replay.
+		defer func() {
+			var publicationErr *dcgmPublicationError
+			var unavailableErr *dcgmResultUnavailableError
+			if err != nil && !errors.As(err, &publicationErr) && !errors.As(err, &unavailableErr) {
+				err = &dcgmResultUnavailableError{cause: err}
+			}
+		}()
+	}
 	switch version {
 	case workflow.DefaultVersion:
 		return dcgmValidationLegacyImpl(ctx, m, args)
@@ -81,15 +93,24 @@ func dcgmValidationImpl(ctx workflow.Context, m *Module, args *DcgmValidationArg
 		if !directSSHEnabled {
 			return dcgmValidationLegacyImpl(ctx, m, args)
 		}
-		fallthrough
-	case 2:
-		if args.publishResults && workflow.GetVersion(ctx, "runbooks-dcgm-result-publication", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
-			return dcgmValidationWithPublicationImpl(ctx, m, args)
+	case 2, 4:
+	case 3:
+		// Version 3 looked up the removed wfrun opt-in before it selected SSH.
+		// Keep the lookup so that its histories replay, and ignore the value.
+		_, err := m.featureFlags.IsEnabled(ctx, dcgmWfrunFeatureFlag)
+		if temporal.IsCanceledError(err) {
+			return nil, err
 		}
-		return dcgmValidationDirectSSHImpl(ctx, m, args)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 	default:
 		return nil, fmt.Errorf("unsupported DCGM execution version %d", version)
 	}
+	if args.publishResults && workflow.GetVersion(ctx, "runbooks-dcgm-result-publication", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		return dcgmValidationWithPublicationImpl(ctx, m, args)
+	}
+	return dcgmValidationDirectSSHImpl(ctx, m, args)
 }
 
 func dcgmValidationLegacyImpl(ctx workflow.Context, m *Module, args *DcgmValidationArgs) (*DcgmValidationResult, error) {

@@ -1,7 +1,9 @@
 # Guardword checks
 
 Once enabled, the required `Guardwords` check scans the complete candidate Git tree with a
-private policy catalog. Findings and scanner or policy failures block merging.
+private policy catalog. Modules absent from the catalog registry are public by default;
+adding a public module requires no policy lock, snapshot, or approval update.
+Findings and scanner or policy failures block merging.
 Outside contributions, native PR branches, and merge groups receive a generic
 result. Default-branch audits and trusted contributor mirrors can include file
 locations and severity, with source text and patterns withheld. The same scanner
@@ -114,8 +116,8 @@ bazel test //.github/guardwords:guardwords_git_test //.github/guardwords:guardwo
    mirror. An absent or incorrect ID rejects mirror requests before catalog access
    and is visible in the controller's request-validation step.
 8. Validate known clean and synthetic-finding commits, a projection PR, an
-   approved outside PR, and a merge group. Include a new module and its policy
-   classification in the same change, an unapproved policy rollback, and stale
+   approved outside PR, and a merge group. Verify that a new public module passes
+   without a policy update. Also test an unapproved policy rollback and stale
    queue requests. Verify exact candidate SHAs, generic outside/native/queue/manual
    reports, and failure behavior with an unavailable catalog or approval. Then
    require the App-owned `Guardwords` check for PRs and merge groups. Keep both switches on
@@ -196,8 +198,8 @@ files. The default-branch controller resolves the live publication branch and re
 an approval bound to that exact commit, repository, baseline, and candidate policy.
 It verifies the downloaded file hashes and rechecks publication freshness before
 reporting success. Failed pushes cannot create approvals, and abandoned or superseded
-publications cannot authorize new scans. Thus a module, its classification, and the new lock can land together
-without executing the candidate's scanner or changing the controller first.
+publications cannot authorize new scans. Thus a reviewed policy update and its new
+lock can land together without executing the candidate's scanner or changing the controller first.
 
 PR checks run on native branch pushes before queue admission. GitHub's
 `merge_group` request then scans the complete combined queue commit and reports

@@ -71,6 +71,10 @@ func extRRConditionStatus(extrr *nvsprotos.ExternalRemediationRequest, condType 
 }
 
 func isPendingExtRR(extrr *nvsprotos.ExternalRemediationRequest) bool {
+	if extrr.GetStatus().GetCompletionTime() != nil {
+		return false
+	}
+
 	ownership, ok := extRRConditionStatus(extrr, extRROwnershipReleasedCondition)
 	if !ok || ownership != "True" {
 		return false

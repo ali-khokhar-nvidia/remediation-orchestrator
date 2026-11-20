@@ -598,7 +598,7 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 	mux := router.WithRouteTags(originalMux)
 	publicMux := http.NewServeMux()
 	publicRoutes := router.WithRouteTags(publicMux)
-	authorizer := newAuthorizer(maestroConfig.AuthorizationProvider, maestroConfig.SiteAdminGroups, logger)
+	authorizer := newAuthorizer(maestroConfig, logger)
 	authMux := authz.NewAuthorizedMux(mux, authorizer)
 
 	// Smoke-test scripts ship embedded in the binary and resolve from there
@@ -1290,20 +1290,20 @@ func loadLatestScripts(ctx context.Context, rt *scriptrt.Runtime, l *slog.Logger
 	}
 }
 
-func newAuthorizer(provider, siteAdminGroups string, logger *slog.Logger) authz.Authorizer {
-	switch provider {
+func newAuthorizer(cfg *config.Config, logger *slog.Logger) authz.Authorizer {
+	switch cfg.AuthorizationProvider {
 	case "rbac":
 		logger.Info("using RBAC authorization provider")
-		// Empty siteAdminGroups hides all site:admin routes like onboarding and tenant lifecycle.
-		if siteAdminGroups == "" {
+		authorizer := authz.NewRBACAuthorizer(strings.Split(cfg.SiteAdminGroups, ",")...)
+		if strings.TrimSpace(strings.ReplaceAll(cfg.SiteAdminGroups, ",", "")) == "" {
 			logger.Warn("MAESTRO_SITE_ADMIN_GROUPS is empty while MAESTRO_AUTHORIZATION_PROVIDER=rbac; site:admin routes will deny all users")
 		}
-		return authz.NewRBACAuthorizer(strings.Split(siteAdminGroups, ",")...)
+		return authorizer.WithSiteRoleMapping(cfg.SiteRoleMapping)
 	case "", "none":
 		logger.Info("authorization disabled (allow-all)")
 		return authz.NewAllowAllAuthorizer()
 	default:
-		logger.Warn("unknown authorization provider, using allow-all", slog.String("provider", provider))
+		logger.Warn("unknown authorization provider, using allow-all", slog.String("provider", cfg.AuthorizationProvider))
 		return authz.NewAllowAllAuthorizer()
 	}
 }

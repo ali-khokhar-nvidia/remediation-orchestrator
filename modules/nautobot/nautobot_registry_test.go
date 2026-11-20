@@ -27,7 +27,7 @@ func newRegistryTestModule(t *testing.T, mock *NautobotMockServer, rc *RegistryC
 	mockS := mockstore.NewMockStore(mockstore.MockStoreData{})
 	m, err := NewModule(
 		&ModuleConfig{URL: server.URL, Token: testToken, Vlans: []string{"vlan-a"}, RegistryConfig: rc},
-		mockW, mockS, nil, mockW.TaskQueue(),
+		mockW, mockS, nil,
 		func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
 		func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
 			return nil, nil

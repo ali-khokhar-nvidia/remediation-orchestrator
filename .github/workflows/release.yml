@@ -86,6 +86,13 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Prepare approved release notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ needs.select.outputs.sha }}
+          NOTES_OUTPUT: ${{ runner.temp }}/release-notes.md
+        run: python3 .github/scripts/release.py notes
       - name: Install Trivy
         run: bash tools/license_check/install_trivy.sh
       - name: Generate release source SBOM
@@ -113,12 +120,7 @@ jobs:
           prerelease: false
           files: ${{ steps.sbom.outputs.sbom }}
           fail_on_unmatched_files: true
-          body: |
-            ### Promotion
-
-            - Approved release candidate: `${{ inputs.tag }}`
-            - Approved source revision: `${{ needs.select.outputs.sha }}`
-            - Promotion run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          generate_release_notes: true
-          previous_tag: ${{ steps.release.outputs.previous_tag }}
+          body_path: ${{ steps.notes.outputs.body_path }}
+          append_body: false
+          generate_release_notes: false
           make_latest: legacy

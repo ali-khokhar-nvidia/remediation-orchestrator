@@ -379,3 +379,17 @@ func TestLicenseHeadersRunsForApprovedMirrorsAndMergeQueue(t *testing.T) {
 		}
 	}
 }
+
+func TestReleaseCatalogPromotion(t *testing.T) {
+	repo := runfiles.CurrentRepository()
+	if repo == "" {
+		repo = "_main"
+	}
+	script, err := runfiles.Rlocation(repo + "/.github/scripts/release_test.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if output, err := exec.Command("python3", "-I", script).CombinedOutput(); err != nil {
+		t.Fatalf("release catalog regression tests: %v: %s", err, output)
+	}
+}

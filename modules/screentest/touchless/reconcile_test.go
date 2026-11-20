@@ -30,7 +30,7 @@ func planStray(spec *pipelineSpec, phase phaseSpec, stray strayFacts, now time.T
 
 func reconcileRootDict() map[string]any {
 	return map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}},
 		"bindings":    testBindings([]string{"screening", "multirack"}, []string{"breakfix", "healthy"}),
 		"suites": map[string]any{

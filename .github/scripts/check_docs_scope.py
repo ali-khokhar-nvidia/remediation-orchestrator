@@ -25,6 +25,11 @@ def page_modules(file, content):
     yield from re.findall(r"\bsignature=[\"']([a-z_][a-z0-9_]*)\.", content)
 
 
+def catalog_modules(file, content):
+    if file.name == "MODULES.md" or (file.name == "catalog.mdx" and file.parts[-3:-1] == ("reference", "starlark")):
+        yield from re.findall(r"^[ \t]*\|[ \t]*\[?`([^`]+)`(?:\]\([^)]*\))?[ \t]*\|", content, re.MULTILINE)
+
+
 def reserved_example_host(host):
     # example.com and example.org are reserved for documentation (RFC 2606).
     return any(host == domain or (host or "").endswith("." + domain) for domain in ("example.com", "example.org"))
@@ -53,6 +58,9 @@ def audit_scope(sites, reference, scope):
     specification must use a reviewed host.
     """
     errors = []
+    for site in sites:
+        if not site.exists():
+            errors.append([site.as_posix(), "missing documentation input"])
     if reference is not None:
         if not reference.is_file():
             return [["reference", "missing generated reference data"]]
@@ -62,12 +70,17 @@ def audit_scope(sites, reference, scope):
                 errors.append(["reference", "unreviewed module", module["name"]])
     allowed_hosts = set(scope["external_hosts"]) | {"localhost", "127.0.0.1"}
     files = sorted(
-        file for site in sites for file in site.rglob("*") if file.is_file() and file.suffix in TEXT_SUFFIXES
+        file
+        for site in sites
+        for file in ([site] if site.is_file() else site.rglob("*"))
+        if file.is_file() and file.suffix in TEXT_SUFFIXES
     )
     for file in files:
         content = unescape(file.read_text(encoding="utf-8"))
         for module in set(page_modules(file, content)) - set(scope["modules"]) - CORE_MODULES:
             errors.append([file.as_posix(), "unreviewed module", module])
+        for name in set(catalog_modules(file, content)) - set(scope.get("catalog_registrations", [])):
+            errors.append([file.as_posix(), "unreviewed catalog registration", name])
         try:
             hosts = set(url_hosts(content))
         except ValueError:

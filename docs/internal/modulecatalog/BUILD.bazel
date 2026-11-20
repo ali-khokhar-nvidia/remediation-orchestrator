@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_go//go:def.bzl", "go_library")
+load("//rules/go:defs.bzl", "go_test")
+
+go_library(
+    name = "modulecatalog",
+    srcs = ["catalog.go"],
+    embedsrcs = ["metadata.json"],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/docs/internal/modulecatalog",
+    visibility = ["//docs:__subpackages__"],
+    deps = [
+        "//modules",
+        "@com_github_yuin_goldmark//:goldmark",
+        "@com_github_yuin_goldmark//ast",
+        "@com_github_yuin_goldmark//text",
+    ],
+)
+
+go_test(
+    name = "modulecatalog_test",
+    srcs = ["catalog_test.go"],
+    data = ["//:MODULES.md"],
+    embed = [":modulecatalog"],
+    x_defs = {"github.com/dsx-ai-factory/remediation-orchestrator/docs/internal/modulecatalog.catalogRunfilePath": "$(rlocationpath //:MODULES.md)"},
+    deps = [
+        "//modules",
+        "//modules/all",
+        "@rules_go//go/runfiles",
+    ],
+)

@@ -100,7 +100,7 @@ func WithAuthorizer(az Authorizer, next http.Handler) http.Handler {
 		if !isAuthzEnforced {
 			ctx = rbac.ContextWithRole(ctx, rbac.RoleAdmin)
 		} else {
-			ctx = ensureRoleInContext(ctx)
+			ctx = ensureRoleInContext(ctx, az)
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -109,7 +109,7 @@ func WithAuthorizer(az Authorizer, next http.Handler) http.Handler {
 // ensureRoleInContext resolves the caller's RBAC role once per request when
 // claims and tenant context are present. Skips when a role was pre-injected
 // (e.g. test harness) or tenant context is not yet available.
-func ensureRoleInContext(ctx context.Context) context.Context {
+func ensureRoleInContext(ctx context.Context, az Authorizer) context.Context {
 	if _, ok := rbac.RoleFromContext(ctx); ok {
 		return ctx
 	}
@@ -120,6 +120,6 @@ func ensureRoleInContext(ctx context.Context) context.Context {
 	if claims == nil {
 		return ctx
 	}
-	role := RoleMappingFromContext(ctx).ResolveRole(claims)
+	role := ResolveRole(ctx, az)
 	return rbac.ContextWithRole(ctx, role)
 }

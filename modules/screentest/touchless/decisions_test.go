@@ -452,7 +452,7 @@ func memberStateSpec(t *testing.T) *pipelineSpec {
 		return map[string]any{"script_name": "st", "workflow_name": name}
 	}
 	spec, err := New(newFakeCluster().deps()).resolveSpec(map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}, "triage": map[string]any{"wait_seconds": 3600}, "quarantine": "never"},
 		"bindings":    testBindings([]string{"r1", "r2", "r3"}, []string{"breakfix", "triage", "quarantine", "healthy"}),
 		"suites":      map[string]any{"a": suiteDict("a"), "b": suiteDict("b"), "c": suiteDict("c")},

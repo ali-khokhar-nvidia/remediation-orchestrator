@@ -61,7 +61,7 @@ func NewModule(cfg ModuleConfig, workerName string, w worker.Worker) (*Module, e
 }
 
 func (m *Module) Doc() string {
-	return "Send messages to an LLM through a configured chat-completions endpoint. Enabling this module sends prompt content and the API key to that endpoint over HTTPS."
+	return "Send messages to an LLM through a configured chat-completions endpoint."
 }
 
 // Chat resolves the capability/model ladder and invokes the LLM service.

@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_go//go:def.bzl", "go_library")
+load("//rules/go:defs.bzl", "go_test")
+
+go_library(
+    name = "gazelle_plugin",
+    srcs = [
+        "integration_script_deps.go",
+        "script_bucket_helpers.go",
+        "script_buckets.go",
+        "stable_integration_buckets.go",
+    ],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/integration/gazelle_plugin",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@gazelle//config",
+        "@gazelle//label",
+        "@gazelle//language",
+        "@gazelle//repo",
+        "@gazelle//resolve",
+        "@gazelle//rule",
+    ],
+)
+
+go_test(
+    name = "stable_integration_buckets_test",
+    srcs = ["stable_integration_buckets_test.go"],
+    embed = [":gazelle_plugin"],
+    deps = ["@gazelle//rule"],
+)

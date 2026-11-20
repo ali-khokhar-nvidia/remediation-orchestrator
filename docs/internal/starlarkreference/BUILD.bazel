@@ -15,6 +15,7 @@ go_library(
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/docs/internal/starlarkreference",
     visibility = ["//docs:__subpackages__"],
     deps = [
+        "//docs/internal/modulecatalog",
         "//moduleloader",
         "//modules",
         "//modules/builtins",
@@ -37,6 +38,7 @@ go_test(
         "github.com/dsx-ai-factory/remediation-orchestrator/docs/internal/starlarkreference.specRunfilePath": "$(rlocationpath //third_party/starlark-go/doc:spec.md)",
     },
     deps = [
+        "//docs/internal/modulecatalog",
         "//modules/all",
         "//sdk/scriptrt",
         "//third_party/starlark-go/starlark",

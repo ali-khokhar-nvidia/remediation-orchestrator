@@ -11,7 +11,7 @@ sidebar_position: 5
 
 Agents are bounded agentic loops for running workflow actions like diagnosis, fixes, validations,
 and evidence gathering. They are useful when a normal scripted workflow is too rigid: datacenter
-break-fix sees novel issues all the time, and it is not practical to codify every possible
+breakfix sees novel issues all the time, and it is not practical to codify every possible
 remediation branch ahead of time.
 
 You invoke an agent from a Starlark script workflow with `agent.execute(...)`. In the usual shape,
@@ -355,7 +355,7 @@ Example configuration:
 ```toml
 [modules.agent]
 max_iterations = 50
-workflow_timeout = "6H"
+workflow_timeout = "6h"
 ```
 
 Defaults from `ModuleConfig`:

@@ -8,8 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalstorage"
+	"strings"
 
 	"github.com/google/uuid"
 	"go.temporal.io/api/enums/v1"
@@ -24,6 +23,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalcodec"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalstorage"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
@@ -64,12 +64,18 @@ type ExecuteWorkflowOptions struct {
 	Hostname                 string
 	CreatedBy                string
 	GlobalDedupe             bool
+	AuthoritativeWorkflowID  bool
 	WorkflowIDReusePolicy    enums.WorkflowIdReusePolicy
 	WorkflowIDConflictPolicy enums.WorkflowIdConflictPolicy
 	// SkipIndexing controls whether workflow runs skip automatic indexing.
 	// false (default) means index normally, true means skip indexing.
 	SkipIndexing      bool
 	ParentClosePolicy enums.ParentClosePolicy
+}
+
+// WithAuthoritativeWorkflowID preserves the caller's durable orchestration identity.
+func WithAuthoritativeWorkflowID() ExecuteWorkflowOption {
+	return func(o *ExecuteWorkflowOptions) { o.AuthoritativeWorkflowID = true }
 }
 
 func WithClusterID(clusterID string) ExecuteWorkflowOption {
@@ -138,7 +144,7 @@ type WorkflowExecutionRequest struct {
 
 	TaskQueue    string
 	ScriptName   string
-	ScriptID     *uuid.UUID // Optional pinned script ID
+	ScriptID     *uuid.UUID // Optional pinned root revision and its recorded load() dependencies
 	WorkflowName string
 	WorkflowID   string // If empty, will be derived using ID function if present
 	Args         map[string]any
@@ -230,6 +236,13 @@ func (m *Maestro) ExecuteWorkflow(
 		return nil, errors.New("temporal client missing from context")
 	}
 
+	// Resolve the queue before validation, which counts the start against the
+	// circuit breaker, so a start that cannot run leaves no trace.
+	taskQueue, err := startTaskQueue(ctx, req.TaskQueue)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute workflow %s: %w", req.WorkflowName, err)
+	}
+
 	// Apply options
 	var opts ExecuteWorkflowOptions
 	for _, opt := range req.Options {
@@ -243,11 +256,24 @@ func (m *Maestro) ExecuteWorkflow(
 
 	// Prepare the workflow execution
 	var prepared *preparedWorkflow
-	var err error
 	if req.Workflow != nil {
-		prepared, err = m.prepareLoadedWorkflowExecution(ctx, req)
+		prepared, err = m.prepareLoadedWorkflowExecution(ctx, req, opts.AuthoritativeWorkflowID)
+	} else if req.ScriptID != nil {
+		var script *scriptrt.Script
+		script, err = m.Store.GetScript(ctx, *req.ScriptID)
+		if err == nil {
+			if script == nil || script.Name != req.ScriptName {
+				return nil, fmt.Errorf("pinned script does not match requested script %q", req.ScriptName)
+			}
+			deps, resolveErr := scriptrt.ResolveLoadDependencyScripts(ctx, m.Store, script)
+			if resolveErr != nil {
+				return nil, fmt.Errorf("failed to resolve dependencies for pinned script %q: %w", script.Name, resolveErr)
+			}
+			prepared, err = m.prepareWorkflowExecutionFromScript(ctx, script, req.WorkflowName, req.WorkflowID, req.Args, req.ConfigRef, opts.AuthoritativeWorkflowID,
+				scriptrt.WithDependencyScripts(deps))
+		}
 	} else {
-		prepared, err = m.prepareWorkflowExecution(ctx, req.ScriptName, req.WorkflowName, req.WorkflowID, req.Args, req.ConfigRef)
+		prepared, err = m.prepareWorkflowExecution(ctx, req.ScriptName, req.WorkflowName, req.WorkflowID, req.Args, req.ConfigRef, opts.AuthoritativeWorkflowID)
 	}
 	if err != nil {
 		return nil, err
@@ -265,7 +291,7 @@ func (m *Maestro) ExecuteWorkflow(
 	wfRun, err := m.TenantWorkflowExecutor.Execute(ctx, m.Client, workflowexec.TenantStartRequest{
 		ID: workflowIDPolicy(prepared.workflowID),
 		Options: client.StartWorkflowOptions{
-			TaskQueue:                                req.TaskQueue,
+			TaskQueue:                                taskQueue,
 			WorkflowIDReusePolicy:                    opts.WorkflowIDReusePolicy,
 			WorkflowIDConflictPolicy:                 opts.WorkflowIDConflictPolicy,
 			WorkflowExecutionErrorWhenAlreadyStarted: opts.WorkflowIDConflictPolicy == enums.WORKFLOW_ID_CONFLICT_POLICY_FAIL,
@@ -291,6 +317,29 @@ func (m *Maestro) ExecuteWorkflow(
 	}
 
 	return wfRun, nil
+}
+
+// errNoTaskQueue rejects a start that can run on no queue, before Temporal
+// does with a less specific error.
+var errNoTaskQueue = errors.New("no task queue: the start names none and its context carries none")
+
+// startTaskQueue picks the queue a client-side start runs on. A module built
+// by a tenant runtime holds a capturing worker with no queue, so a start that
+// names none takes the queue its caller runs on: the activity's own, or the
+// process queue the HTTP middleware puts on the request. An activity running
+// in a session reports the session's host queue, which no workflow worker
+// polls, so a session activity must name the queue it starts on.
+func startTaskQueue(ctx context.Context, requested string) (string, error) {
+	if requested != "" {
+		return requested, nil
+	}
+	if activity.IsActivity(ctx) {
+		return activity.GetInfo(ctx).TaskQueue, nil
+	}
+	if rtc, ok := temporalutil.TemporalRuntimeContextFromContext(ctx); ok && rtc.TaskQueue != "" {
+		return rtc.TaskQueue, nil
+	}
+	return "", errNoTaskQueue
 }
 
 func workflowIDPolicy(workflowID string) workflowexec.IDPolicy {
@@ -321,7 +370,7 @@ func (m *Maestro) ExecuteWorkflowFromWorkflow(
 	}
 
 	// Prepare the workflow execution using the activity result
-	prepared, err := m.prepareWorkflowExecutionFromScript(ctx, scriptResult.Script, req.WorkflowName, req.WorkflowID, req.Args, req.ConfigRef)
+	prepared, err := m.prepareWorkflowExecutionFromScript(ctx, scriptResult.Script, req.WorkflowName, req.WorkflowID, req.Args, req.ConfigRef, opts.AuthoritativeWorkflowID)
 	if err != nil {
 		return "", "", err
 	}
@@ -387,6 +436,7 @@ func (m *Maestro) prepareWorkflowExecution(
 	scriptName, workflowName, workflowID string,
 	argsMap map[string]any,
 	configRef tenant.ConfigRef,
+	authoritativeWorkflowID bool,
 ) (*preparedWorkflow, error) {
 	// Get the latest script
 	script, err := m.Store.GetLatestVersionOfScript(ctx, scriptName)
@@ -394,12 +444,15 @@ func (m *Maestro) prepareWorkflowExecution(
 		return nil, fmt.Errorf("failed to get latest version of script %s: %w", scriptName, err)
 	}
 
-	return m.prepareWorkflowExecutionFromScript(ctx, script, workflowName, workflowID, argsMap, configRef)
+	return m.prepareWorkflowExecutionFromScript(ctx, script, workflowName, workflowID, argsMap, configRef, authoritativeWorkflowID)
 }
 
 // prepareLoadedWorkflowExecution handles preparation with a workflow definition
 // that an activity already loaded, without a script read or load.
-func (m *Maestro) prepareLoadedWorkflowExecution(ctx context.Context, req WorkflowExecutionRequest) (*preparedWorkflow, error) {
+func (m *Maestro) prepareLoadedWorkflowExecution(ctx context.Context, req WorkflowExecutionRequest, authoritativeWorkflowID bool) (*preparedWorkflow, error) {
+	if authoritativeWorkflowID && strings.TrimSpace(req.WorkflowID) == "" {
+		return nil, fmt.Errorf("authoritative workflow ID must not be empty")
+	}
 	// The workflow ID function runs with the activity logger and metrics.
 	if !activity.IsActivity(ctx) {
 		return nil, errors.New("loaded workflow definition needs an activity context")
@@ -427,7 +480,7 @@ func (m *Maestro) prepareLoadedWorkflowExecution(ctx context.Context, req Workfl
 	}
 
 	wfID := req.WorkflowID
-	if req.Workflow.IDFn != nil {
+	if req.Workflow.IDFn != nil && !authoritativeWorkflowID {
 		retVal, err := scriptrt.ExecuteFnWithArgsInActivity(ctx, rt, req.Workflow.IDFn, args)
 		if err != nil {
 			return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", req.WorkflowName, err)
@@ -472,7 +525,12 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 	workflowName, workflowID string,
 	argsMap map[string]any,
 	configRef tenant.ConfigRef,
+	authoritativeWorkflowID bool,
+	scriptLoadOptions ...scriptrt.SessionOption,
 ) (*preparedWorkflow, error) {
+	if authoritativeWorkflowID && strings.TrimSpace(workflowID) == "" {
+		return nil, fmt.Errorf("authoritative workflow ID must not be empty")
+	}
 	var loadOptions []scriptrt.SessionOption
 	rt := m.Runtime
 	runtimeWasBuiltFromRequestedConfigVersion := false
@@ -528,6 +586,8 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 		}
 	}
 
+	// Explicit dependency snapshots must take precedence over latest-version loading.
+	loadOptions = append(loadOptions, scriptLoadOptions...)
 	session, err := rt.LoadScript(script, loadOptions...)
 	if err != nil {
 		// A runtime built from the requested config version that cannot load
@@ -553,7 +613,7 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 
 	// Handle workflow ID generation
 	wfID := workflowID
-	if wf.IDFn != nil {
+	if wf.IDFn != nil && !authoritativeWorkflowID {
 		// Execute ID function based on context type
 		// technically, you can call activities from the workflow_id function
 		// only when executed from a workflow context
@@ -615,8 +675,12 @@ func (m *Maestro) validateWorkflowExecution(
 		shouldCheckCircuitBreaker = false
 	}
 
-	// do not start a new workflow if global dedupe is enabled and a workflow with this ID has ever existed before
+	// Global dedupe rejects IDs with retained executions and requires a successful lookup.
 	if opts.GlobalDedupe {
+		var notFound *serviceerror.NotFound
+		if err != nil && !errors.As(err, &notFound) {
+			return fmt.Errorf("failed to check workflow %s for global dedupe: %w", workflowID, err)
+		}
 		if wfe != nil {
 			return fmt.Errorf("workflow with id %s already exists: %w", workflowID, ErrWorkflowAlreadyExists)
 		}
@@ -706,7 +770,7 @@ func (m *Maestro) ExecuteChildWorkflow(
 	}
 
 	// Prepare the workflow execution using the loaded script
-	prepared, err := m.prepareWorkflowExecutionFromScript(ctx, script, req.WorkflowName, req.WorkflowID, req.Args, req.ConfigRef)
+	prepared, err := m.prepareWorkflowExecutionFromScript(ctx, script, req.WorkflowName, req.WorkflowID, req.Args, req.ConfigRef, opts.AuthoritativeWorkflowID)
 	if err != nil {
 		return nil, err
 	}

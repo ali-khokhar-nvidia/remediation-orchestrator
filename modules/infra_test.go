@@ -16,11 +16,11 @@ import (
 // error must match both.
 func TestRequireCoreReportsSingleTenantOnlyWithoutCore(t *testing.T) {
 	t.Parallel()
-	err := Infra{}.RequireCore("grafana")
-	if !errors.Is(err, ErrSingleTenantOnly) || !errors.Is(err, ErrDependencyNotConfigured) || !strings.Contains(err.Error(), `"grafana"`) {
-		t.Fatalf("RequireCore without Core = %v, want ErrSingleTenantOnly naming grafana", err)
+	err := Infra{}.RequireCore("example")
+	if !errors.Is(err, ErrSingleTenantOnly) || !errors.Is(err, ErrDependencyNotConfigured) || !strings.Contains(err.Error(), `"example"`) {
+		t.Fatalf("RequireCore without Core = %v, want ErrSingleTenantOnly naming example", err)
 	}
-	if err := (Infra{Core: &core.Maestro{}}).RequireCore("grafana"); err != nil {
+	if err := (Infra{Core: &core.Maestro{}}).RequireCore("example"); err != nil {
 		t.Fatalf("RequireCore with Core = %v, want nil", err)
 	}
 }

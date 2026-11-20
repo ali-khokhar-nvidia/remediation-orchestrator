@@ -2,13 +2,19 @@
 
 The LLM module sends requests to a configured `/chat/completions` API and exposes them to workflows through `llm.chat`. The provider can be any service that implements the request and response contract expected by the module.
 
-## Network and data disclosure
+## Setup
 
-Enabling this module makes outbound HTTPS requests to `base_url`. Each request carries the prompt content and the configured API key to that endpoint. Configure only an endpoint you trust and ensure the prompts comply with your data-handling requirements.
+See the [Fern module reference](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#llm) for prerequisites and minimal configuration.
+Call from a workflow:
 
-Remediation Orchestrator does not choose an endpoint or model implicitly. Both `base_url` and `api_key` are required, and either `default_model` or at least one capability ladder must be configured.
+```starlark
+response = llm.chat(message = "Summarize this diagnostic output...")
+```
 
-## Configuration
+## Optional capability ladders
+
+A single `default_model` is sufficient. Use capability ladders when you need
+ordered model fallbacks:
 
 ```toml
 [modules.llm]

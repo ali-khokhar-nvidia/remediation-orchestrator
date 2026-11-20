@@ -44,7 +44,7 @@ func testBindings(testingRoles, handoffRoles []string) map[string]any {
 // return policy to declare at all
 func engineRootDict() map[string]any {
 	return map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{"breakfix": "never"},
 		"bindings":    testBindings([]string{"screening"}, []string{"breakfix"}),
 		"suites": map[string]any{
@@ -234,7 +234,7 @@ func TestResolveSpecParsesTheSpec(t *testing.T) {
 // only exit through a later tagged pass
 func engineThreePhaseDict() map[string]any {
 	return map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}},
 		"bindings":    testBindings([]string{"screening"}, []string{"breakfix", "healthy"}),
 		"suites": map[string]any{

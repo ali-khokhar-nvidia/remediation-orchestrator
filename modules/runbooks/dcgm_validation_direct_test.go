@@ -111,7 +111,7 @@ func TestDCGMValidationDirectSSHSeparatesSemanticResultFromProcessEvidence(t *te
 
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()
-	env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2).Return(workflow.Version(1))
+	env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 4).Return(workflow.Version(1))
 	var got *DcgmValidationResult
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		var err error
@@ -269,7 +269,7 @@ func TestDCGMValidationDirectClassifiedRetries(t *testing.T) {
 			module := directDCGMTestModule(executor)
 			testSuite := &testsuite.WorkflowTestSuite{}
 			env := testSuite.NewTestWorkflowEnvironment()
-			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2).Return(workflow.Version(1))
+			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 4).Return(workflow.Version(1))
 			var got *DcgmValidationResult
 			var elapsed time.Duration
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
@@ -478,7 +478,7 @@ func executeDCGMWorkflowArgsTest(
 	}
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()
-	env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2).Return(workflow.Version(1))
+	env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 4).Return(workflow.Version(1))
 	if setup != nil {
 		setup(env)
 	}

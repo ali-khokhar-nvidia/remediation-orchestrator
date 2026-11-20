@@ -14,7 +14,7 @@ This page describes how Remediation Orchestrator runs durable datacenter automat
 
 ## At A Glance
 
-Every deployment has three required pieces: the Remediation Orchestrator service, Temporal, and Postgres. The integrations beyond that depend on which modules are configured for the deployment or tenant.
+Every deployment has three required pieces: the Remediation Orchestrator service, Temporal, and PostgreSQL. The integrations beyond that depend on which modules are configured for the deployment or tenant.
 
 ```mermaid
 flowchart LR
@@ -27,10 +27,10 @@ flowchart LR
     worker -->|call| modules["Optional modules"]
     modules --> systems["External systems: Jira, Slurm, SSH, cloud APIs, and LLMs"]
     runtime -. required .-> temporal["Temporal"]
-    runtime -. required .-> postgres["Postgres"]
+    runtime -. required .-> postgres["PostgreSQL"]
 ```
 
-Read the diagram from left to right. Callers start work through the API or UI. The Remediation Orchestrator service validates the request, loads the right Starlark workflow, and runs it on Temporal. Temporal and Postgres are always present. Modules are enabled as needed to call systems such as ticketing, schedulers, SSH, Kubernetes, health data, LLMs, and human handoff tools.
+Read the diagram from left to right. Callers start work through the API or UI. The Remediation Orchestrator service validates the request, loads the right Starlark workflow, and runs it on Temporal. Temporal and PostgreSQL are always present. Modules are enabled as needed to call systems such as ticketing, schedulers, SSH, Kubernetes, health data, LLMs, and human handoff tools.
 
 ## Required Runtime
 
@@ -38,7 +38,7 @@ Read the diagram from left to right. Callers start work through the API or UI. T
 
 ### Remediation Orchestrator Service
 
-The Remediation Orchestrator service is the Go process that exposes API and UI routes, hosts the Starlark runtime, registers the `script-workflow` worker, loads module configuration, and connects to Temporal and Postgres.
+The Remediation Orchestrator service is the Go process that exposes API and UI routes, hosts the Starlark runtime, registers the `script-workflow` worker, loads module configuration, and connects to Temporal and PostgreSQL.
 
 Inside the process, the API/UI layer uploads and lists scripts, starts workflow entrypoints, queries status, manages versions, exposes workflow controls, and serves operational pages. The core service prepares workflow starts by validating arguments, computing workflow IDs, checking disabled workflows, enforcing dedupe and max concurrency, and applying circuit breaker rules before starting Temporal.
 
@@ -48,9 +48,9 @@ The Starlark runtime loads scripts into sessions, wires configured modules into 
 
 Temporal provides durable execution. Remediation Orchestrator uses it for the main `script-workflow`, module activities, child workflows, retries, long sleeps, queries, signals, cancellation handling, and restart-with-latest control flow. This is what lets operational automation survive worker restarts and long human or service delays.
 
-### Postgres
+### PostgreSQL
 
-The store is backed by Postgres and is part of the required platform. It holds scripts and script versions, dependency metadata, entrypoints, workflows, circuit breaker state, tenant configuration, dynamic module configuration, workflow run metadata, and indexed workflow events.
+The store is backed by PostgreSQL and is part of the required platform. It holds scripts and script versions, dependency metadata, entrypoints, workflows, circuit breaker state, tenant configuration, dynamic module configuration, workflow run metadata, and indexed workflow events.
 
 ### Modules
 
