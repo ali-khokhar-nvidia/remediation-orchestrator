@@ -13,6 +13,17 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Launches and tracks child workflows within a tenant.
+
+### Prerequisites
+
+- Active child workflow script in the same tenant.
+
+### Setup
+
+- Loads automatically; no configuration needed.
+- See the [child workflow guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/childworkflows/MODULE_DOCUMENTATION.md) for registering and launching child workflows.
+
 Launch child workflows. Returns a handle that can be awaited directly via get() or used as an event source with patterns.select().
 
 ## Members

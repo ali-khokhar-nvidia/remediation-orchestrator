@@ -425,12 +425,24 @@ class PolicySelection(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.selected(self.commit(invalid))
 
-    def test_module_and_classification_can_land_together_without_executing_candidate_code(self):
+    def test_new_module_uses_existing_policy_snapshot(self):
+        self.commit(self.baseline)
+        module = self.repo / "modules/example/example.txt"
+        module.parent.mkdir(parents=True)
+        module.write_text("A public example module.\n")
+        sha = self.commit(self.baseline)
+        self.assertEqual(self.selected(sha), f"refs/heads/snapshots/{self.baseline['digest']}")
+        findings, _ = scan.scan_git_objects(self.repo, sha, [], [], {}, True)
+        self.assertEqual(findings, [])
+
+    def test_private_module_cleanup_can_land_with_policy_update_without_executing_candidate_code(self):
         policy = self.root / "policy"
         policy.mkdir()
-        config = b'{"patterns":[{"pattern":"synthetic-restricted"}]}\n'
+        config = (
+            b'{"patterns":[{"pattern":"synthetic-surface","severity":"private-surface","module_class":"private"}]}\n'
+        )
         (policy / "guardwords.json").write_bytes(config)
-        old_registry = b"{}\n"
+        old_registry = b'{"example":"private"}\n'
         new_registry = b'{"example":"public"}\n'
         self.baseline = policy_lock(
             {
@@ -444,11 +456,11 @@ class PolicySelection(unittest.TestCase):
         self.commit(self.baseline)
         module = self.repo / "modules/example/example.txt"
         module.parent.mkdir(parents=True)
-        module.write_text("A public example module.\n")
+        module.write_text("synthetic-surface\n")
         sha = self.commit(self.updated)
         patterns, excludes = scan.load_config(policy / "guardwords.json", tree_mode=True)
-        findings, _ = scan.scan_git_objects(self.repo, sha, patterns, excludes, {}, True)
-        self.assertEqual(len(findings), 1)  # The old catalog cannot classify the new module.
+        findings, _ = scan.scan_git_objects(self.repo, sha, patterns, excludes, {"example": "private"}, True)
+        self.assertEqual(len(findings), 1)  # Cleanup still needs a reviewed policy update.
         self.assertEqual(
             self.selected(sha),
             f"refs/heads/approvals/{REPO}/{self.baseline['digest']}/{self.updated['digest']}/{self.publication}",

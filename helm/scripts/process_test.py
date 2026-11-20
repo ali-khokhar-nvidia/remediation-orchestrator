@@ -116,13 +116,40 @@ class ProcessTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             pidfile = Path(directory) / "pid"
             # The leader exits, leaving a TERM-ignoring orphan holding its pipes.
-            code = orphan_code(pidfile)
-            started = time.monotonic()
-            result = process.run([sys.executable, "-c", code], deadline=started + 0.6)
-            self.assertEqual(result.returncode, 124)
-            self.assertLess(time.monotonic() - started, 2)
-            pid = int(pidfile.read_text())
-            self.assertTrue(reaped(pid), f"orphan {pid} survived deadline cleanup")
+            argv = [sys.executable, "-c", orphan_code(pidfile)]
+            with subprocess.Popen(
+                argv,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+            ) as child:
+                try:
+                    startup_deadline = time.monotonic() + 5
+                    pid_text = ""
+                    while time.monotonic() < startup_deadline:
+                        if pidfile.exists():
+                            pid_text = pidfile.read_text()
+                            if pid_text:
+                                break
+                        time.sleep(0.01)
+                    self.assertTrue(pid_text, "orphan did not start")
+                    pid = int(pid_text)
+                    child.wait(timeout=5)
+
+                    # Start the short deadline after Python startup and fork.
+                    # communicate() and process-group cleanup still run for real.
+                    started = time.monotonic()
+                    with patch.object(process.subprocess, "Popen", return_value=child):
+                        result = process.run(argv, deadline=started + 0.6)
+                    self.assertEqual(result.returncode, 124)
+                    self.assertLess(time.monotonic() - started, 2)
+                    self.assertTrue(reaped(pid), f"orphan {pid} survived deadline cleanup")
+                finally:
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
 
     def test_signals_clean_groups_and_preserve_exit_status(self):
         for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):

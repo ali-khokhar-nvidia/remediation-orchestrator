@@ -13,6 +13,36 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Stores workflow files and creates signed upload and download requests through S3-compatible storage or GCS.
+
+### Prerequisites
+
+- Existing S3-compatible or GCS bucket reachable by the worker.
+- S3 access keys or GCS application-default credentials with access to the bucket. GCS signed download/upload requests require signing-capable credentials. With user ADC or credentials without a private signing key, configure `signer_service_account_email`, grant the calling identity `iam.serviceAccounts.signBlob` on that service account, and enable the IAM Service Account Credentials API.
+
+### Setup
+
+- For S3-compatible storage:
+
+```toml
+[modules.objectstore]
+bucket_name = "workflow-files"
+base_endpoint = "https://s3.example.com"
+access_key_id = "<access-key>"
+secret_access_key = "<secret-key>"
+```
+
+- Set `region` if required by the storage service.
+- For GCS with application-default credentials:
+
+```toml
+[modules.objectstore]
+backend = "gcs"
+bucket_name = "workflow-files"
+# For IAM-based signing:
+signer_service_account_email = "storage-signer@your-project.iam.gserviceaccount.com"
+```
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

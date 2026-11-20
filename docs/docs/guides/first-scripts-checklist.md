@@ -18,8 +18,8 @@ in-process, so no separate worker deployment is needed.
 - A running Remediation Orchestrator UI open in your browser.
 - On an authenticated deployment, sign in as a tenant `maintainer`, or an identity with
   equivalent script, workflow and workflow-run access
-  ([Authorization](./authorization.md)). The local Helm and Docker Compose deployments
-  need no login.
+  ([Authorization](./authorization.md)). The local Helm stack and the quickstart
+  (`bazelisk run //examples/quickstart`) need no login.
 
 Scripts are uploaded through the UI or API, not mounted from disk. There is no
 filesystem drop folder.
@@ -74,7 +74,7 @@ Starting a workflow only submits it; the run continues asynchronously. Select
 ## Alternative: curl on an unauthenticated local deployment
 
 This applies only to an isolated local deployment that has no login, such as the local
-Helm or Docker Compose stack. Authenticated deployments use the signed-in UI or their
+Helm stack or the quickstart. Authenticated deployments use the signed-in UI or their
 deployment's configured API access method; do not disable authentication to follow
 these commands.
 

@@ -13,6 +13,24 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Sends Slack notifications through configured webhooks or the Slack Web API.
+
+### Prerequisites
+
+- Slack incoming webhook URL for the destination channel.
+- Outbound access to Slack.
+
+### Setup
+
+- Set `SLACK_ALERTS_WEBHOOK_URL` and add:
+
+```toml
+[modules.slack.channels]
+alerts = "{env:SLACK_ALERTS_WEBHOOK_URL}"
+```
+
+- Send with `slack.send_message("Health check complete", channel="alerts")`.
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

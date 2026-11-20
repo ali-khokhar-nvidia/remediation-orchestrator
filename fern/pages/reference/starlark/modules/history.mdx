@@ -13,6 +13,22 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Records and queries node events and breakfix timelines supplied by workflows and integrations.
+
+### Prerequisites
+
+- None.
+
+### Setup
+
+- Add to tenant TOML:
+
+```toml
+[modules.history]
+```
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/history/README.md).
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

@@ -13,6 +13,25 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Lists Teleport nodes and optionally synchronizes them into the knowledge graph. It is independent of application sign-in and SSH transport.
+
+### Prerequisites
+
+- Reachable Teleport proxy address and port.
+- Worker-readable Teleport identity file with node-listing access and external renewal.
+
+### Setup
+
+- Mount the identity file and configure:
+
+```toml
+[modules.teleport]
+identity_path = "/etc/tbot/identity/identity"
+proxy_address = "teleport.example.com:443"
+```
+
+- [Configuration and identity mounts](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/teleport/README.md).
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

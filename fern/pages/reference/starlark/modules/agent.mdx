@@ -13,6 +13,22 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Runs an LLM-driven tool loop to help workflows choose remediation actions. Prompts and tool output are sent to the configured LLM provider.
+
+### Prerequisites
+
+- Configured [LLM module](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#llm).
+
+### Setup
+
+- Enable the module in tenant TOML:
+
+```toml
+[modules.agent]
+```
+
+- See the [agent guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/agent/README.md) for tools and workflow examples.
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

@@ -13,7 +13,21 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Deprecated.** Avoid new adoption. Read the module's deprecation guidance.
 
-Deprecated because it combines Slurm state, breakfix history, deployment rules, metrics, and dashboards in one module. Future replacements should separate host-state collection from reporting and deployment policy. Retained as an implementation reference for future replacement modules. Avoid new adoption. No removal release is scheduled. Preserve the interfaces needed to replay existing workflow histories.
+Deprecated because it combines host-state collection with deployment-specific reporting and policy. Retained as an implementation reference for future replacement modules. No removal release is scheduled.
+
+### Prerequisites
+
+- Configured [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history) module.
+
+### Setup
+
+- For existing deployments only:
+
+```toml
+[modules.insights]
+```
+
+- See [configuration guidance](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/insights/README.md#configuration).
 
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.

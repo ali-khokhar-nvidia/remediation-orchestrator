@@ -13,6 +13,18 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Unavailable for public use because its required test runners have not yet been open sourced, though that may change in the future.
+
+### Prerequisites
+
+- Populated [noderegistry](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#noderegistry) and a configured topology provider.
+- Operator-supplied validator workflows, diagnostic assets and target-node access.
+
+### Setup
+
+- No complete public screening setup is supplied.
+- Existing installations: enable `[modules.screentest]` and register validators using the [operator guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/screentest/README.md).
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

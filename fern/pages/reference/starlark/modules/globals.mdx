@@ -13,6 +13,16 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Shares values across functions within the current workflow context.
+
+### Prerequisites
+
+- None.
+
+### Setup
+
+- Loads automatically; no configuration required.
+
 Globals module allows setting and getting global variables within a workflow context. This is useful for storing state that is shared across multiple functions in a workflow which includes the failure & cancel handlers.
 
 ## Members

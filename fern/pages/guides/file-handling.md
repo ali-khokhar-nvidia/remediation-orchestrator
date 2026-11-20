@@ -332,6 +332,15 @@ For example, a 3.0.0 dispatch message requesting one test on one node is:
 
 ```starlark
 def validate_dispatch(node_group, launch_args):
+    """Run a dispatch message through the validator's framework.
+
+    Args:
+        node_group: screentest.NodeGroup, the nodes to validate.
+        launch_args: dict[string:any], launch arguments, including dispatch_contract.
+
+    Returns:
+        dict: the verdict and a File referencing the framework's result document.
+    """
     # The framework integration supplies the verdict and the persisted document.
     outcome = run_framework(node_group, launch_args["dispatch_contract"])
     return {

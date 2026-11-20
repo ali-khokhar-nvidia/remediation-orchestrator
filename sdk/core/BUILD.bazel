@@ -53,6 +53,7 @@ go_test(
     name = "core_test",
     srcs = [
         "activities_entrypoint_test.go",
+        "authoritative_workflow_test.go",
         "entrypoint_workflow_test.go",
         "execute_workflow_test.go",
         "materialized_view_manager_test.go",

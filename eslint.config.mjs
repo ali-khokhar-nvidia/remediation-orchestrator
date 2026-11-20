@@ -9,7 +9,6 @@ import tseslint from 'typescript-eslint'
 import { elementsHtmlConfig } from '@nvidia-elements/lint/eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 import util from 'util'
-import maestroPlugin from './eslint-rules/plugin.mjs'
 
 // import { fixupPluginRules } from '@eslint/compat'
 
@@ -36,9 +35,6 @@ export default defineConfig(
         ignores: [
             'sdk/staticfiles/third_party/**/*.js',
             'ui/webcomponents/ampli.ts',
-            'ui-test/ci-artifacts/**/*',
-            'ui-test/playwright-report/**/*',
-            'ui-test/test-results/**/*',
         ],
     },
     {
@@ -269,54 +265,6 @@ export default defineConfig(
         rules: {
             'react-hooks/rules-of-hooks': 'error',
             'react-hooks/exhaustive-deps': 'error',
-        },
-    },
-    {
-        files: ['ui-test/**/*.{ts,tsx}'],
-        plugins: {
-            tseslint,
-        },
-        languageOptions: {
-            globals: {
-                ...globals.node,
-            },
-            ecmaVersion: 2024,
-            sourceType: 'module',
-        },
-        rules: {
-            // playwright recommends this: https://playwright.dev/docs/best-practices#lint-your-tests
-            '@typescript-eslint/no-floating-promises': 'error',
-            'no-await-in-loop': 0,
-            'no-restricted-imports': [
-                'error',
-                {
-                    paths: [
-                        {
-                            name: '@playwright/test',
-                            importNames: ['test'],
-                            message:
-                                'Import `test` from `@/utils/fixtures` instead.',
-                        },
-                    ],
-                    patterns: [
-                        {
-                            group: ['./*', '../*'],
-                            message:
-                                'Use @/ alias for root for absolute pathing instead of relative imports.',
-                        },
-                    ],
-                },
-            ],
-            'object-shorthand': ['error', 'methods'],
-        },
-    },
-    {
-        files: ['ui-test/**/*.spec.ts'],
-        plugins: {
-            maestro: maestroPlugin,
-        },
-        rules: {
-            'maestro/require-playwright-test-take-screenshot': 'error',
         },
     }
 )

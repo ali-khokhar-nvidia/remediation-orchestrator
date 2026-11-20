@@ -13,6 +13,16 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Emits structured script logs through the workflow logging system.
+
+### Prerequisites
+
+- None.
+
+### Setup
+
+- Loads automatically; no configuration needed.
+
 Emit structured script logs through the session logger. Custom fields are emitted as top-level slog attributes. Workflow logs use Temporal's replay-aware logger without scheduling activities.
 
 ## Members

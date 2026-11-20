@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_go//go:def.bzl", "go_library")
+load("@rules_oci//oci:defs.bzl", "oci_load")
+
+oci_load(
+    name = "k3s_image",
+    image = "@k3s//:k3s",
+    repo_tags = ["{}/k3s:v1.28.5-k3s1".format(package_name())],
+    tags = ["no-remote"],
+)
+
+filegroup(
+    name = "k3s.tar",
+    srcs = [":k3s_image"],
+    output_group = "tarball",
+)
+
+go_library(
+    name = "k3s",
+    srcs = ["k3s.go"],
+    data = [
+        ":k3s.tar",
+        "@k3s//:digest",
+    ],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/k3s",
+    visibility = ["//visibility:public"],
+    x_defs = {
+        "k3sOciDigest": "$(rlocationpath @k3s//:digest)",
+        "k3sOciTarball": "$(rlocationpath :k3s.tar)",
+    },
+    deps = [
+        "@com_github_moby_moby_api//types/container",
+        "@com_github_moby_moby_api//types/network",
+        "@com_github_moby_moby_client//:client",
+        "@com_github_testcontainers_testcontainers_go//:testcontainers-go",
+        "@com_github_testcontainers_testcontainers_go//wait",
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_client_go//kubernetes",
+        "@io_k8s_client_go//tools/clientcmd",
+        "@rules_go//go/runfiles",
+    ],
+)

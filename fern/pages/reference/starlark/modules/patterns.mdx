@@ -13,6 +13,18 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Provides workflow control flow and event-driven concurrency.
+
+### Prerequisites
+
+- None.
+
+### Setup
+
+- Loads automatically. No configuration needed.
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/patterns/README.md).
+
 Provides common patterns for flow control and data types.
 	Each pattern defines a mapping from a control case to a handler for that case. Patterns may be nested and, will cihild patterns will be provided with details about the case that was selected by the parent.
 	Cases may be functions, which receive a precursor object detailing any previous selections. The returned value is used for selection purposes.

@@ -15,6 +15,5 @@ eslint = lint_eslint_aspect(
         Label("//:tsconfig_base_bin"),
         Label("//sdk/staticfiles:tsconfig_bin"),
         Label("//ui/webcomponents:tsconfig_bin"),
-        Label("//ui-test:tsconfig_bin"),
     ],
 )

@@ -6,7 +6,6 @@ package pipelinetest
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -22,24 +21,16 @@ import (
 // as for a ticking pipeline
 func SeedRegisteredPipeline(t testing.TB, ctx context.Context, pool *pgxpool.Pool, scope pipeline.PipelineScope, name string, phases []pipeline.SpecPhase) {
 	t.Helper()
-	if err := RegisterPipeline(ctx, pool, scope, name, phases); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// RegisterPipeline is SeedRegisteredPipeline for callers that cannot fail a
-// test from where they run, such as an HTTP handler serving a UI test
-func RegisterPipeline(ctx context.Context, pool *pgxpool.Pool, scope pipeline.PipelineScope, name string, phases []pipeline.SpecPhase) error {
 	tenantUUID := tenantcontext.ResolveUUIDFromContext(ctx)
 	if tenantUUID == nil {
-		return errors.New("no tenant in context")
+		t.Fatal("no tenant in context")
 	}
 	var scriptID uuid.UUID
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO scripts (tenant_uuid, name, contents) VALUES (@tenant_uuid, @name, @contents) RETURNING id`,
 		pgx.NamedArgs{"tenant_uuid": *tenantUUID, "name": scope.ScriptName, "contents": "# " + uuid.NewString()},
 	).Scan(&scriptID); err != nil {
-		return err
+		t.Fatal(err)
 	}
 	rawPhases := make([]any, 0, len(phases))
 	for _, phase := range phases {
@@ -47,9 +38,11 @@ func RegisterPipeline(ctx context.Context, pool *pgxpool.Pool, scope pipeline.Pi
 	}
 	spec, err := pipeline.EncodeSpec(map[string]any{"name": name, "phases": rawPhases})
 	if err != nil {
-		return err
+		t.Fatal(err)
 	}
-	return pipeline.RegisterPipeline(ctx, pool, pipeline.RegisterPipelineArgs{
+	if err = pipeline.RegisterPipeline(ctx, pool, pipeline.RegisterPipelineArgs{
 		Scope: scope, ScriptID: scriptID, Name: name, Spec: spec,
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 }

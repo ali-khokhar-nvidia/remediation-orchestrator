@@ -3,7 +3,6 @@
 
 node_modules/
 docs/node_modules/
-ui-test/node_modules/
 out/
 
 # Independent Bazel module, present in the public repository root; the

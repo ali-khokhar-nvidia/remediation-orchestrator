@@ -48,7 +48,7 @@ func TestWritePagesPreservesModuleLifecycle(t *testing.T) {
 		return string(data)
 	}
 	for name, want := range map[string][]string{
-		"catalog.mdx":             {"title: \"Lifecycle and prerequisites\"", "| `fresh` | Experimental |", "| [`reviewed`](#reviewed) | Stable |", "| [`retired`](#retired) | Deprecated |", "| `inventory_only` | Experimental |", "`client_<name> (named family)`", "inherit the Experimental project default"},
+		"catalog.mdx":             {"title: \"Lifecycle and prerequisites\"", "| `fresh` | Experimental |", "| [`reviewed`](#reviewed) | Stable |", "| [`retired`](#retired) | Deprecated |", "| `inventory_only` | Experimental |", "`client_<name> (named family)`", "inherit the Experimental project default", "### reviewed", "#### Prerequisites", "Bring a reachable API.", "#### Setup"},
 		"modules/catalog.mdx":     {"title: \"catalog\""},
 		"modules/extension.mdx":   {"Lifecycle has not been declared for this extension module."},
 		"modules/fresh.mdx":       {"**Experimental.**", "Interfaces, configuration, and behavior may change incompatibly."},

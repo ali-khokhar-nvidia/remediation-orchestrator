@@ -293,6 +293,7 @@ go_library(
         "269_add_history_length_to_script_workflow_runs.sql",
         "270_add_screentest_pipeline_registry.sql",
         "271_drop_screentest_pipelines_run_selection_tag.sql",
+        "272_add_orchestration_runs.sql",
     ],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/schema",
     visibility = ["//visibility:public"],

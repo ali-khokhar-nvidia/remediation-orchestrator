@@ -13,6 +13,26 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Works with Jira work items, JSM requests and Assets through named connections. Legacy interfaces are deprecated.
+
+### Prerequisites
+
+- Jira URL.
+- Basic or Bearer credentials with access to the target projects.
+
+### Setup
+
+- Set `JIRA_API_TOKEN` in the worker environment; add tenant TOML:
+
+```toml
+[modules.jira.connections.example]
+url = "https://jira.example.com"
+authentication.basic.username = "svc@example.com"
+authentication.basic.password = "{env:JIRA_API_TOKEN}"
+```
+
+- [Configuration and examples](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/atlassian/jira/README.md).
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

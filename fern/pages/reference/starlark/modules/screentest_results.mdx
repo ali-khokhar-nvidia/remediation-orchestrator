@@ -9,6 +9,17 @@ title: "screentest_results"
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Parses and stores screening results. Unavailable for public use as part of the external screening integration.
+
+### Prerequisites
+
+- Existing [screentest](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#screentest) integration.
+- Compatible results JSON accessible through a registered file source.
+
+### Setup
+
+- Loads automatically with screentest; no configuration needed.
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

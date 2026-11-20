@@ -13,6 +13,20 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Stores durable workflow waiters for integrations that deliver asynchronous events.
+
+### Prerequisites
+
+- None.
+
+### Setup
+
+- Add to tenant TOML:
+
+```toml
+[modules.signalstore]
+```
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

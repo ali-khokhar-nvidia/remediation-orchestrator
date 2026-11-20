@@ -180,6 +180,7 @@ use_repo(
     "io_k8s_api",
     "io_k8s_apimachinery",
     "io_k8s_apiserver",
+    "io_k8s_cli_runtime",
     "io_k8s_client_go",
     "io_k8s_sigs_yaml",
     "io_opentelemetry_go_contrib_instrumentation_google_golang_org_grpc_otelgrpc",
@@ -349,8 +350,34 @@ oci.pull(
         "linux/arm64/v8",
     ],
 )
+
+# Images of the integration simulators
+oci.pull(
+    name = "k3s",
+    digest = "sha256:5746b4d5969aa9a48444445641f8f7a81934de07299f0179d147b26fbdbb6d78",
+    image = "mirror.gcr.io/rancher/k3s",
+    platforms = [
+        "linux/arm64",
+        "linux/amd64",
+    ],
+)
+oci.pull(
+    name = "rustfs",
+    digest = "sha256:8cc9801755448b71a786705ce76692c77e14936cccd87cf2fc31842e58f4d1ff",
+    image = "mirror.gcr.io/rustfs/rustfs",
+    platforms = [
+        "linux/arm64",
+        "linux/amd64",
+    ],
+)
 use_repo(
     oci,
+    "k3s",
+    "k3s_linux_amd64",
+    "k3s_linux_arm64",
+    "rustfs",
+    "rustfs_linux_amd64",
+    "rustfs_linux_arm64",
     "ubuntu_22_04_amd64",
     "ubuntu_22_04_amd64_linux_amd64",
     "ubuntu_22_04_arm64",
@@ -376,13 +403,7 @@ helm_docs_repository(
     inventory = "//docs:helm_docs.json",
 )
 
-# The UI tests run Chromium and Node from runfiles. Neither extension is
-# dev-only, so a root module that depends on this one can also run them.
-playwright_browsers = use_extension("//rules/playwright:extensions.bzl", "playwright")
-playwright_browsers.repo()
-use_repo(playwright_browsers, "playwright")
-
-node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node", dev_dependency = True)
 node.toolchain(node_version_from_nvmrc = ".nvmrc")
 use_repo(node, "nodejs_toolchains")
 use_repo(node, "nodejs_darwin_amd64")
@@ -470,16 +491,6 @@ apt.install(
     manifest = "//validation/images/debian_curl/apt:packages_noble_arm64.yaml",
 )
 apt.install(
-    name = "chromium_libs_index_jammy_amd64",
-    lock = "//rules/playwright/apt:packages_jammy_amd64.lock.json",
-    manifest = "//rules/playwright/apt:packages_jammy_amd64.yaml",
-)
-apt.install(
-    name = "chromium_libs_index_jammy_arm64",
-    lock = "//rules/playwright/apt:packages_jammy_arm64.lock.json",
-    manifest = "//rules/playwright/apt:packages_jammy_arm64.yaml",
-)
-apt.install(
     name = "ssh_server_index_noble_amd64",
     lock = "//integration/sim/sshdockersim/ssh_server/apt:packages_noble_amd64.lock.json",
     manifest = "//integration/sim/sshdockersim/ssh_server/apt:packages_noble_amd64.yaml",
@@ -491,8 +502,6 @@ apt.install(
 )
 use_repo(
     apt,
-    "chromium_libs_index_jammy_amd64",
-    "chromium_libs_index_jammy_arm64",
     "debian_curl_index_jammy_amd64",
     "debian_curl_index_jammy_arm64",
     "debian_curl_index_noble_amd64",

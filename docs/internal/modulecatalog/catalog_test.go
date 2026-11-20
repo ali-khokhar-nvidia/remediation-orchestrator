@@ -147,7 +147,7 @@ func TestMetadataJSONRoundTripAndSharedNotice(t *testing.T) {
 	for _, name := range []string{"runbooks", "insights", "datainsight"} {
 		entry, _ := Lookup(restored, name)
 		notice := Notice(entry)
-		if entry.Lifecycle != Deprecated || !strings.Contains(Markdown(restored), entry.Guidance) || !strings.Contains(notice, "Retained as an implementation reference for future replacement modules.") || !strings.Contains(notice, "No removal release is scheduled.") {
+		if entry.Lifecycle != Deprecated || !strings.Contains(ReferenceMarkdown(restored), entry.Guidance) || !strings.Contains(notice, "Retained as an implementation reference for future replacement modules.") || !strings.Contains(notice, "No removal release is scheduled.") {
 			t.Errorf("%s catalog entry lost shared deprecation guidance", name)
 		}
 	}
@@ -175,16 +175,16 @@ func TestMDXSafeMarkdownPreservesExamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(Markdown(entries), value) || !strings.Contains(Notice(entries[0]), value) {
+		if !strings.Contains(ReferenceMarkdown(entries), value) || !strings.Contains(Notice(entries[0]), value) {
 			t.Fatalf("lost Markdown: %s", value)
 		}
 	}
 }
 
-func TestCatalogGuidanceLinksAndHeadingsPreserveCodeExamples(t *testing.T) {
+func TestReferenceGuidanceLinksAndHeadingsPreserveCodeExamples(t *testing.T) {
 	example := "```sh\n### Restart the service\n```"
 	entry := Entry{Name: "example", Lifecycle: Experimental, Prerequisites: example, Setup: "Configure the service."}
-	page := Markdown([]Entry{
+	page := ReferenceMarkdown([]Entry{
 		entry,
 		{Name: "example", Family: true, Lifecycle: Experimental, Guidance: "Configure named instances."},
 		{Name: "plain", Lifecycle: Experimental},
@@ -202,6 +202,28 @@ func TestCatalogGuidanceLinksAndHeadingsPreserveCodeExamples(t *testing.T) {
 	for _, want := range []string{"### Prerequisites", "### Setup", example} {
 		if !strings.Contains(Notice(entry), want) {
 			t.Errorf("notice missing %q", want)
+		}
+	}
+}
+
+func TestRepositoryIndexWithoutLinksOrModuleSections(t *testing.T) {
+	page := Markdown([]Entry{
+		{Name: "example", Lifecycle: Stable, Guidance: "Module summary", Prerequisites: "Required service", Setup: "Setup instructions"},
+		{Name: "client_", Family: true, Lifecycle: Experimental, Guidance: "Named client summary"},
+	})
+	for _, want := range []string{
+		"| `example` | Stable |",
+		"| `client_<name> (named family)` | Experimental |",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("repository index missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{
+		"\n### ", "## Module guidance", "Module summary", "Required service", "Setup instructions", "Named client summary", "](", "https://", "Fern module reference",
+	} {
+		if strings.Contains(page, unwanted) {
+			t.Errorf("repository index contains module details or a link: %q", unwanted)
 		}
 	}
 }

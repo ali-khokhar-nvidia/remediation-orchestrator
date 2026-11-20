@@ -26,7 +26,7 @@ Modules and named families inherit the Experimental project default unless they 
 | `claim` | Experimental |
 | `command` | Experimental |
 | `cycletracker` | Experimental |
-| [`datainsight`](#datainsight) | Deprecated |
+| `datainsight` | Deprecated |
 | `domains` | Experimental |
 | `enroot` | Experimental |
 | `featureflags` | Experimental |
@@ -36,7 +36,7 @@ Modules and named families inherit the Experimental project default unless they 
 | `globals` | Experimental |
 | `history` | Experimental |
 | `http` | Experimental |
-| [`insights`](#insights) | Deprecated |
+| `insights` | Deprecated |
 | `jira` | Experimental |
 | `kubernetes` | Experimental |
 | `kv` | Experimental |
@@ -61,7 +61,7 @@ Modules and named families inherit the Experimental project default unless they 
 | `providerrecidivism` | Experimental |
 | `recidivism` | Experimental |
 | `redfish` | Experimental |
-| [`runbooks`](#runbooks) | Deprecated |
+| `runbooks` | Deprecated |
 | `screentest` | Experimental |
 | `screentest_results` | Experimental |
 | `scriptnoderegistrypopulator` | Experimental |
@@ -79,24 +79,3 @@ Modules and named families inherit the Experimental project default unless they 
 | `workflows` | Experimental |
 
 Names are configuration registrations. They can differ from Go package names. Named families accept operator-chosen suffixes. The family lifecycle applies to those instances. Exact registrations use their own overrides or the project default. Builtins and auto-loaded registrations also appear in this inventory.
-
-## Module guidance
-
-### datainsight
-
-**Deprecated.** Avoid new adoption. Read the module's deprecation guidance.
-
-Deprecated because its scheduled PostgreSQL-to-Databricks snapshot pipeline couples data export to a specific storage integration. Future replacements should separate export scheduling from storage backends. Retained as an implementation reference for future replacement modules. Avoid new adoption. No removal release is scheduled. Preserve the interfaces needed to replay existing workflow histories.
-
-### insights
-
-**Deprecated.** Avoid new adoption. Read the module's deprecation guidance.
-
-Deprecated because it combines Slurm state, breakfix history, deployment rules, metrics, and dashboards in one module. Future replacements should separate host-state collection from reporting and deployment policy. Retained as an implementation reference for future replacement modules. Avoid new adoption. No removal release is scheduled. Preserve the interfaces needed to replay existing workflow histories.
-
-### runbooks
-
-**Deprecated.** Avoid new adoption. Read the module's deprecation guidance.
-
-Deprecated because it bundles infrastructure-specific diagnostic and recovery procedures with their execution dependencies. Future replacements should expose smaller integrations that workflows can compose. Retained as an implementation reference for future replacement modules. Avoid new adoption. No removal release is scheduled. Preserve the interfaces needed to replay existing workflow histories.
-

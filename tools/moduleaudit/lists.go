@@ -25,5 +25,4 @@ var linkPoints = []string{
 	"sdk/scripttest/modules_link_test.go",
 	"sdk/tenantmanager/modules_link_test.go",
 	"testenv/modules_link_test.go",
-	"ui-test/tests/modules_link_test.go",
 }

@@ -13,6 +13,26 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Synchronizes Kubernetes node inventory and supports node, pod and custom-resource operations. Workflows must supply their own draining and eviction integration.
+
+### Prerequisites
+
+- Kubernetes API access.
+- Worker-readable kubeconfig with credentials and node-list permission.
+
+### Setup
+
+- Mount the kubeconfig and add tenant TOML:
+
+```toml
+[modules.kubernetes]
+kube_config_path = "/etc/nro/kubeconfig"
+sync_nodes_interval = "5m"
+cluster_names = ["example-context"]
+```
+
+- Replace the path and context with your own.
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>
@@ -436,13 +456,14 @@ List pods in a namespace, optionally filtered by a label selector and a node. Th
 
 ## mark_cr_complete
 
-<StarlarkMember signature="kubernetes.mark_cr_complete(cluster, cr_name, gvr)">
+<StarlarkMember signature="kubernetes.mark_cr_complete(cluster, cr_name, gvr, expected_uid?)">
 Mark a CR as complete by setting completionTime on it. Can only be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
 <StarlarkParam name="cr_name" type="string">The name of the CR to mark complete.</StarlarkParam>
 <StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
+<StarlarkParam name="expected_uid" type="string" optional>The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>
@@ -468,7 +489,7 @@ Trigger a workflow when a CR is created. Cannot be called from within a Temporal
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">A name for this on\_cr\_created entrypoint. This will be used in the workflow ID.</StarlarkParam>
-<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object. Callbacks that declare cr\_uid receive the original request UID and can pass it as expected\_uid to CR mutation APIs.</StarlarkParam>
 <StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
 <StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR to watch (created via k8s.gvr()).</StarlarkParam>
 <StarlarkParam name="args" type="dict[string:any]" optional>Additional arguments to pass to the workflow.</StarlarkParam>
@@ -483,7 +504,7 @@ Trigger a workflow when an NVSentinel ExternalRemediationRequest is ready for ex
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">A name for this on\_external\_remediation entrypoint. This will be used in the workflow ID.</StarlarkParam>
-<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object. Callbacks that declare cr\_uid receive the original request UID and can pass it as expected\_uid to CR mutation APIs.</StarlarkParam>
 <StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
 <StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the ExternalRemediationRequest CR (created via kubernetes.gvr() or kubernetes.external\_remediation\_gvr).</StarlarkParam>
 <StarlarkParam name="args" type="dict[string:any]" optional>Additional arguments to pass to the workflow.</StarlarkParam>
@@ -498,7 +519,7 @@ Trigger a workflow for ExternalRemediationRequests from every cluster configured
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">A name for this entrypoint. This will be used in the workflow ID.</StarlarkParam>
-<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object.</StarlarkParam>
+<StarlarkParam name="workflow" type="workflows.Workflow">The workflow object. Callbacks that declare cr\_uid receive the original request UID and can pass it as expected\_uid to CR mutation APIs.</StarlarkParam>
 <StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the ExternalRemediationRequest CR (created via kubernetes.gvr() or kubernetes.external\_remediation\_gvr).</StarlarkParam>
 <StarlarkParam name="args" type="dict[string:any]" optional>Additional arguments to pass to the workflow.</StarlarkParam>
 </StarlarkParams>
@@ -600,7 +621,7 @@ Run a command in an ephemeral pod on a specific node. Can only be called from wi
 
 ## set_cr_condition
 
-<StarlarkMember signature="kubernetes.set_cr_condition(cluster, cr_name, gvr, type, status, reason, message)">
+<StarlarkMember signature="kubernetes.set_cr_condition(cluster, cr_name, gvr, type, status, reason, message, expected_uid?)">
 Set a Kubernetes-style status condition on a CR. Upserts by condition type. Can only be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
@@ -611,6 +632,7 @@ Set a Kubernetes-style status condition on a CR. Upserts by condition type. Can 
 <StarlarkParam name="status" type="string">The condition status: 'True', 'False', or 'Unknown'.</StarlarkParam>
 <StarlarkParam name="reason" type="string">Machine-readable reason (e.g. 'ActionFinished').</StarlarkParam>
 <StarlarkParam name="message" type="string">Human-readable message describing the condition.</StarlarkParam>
+<StarlarkParam name="expected_uid" type="string" optional>The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>
@@ -675,7 +697,7 @@ Uncordon a node. Can only be called from within a Temporal workflow.
 
 ## update_cr_metadata
 
-<StarlarkMember signature="kubernetes.update_cr_metadata(cluster, cr_name, gvr, add_finalizers?, remove_finalizers?, labels?, annotations?)">
+<StarlarkMember signature="kubernetes.update_cr_metadata(cluster, cr_name, gvr, add_finalizers?, remove_finalizers?, labels?, annotations?, expected_uid?)">
 Update metadata on a CR (finalizers, labels, annotations). Can only be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
@@ -686,13 +708,14 @@ Update metadata on a CR (finalizers, labels, annotations). Can only be called fr
 <StarlarkParam name="remove_finalizers" type="list[string]" optional>List of finalizers to remove.</StarlarkParam>
 <StarlarkParam name="labels" type="dict[string:string]" optional>Labels to add or update.</StarlarkParam>
 <StarlarkParam name="annotations" type="dict[string:string]" optional>Annotations to add or update.</StarlarkParam>
+<StarlarkParam name="expected_uid" type="string" optional>The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>
 
 ## update_cr_status
 
-<StarlarkMember signature="kubernetes.update_cr_status(cluster, cr_name, gvr, field, value)">
+<StarlarkMember signature="kubernetes.update_cr_status(cluster, cr_name, gvr, field, value, expected_uid?)">
 Update a field in a CR's status subresource. Can only be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
@@ -701,6 +724,7 @@ Update a field in a CR's status subresource. Can only be called from within a Te
 <StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
 <StarlarkParam name="field" type="string">The status field name to update (e.g. 'phase', 'trackingId').</StarlarkParam>
 <StarlarkParam name="value" type="string">The string value to set.</StarlarkParam>
+<StarlarkParam name="expected_uid" type="string" optional>The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>

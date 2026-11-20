@@ -282,11 +282,11 @@ func (env *TestEnvironment) RunDefaultTenantNativeWorkflow(workflowName string, 
 // generated during environment setup (from WithModuleConfig options) and returns its UUID.
 func (env *TestEnvironment) CreateTestTenant(tenantID string) uuid.UUID {
 	tenantUUID := uuid.New()
-	env.upsertTestTenantWithConfig(tenantUUID, tenantID, "")
+	env.UpsertTestTenantWithConfig(tenantUUID, tenantID, "")
 	return tenantUUID
 }
 
-func (env *TestEnvironment) upsertTestTenantWithConfig(tenantUUID uuid.UUID, tenantID, overrideTOML string) {
+func (env *TestEnvironment) UpsertTestTenantWithConfig(tenantUUID uuid.UUID, tenantID, overrideTOML string) {
 	configTOML := env.tenantConfigTOML
 	if overrideTOML != "" {
 		var err error

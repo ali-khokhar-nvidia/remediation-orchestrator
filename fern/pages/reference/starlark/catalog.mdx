@@ -21,88 +21,1332 @@ Modules and named families inherit the Experimental project default unless they 
 
 | Configuration name | Lifecycle |
 | --- | --- |
-| `agent` | Experimental |
-| `akamai` | Experimental |
-| `analysis` | Experimental |
-| `archive` | Experimental |
-| `bcm` | Experimental |
-| `bcm_<name> (named family)` | Experimental |
-| `builtins` | Experimental |
-| `causalgraph` | Experimental |
-| `childworkflow` | Experimental |
-| `claim` | Experimental |
-| `command` | Experimental |
-| `cycletracker` | Experimental |
+| [`agent`](#agent) | Experimental |
+| [`akamai`](#akamai) | Experimental |
+| [`analysis`](#analysis) | Experimental |
+| [`archive`](#archive) | Experimental |
+| [`bcm`](#bcm) | Experimental |
+| [`bcm_<name> (named family)`](#bcm_-named-instances) | Experimental |
+| [`builtins`](#builtins) | Experimental |
+| [`causalgraph`](#causalgraph) | Experimental |
+| [`childworkflow`](#childworkflow) | Experimental |
+| [`claim`](#claim) | Experimental |
+| [`command`](#command) | Experimental |
+| [`cycletracker`](#cycletracker) | Experimental |
 | [`datainsight`](#datainsight) | Deprecated |
-| `domains` | Experimental |
-| `enroot` | Experimental |
-| `featureflags` | Experimental |
-| `filetransfer` | Experimental |
-| `firebird` | Experimental |
-| `gcp` | Experimental |
-| `globals` | Experimental |
-| `history` | Experimental |
-| `http` | Experimental |
+| [`domains`](#domains) | Experimental |
+| [`enroot`](#enroot) | Experimental |
+| [`featureflags`](#featureflags) | Experimental |
+| [`filetransfer`](#filetransfer) | Experimental |
+| [`firebird`](#firebird) | Experimental |
+| [`gcp`](#gcp) | Experimental |
+| [`globals`](#globals) | Experimental |
+| [`history`](#history) | Experimental |
+| [`http`](#http) | Experimental |
 | [`insights`](#insights) | Deprecated |
-| `jira` | Experimental |
-| `kubernetes` | Experimental |
-| `kv` | Experimental |
-| `lakehouse` | Experimental |
-| `llm` | Experimental |
-| `llm<name> (named family)` | Experimental |
-| `logging` | Experimental |
-| `messaging` | Experimental |
-| `metrics` | Experimental |
-| `monitor` | Experimental |
-| `mqtt` | Experimental |
-| `nautobot` | Experimental |
-| `nebius` | Experimental |
-| `nico` | Experimental |
-| `noderegistry` | Experimental |
-| `objectstore` | Experimental |
-| `objectstore_<name> (named family)` | Experimental |
-| `ocicompute` | Experimental |
-| `ociobjectstorage` | Experimental |
-| `ocisr` | Experimental |
-| `patterns` | Experimental |
-| `providerrecidivism` | Experimental |
-| `recidivism` | Experimental |
-| `redfish` | Experimental |
+| [`jira`](#jira) | Experimental |
+| [`kubernetes`](#kubernetes) | Experimental |
+| [`kv`](#kv) | Experimental |
+| [`lakehouse`](#lakehouse) | Experimental |
+| [`llm`](#llm) | Experimental |
+| [`llm<name> (named family)`](#llm-named-instances) | Experimental |
+| [`logging`](#logging) | Experimental |
+| [`messaging`](#messaging) | Experimental |
+| [`metrics`](#metrics) | Experimental |
+| [`monitor`](#monitor) | Experimental |
+| [`mqtt`](#mqtt) | Experimental |
+| [`nautobot`](#nautobot) | Experimental |
+| [`nebius`](#nebius) | Experimental |
+| [`nico`](#nico) | Experimental |
+| [`noderegistry`](#noderegistry) | Experimental |
+| [`objectstore`](#objectstore) | Experimental |
+| [`objectstore_<name> (named family)`](#objectstore_-named-instances) | Experimental |
+| [`ocicompute`](#ocicompute) | Experimental |
+| [`ociobjectstorage`](#ociobjectstorage) | Experimental |
+| [`ocisr`](#ocisr) | Experimental |
+| [`patterns`](#patterns) | Experimental |
+| [`providerrecidivism`](#providerrecidivism) | Experimental |
+| [`recidivism`](#recidivism) | Experimental |
+| [`redfish`](#redfish) | Experimental |
 | [`runbooks`](#runbooks) | Deprecated |
-| `screentest` | Experimental |
-| `screentest_results` | Experimental |
-| `scriptnoderegistrypopulator` | Experimental |
-| `signalstore` | Experimental |
-| `slack` | Experimental |
-| `slurm` | Experimental |
-| `ssh` | Experimental |
-| `stringutils` | Experimental |
-| `syncnoderegistry` | Experimental |
-| `teleport` | Experimental |
-| `temporal` | Experimental |
-| `testing` | Experimental |
-| `touchless` | Experimental |
-| `validation` | Experimental |
-| `workflows` | Experimental |
+| [`screentest`](#screentest) | Experimental |
+| [`screentest_results`](#screentest_results) | Experimental |
+| [`scriptnoderegistrypopulator`](#scriptnoderegistrypopulator) | Experimental |
+| [`signalstore`](#signalstore) | Experimental |
+| [`slack`](#slack) | Experimental |
+| [`slurm`](#slurm) | Experimental |
+| [`ssh`](#ssh) | Experimental |
+| [`stringutils`](#stringutils) | Experimental |
+| [`syncnoderegistry`](#syncnoderegistry) | Experimental |
+| [`teleport`](#teleport) | Experimental |
+| [`temporal`](#temporal) | Experimental |
+| [`testing`](#testing) | Experimental |
+| [`touchless`](#touchless) | Experimental |
+| [`validation`](#validation) | Experimental |
+| [`workflows`](#workflows) | Experimental |
 
 Names are configuration registrations. They can differ from Go package names. Named families accept operator-chosen suffixes. The family lifecycle applies to those instances. Exact registrations use their own overrides or the project default. Builtins and auto-loaded registrations also appear in this inventory.
 
 ## Module guidance
 
+### agent
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Runs an LLM-driven tool loop to help workflows choose remediation actions. Prompts and tool output are sent to the configured LLM provider.
+
+#### Prerequisites
+
+- Configured [LLM module](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#llm).
+
+#### Setup
+
+- Enable the module in tenant TOML:
+
+```toml
+[modules.agent]
+```
+
+- See the [agent guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/agent/README.md) for tools and workflow examples.
+
+### akamai
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Manages Linode instances, LKE workers and support tickets. Recycling deletes local storage, and workflows must verify recovery after provider actions.
+
+#### Prerequisites
+
+- Access to the Akamai Linode API
+- API token with permissions for your operations
+
+#### Setup
+
+- Set `AKAMAI_API_TOKEN` and add:
+
+```toml
+[modules.akamai]
+token = "{env:AKAMAI_API_TOKEN}"
+```
+
+- See the [Akamai guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/akamai/README.md) for operation details.
+
+### analysis
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Analyzes diagnostic logs and workflow history, including causal graphs and breakfix timelines. Analysis can send logs and workflow evidence to the configured LLM provider.
+
+#### Prerequisites
+
+- Configured [LLM module](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#llm).
+
+#### Setup
+
+- Enable the module:
+
+```toml
+[modules.analysis]
+```
+
+- See the [analysis guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/analysis/README.md) for workflow-history and graph setup.
+
+### archive
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Creates and reads tar.gz archives through workflow file references.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically. No configuration needed.
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/archive/README.md).
+
+### bcm
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Inspects NVIDIA Base Command Manager inventory and performs node lifecycle operations.
+
+#### Prerequisites
+
+- URL for a reachable NVIDIA Base Command Manager service.
+- Client certificate and private key if the service requires mutual TLS.
+
+#### Setup
+
+- Set `BCM_URL` and add:
+
+```toml
+[modules.bcm]
+url = "{env:BCM_URL}"
+```
+
+- For mutual TLS, set `cert_file` and `cert_key_file` to mounted certificate and key files.
+- See the [BCM example](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/examples/starlark/breakfix/README.md) for a local simulator.
+
+### bcm_ (named instances)
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides independent BCM connections for deployments that use multiple BCM services.
+
+#### Prerequisites
+
+- Same [BCM prerequisites](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#bcm).
+
+#### Setup
+
+- Use a named table with the [BCM configuration](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#bcm):
+
+```toml
+[modules.bcm_example]
+url = "{env:BCM_URL}"
+```
+
+### builtins
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides top-level helpers for script execution and workflow identity.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration needed.
+
+### causalgraph
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Builds causal graphs from indexed workflow history for analysis and investigation. Classification sends workflow evidence to the configured LLM provider.
+
+#### Prerequisites
+
+- Configured [LLM module](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#llm).
+
+#### Setup
+
+- Enable the module in tenant TOML:
+
+```toml
+[modules.causalgraph]
+```
+
+### childworkflow
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Launches and tracks child workflows within a tenant.
+
+#### Prerequisites
+
+- Active child workflow script in the same tenant.
+
+#### Setup
+
+- Loads automatically; no configuration needed.
+- See the [child workflow guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/childworkflows/MODULE_DOCUMENTATION.md) for registering and launching child workflows.
+
+### claim
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Limits concurrent work through tenant-scoped resource claims. Durable claims currently support verified NICo DPU recovery and retain ownership through workflow failures.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Enable counter claims in tenant TOML:
+
+```toml
+[modules.claim]
+```
+
+### command
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Runs remote shell commands and checks host reachability through SSH, including Teleport transport.
+
+#### Prerequisites
+
+- Configured [SSH module](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#ssh).
+- Target hosts with the tools and permissions needed by your commands.
+
+#### Setup
+
+- Add to tenant TOML:
+
+```toml
+[modules.command]
+execution_method = "ssh"
+default_timeout = "1m"
+```
+
+### cycletracker
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Tracks an explicitly updated counter within a script session.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration required.
+
 ### datainsight
 
 **Deprecated.** Avoid new adoption. Read the module's deprecation guidance.
 
-Deprecated because its scheduled PostgreSQL-to-Databricks snapshot pipeline couples data export to a specific storage integration. Future replacements should separate export scheduling from storage backends. Retained as an implementation reference for future replacement modules. Avoid new adoption. No removal release is scheduled. Preserve the interfaces needed to replay existing workflow histories.
+Deprecated because it couples scheduled PostgreSQL snapshots to Databricks storage. Retained as an implementation reference for future replacement modules. No removal release is scheduled.
+
+#### Prerequisites
+
+- Databricks workspace with Zerobus ingestion, Unity Catalog, an existing catalog, and a SQL warehouse.
+- OAuth service principal for ingestion; warehouse PAT with destination schema/table management access.
+
+#### Setup
+
+- Retained for existing deployments; avoid new adoption.
+- Existing configuration: [Databricks snapshot setup](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/datainsight/README.md#toml-config).
+
+### domains
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Coordinates operations across nodes that share infrastructure domains. Available topology depends on the configured provider.
+
+#### Prerequisites
+
+- Configured [Slurm](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#slurm) or [Kubernetes](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#kubernetes) with populated topology.
+
+#### Setup
+
+- Loads automatically with a configured provider; no `[modules.domains]` table is needed.
+
+### enroot
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Runs OCI container images on remote nodes through Enroot, with optional log uploads. Image compatibility depends on the installed Enroot version.
+
+#### Prerequisites
+
+- Configured [command](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#command) module.
+- Linux target nodes with Enroot and container-registry access.
+
+#### Setup
+
+- Enable the module:
+
+```toml
+[modules.enroot]
+```
+
+### featureflags
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Manages tenant-scoped feature flags for workflow behavior.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration required.
+
+### filetransfer
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Uploads node-local files and directories to object storage.
+
+#### Prerequisites
+
+- Configured [command](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#command) and [objectstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#objectstore) modules.
+- Target-node access to the storage endpoint, with Bash and curl installed.
+
+#### Setup
+
+- Enable with the default object store:
+
+```toml
+[modules.filetransfer]
+```
+
+### firebird
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Manages bare-metal inventory, power operations and maintenance events through Firebird.
+
+#### Prerequisites
+
+- Firebird gRPC URL and service-account client ID/secret.
+- Configured [signalstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#signalstore) module.
+
+#### Setup
+
+- Set the referenced environment variables; use an HTTPS endpoint without an API path.
+- Add:
+
+```toml
+[modules.firebird]
+grpc_endpoint = "{env:FIREBIRD_GRPC_ENDPOINT}"
+client_id = "{env:FIREBIRD_CLIENT_ID}"
+client_secret = "{env:FIREBIRD_CLIENT_SECRET}"
+```
+
+### gcp
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Manages Google Compute Engine instances, maintenance and reservation domains.
+
+#### Prerequisites
+
+- Google Cloud project and zone with Compute Engine API access.
+- Application Default Credentials authorized for your operations.
+
+#### Setup
+
+- Provide worker ADC through an attached identity or `GOOGLE_APPLICATION_CREDENTIALS`.
+- Enable:
+
+```toml
+[modules.gcp]
+project = "your-project-id"
+zone = "us-central1-a"
+```
+
+### globals
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Shares values across functions within the current workflow context.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration required.
+
+### history
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Records and queries node events and breakfix timelines supplied by workflows and integrations.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Add to tenant TOML:
+
+```toml
+[modules.history]
+```
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/history/README.md).
+
+### http
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Sends HTTP requests and transfers files from the worker, with optional authentication.
+
+#### Prerequisites
+
+- Target endpoint URLs.
+- Credentials required by those endpoints.
+
+#### Setup
+
+- Enable in tenant TOML:
+
+```toml
+[modules.http]
+```
 
 ### insights
 
 **Deprecated.** Avoid new adoption. Read the module's deprecation guidance.
 
-Deprecated because it combines Slurm state, breakfix history, deployment rules, metrics, and dashboards in one module. Future replacements should separate host-state collection from reporting and deployment policy. Retained as an implementation reference for future replacement modules. Avoid new adoption. No removal release is scheduled. Preserve the interfaces needed to replay existing workflow histories.
+Deprecated because it combines host-state collection with deployment-specific reporting and policy. Retained as an implementation reference for future replacement modules. No removal release is scheduled.
+
+#### Prerequisites
+
+- Configured [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history) module.
+
+#### Setup
+
+- For existing deployments only:
+
+```toml
+[modules.insights]
+```
+
+- See [configuration guidance](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/insights/README.md#configuration).
+
+### jira
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Works with Jira work items, JSM requests and Assets through named connections. Legacy interfaces are deprecated.
+
+#### Prerequisites
+
+- Jira URL.
+- Basic or Bearer credentials with access to the target projects.
+
+#### Setup
+
+- Set `JIRA_API_TOKEN` in the worker environment; add tenant TOML:
+
+```toml
+[modules.jira.connections.example]
+url = "https://jira.example.com"
+authentication.basic.username = "svc@example.com"
+authentication.basic.password = "{env:JIRA_API_TOKEN}"
+```
+
+- [Configuration and examples](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/atlassian/jira/README.md).
+
+### kubernetes
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Synchronizes Kubernetes node inventory and supports node, pod and custom-resource operations. Workflows must supply their own draining and eviction integration.
+
+#### Prerequisites
+
+- Kubernetes API access.
+- Worker-readable kubeconfig with credentials and node-list permission.
+
+#### Setup
+
+- Mount the kubeconfig and add tenant TOML:
+
+```toml
+[modules.kubernetes]
+kube_config_path = "/etc/nro/kubeconfig"
+sync_nodes_interval = "5m"
+cluster_names = ["example-context"]
+```
+
+- Replace the path and context with your own.
+
+### kv
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Stores tenant-scoped JSON values for workflow state and small mappings.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Enable in tenant TOML:
+
+```toml
+[modules.kv]
+```
+
+### lakehouse
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Replicates PostgreSQL tables into Databricks for reporting. Source preparation changes replication settings, and starting a fresh replication run truncates destination raw tables.
+
+#### Prerequisites
+
+- PostgreSQL source with logical replication and a streaming standby.
+- Databricks SQL/Zerobus credentials and access to an S3 or GCS bucket.
+
+#### Setup
+
+- Load the module with CDC disabled:
+
+```toml
+[modules.lakehouse]
+```
+
+- For CDC, configure source DSNs, Databricks credentials, bucket settings and source-host allowlists using the [configuration fields](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/lakehouse/cdc/config.go). Set `cdc_enabled = true` and apply the updated tenant configuration.
+- POST `/lakehouse/cdc/prepare-source` and wait for the preparation workflow to succeed. Then POST `/lakehouse/cdc/start`.
+
+### llm
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides LLM responses for workflow prompts. Prompts and the configured API key are sent to the selected endpoint.
+
+#### Prerequisites
+
+- URL for an OpenAI-compatible chat-completions API
+- API key for that URL
+
+#### Setup
+
+- Set `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` in the worker environment and add tenant configuration:
+
+```toml
+[modules.llm]
+base_url = "{env:LLM_BASE_URL}"
+api_key = "{env:LLM_API_KEY}"
+default_model = "{env:LLM_MODEL}"
+```
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/llm/README.md).
+
+### llm (named instances)
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides independent LLM clients for deployments that use multiple endpoints or model configurations.
+
+#### Prerequisites
+
+- Same prerequisites as [llm](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#llm).
+
+#### Setup
+
+- Follow the [llm setup](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#llm), replacing `[modules.llm]` with `[modules.llm_fast]`.
+
+### logging
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Emits structured script logs through the workflow logging system.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration needed.
+
+### messaging
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Builds message and work-item revisions for other integrations to apply.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically. No configuration needed.
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/messaging/README.md).
+
+### metrics
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Records workflow metrics through the shared telemetry pipeline.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration needed.
+
+### monitor
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides breakfix overviews and node investigation pages. Actions taken through the UI change live infrastructure state.
+
+#### Prerequisites
+
+- Configured [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history) module.
+- `node:view` access.
+
+#### Setup
+
+- Enable in tenant TOML, then open `/monitor`:
+
+```toml
+[modules.monitor]
+```
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/monitor/README.md).
+
+### mqtt
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Consumes MQTT messages as workflow events and machine-state triggers. Support for non-default tenants remains incomplete.
+
+#### Prerequisites
+
+- MQTT 3.1.1 broker URL with subscribe/receive access.
+- Configured [signalstore module](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#signalstore).
+
+#### Setup
+
+- Enable MQTT for an anonymous broker:
+
+```toml
+[modules.mqtt]
+broker_url = "tcp://mqtt.example.com:1883"
+auth_method = "none"
+```
+
+- For TLS or OAuth2, see the [MQTT guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/mqtt/README.md).
+
+### nautobot
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Queries and updates Nautobot inventory, with optional topology and node-registry integration. Callback workflows are currently unavailable in the dynamic tenant runtime.
+
+#### Prerequisites
+
+- Existing Nautobot URL with REST/GraphQL APIs and a compatible NVLink-domain extension.
+- 40-character API token with read access.
+
+#### Setup
+
+- Configure the existing installation's origin URL and token:
+
+```toml
+[modules.nautobot]
+url = "https://nautobot.example.com"
+token = "{env:NAUTOBOT_TOKEN}"
+```
+
+### nebius
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Manages Nebius compute instances and maintenance events.
+
+#### Prerequisites
+
+- Nebius Compute and IAM API access over trusted TLS, with a project ID.
+- Service-account RSA private key, matching public-key ID, and service-account ID; permission to list project instances.
+- Configured [signalstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#signalstore).
+
+#### Setup
+
+- Set `NEBIUS_PRIVATE_KEY` to the PEM private key and configure:
+
+```toml
+[modules.nebius]
+PrivateKey = "{env:NEBIUS_PRIVATE_KEY}"
+PublicKeyId = "<public-key-id>"
+ServiceAccountId = "<service-account-id>"
+Domain = "<api-domain>:443"
+TenantID = "<project-id>"
+```
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/nebius/README.md).
+
+### nico
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides NICo inventory and infrastructure operations through REST and unary gRPC APIs. Screening requires additional operator-provided workflows and assets.
+
+#### Prerequisites
+
+- Reachable NICo REST endpoint and organization.
+- SSA token URL and OAuth2 client credentials authorized for NICo.
+
+#### Setup
+
+- Configure direct REST access:
+
+```toml
+[modules.nico]
+org = "example-org"
+ssa_token_url = "https://auth.example.com/token"
+client_id = "maestro"
+client_secret_path = "/run/secrets/nico-client-secret"
+
+[[modules.nico.data_halls]]
+cluster = "hall-one"
+rest_base_url = "https://nico.example.com"
+```
+
+- Mount the client secret at `client_secret_path`.
+- [Connection guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/nico/rest/README.md).
+
+- [gRPC documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/nico/grpc/README.md).
+
+### noderegistry
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Stores node identities and inventory collected by integrations and workflows.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically. No configuration needed.
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/noderegistry/README.md).
+
+### objectstore
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Stores workflow files and creates signed upload and download requests through S3-compatible storage or GCS.
+
+#### Prerequisites
+
+- Existing S3-compatible or GCS bucket reachable by the worker.
+- S3 access keys or GCS application-default credentials with access to the bucket. GCS signed download/upload requests require signing-capable credentials. With user ADC or credentials without a private signing key, configure `signer_service_account_email`, grant the calling identity `iam.serviceAccounts.signBlob` on that service account, and enable the IAM Service Account Credentials API.
+
+#### Setup
+
+- For S3-compatible storage:
+
+```toml
+[modules.objectstore]
+bucket_name = "workflow-files"
+base_endpoint = "https://s3.example.com"
+access_key_id = "<access-key>"
+secret_access_key = "<secret-key>"
+```
+
+- Set `region` if required by the storage service.
+- For GCS with application-default credentials:
+
+```toml
+[modules.objectstore]
+backend = "gcs"
+bucket_name = "workflow-files"
+# For IAM-based signing:
+signer_service_account_email = "storage-signer@your-project.iam.gserviceaccount.com"
+```
+
+### objectstore_ (named instances)
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides independent object stores for deployments that use multiple buckets or storage services.
+
+#### Prerequisites
+
+- Same bucket and credential requirements as [objectstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#objectstore).
+
+#### Setup
+
+- Follow [objectstore setup](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#objectstore), using `[modules.objectstore_reports]` for a store named `objectstore_reports`.
+
+### ocicompute
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Manages OCI instances, maintenance and GPU fabric resources. Instance termination deletes boot and launch-created data volumes.
+
+#### Prerequisites
+
+- OCI region and instance compartment OCIDs.
+- OCI API credentials: user/tenancy OCIDs, fingerprint, and a readable signing key.
+- OCI Compute API access, including listing maintenance events in those compartments.
+- Configured [signalstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#signalstore).
+
+#### Setup
+
+- Mount the signing key and configure:
+
+```toml
+[modules.ocicompute]
+user_ocid = "<user-ocid>"
+tenancy_ocid = "<tenancy-ocid>"
+region = "<region>"
+fingerprint = "<key-fingerprint>"
+private_key_file_path = "/keys/oci.pem"
+instance_compartment_ocids = ["<compartment-ocid>"]
+poll_interval = "1m"
+```
+
+- For an encrypted key, also set `private_key_passphrase`.
+
+### ociobjectstorage
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Creates preauthenticated URLs for access to OCI Object Storage.
+
+#### Prerequisites
+
+- OCI Object Storage bucket and namespace, with API access.
+- OCI API-signing credentials authorized to create preauthenticated requests; private key readable by the worker.
+
+#### Setup
+
+- Configure the OCI identity and namespace:
+
+```toml
+[modules.ociobjectstorage]
+user_ocid = "<user-ocid>"
+tenancy_ocid = "<tenancy-ocid>"
+region = "<region>"
+namespace = "<namespace>"
+fingerprint = "<key-fingerprint>"
+private_key_file_path = "/secrets/oci-key.pem"
+```
+
+- Set `private_key_passphrase` for an encrypted key.
+
+### ocisr
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Creates and closes OCI technical support requests and monitors subscribed incidents.
+
+#### Prerequisites
+
+- Configured [signalstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#signalstore).
+- OCI user OCID, tenancy OCID, region, and customer support ID.
+- OCI Customer Incident Management API access for that support identity.
+- API signing fingerprint and worker-readable private key.
+
+#### Setup
+
+- Enable the module:
+
+```toml
+[modules.ocisr]
+user_ocid = "ocid1.user..."
+tenancy_ocid = "ocid1.tenancy..."
+region = "us-ashburn-1"
+customer_support_id = "<support-id>"
+fingerprint = "<key-fingerprint>"
+private_key_file_path = "/run/secrets/oci.pem"
+```
+
+- Set `private_key_passphrase` for an encrypted key.
+
+### patterns
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides workflow control flow and event-driven concurrency.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically. No configuration needed.
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/patterns/README.md).
+
+### providerrecidivism
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides a provider-assignment dashboard and CSV export. Its report query is incompatible with the current history-recording API.
+
+#### Prerequisites
+
+- node:view access to the dashboard.
+
+#### Setup
+
+- Enable in tenant TOML:
+
+```toml
+[modules.providerrecidivism]
+```
+
+- Open `/provider_recidivism`.
+
+### recidivism
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Detects repeated node and infrastructure-domain failures using recorded breakfix history.
+
+#### Prerequisites
+
+- Configured [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history) module.
+
+#### Setup
+
+- Add to tenant TOML:
+
+```toml
+[modules.recidivism]
+repeat_failures = 3
+```
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/recidivism/README.md).
+
+### redfish
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Queries and controls BMCs through Redfish. Connections currently skip server certificate verification.
+
+#### Prerequisites
+
+- Reachable BMC HTTPS Redfish service.
+- BMC username and password authorized for the requested operations.
+
+#### Setup
+
+- Set REDFISH_PASSWORD in the worker environment and enable:
+
+```toml
+[modules.redfish]
+secrets = { REDFISH_PASSWORD = "{env:REDFISH_PASSWORD}" }
+```
+
+- Pass the BMC address and username to calls.
 
 ### runbooks
 
 **Deprecated.** Avoid new adoption. Read the module's deprecation guidance.
 
-Deprecated because it bundles infrastructure-specific diagnostic and recovery procedures with their execution dependencies. Future replacements should expose smaller integrations that workflows can compose. Retained as an implementation reference for future replacement modules. Avoid new adoption. No removal release is scheduled. Preserve the interfaces needed to replay existing workflow histories.
+Deprecated because it bundles infrastructure-specific diagnostics and recovery with their execution dependencies. Retained as an implementation reference for future replacement modules. No removal release is scheduled.
+
+#### Prerequisites
+
+- Configured [command](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#command) module.
+- Operator-supplied diagnostic tools, assets and access for the selected procedures.
+
+#### Setup
+
+- For existing installations, enable the module:
+
+```toml
+[modules.runbooks]
+```
+
+- Follow the [existing-installation guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/runbooks/README.md#existing-installation-configuration) for procedure configuration.
+
+### screentest
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Unavailable for public use because its required test runners have not yet been open sourced, though that may change in the future.
+
+#### Prerequisites
+
+- Populated [noderegistry](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#noderegistry) and a configured topology provider.
+- Operator-supplied validator workflows, diagnostic assets and target-node access.
+
+#### Setup
+
+- No complete public screening setup is supplied.
+- Existing installations: enable `[modules.screentest]` and register validators using the [operator guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/screentest/README.md).
+
+### screentest_results
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Parses and stores screening results. Unavailable for public use as part of the external screening integration.
+
+#### Prerequisites
+
+- Existing [screentest](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#screentest) integration.
+- Compatible results JSON accessible through a registered file source.
+
+#### Setup
+
+- Loads automatically with screentest; no configuration needed.
+
+### scriptnoderegistrypopulator
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Collects node inventory through an operator-provided Starlark workflow.
+
+#### Prerequisites
+
+- Inventory collection script.
+
+#### Setup
+
+- Enable the module and select script inventory:
+
+```toml
+[modules.scriptnoderegistrypopulator]
+
+[modules.syncnoderegistry]
+populator = "script"
+sync_interval = "2m"
+```
+
+- Upload exactly one inventory populator using the [inventory example](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/examples/starlark/breakfix/example_inventory.star); replace its inventory with your own. See the [module README](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/noderegistry/scriptnoderegistrypopulator/README.md) for registration details.
+
+### signalstore
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Stores durable workflow waiters for integrations that deliver asynchronous events.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Add to tenant TOML:
+
+```toml
+[modules.signalstore]
+```
+
+### slack
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Sends Slack notifications through configured webhooks or the Slack Web API.
+
+#### Prerequisites
+
+- Slack incoming webhook URL for the destination channel.
+- Outbound access to Slack.
+
+#### Setup
+
+- Set `SLACK_ALERTS_WEBHOOK_URL` and add:
+
+```toml
+[modules.slack.channels]
+alerts = "{env:SLACK_ALERTS_WEBHOOK_URL}"
+```
+
+- Send with `slack.send_message("Health check complete", channel="alerts")`.
+
+### slurm
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Synchronizes Slurm cluster state and supports node, reservation and topology operations.
+
+#### Prerequisites
+
+- Configured [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history) and [command](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#command) modules.
+- Slurm control host with `scontrol` JSON support and management permissions.
+
+#### Setup
+
+- Enable Slurm:
+
+```toml
+[modules.slurm]
+cluster_id = "example"
+scontrol_node_tag = "scontrol-host"
+breakfix_batch_size = 5
+sync_enabled = true
+sync_interval = "1m"
+```
+
+- Register the execution host in noderegistry with the matching cluster ID and tag.
+- See [configuration and inventory examples](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/config_files/examples/workflows.toml).
+
+### ssh
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Executes remote commands and transfers files through native SSH or Teleport.
+
+#### Prerequisites
+
+- Reachable SSH hosts and an authorized login. For managed Bash commands, the login user must belong to `group_name` on each target host. The default is `maestro-svc-users` and the group must already exist.
+- Worker-readable private key and trusted `known_hosts` file.
+
+#### Setup
+
+- Configure native SSH:
+
+```toml
+[modules.ssh]
+user = "automation"
+use_teleport = false
+use_teleport_direct = false
+
+[modules.ssh.client_options.default]
+identity_file = "/etc/ssh/automation_key"
+known_hosts_file = "/etc/ssh/known_hosts"
+```
+
+- Create `maestro-svc-users` and add the login user, or set `group_name` to an existing group the user belongs to.
+
+### stringutils
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides string conversion, encoding, escaping and regular-expression helpers.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration needed.
+
+### syncnoderegistry
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Periodically synchronizes an authoritative inventory into the Node Registry. Nodes omitted from a successful nonempty synchronization are marked stale.
+
+#### Prerequisites
+
+- Configure the integration selected by `populator`: [scriptnoderegistrypopulator](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#scriptnoderegistrypopulator), [Kubernetes](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#kubernetes), or [Nautobot](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#nautobot).
+- Script collection requires exactly one registered inventory populator.
+
+#### Setup
+
+- Choose the collector with `populator` and set `sync_interval`. For script collection:
+
+```toml
+[modules.syncnoderegistry]
+populator = "script"
+sync_interval = "2m"
+```
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/noderegistry/README.md).
+
+### teleport
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Lists Teleport nodes and optionally synchronizes them into the knowledge graph. It is independent of application sign-in and SSH transport.
+
+#### Prerequisites
+
+- Reachable Teleport proxy address and port.
+- Worker-readable Teleport identity file with node-listing access and external renewal.
+
+#### Setup
+
+- Mount the identity file and configure:
+
+```toml
+[modules.teleport]
+identity_path = "/etc/tbot/identity/identity"
+proxy_address = "teleport.example.com:443"
+```
+
+- [Configuration and identity mounts](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/teleport/README.md).
+
+### temporal
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides workflow identity helpers, scheduling, event entrypoints and host workflow cancellation.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration needed.
+
+### testing
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Provides test assertions and process-local helpers for controlled script testing.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Enable the test helpers:
+
+```toml
+[modules.testing]
+```
+
+### touchless
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Coordinates screening pipelines and node placement. Unavailable for public use as part of the external screening integration.
+
+#### Prerequisites
+
+- Existing operator integration; unavailable for public use.
+- Configured [screentest](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#screentest) and [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history).
+- Configured [Slurm](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#slurm), [NICo](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#nico) or [Kubernetes](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#kubernetes) with node-placement access.
+- [Slack](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#slack) channel for notifications.
+
+#### Setup
+
+- For an existing Slurm integration:
+
+```toml
+[modules.touchless]
+platform = "slurm"
+```
+
+- Supply the pipeline workflow, spec and eligible-node scope using the [pipeline guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/screentest/touchless/README.md).
+
+### validation
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Aggregates existing validation results into stored reports.
+
+#### Prerequisites
+
+- Configured [objectstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#objectstore) module for result aggregation.
+
+#### Setup
+
+- Enable the module:
+
+```toml
+[modules.validation]
+```
+
+### workflows
+
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Registers Starlark functions as workflows that can be started through HTTP.
+
+#### Prerequisites
+
+- None.
+
+#### Setup
+
+- Loads automatically; no configuration needed.

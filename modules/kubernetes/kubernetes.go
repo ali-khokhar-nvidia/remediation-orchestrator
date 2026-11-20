@@ -452,9 +452,10 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "cluster", Doc: "The name of the cluster."},
 				{Name: "cr_name", Doc: "The name of the CR to mark complete."},
 				{Name: "gvr", Doc: "The GroupVersionResource of the CR (created via k8s.gvr())."},
+				{Name: "expected_uid", Doc: "The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, cluster, crName string, gvr *GVR) error {
+			func(t *starlark.Thread, cluster, crName string, gvr *GVR, expectedUID string) error {
 				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
 				if !ok {
 					return fmt.Errorf("cannot call mark_cr_complete from outside temporal workflow")
@@ -464,6 +465,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				}
 
 				if _, err := m.markCRCompleteFn(ctx, markCRCompleteArgs{
+					ExpectedUID: expectedUID,
 					ClusterName: cluster,
 					CRName:      crName,
 					GVR:         gvr,
@@ -482,9 +484,10 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "gvr", Doc: "The GroupVersionResource of the CR (created via k8s.gvr())."},
 				{Name: "field", Doc: "The status field name to update (e.g. 'phase', 'trackingId')."},
 				{Name: "value", Doc: "The string value to set."},
+				{Name: "expected_uid", Doc: "The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, cluster, crName string, gvr *GVR, field, value string) error {
+			func(t *starlark.Thread, cluster, crName string, gvr *GVR, field, value string, expectedUID string) error {
 				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
 				if !ok {
 					return fmt.Errorf("cannot call update_cr_status from outside temporal workflow")
@@ -494,6 +497,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				}
 
 				if _, err := m.updateCRStatusFn(ctx, updateCRStatusArgs{
+					ExpectedUID: expectedUID,
 					ClusterName: cluster,
 					CRName:      crName,
 					GVR:         gvr,
@@ -541,13 +545,15 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "status", Doc: "The condition status: 'True', 'False', or 'Unknown'."},
 				{Name: "reason", Doc: "Machine-readable reason (e.g. 'ActionFinished')."},
 				{Name: "message", Doc: "Human-readable message describing the condition."},
+				{Name: "expected_uid", Doc: "The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, cluster, crName string, gvr *GVR, condType, status, reason, message string) error {
+			func(ctx workflow.Context, cluster, crName string, gvr *GVR, condType, status, reason, message string, expectedUID string) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
 				if _, err := m.setCRStatusConditionFn(ctx, setCRStatusConditionArgs{
+					ExpectedUID: expectedUID,
 					ClusterName: cluster,
 					CRName:      crName,
 					GVR:         gvr,
@@ -630,13 +636,15 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "remove_finalizers", Doc: "List of finalizers to remove.", Optional: true, Default: []string{}},
 				{Name: "labels", Doc: "Labels to add or update.", Optional: true, Default: map[string]string{}},
 				{Name: "annotations", Doc: "Annotations to add or update.", Optional: true, Default: map[string]string{}},
+				{Name: "expected_uid", Doc: "The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, cluster, crName string, gvr *GVR, addFinalizers, removeFinalizers []string, labels, annotations map[string]string) error {
+			func(ctx workflow.Context, cluster, crName string, gvr *GVR, addFinalizers, removeFinalizers []string, labels, annotations map[string]string, expectedUID string) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
 				if _, err := m.updateCRMetadataFn(ctx, updateCRMetadataArgs{
+					ExpectedUID:      expectedUID,
 					ClusterName:      cluster,
 					CRName:           crName,
 					GVR:              gvr,
@@ -711,7 +719,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			"Trigger a workflow when a CR is created. Cannot be called from within a Temporal workflow.",
 			[]scriptrt.Param{
 				{Name: "name", Doc: "A name for this on_cr_created entrypoint. This will be used in the workflow ID."},
-				{Name: "workflow", Doc: "The workflow object."},
+				{Name: "workflow", Doc: "The workflow object. Callbacks that declare cr_uid receive the original request UID and can pass it as expected_uid to CR mutation APIs."},
 				{Name: "cluster", Doc: "The name of the cluster."},
 				{Name: "gvr", Doc: "The GroupVersionResource of the CR to watch (created via k8s.gvr())."},
 				{Name: "args", Doc: "Additional arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
@@ -743,7 +751,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			"Trigger a workflow when an NVSentinel ExternalRemediationRequest is ready for external remediation. Cannot be called from within a Temporal workflow.",
 			[]scriptrt.Param{
 				{Name: "name", Doc: "A name for this on_external_remediation entrypoint. This will be used in the workflow ID."},
-				{Name: "workflow", Doc: "The workflow object."},
+				{Name: "workflow", Doc: "The workflow object. Callbacks that declare cr_uid receive the original request UID and can pass it as expected_uid to CR mutation APIs."},
 				{Name: "cluster", Doc: "The name of the cluster."},
 				{Name: "gvr", Doc: "The GroupVersionResource of the ExternalRemediationRequest CR (created via kubernetes.gvr() or kubernetes.external_remediation_gvr)."},
 				{Name: "args", Doc: "Additional arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
@@ -775,7 +783,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			"Trigger a workflow for ExternalRemediationRequests from every cluster configured for the Kubernetes module. Cannot be called from within a Temporal workflow.",
 			[]scriptrt.Param{
 				{Name: "name", Doc: "A name for this entrypoint. This will be used in the workflow ID."},
-				{Name: "workflow", Doc: "The workflow object."},
+				{Name: "workflow", Doc: "The workflow object. Callbacks that declare cr_uid receive the original request UID and can pass it as expected_uid to CR mutation APIs."},
 				{Name: "gvr", Doc: "The GroupVersionResource of the ExternalRemediationRequest CR (created via kubernetes.gvr() or kubernetes.external_remediation_gvr)."},
 				{Name: "args", Doc: "Additional arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
@@ -1778,28 +1786,32 @@ func (r *ExecResult) Attrs() scriptrt.StarDict {
 
 // SessionPodDetail is the Starlark-exposed type for session pod details.
 type SessionPodDetail struct {
-	Name       string
-	Namespace  string
-	NodeName   string
-	Phase      string
-	Session    string
-	WorkflowID string
-	RunID      string
-	Image      string
-	CreatedAt  time.Time
+	Name              string
+	Namespace         string
+	NodeName          string
+	Phase             string
+	Session           string
+	WorkflowID        string
+	RunID             string
+	Image             string
+	CreatedAt         time.Time
+	Conditions        map[string]string
+	DeletionTimestamp *time.Time
 }
 
 func (s *SessionPodDetail) Attrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
-		"name":        scriptrt.MakeStarValue("Pod name.", s.Name),
-		"namespace":   scriptrt.MakeStarValue("Pod namespace.", s.Namespace),
-		"node_name":   scriptrt.MakeStarValue("Node the pod is running on.", s.NodeName),
-		"phase":       scriptrt.MakeStarValue("Pod phase (Pending, Running, Succeeded, Failed).", s.Phase),
-		"session":     scriptrt.MakeStarValue("Session name passed to create_pod.", s.Session),
-		"workflow_id": scriptrt.MakeStarValue("Temporal workflow ID that created this pod.", s.WorkflowID),
-		"run_id":      scriptrt.MakeStarValue("Temporal workflow run ID.", s.RunID),
-		"image":       scriptrt.MakeStarValue("Container image.", s.Image),
-		"created_at":  scriptrt.MakeStarValue("Pod creation timestamp.", s.CreatedAt),
+		"name":               scriptrt.MakeStarValue("Pod name.", s.Name),
+		"namespace":          scriptrt.MakeStarValue("Pod namespace.", s.Namespace),
+		"node_name":          scriptrt.MakeStarValue("Node the pod is running on.", s.NodeName),
+		"phase":              scriptrt.MakeStarValue("Pod phase (Pending, Running, Succeeded, Failed).", s.Phase),
+		"session":            scriptrt.MakeStarValue("Session name passed to create_pod.", s.Session),
+		"workflow_id":        scriptrt.MakeStarValue("Temporal workflow ID that created this pod.", s.WorkflowID),
+		"run_id":             scriptrt.MakeStarValue("Temporal workflow run ID.", s.RunID),
+		"image":              scriptrt.MakeStarValue("Container image.", s.Image),
+		"created_at":         scriptrt.MakeStarValue("Pod creation timestamp.", s.CreatedAt),
+		"conditions":         scriptrt.MakeStarValue("Pod condition statuses by type, e.g. {\"Ready\": \"True\"}. A Running pod with a failing readiness probe has Ready \"False\".", s.Conditions),
+		"deletion_timestamp": scriptrt.MakeStarValue("Deletion time when the pod is terminating, None otherwise. A terminating pod keeps phase Running until its containers stop.", s.DeletionTimestamp),
 	}
 }
 
@@ -1821,24 +1833,28 @@ const defaultListPodsLimit = 500
 // module created. Unlike SessionPodDetail it carries the pod's labels, which
 // callers selecting by label need to pick one pod from several matches.
 type PodDetail struct {
-	Name      string
-	Namespace string
-	NodeName  string
-	Phase     string
-	Image     string
-	Labels    map[string]string
-	CreatedAt time.Time
+	Name              string
+	Namespace         string
+	NodeName          string
+	Phase             string
+	Image             string
+	Labels            map[string]string
+	CreatedAt         time.Time
+	Conditions        map[string]string
+	DeletionTimestamp *time.Time
 }
 
 func (p *PodDetail) Attrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
-		"name":       scriptrt.MakeStarValue("Pod name.", p.Name),
-		"namespace":  scriptrt.MakeStarValue("Pod namespace.", p.Namespace),
-		"node_name":  scriptrt.MakeStarValue("Node the pod is running on.", p.NodeName),
-		"phase":      scriptrt.MakeStarValue("Pod phase (Pending, Running, Succeeded, Failed).", p.Phase),
-		"image":      scriptrt.MakeStarValue("Container image.", p.Image),
-		"labels":     scriptrt.MakeStarValue("The pod's labels.", p.Labels),
-		"created_at": scriptrt.MakeStarValue("Pod creation timestamp.", p.CreatedAt),
+		"name":               scriptrt.MakeStarValue("Pod name.", p.Name),
+		"namespace":          scriptrt.MakeStarValue("Pod namespace.", p.Namespace),
+		"node_name":          scriptrt.MakeStarValue("Node the pod is running on.", p.NodeName),
+		"phase":              scriptrt.MakeStarValue("Pod phase (Pending, Running, Succeeded, Failed).", p.Phase),
+		"image":              scriptrt.MakeStarValue("Container image.", p.Image),
+		"labels":             scriptrt.MakeStarValue("The pod's labels.", p.Labels),
+		"created_at":         scriptrt.MakeStarValue("Pod creation timestamp.", p.CreatedAt),
+		"conditions":         scriptrt.MakeStarValue("Pod condition statuses by type, e.g. {\"Ready\": \"True\"}. A Running pod with a failing readiness probe has Ready \"False\".", p.Conditions),
+		"deletion_timestamp": scriptrt.MakeStarValue("Deletion time when the pod is terminating, None otherwise. A terminating pod keeps phase Running until its containers stop.", p.DeletionTimestamp),
 	}
 }
 
@@ -1853,19 +1869,41 @@ func (l *PodList) Attrs() scriptrt.StarDict {
 	}
 }
 
+// podDeletionTimestamp returns the pod's deletion time, nil when the pod is
+// not terminating, as a plain time for the Starlark layer (None when nil).
+func podDeletionTimestamp(p *coreV1.Pod) *time.Time {
+	if p.DeletionTimestamp == nil {
+		return nil
+	}
+	deletion := p.DeletionTimestamp.Time
+	return &deletion
+}
+
+// podConditions projects the pod's conditions to type -> status ("True",
+// "False", "Unknown"), so callers read any condition without new fields.
+func podConditions(p *coreV1.Pod) map[string]string {
+	conditions := make(map[string]string, len(p.Status.Conditions))
+	for _, condition := range p.Status.Conditions {
+		conditions[string(condition.Type)] = string(condition.Status)
+	}
+	return conditions
+}
+
 func podDetailFromPod(p *coreV1.Pod) *PodDetail {
 	image := ""
 	if len(p.Spec.Containers) > 0 {
 		image = p.Spec.Containers[0].Image
 	}
 	return &PodDetail{
-		Name:      p.Name,
-		Namespace: p.Namespace,
-		NodeName:  p.Spec.NodeName,
-		Phase:     string(p.Status.Phase),
-		Image:     image,
-		Labels:    p.Labels,
-		CreatedAt: p.CreationTimestamp.Time,
+		Name:              p.Name,
+		Namespace:         p.Namespace,
+		NodeName:          p.Spec.NodeName,
+		Phase:             string(p.Status.Phase),
+		Image:             image,
+		Labels:            p.Labels,
+		CreatedAt:         p.CreationTimestamp.Time,
+		Conditions:        podConditions(p),
+		DeletionTimestamp: podDeletionTimestamp(p),
 	}
 }
 
@@ -1875,15 +1913,17 @@ func sessionPodDetailFromPod(p *coreV1.Pod) *SessionPodDetail {
 		image = p.Spec.Containers[0].Image
 	}
 	return &SessionPodDetail{
-		Name:       p.Name,
-		Namespace:  p.Namespace,
-		NodeName:   p.Spec.NodeName,
-		Phase:      string(p.Status.Phase),
-		Session:    p.Labels["maestro.nvidia.com/session"],
-		WorkflowID: p.Annotations["maestro.nvidia.com/workflow-id"],
-		RunID:      p.Annotations["maestro.nvidia.com/run-id"],
-		Image:      image,
-		CreatedAt:  p.CreationTimestamp.Time,
+		Name:              p.Name,
+		Namespace:         p.Namespace,
+		NodeName:          p.Spec.NodeName,
+		Phase:             string(p.Status.Phase),
+		Session:           p.Labels["maestro.nvidia.com/session"],
+		WorkflowID:        p.Annotations["maestro.nvidia.com/workflow-id"],
+		RunID:             p.Annotations["maestro.nvidia.com/run-id"],
+		Image:             image,
+		CreatedAt:         p.CreationTimestamp.Time,
+		Conditions:        podConditions(p),
+		DeletionTimestamp: podDeletionTimestamp(p),
 	}
 }
 

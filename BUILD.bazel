@@ -46,7 +46,6 @@ js_library(
         ":node_modules/globals",
         ":node_modules/tailwindcss",
         ":node_modules/typescript-eslint",
-        "//eslint-rules:eslint_rules",
     ],
 )
 

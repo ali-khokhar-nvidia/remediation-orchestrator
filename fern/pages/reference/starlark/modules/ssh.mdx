@@ -13,6 +13,30 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
+Executes remote commands and transfers files through native SSH or Teleport.
+
+### Prerequisites
+
+- Reachable SSH hosts and an authorized login. For managed Bash commands, the login user must belong to `group_name` on each target host. The default is `maestro-svc-users` and the group must already exist.
+- Worker-readable private key and trusted `known_hosts` file.
+
+### Setup
+
+- Configure native SSH:
+
+```toml
+[modules.ssh]
+user = "automation"
+use_teleport = false
+use_teleport_direct = false
+
+[modules.ssh.client_options.default]
+identity_file = "/etc/ssh/automation_key"
+known_hosts_file = "/etc/ssh/known_hosts"
+```
+
+- Create `maestro-svc-users` and add the login user, or set `group_name` to an existing group the user belongs to.
+
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>

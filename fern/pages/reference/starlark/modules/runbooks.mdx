@@ -13,62 +13,28 @@ import { StarlarkParam } from "../../../../components/StarlarkParam";
 
 **Deprecated.** Avoid new adoption. Read the module's deprecation guidance.
 
-Deprecated because it bundles infrastructure-specific diagnostic and recovery procedures with their execution dependencies. Future replacements should expose smaller integrations that workflows can compose. Retained as an implementation reference for future replacement modules. Avoid new adoption. No removal release is scheduled. Preserve the interfaces needed to replay existing workflow histories.
+Deprecated because it bundles infrastructure-specific diagnostics and recovery with their execution dependencies. Retained as an implementation reference for future replacement modules. No removal release is scheduled.
+
+### Prerequisites
+
+- Configured [command](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#command) module.
+- Operator-supplied diagnostic tools, assets and access for the selected procedures.
+
+### Setup
+
+- For existing installations, enable the module:
+
+```toml
+[modules.runbooks]
+```
+
+- Follow the [existing-installation guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/runbooks/README.md#existing-installation-configuration) for procedure configuration.
 
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
 </Note>
 
-Host remediation and diagnostic suites using operator-installed tools.
-
-The public and private distributions share the cluster_config arguments, suite
-selection, result envelopes and historical workflow behavior. Private executable
-availability is independent of this module's build: Hobbits, wfrun, field diagnostic
-binaries, diagnostic images and health-check scripts are not distributed here and
-must be installed or supplied by the operator. Maestro does not reimplement them.
-
-Configuration belongs under [modules.runbooks]. maestro_group defaults to
-maestro-svc-users and can be set to the existing node-side group used for log and
-runner directory creation. The BIOS POST query uses IPMI raw 0x30 0x9a. GPU reset
-uses the historical ordered service list, including Fleet Intelligence and the
-cluster manager; additional_services adds operator-specified services to that list.
-Internal and public binaries use the same constructor and defaults.
-
-These optional module fields fall back to the corresponding process environment
-variable only when the TOML value is empty:
-
-- healthcheck_script_path: RUNBOOKS_HEALTH_CHECK_SCRIPT_PATH
-- wfrun_resource_base_url: RUNBOOKS_WFRUN_RESOURCE_BASE_URL
-- gpu_field_diag_source: RUNBOOKS_GPU_FIELD_DIAG_SOURCE
-- nvssvt_profile: RUNBOOKS_NVSSVT_PROFILE
-- snst_prolog_script: RUNBOOKS_SNST_PROLOG_SCRIPT
-- snst_llmb_nemotron_script: RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT
-- registry_credentials_template: RUNBOOKS_REGISTRY_CREDENTIALS_TEMPLATE
-
-Defaults are captured when the module is constructed. A per-call cluster_config
-healthcheck_script_path or nvssvt_profile takes precedence over its module default.
-Workers and replayers must receive the same stable operator defaults,
-including when reconstructing old saved TOML that omitted those fields. The loader's
-existing configuration/history boundary is retained; these runbooks add no new
-per-operation configuration snapshot. Keep secrets as named secret references;
-credential values are resolved at the activity boundary, not embedded in workflow
-configuration. Registry credential templates should reference the provided token
-environment variables rather than contain literal credentials.
-
-command, noderegistry and featureflags are required dependencies. Direct host/DCGM
-and Hobbits paths require ssh; Hobbits uploads and publish_eud_results require
-objectstore; diagnostic artifact uploads require filetransfer. Health checks require
-the installed script. SNST and NVSSVT require their selected images, profiles and
-runner configuration; Hobbits features additionally require the control node,
-repository path and any reservation selected in cluster_config. MNST defaults are
-under multinode_screen_test and require the configured orchestrator, images and
-runtime mounts. A selected operation fails when its required inputs or dependencies
-are unavailable; successful module construction alone does not validate the host.
-
-Start with health_check(cluster_config, node_id). Configure the selected feature_flags
-before single_node_validation(cluster_config, node_id), and inspect its success and
-test_outputs. Tool-specific suites may be unavailable outside the operator's own
-environment even though their orchestration and callable interfaces are public.
+Host remediation and diagnostic suites using operator-installed tools. Functions accept a cluster_config describing the selected operation and return its diagnostic or remediation results.
 
 ## Members
 
