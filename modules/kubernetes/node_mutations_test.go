@@ -20,6 +20,7 @@ import (
 	coreV1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metaV1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
@@ -281,6 +282,131 @@ func TestSetAndRemoveNodeLabel(t *testing.T) {
 	}
 }
 
+func TestSetNodeLabelChecksUIDAndPriorValueInPatch(t *testing.T) {
+	t.Parallel()
+	const key = "node.example.com/state"
+	const uid = "original-uid"
+	for _, tc := range []struct {
+		name, nodeUID, priorValue string
+		labels                    map[string]string
+		wantErr                   bool
+	}{
+		{name: "matching", nodeUID: uid, priorValue: "draining", labels: map[string]string{key: "draining"}},
+		{name: "replacement node", nodeUID: "replacement-uid", priorValue: "draining", labels: map[string]string{key: "draining"}, wantErr: true},
+		{name: "changed label", nodeUID: uid, priorValue: "draining", labels: map[string]string{key: "other"}, wantErr: true},
+		{name: "desired value on first attempt", nodeUID: uid, priorValue: "draining", labels: map[string]string{key: "ready"}, wantErr: true},
+		{name: "matching empty value", nodeUID: uid, labels: map[string]string{key: ""}},
+		{name: "absent label differs from an empty value", nodeUID: uid, labels: map[string]string{}, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.labels["other"] = "preserved"
+			clientset := fake.NewSimpleClientset(&coreV1.Node{ObjectMeta: metaV1.ObjectMeta{
+				Name: "worker-1", UID: types.UID(tc.nodeUID), Labels: tc.labels,
+			}})
+			args := setNodeLabelArgs{NodeName: "worker-1", Key: key, Value: "ready", ExpectedUID: uid, ExpectedValue: &tc.priorValue}
+			result, err := activitiesWithNodeClient(clientset).setNodeLabel(t.Context(), args)
+			if tc.wantErr {
+				if err == nil || result != nil {
+					t.Fatalf("setNodeLabel() = %+v, %v, want a rejected patch", result, err)
+				}
+			} else if err != nil || result == nil || !result.Success {
+				t.Fatalf("setNodeLabel() = %+v, %v, want success", result, err)
+			}
+			actions := clientset.Actions()
+			if len(actions) != 1 {
+				t.Fatalf("got %d API calls, want a single patch", len(actions))
+			}
+			patch, ok := actions[0].(clienttesting.PatchAction)
+			if !ok || patch.GetPatchType() != types.JSONPatchType {
+				t.Fatalf("action = %#v, want JSON Patch", actions[0])
+			}
+			node, err := clientset.CoreV1().Nodes().Get(t.Context(), args.NodeName, metaV1.GetOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, present := tc.labels[key]
+			if !tc.wantErr {
+				want, present = args.Value, true
+			}
+			got, exists := node.Labels[key]
+			if got != want || exists != present || node.Labels["other"] != "preserved" {
+				t.Fatalf("labels after patch = %v, want %q present=%v and other label preserved", node.Labels, want, present)
+			}
+		})
+	}
+}
+
+func TestSetNodeLabelRetriesAfterLostPatchResponse(t *testing.T) {
+	t.Parallel()
+	const (
+		key = "node.example.com/state"
+		uid = "original-uid"
+	)
+	for _, tc := range []struct {
+		name        string
+		replaceNode bool
+		wantActions []string
+	}{
+		{name: "same node", wantActions: []string{"patch", "get"}},
+		{name: "replacement node with desired label", replaceNode: true, wantActions: []string{"patch", "get", "patch"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			priorValue := "draining"
+			args := setNodeLabelArgs{NodeName: "worker-1", Key: key, Value: "ready", ExpectedUID: uid, ExpectedValue: &priorValue}
+			clientset := fake.NewSimpleClientset(&coreV1.Node{ObjectMeta: metaV1.ObjectMeta{
+				Name: args.NodeName, UID: uid, Labels: map[string]string{key: priorValue},
+			}})
+			applyPatch := clienttesting.ObjectReaction(clientset.Tracker())
+			clientset.PrependReactor("patch", "nodes", func(action clienttesting.Action) (bool, runtime.Object, error) {
+				handled, updated, err := applyPatch(action)
+				if err != nil {
+					return handled, updated, err
+				}
+				if tc.replaceNode {
+					replacement := updated.(*coreV1.Node).DeepCopy()
+					replacement.UID = "replacement-uid"
+					if err := clientset.Tracker().Update(action.GetResource(), replacement, action.GetNamespace()); err != nil {
+						return true, nil, err
+					}
+				}
+				return true, nil, errors.New("patch response lost")
+			})
+
+			var suite testsuite.WorkflowTestSuite
+			env := suite.NewTestWorkflowEnvironment()
+			setLabel := activitiesWithNodeClient(clientset).setNodeLabel
+			env.RegisterActivity(setLabel)
+			env.ExecuteWorkflow(func(ctx workflow.Context) (bool, error) {
+				ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+					StartToCloseTimeout: time.Minute,
+					RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 2},
+				})
+				var result setNodeLabelResult
+				err := workflow.ExecuteActivity(ctx, setLabel, args).Get(ctx, &result)
+				return result.Success, err
+			})
+			if err := env.GetWorkflowError(); (err != nil) != tc.replaceNode {
+				t.Fatalf("workflow error = %v, want error %t", err, tc.replaceNode)
+			}
+			if !tc.replaceNode {
+				var success bool
+				if err := env.GetWorkflowResult(&success); err != nil || !success {
+					t.Fatalf("workflow success = %t, error = %v", success, err)
+				}
+			}
+			actions := clientset.Actions()
+			if len(actions) != len(tc.wantActions) {
+				t.Fatalf("got %d Kubernetes calls, want %v", len(actions), tc.wantActions)
+			}
+			for i, want := range tc.wantActions {
+				if got := actions[i].GetVerb(); got != want {
+					t.Errorf("Kubernetes call %d = %q, want %q", i, got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestNodeMutationValidation(t *testing.T) {
 	t.Parallel()
 
@@ -311,6 +437,21 @@ func TestNodeMutationValidation(t *testing.T) {
 			name: "label requires key",
 			call: func() error {
 				_, err := activities.setNodeLabel(context.Background(), setNodeLabelArgs{NodeName: "worker-1"})
+				return err
+			},
+		},
+		{
+			name: "label guard with UID alone",
+			call: func() error {
+				_, err := activities.setNodeLabel(context.Background(), setNodeLabelArgs{NodeName: "worker-1", Key: "state", ExpectedUID: "original-uid"})
+				return err
+			},
+		},
+		{
+			name: "label guard with prior value alone",
+			call: func() error {
+				value := ""
+				_, err := activities.setNodeLabel(context.Background(), setNodeLabelArgs{NodeName: "worker-1", Key: "state", ExpectedValue: &value})
 				return err
 			},
 		},
@@ -418,7 +559,7 @@ func TestNodeMutationStarlarkBindings(t *testing.T) {
 	var (
 		setConditionArgs    setNodeStatusConditionArgs
 		removeConditionArgs removeNodeStatusConditionArgs
-		setLabelArgs        setNodeLabelArgs
+		setLabelArgs        []setNodeLabelArgs
 		removeLabelArgs     removeNodeLabelArgs
 	)
 
@@ -440,7 +581,7 @@ func TestNodeMutationStarlarkBindings(t *testing.T) {
 	)
 	env.RegisterActivityWithOptions(
 		func(_ context.Context, args setNodeLabelArgs) (*setNodeLabelResult, error) {
-			setLabelArgs = args
+			setLabelArgs = append(setLabelArgs, args)
 			return &setNodeLabelResult{Success: true}, nil
 		},
 		activity.RegisterOptions{Name: ModuleName + "/set_node_label"},
@@ -471,6 +612,7 @@ func TestNodeMutationStarlarkBindings(t *testing.T) {
     kubernetes.set_node_status_condition("cluster-a", "worker-1", "PhaseState", "True", reason="production-powerreset", message="reboot requested")
     kubernetes.remove_node_status_condition("cluster-a", "worker-1", "PendingPhaseState")
     kubernetes.set_node_label("cluster-a", "worker-1", "node.example.com/pending-state", "production-powerreset")
+    kubernetes.set_node_label("cluster-a", "worker-1", "node.example.com/state", "ready", expected_uid="original-uid", expected_value="")
     kubernetes.remove_node_label("cluster-a", "worker-1", "node.example.com/pending-state")
 `)
 
@@ -493,7 +635,19 @@ func TestNodeMutationStarlarkBindings(t *testing.T) {
 	if removeConditionArgs.ConditionType != "PendingPhaseState" {
 		t.Fatalf("remove condition args = %#v", removeConditionArgs)
 	}
-	if setLabelArgs.Key != "node.example.com/pending-state" || setLabelArgs.Value != "production-powerreset" {
+	if len(setLabelArgs) != 2 {
+		t.Fatalf("set label calls = %d, want 2", len(setLabelArgs))
+	}
+	legacy := setLabelArgs[0]
+	legacyJSON, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(legacyJSON) != `{"cluster_name":"cluster-a","node_name":"worker-1","key":"node.example.com/pending-state","value":"production-powerreset"}` {
+		t.Fatalf("legacy set label activity payload = %s", legacyJSON)
+	}
+	guarded := setLabelArgs[1]
+	if guarded.Key != "node.example.com/state" || guarded.Value != "ready" || guarded.ExpectedUID != "original-uid" || guarded.ExpectedValue == nil || *guarded.ExpectedValue != "" {
 		t.Fatalf("set label args = %#v", setLabelArgs)
 	}
 	if removeLabelArgs.Key != "node.example.com/pending-state" {

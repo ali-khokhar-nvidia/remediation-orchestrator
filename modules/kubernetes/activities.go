@@ -35,6 +35,7 @@ import (
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
+	k8sjson "k8s.io/apimachinery/pkg/util/json"
 	utilvalidation "k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/dynamic"
@@ -612,10 +613,15 @@ func (a *Activities) uncordon(ctx context.Context, args uncordonArgs) (*uncordon
 }
 
 // getCRForMutation checks a supplied original identity on every activity attempt.
-// Calls without expectedUID retain legacy name-based behavior while scripts migrate.
+// Cluster-scoped calls can omit expectedUID while legacy scripts migrate.
 // Callers retain the fetched UID and resourceVersion on writes so the API server
 // also rejects replacement or concurrent changes after GET.
-func (a *Activities) getCRForMutation(ctx context.Context, clusterName, crName string, gvr *GVR, expectedUID string) (dynamic.ResourceInterface, *unstructured.Unstructured, error) {
+func (a *Activities) getCRForMutation(ctx context.Context, clusterName, crName string, gvr *GVR, expectedUID, namespace string) (dynamic.ResourceInterface, *unstructured.Unstructured, error) {
+	if namespace != "" && expectedUID == "" {
+		return nil, nil, temporal.NewNonRetryableApplicationError(
+			"expected_uid is required for namespaced CR mutations; pass the original request UID",
+			nonRetryableErrorTypeInvalidArgs, nil)
+	}
 	if gvr == nil {
 		return nil, nil, temporal.NewNonRetryableApplicationError(
 			"GVR is required but was nil", nonRetryableErrorTypeInvalidArgs, nil)
@@ -624,17 +630,28 @@ func (a *Activities) getCRForMutation(ctx context.Context, clusterName, crName s
 	if err != nil {
 		return nil, nil, fmt.Errorf("couldn't get dynamic client: %w", err)
 	}
-	resource := dynamicClient.Resource(gvr.GroupVersionResource)
+	resource := dynamicClient.Resource(gvr.GroupVersionResource).Namespace(namespace)
 	cr, err := resource.Get(ctx, crName, metaV1.GetOptions{})
 	if err != nil {
 		return nil, nil, fmt.Errorf("couldn't get CR %s: %w", crName, err)
 	}
-	if expectedUID != "" && string(cr.GetUID()) != expectedUID {
-		return nil, nil, temporal.NewNonRetryableApplicationError(
-			fmt.Sprintf("CR %q in cluster %q has UID %q; expected %q", crName, clusterName, cr.GetUID(), expectedUID),
-			nonRetryableErrorTypeCRIdentity, nil)
+	if err := checkCRIdentity(cr, clusterName, expectedUID); err != nil {
+		return nil, nil, err
 	}
 	return resource, cr, nil
+}
+
+func checkCRIdentity(cr *unstructured.Unstructured, clusterName, expectedUID string) error {
+	if expectedUID == "" || string(cr.GetUID()) == expectedUID {
+		return nil
+	}
+	name := cr.GetName()
+	if namespace := cr.GetNamespace(); namespace != "" {
+		name = namespace + "/" + name
+	}
+	return temporal.NewNonRetryableApplicationError(
+		fmt.Sprintf("CR %q in cluster %q has UID %q; expected %q", name, clusterName, cr.GetUID(), expectedUID),
+		nonRetryableErrorTypeCRIdentity, nil)
 }
 
 type (
@@ -651,7 +668,7 @@ type (
 )
 
 func (a *Activities) markCRComplete(ctx context.Context, args markCRCompleteArgs) (*markCRCompleteResult, error) {
-	resource, cr, err := a.getCRForMutation(ctx, args.ClusterName, args.CRName, args.GVR, args.ExpectedUID)
+	resource, cr, err := a.getCRForMutation(ctx, args.ClusterName, args.CRName, args.GVR, args.ExpectedUID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -700,7 +717,7 @@ type (
 )
 
 func (a *Activities) updateCRMetadata(ctx context.Context, args updateCRMetadataArgs) (*updateCRMetadataResult, error) {
-	resource, cr, err := a.getCRForMutation(ctx, args.ClusterName, args.CRName, args.GVR, args.ExpectedUID)
+	resource, cr, err := a.getCRForMutation(ctx, args.ClusterName, args.CRName, args.GVR, args.ExpectedUID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -801,7 +818,7 @@ func (a *Activities) updateCRStatus(ctx context.Context, args updateCRStatusArgs
 			nil)
 	}
 
-	resource, cr, err := a.getCRForMutation(ctx, args.ClusterName, args.CRName, args.GVR, args.ExpectedUID)
+	resource, cr, err := a.getCRForMutation(ctx, args.ClusterName, args.CRName, args.GVR, args.ExpectedUID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -839,6 +856,8 @@ type (
 		ClusterName string `json:"cluster_name"`
 		CRName      string `json:"cr_name"`
 		GVR         *GVR   `json:"gvr"`
+		Namespace   string `json:"namespace,omitempty"`
+		ExpectedUID string `json:"expected_uid,omitempty"`
 	}
 	getCRResult struct {
 		Object map[string]interface{} `json:"object"`
@@ -847,11 +866,14 @@ type (
 
 type (
 	setCRStatusConditionArgs struct {
-		ClusterName string           `json:"cluster_name"`
-		CRName      string           `json:"cr_name"`
-		GVR         *GVR             `json:"gvr"`
-		Condition   metaV1.Condition `json:"condition"`
-		ExpectedUID string           `json:"expected_uid,omitempty"`
+		ClusterName          string           `json:"cluster_name"`
+		CRName               string           `json:"cr_name"`
+		GVR                  *GVR             `json:"gvr"`
+		Condition            metaV1.Condition `json:"condition"`
+		Namespace            string           `json:"namespace,omitempty"`
+		ExpectedUID          string           `json:"expected_uid,omitempty"`
+		AdditionalConditions []map[string]any `json:"additional_conditions,omitempty"`
+		StatusFields         json.RawMessage  `json:"status_fields,omitempty"`
 	}
 	setCRStatusConditionResult struct {
 		setCRStatusConditionArgs
@@ -912,9 +934,13 @@ func (a *Activities) getCR(ctx context.Context, args getCRArgs) (*getCRResult, e
 
 	gvr := args.GVR.GroupVersionResource
 
-	cr, err := dynamicClient.Resource(gvr).Get(ctx, args.CRName, metaV1.GetOptions{})
+	cr, err := dynamicClient.Resource(gvr).Namespace(args.Namespace).Get(ctx, args.CRName, metaV1.GetOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get CR %s: %w", args.CRName, err)
+	}
+
+	if identityErr := checkCRIdentity(cr, args.ClusterName, args.ExpectedUID); identityErr != nil {
+		return nil, identityErr
 	}
 
 	return &getCRResult{
@@ -923,23 +949,47 @@ func (a *Activities) getCR(ctx context.Context, args getCRArgs) (*getCRResult, e
 }
 
 func (a *Activities) setCRStatusCondition(ctx context.Context, args setCRStatusConditionArgs) (*setCRStatusConditionResult, error) {
-	cond := args.Condition
-	if cond.Type == "" {
-		return nil, temporal.NewNonRetryableApplicationError(
-			"condition type is required but was empty",
-			nonRetryableErrorTypeInvalidArgs,
-			nil)
+	updates := make([]metaV1.Condition, 1+len(args.AdditionalConditions))
+	updates[0] = args.Condition
+	for i, fields := range args.AdditionalConditions {
+		if err := runtime.DefaultUnstructuredConverter.FromUnstructuredWithValidation(fields, &updates[i+1], true); err != nil {
+			return nil, temporal.NewNonRetryableApplicationError(
+				fmt.Sprintf("invalid additional_conditions[%d]", i), nonRetryableErrorTypeInvalidArgs, err)
+		}
 	}
-	if cond.Status != metaV1.ConditionTrue && cond.Status != metaV1.ConditionFalse && cond.Status != metaV1.ConditionUnknown {
-		return nil, temporal.NewNonRetryableApplicationError(
-			fmt.Sprintf("condition status must be True, False, or Unknown, got %q", cond.Status),
-			nonRetryableErrorTypeInvalidArgs,
-			nil)
+	seenTypes := make(map[string]struct{}, len(updates))
+	for _, cond := range updates {
+		if cond.Type == "" {
+			return nil, temporal.NewNonRetryableApplicationError("condition type is required but was empty", nonRetryableErrorTypeInvalidArgs, nil)
+		}
+		if cond.Status != metaV1.ConditionTrue && cond.Status != metaV1.ConditionFalse && cond.Status != metaV1.ConditionUnknown {
+			return nil, temporal.NewNonRetryableApplicationError(
+				fmt.Sprintf("condition status must be True, False, or Unknown, got %q", cond.Status), nonRetryableErrorTypeInvalidArgs, nil)
+		}
+		if _, duplicate := seenTypes[cond.Type]; duplicate {
+			return nil, temporal.NewNonRetryableApplicationError(
+				fmt.Sprintf("condition type %q was specified more than once", cond.Type), nonRetryableErrorTypeInvalidArgs, nil)
+		}
+		seenTypes[cond.Type] = struct{}{}
 	}
 
-	resource, cr, err := a.getCRForMutation(ctx, args.ClusterName, args.CRName, args.GVR, args.ExpectedUID)
+	var statusFields map[string]any
+	if len(args.StatusFields) > 0 {
+		if err := k8sjson.Unmarshal(args.StatusFields, &statusFields); err != nil {
+			return nil, temporal.NewNonRetryableApplicationError("status_fields must be a JSON object", nonRetryableErrorTypeInvalidArgs, err)
+		}
+		if _, hasConditions := statusFields["conditions"]; hasConditions {
+			return nil, temporal.NewNonRetryableApplicationError("use the condition arguments to update status.conditions", nonRetryableErrorTypeInvalidArgs, nil)
+		}
+	}
+
+	resource, cr, err := a.getCRForMutation(ctx, args.ClusterName, args.CRName, args.GVR, args.ExpectedUID, args.Namespace)
 	if err != nil {
 		return nil, err
+	}
+
+	if cr.GetResourceVersion() == "" {
+		return nil, temporal.NewNonRetryableApplicationError("resource version is required for a guarded condition write", nonRetryableErrorTypeInvalidArgs, nil)
 	}
 
 	conditions, _, err := unstructured.NestedSlice(cr.Object, "status", "conditions")
@@ -948,38 +998,16 @@ func (a *Activities) setCRStatusCondition(ctx context.Context, args setCRStatusC
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	newCondition := map[string]any{
-		"type":               cond.Type,
-		"status":             string(cond.Status),
-		"reason":             cond.Reason,
-		"message":            cond.Message,
-		"lastTransitionTime": now,
+	for _, cond := range updates {
+		conditions = upsertCRStatusCondition(conditions, cond, now)
 	}
-
-	found := false
-	for i, c := range conditions {
-		condMap, ok := c.(map[string]any)
-		if !ok {
-			continue
-		}
-		if condMap["type"] == cond.Type {
-			found = true
-			// Only update lastTransitionTime if status changed
-			if condMap["status"] == string(cond.Status) {
-				if existing, ok := condMap["lastTransitionTime"].(string); ok {
-					newCondition["lastTransitionTime"] = existing
-				}
-			}
-			conditions[i] = newCondition
-			break
-		}
-	}
-	if !found {
-		conditions = append(conditions, newCondition)
-	}
-
 	if setErr := unstructured.SetNestedSlice(cr.Object, conditions, "status", "conditions"); setErr != nil {
 		return nil, fmt.Errorf("couldn't set status.conditions: %w", setErr)
+	}
+	for field, value := range statusFields {
+		if setErr := unstructured.SetNestedField(cr.Object, value, "status", field); setErr != nil {
+			return nil, fmt.Errorf("couldn't set status.%s: %w", field, setErr)
+		}
 	}
 
 	if _, err = resource.UpdateStatus(ctx, cr, metaV1.UpdateOptions{}); err != nil {
@@ -990,6 +1018,31 @@ func (a *Activities) setCRStatusCondition(ctx context.Context, args setCRStatusC
 		setCRStatusConditionArgs: args,
 		Success:                  true,
 	}, nil
+}
+
+func upsertCRStatusCondition(conditions []any, cond metaV1.Condition, now string) []any {
+	newCondition := map[string]any{
+		"type":               cond.Type,
+		"status":             string(cond.Status),
+		"reason":             cond.Reason,
+		"message":            cond.Message,
+		"lastTransitionTime": now,
+	}
+
+	for i, c := range conditions {
+		condMap, ok := c.(map[string]any)
+		if !ok || condMap["type"] != cond.Type {
+			continue
+		}
+		if condMap["status"] == string(cond.Status) {
+			if existing, ok := condMap["lastTransitionTime"].(string); ok {
+				newCondition["lastTransitionTime"] = existing
+			}
+		}
+		conditions[i] = newCondition
+		return conditions
+	}
+	return append(conditions, newCondition)
 }
 
 type (
@@ -1037,16 +1090,15 @@ func (a *Activities) syncNodesToDB(ctx context.Context, args syncNodesToDBArgs) 
 		}
 	}
 
-	pendingCRs, err := a.getPendingCRs(ctx, args.ClusterName)
+	pendingCRs, pollErrors, err := a.getPendingCRs(ctx, args.ClusterName)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get pending CRs: %w", err)
 	}
 
 	pendingExtRRs, err := a.getPendingExtRRs(ctx, args.ClusterName)
-	var pollErrors []string
 	if err != nil {
 		// ExtRR polling failures must not discard other successfully collected work.
-		pollErrors = []string{fmt.Sprintf("couldn't get pending ExtRRs for cluster %s: %v", args.ClusterName, err)}
+		pollErrors = append(pollErrors, fmt.Sprintf("couldn't get pending ExtRRs for cluster %s: %v", args.ClusterName, err))
 	}
 
 	return &syncNodesToDBResult{
@@ -1307,25 +1359,26 @@ func (a *Activities) nodeFromK8sNode(clusterName string, node coreV1.Node) *Node
 }
 
 // getPendingCRs gets all pending CRs that don't have completionTime set.
-// It fetches GVRs from registered on_cr_created entrypoints to support any CR type.
-func (a *Activities) getPendingCRs(ctx context.Context, clusterName string) ([]*CR, error) {
+// It reports invalid node fields separately so one CR cannot block discovery for the cluster.
+func (a *Activities) getPendingCRs(ctx context.Context, clusterName string) ([]*CR, []string, error) {
 	tenantUUID := tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID).String()
 	ctx = tenantcontext.WithTenantUUIDInContext(ctx, tenantUUID)
 
 	dynamicClient, err := a.DynamicClientForContext(clusterName)
 	if err != nil {
-		return nil, fmt.Errorf("couldn't get dynamic client: %w", err)
+		return nil, nil, fmt.Errorf("couldn't get dynamic client: %w", err)
 	}
 
 	// Get all registered on_cr_created entrypoints to discover which CR types to watch
 	entrypoints, err := a.store.GetLatestEntrypoints(ctx, scriptrt.EntrypointTypeOnCRCreated)
 	if err != nil {
-		return nil, fmt.Errorf("couldn't get on_cr_created entrypoints: %w", err)
+		return nil, nil, fmt.Errorf("couldn't get on_cr_created entrypoints: %w", err)
 	}
 
 	gvrMap := getWatchedCRTypes(entrypoints, clusterName)
 
 	crs := make([]*CR, 0)
+	var pollErrors []string
 
 	for _, gvrPtr := range gvrMap {
 		gvr := gvrPtr.GroupVersionResource
@@ -1346,23 +1399,35 @@ func (a *Activities) getPendingCRs(ctx context.Context, clusterName string) ([]*
 				continue
 			}
 
-			crName := item.GetName()
-			nodeName, found, err := unstructured.NestedString(item.Object, "spec", "nodeName")
-			if err != nil || !found || nodeName == "" {
-				// Skip CRs without nodeName - breakfix is node-specific for now
+			nodeNames, err := nodeNamesForWatchedCR(&item, gvrPtr)
+			if err != nil {
+				name := item.GetName()
+				if namespace := item.GetNamespace(); namespace != "" {
+					name = namespace + "/" + name
+				}
+				pollErrors = append(pollErrors, fmt.Sprintf("couldn't read nodes for %s %q: %v", gvr, name, err))
 				continue
+			}
+			if len(nodeNames) == 0 {
+				continue
+			}
+			nodeName := ""
+			if len(nodeNames) == 1 {
+				nodeName = nodeNames[0]
 			}
 
 			crs = append(crs, &CR{
-				Name:     crName,
-				NodeName: nodeName,
-				UID:      string(item.GetUID()),
-				GVR:      gvrPtr,
+				Name:      item.GetName(),
+				Namespace: item.GetNamespace(),
+				NodeName:  nodeName,
+				NodeNames: nodeNames,
+				UID:       string(item.GetUID()),
+				GVR:       gvrPtr,
 			})
 		}
 	}
 
-	return crs, nil
+	return crs, pollErrors, nil
 }
 
 func (a *Activities) upsertNodes(ctx context.Context, nodes []*Node, clusterName string) error {

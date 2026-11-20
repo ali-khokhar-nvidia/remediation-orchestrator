@@ -32,6 +32,7 @@ declare global {
                     tooltipTrigger: HTMLElement
                 }
             ) => Promise<boolean>
+            pluralize: (str: string, count: number) => string
             useSharedTooltip: (options: { id: string; style?: string }) => void
             useSharedDropdown: (options: { id: string }) => void
             refreshSharedTooltips: () => void

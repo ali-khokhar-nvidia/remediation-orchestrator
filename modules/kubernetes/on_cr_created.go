@@ -95,18 +95,36 @@ func (a *Activities) triggerOnCRCreatedWorkflow(ctx context.Context, args trigge
 			continue
 		}
 
-		wfID := GetOnCRCreatedWorkflowID(e.ScriptName(), e.Name(), args.ClusterName, cr.Name, cr.UID)
+		crName := cr.Name
+		if cr.Namespace != "" {
+			crName = cr.Namespace + "/" + crName
+		}
+		wfID := GetOnCRCreatedWorkflowID(e.ScriptName(), e.Name(), args.ClusterName, crName, cr.UID)
 		wfArgs := e.Args()
 		wfArgs["cr_name"] = cr.Name
-		// Only callbacks that declare cr_uid opt into request identity forwarding.
-		if _, acceptsUID := e.ArgTypes().Args["cr_uid"]; acceptsUID {
-			wfArgs["cr_uid"] = cr.UID
-		}
 		wfArgs["node_name"] = cr.NodeName
 		wfArgs["cluster_name"] = args.ClusterName
 		wfArgs["gvr_group"] = opts.GVR.Group
 		wfArgs["gvr_version"] = opts.GVR.Version
 		wfArgs["gvr_resource"] = opts.GVR.Resource
+		// Existing callbacks reject undeclared arguments. New request fields are
+		// supplied only when the callback's argument contract includes them.
+		if _, ok := e.ArgTypes().Args["cr_namespace"]; ok {
+			wfArgs["cr_namespace"] = cr.Namespace
+		}
+		if _, ok := e.ArgTypes().Args["cr_uid"]; ok {
+			wfArgs["cr_uid"] = cr.UID
+		}
+		if _, ok := e.ArgTypes().Args["node_names"]; ok {
+			names := cr.NodeNames
+			if len(names) == 0 && cr.NodeName != "" {
+				names = []string{cr.NodeName}
+			}
+			wfArgs["node_names"] = names
+		} else if len(cr.NodeNames) > 1 {
+			errs = append(errs, fmt.Errorf("CR %s has multiple nodes; callback %s must declare node_names", crName, e.Name()))
+			continue
+		}
 
 		req := core.NewEntrypointWorkflowExecutionRequestFromActivity(
 			ctx,

@@ -184,6 +184,10 @@ export default defineConfig(({ command, mode }) => ({
                     'screen_test_nodes_burnup.tsx'
                 ),
                 screen_test_status: resolve(srcDir, 'screen_test_status.tsx'),
+                screen_test_v2_report: resolve(
+                    srcDir,
+                    'screen_test_v2_report.tsx'
+                ),
                 operator_dashboard_gauges: resolve(
                     srcDir,
                     'operator_dashboard_gauges.tsx'

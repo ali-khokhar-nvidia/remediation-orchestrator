@@ -5,6 +5,7 @@ package kubernetes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -518,11 +519,13 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "cluster", Doc: "The name of the cluster."},
 				{Name: "cr_name", Doc: "The name of the CR to read."},
 				{Name: "gvr", Doc: "The GroupVersionResource of the CR (created via k8s.gvr())."},
+				{Name: "namespace", Doc: "The CR namespace. Empty for cluster-scoped CRs.", Optional: true, Default: ""},
+				{Name: "expected_uid", Doc: "The request UID from the callback. If supplied, a different UID fails the read.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{
 				{Name: "cr", Doc: "The CR as a dict (e.g. cr['spec']['action'], cr['status']['phase'])."},
 			},
-			func(ctx workflow.Context, cluster, crName string, gvr *GVR) (map[string]any, error) {
+			func(ctx workflow.Context, cluster, crName string, gvr *GVR, namespace, expectedUID string) (map[string]any, error) {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return nil, validationErr
 				}
@@ -530,6 +533,8 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					ClusterName: cluster,
 					CRName:      crName,
 					GVR:         gvr,
+					Namespace:   namespace,
+					ExpectedUID: expectedUID,
 				}).Get(ctx)
 				if err != nil {
 					return nil, err
@@ -538,7 +543,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			},
 		),
 		"set_cr_condition": scriptrt.MakeStarFn(
-			"Set a Kubernetes-style status condition on a CR. Upserts by condition type. Can only be called from within a Temporal workflow.",
+			"Set Kubernetes status conditions and optional status fields in one update. Upserts conditions by type. Can only be called from within a Temporal workflow.",
 			[]scriptrt.Param{
 				{Name: "cluster", Doc: "The name of the cluster."},
 				{Name: "cr_name", Doc: "The name of the CR to update."},
@@ -547,24 +552,38 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "status", Doc: "The condition status: 'True', 'False', or 'Unknown'."},
 				{Name: "reason", Doc: "Machine-readable reason (e.g. 'ActionFinished')."},
 				{Name: "message", Doc: "Human-readable message describing the condition."},
-				{Name: "expected_uid", Doc: "The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.", Optional: true, Default: ""},
+				{Name: "expected_uid", Doc: "The original CR UID captured when selecting the request. Required for namespaced CRs. Cluster-scoped CRs retain legacy name-based behavior when omitted.", Optional: true, Default: ""},
+				{Name: "namespace", Doc: "The CR namespace. Empty for cluster-scoped CRs.", Optional: true, Default: ""},
+				{Name: "additional_conditions", Doc: "Additional conditions to upsert in the same update. Each dict supplies type, status, reason, and message. Each condition type must be distinct.", Optional: true, Default: []map[string]any{}},
+				{Name: "status_fields", Doc: "Top-level status fields and their JSON values. Use the condition arguments for status.conditions.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, cluster, crName string, gvr *GVR, condType, status, reason, message string, expectedUID string) error {
+			func(ctx workflow.Context, cluster, crName string, gvr *GVR, condType, status, reason, message, expectedUID, namespace string, additionalConditions []map[string]any, statusFields map[string]any) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
+				var encodedFields json.RawMessage
+				if len(statusFields) > 0 {
+					data, err := json.Marshal(statusFields)
+					if err != nil {
+						return fmt.Errorf("invalid status_fields: %w", err)
+					}
+					encodedFields = data
+				}
 				if _, err := m.setCRStatusConditionFn(ctx, setCRStatusConditionArgs{
-					ExpectedUID: expectedUID,
 					ClusterName: cluster,
 					CRName:      crName,
 					GVR:         gvr,
+					Namespace:   namespace,
+					ExpectedUID: expectedUID,
 					Condition: metaV1.Condition{
 						Type:    condType,
 						Status:  metaV1.ConditionStatus(status),
 						Reason:  reason,
 						Message: message,
 					},
+					AdditionalConditions: additionalConditions,
+					StatusFields:         encodedFields,
 				}).Get(ctx); err != nil {
 					return err
 				}
@@ -718,7 +737,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			scriptrt.AllowDuringValidation(),
 		),
 		"on_cr_created": scriptrt.MakeStarFn(
-			"Trigger a workflow when a CR is created. Cannot be called from within a Temporal workflow.",
+			"Trigger one workflow per CR. Receives cr_name, node_name, cluster_name, gvr_group, gvr_version, and gvr_resource. Document cr_namespace and cr_uid in the callback Args or Kwargs to receive request identity. Document node_names (list[string]) to handle requests with multiple nodes; node_name is empty for those requests. Cannot be called from within a Temporal workflow.",
 			[]scriptrt.Param{
 				{Name: "name", Doc: "A name for this on_cr_created entrypoint. This will be used in the workflow ID."},
 				{Name: "workflow", Doc: "The workflow object. Callbacks that declare cr_uid receive the original request UID and can pass it as expected_uid to CR mutation APIs."},
@@ -834,19 +853,23 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			},
 		),
 		"delete_maintenance_request": scriptrt.MakeStarFn(
-			"Delete an NVSentinel MaintenanceRequest, signaling that externally initiated maintenance has ended. Can only be called from within a Temporal workflow.",
+			"Delete the inspected version of an NVSentinel MaintenanceRequest to end externally initiated maintenance. The UID and resource version must match. Can only be called from within a Temporal workflow.",
 			[]scriptrt.Param{
 				{Name: "cluster", Doc: "The name of the cluster."},
 				{Name: "name", Doc: "The name of the MaintenanceRequest CR."},
+				{Name: "expected_uid", Doc: "The original request UID. Deletion requires this value.", Optional: true, Default: ""},
+				{Name: "expected_resource_version", Doc: "The metadata.resourceVersion from the inspected request. Deletion requires this value.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, cluster, name string) error {
+			func(ctx workflow.Context, cluster, name, expectedUID, expectedResourceVersion string) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
 				if _, err := m.deleteMaintenanceRequestFn(ctx, deleteMaintenanceRequestArgs{
-					ClusterName: cluster,
-					Name:        name,
+					ClusterName:             cluster,
+					Name:                    name,
+					ExpectedUID:             expectedUID,
+					ExpectedResourceVersion: expectedResourceVersion,
 				}).Get(ctx); err != nil {
 					return err
 				}
@@ -1039,20 +1062,32 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			},
 		),
 		"set_node_label": scriptrt.MakeStarFn(
-			"Add or update a label on a Kubernetes Node. Can only be called from within a Temporal workflow.",
+			"Add or update a label on a Kubernetes Node. Pass both expected_uid and expected_value to require the same node UID and prior label value in the update. On a retry, the expected node UID and desired label value count as success. Can only be called from within a Temporal workflow.",
 			[]scriptrt.Param{
 				{Name: "cluster", Doc: "The name of the cluster."},
 				{Name: "node", Doc: "The name of the node."},
 				{Name: "key", Doc: "The label key."},
 				{Name: "value", Doc: "The label value."},
+				{Name: "expected_uid", Doc: "The expected Kubernetes Node UID. Requires expected_value.", Optional: true, Default: ""},
+				{Name: "expected_value", Doc: "The expected value of the existing label. An empty string matches an existing empty value. Requires expected_uid.", Optional: true, Default: starlark.None},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, cluster, node, key, value string) error {
+			func(ctx workflow.Context, cluster, node, key, value, expectedUID string, expectedValue starlark.Value) error {
+				var priorValue *string
+				if expectedValue != starlark.None {
+					prior, ok := starlark.AsString(expectedValue)
+					if !ok {
+						return fmt.Errorf("expected_value must be a string")
+					}
+					priorValue = &prior
+				}
 				_, err := m.setNodeLabelFn(ctx, setNodeLabelArgs{
-					ClusterName: cluster,
-					NodeName:    node,
-					Key:         key,
-					Value:       value,
+					ClusterName:   cluster,
+					NodeName:      node,
+					Key:           key,
+					Value:         value,
+					ExpectedUID:   expectedUID,
+					ExpectedValue: priorValue,
 				}).Get(ctx)
 				return err
 			},

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	nvsprotos "github.com/nvidia/nvsentinel/data-models/pkg/protos"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -18,6 +19,7 @@ import (
 	metaV1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/dynamic"
 )
 
@@ -48,8 +50,10 @@ type (
 		Failures map[string]string `json:"failures"`
 	}
 	deleteMaintenanceRequestArgs struct {
-		ClusterName string `json:"cluster_name"`
-		Name        string `json:"name"`
+		ClusterName             string `json:"cluster_name"`
+		Name                    string `json:"name"`
+		ExpectedUID             string `json:"expected_uid,omitempty"`
+		ExpectedResourceVersion string `json:"expected_resource_version,omitempty"`
 	}
 	deleteMaintenanceRequestResult struct {
 		Deleted bool `json:"deleted"`
@@ -258,7 +262,10 @@ func (m *Module) CreateMaintenanceRequests(ctx workflow.Context, requests []Main
 
 func (a *Activities) deleteMaintenanceRequest(ctx context.Context, args deleteMaintenanceRequestArgs) (*deleteMaintenanceRequestResult, error) {
 	if args.Name == "" {
-		return nil, fmt.Errorf("maintenance request name is required")
+		return nil, invalidNodeMutationArgsError("maintenance request name is required")
+	}
+	if args.ExpectedUID == "" || args.ExpectedResourceVersion == "" {
+		return nil, invalidNodeMutationArgsError("expected_uid and expected_resource_version are required to delete a MaintenanceRequest")
 	}
 
 	dynamicClient, err := a.DynamicClientForContext(args.ClusterName)
@@ -269,7 +276,18 @@ func (a *Activities) deleteMaintenanceRequest(ctx context.Context, args deleteMa
 }
 
 func deleteMaintenanceRequestWithClient(ctx context.Context, dynamicClient dynamic.Interface, args deleteMaintenanceRequestArgs) (*deleteMaintenanceRequestResult, error) {
-	err := dynamicClient.Resource(DefaultMaintenanceRequestGVR().GroupVersionResource).Delete(ctx, args.Name, metaV1.DeleteOptions{})
+	uid := types.UID(args.ExpectedUID)
+	err := dynamicClient.Resource(DefaultMaintenanceRequestGVR().GroupVersionResource).Delete(ctx, args.Name, metaV1.DeleteOptions{
+		Preconditions: &metaV1.Preconditions{
+			UID:             &uid,
+			ResourceVersion: &args.ExpectedResourceVersion,
+		},
+	})
+	if k8serrors.IsConflict(err) {
+		return nil, temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("MaintenanceRequest %q no longer matches the expected UID and resource version: %v", args.Name, err),
+			nonRetryableErrorTypeCRIdentity, err)
+	}
 	if err != nil && !k8serrors.IsNotFound(err) {
 		return nil, fmt.Errorf("couldn't delete MaintenanceRequest %q: %w", args.Name, err)
 	}

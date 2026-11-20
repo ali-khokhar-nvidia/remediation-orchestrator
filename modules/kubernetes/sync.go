@@ -48,10 +48,12 @@ type Node struct {
 
 // CR represents a Custom Resource that can trigger workflows
 type CR struct {
-	Name     string `json:"name"`
-	NodeName string `json:"node_name"`
-	UID      string `json:"uid"` // Kubernetes UID, unique per CR instance (changes on delete+recreate)
-	GVR      *GVR   `json:"gvr"` // The GroupVersionResource for this CR type
+	Name      string   `json:"name"`
+	Namespace string   `json:"namespace,omitempty"`
+	NodeName  string   `json:"node_name"`
+	NodeNames []string `json:"node_names,omitempty"`
+	UID       string   `json:"uid"` // Kubernetes UID, unique per CR instance (changes on delete+recreate)
+	GVR       *GVR     `json:"gvr"` // The GroupVersionResource for this CR type
 }
 
 // ExtRR represents a pending NVSentinel ExternalRemediationRequest CR.

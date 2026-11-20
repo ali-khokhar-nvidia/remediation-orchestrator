@@ -28,10 +28,22 @@ type TimeRangePickerAttributes = DetailedHTMLProps<
     HTMLElement
 >
 
+type TemporalStatusTagAttributes = DetailedHTMLProps<
+    HTMLAttributes<HTMLElement> & { status?: string },
+    HTMLElement
+>
+
+type TimeRendererAttributes = DetailedHTMLProps<
+    HTMLAttributes<HTMLElement> & { timestamp?: string },
+    HTMLElement
+>
+
 declare module 'react' {
     namespace JSX {
         interface IntrinsicElements {
             'time-range-picker': TimeRangePickerAttributes
+            'maestro-temporal-status-tag': TemporalStatusTagAttributes
+            'time-renderer': TimeRendererAttributes
         }
     }
 }
