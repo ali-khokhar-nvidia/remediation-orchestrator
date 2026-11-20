@@ -14,6 +14,10 @@ on:
         description: Complete candidate commit SHA; defaults to the workflow commit
         required: false
         type: string
+      request_run_id:
+        description: Revalidate a previous Guardwords request for a current PR head
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -31,6 +35,8 @@ jobs:
       POLICY_REPOSITORY: ${{ vars.GUARDWORDS_POLICY_REPOSITORY }}
       APPROVAL_BOT_ID: ${{ vars.GUARDWORDS_APPROVAL_BOT_ID }}
       POLICY_APPROVAL_BRANCH: ${{ vars.GUARDWORDS_POLICY_APPROVAL_BRANCH || 'policy/approved' }}
+      TRUSTED_SHA: ${{ github.workflow_sha }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - name: Check out trusted controller
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
@@ -70,6 +76,8 @@ jobs:
         with:
           ref: ${{ steps.request.outputs.candidate_sha }}
           path: candidate
+          # Shared history identifies inherited locks without running candidate code.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Select approved policy transition
@@ -128,13 +136,16 @@ jobs:
 
       - name: Complete candidate check
         if: always() && steps.check.outputs.check_id != ''
-        timeout-minutes: 2
+        # Each reporting retry revalidates policy authorization. The maximum
+        # read/report retry budget is 156 seconds, including backoff.
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ steps.reporting-token.outputs.token }}
           CHECK_ID: ${{ steps.check.outputs.check_id }}
           SCAN_STATUS: ${{ steps.scan.outputs.status }}
           SCAN_REPORT: ${{ runner.temp }}/guardwords-report.json
           POLICY_REVISION: ${{ steps.policy.outputs.policy_revision }}
+          POLICY_DIGEST: ${{ steps.policy.outputs.policy_digest }}
           POLICY_PUBLICATION_SHA: ${{ steps.policy.outputs.policy_publication_sha }}
           POLICY_READ_TOKEN: ${{ github.token }}
           CANDIDATE_SHA: ${{ steps.request.outputs.candidate_sha }}

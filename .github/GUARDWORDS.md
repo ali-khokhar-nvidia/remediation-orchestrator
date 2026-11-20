@@ -3,7 +3,9 @@
 Once enabled, the required `Guardwords` check scans the complete candidate Git tree with a
 private policy catalog. Modules absent from the catalog registry are public by default;
 adding a public module requires no policy lock, snapshot, or approval update.
-Findings and scanner or policy failures block merging.
+PRs that inherit their policy lock from shared default-branch
+history use the controller revision's approved catalog. Explicit lock edits require
+a matching private transition approval. Findings and scanner or policy failures block merging.
 Outside contributions, native PR branches, and merge groups receive a generic
 result. Default-branch audits and trusted contributor mirrors can include file
 locations and severity, with source text and patterns withheld. The same scanner
@@ -57,72 +59,62 @@ bazel test //.github/guardwords:guardwords_git_test //.github/guardwords:guardwo
 
 ## Maintainer setup
 
-1. Create a private GitHub policy repository with protected changes and reviewers.
-   Keep it in the same organization as the application repository when using the
-   existing publisher installation token, which covers one organization.
-   The protected source publisher creates immutable `snapshots/<digest>` branches
-   containing only `guardwords.json` and `private-modules.json`. Configure its
-   `MAESTRO_GUARDWORDS_POLICY_REPOSITORY` and grant its publisher App Contents write
-   access to the catalog. Protect `snapshots/**` and `approvals/**` against
-   rewriting and deletion. Restrict creation to trusted policy publishers and
-   maintainers; creating an approval authorizes a policy change.
-   Historical approvals remain immutable but cannot authorize a new scan after
-   their publication branch moves. Retain snapshots for retained application commits;
-   there is no automatic pruning. Review rerun needs before cleanup.
-   Review pre-existing catalog snapshots before granting runner access; reducing
-   the current catalog does not remove entries from older snapshots.
-   The projected `.github/guardwords-policy.json` contains each file's SHA-256 hash
-   in `files` and a combined SHA-256 `digest` identifying the snapshot. The combined
-   digest hashes sorted `<file-hash>  <filename>\n` records, with two spaces between
-   the hash and filename and a final newline. Unchanged policies use
-   `refs/heads/snapshots/<digest>`. Changed policies require a private transition
-   approval as described below. Both paths verify the downloaded file hashes.
-   Restrict updates, deletion, and recreation of the configured publication branch
-   to trusted policy publishers and policy maintainers. Application contributors
-   must not be able to reset it to an older approved commit.
-2. Create a GitHub App installed on the application and policy repositories. Grant
-   Contents read access for policy retrieval and Checks write access for application
-   reporting. The controller mints separate repository-scoped installation tokens.
-3. Create a `guardwords` GitHub environment. Store `GUARDWORDS_APP_PRIVATE_KEY` as
-   an environment secret and restrict deployments to the protected default branch.
-   This environment is used only by the trusted default-branch controller.
-   Outside PR commits must first pass the existing copy-pr-bot approval flow.
-   The controller verifies the approval bot ID and exact current mirrored SHA
-   before accessing policy. Each new outside commit needs approval before copying;
-   do not configure the bot to keep copying new outside commits without review.
-4. Configure repository or environment variables:
+The private policy repository owns catalog review and publication. Its default
+branch requires independent review of the latest changes. Its publisher workflow
+creates immutable, parentless two-file snapshots and matching transition approvals.
+Configure that publisher using its README; land the companion application controller
+and `guardwords-refresh.yml` workflow before enabling publication.
+
+1. Protect private `snapshots/**` and `approvals/**` against rewriting and deletion.
+   Restrict their creation to the trusted publisher App and policy maintainers.
+   Restrict updates, deletion and recreation of the application's `policy/approved`
+   branch to those actors. Historical approvals cannot authorize a scan after that
+   publication branch moves. Retain snapshots and approvals needed by retained
+   commits and in-flight runs; there is no automatic pruning.
+2. Keep the scanner App separate from the publisher App. The scanner needs policy
+   Contents read and application Checks write. It mints separate repository-scoped
+   installation tokens. The publisher needs policy Contents write and application
+   Contents write, Pull requests write and Actions write. Authorize its
+   `policy/guardwords/**` automation branches in the application's branch rules,
+   preserving the fork requirement for contributor branches.
+3. Store the scanner's `GUARDWORDS_APP_PRIVATE_KEY` in the `guardwords` environment
+   and restrict it to the protected default branch. Store the publisher key only in
+   the private repository's protected `guardwords-publisher` environment. PR validation
+   must not receive publication credentials. Outside commits continue to require
+   copy-pr-bot vetting for their exact current head before automatic scanning.
+4. Configure the scanner variables below. `GUARDWORDS_APPROVAL_BOT_ID` and
+   `GUARDWORDS_ENABLED` must be repository-level variables: the refresh job does
+   not use the scanner environment. The other variables can be repository-level
+   or scoped to the scanner environment.
 
    | Variable | Value |
    | --- | --- |
-   | `GUARDWORDS_APP_ID` | App ID |
+   | `GUARDWORDS_APP_ID` | Scanner App ID |
    | `GUARDWORDS_POLICY_REPOSITORY` | Private catalog as `owner/repository` |
-   | `GUARDWORDS_APPROVAL_BOT_ID` | Numeric GitHub user ID of the approved copy-pr-bot installation |
+   | `GUARDWORDS_APPROVAL_BOT_ID` | Repository-level numeric GitHub user ID of the approved copy-pr-bot installation |
    | `GUARDWORDS_POLICY_APPROVAL_BRANCH` | Maintainer-controlled publication branch; defaults to `policy/approved` |
-   | `GUARDWORDS_ENABLED` | Repository-level variable: `true` enables both workflows; otherwise they remain disabled |
+   | `GUARDWORDS_ENABLED` | Repository-level variable: `true` enables request, controller and refresh workflows |
 
-5. Deploy both workflows to the default branch with activation off. The source
-   publisher defaults `MAESTRO_GUARDWORDS_ENABLED` to `0`, prints a warning, and
-   skips catalog publication; ordinary application publishing continues. GitHub
-   workflows stay disabled until the repository variable `GUARDWORDS_ENABLED`
-   is `true`. Do not require `Guardwords` in this state. The source MR and
-   projection scans remain active independently of these rollout switches.
-6. Configure the catalog and both Apps, then set the protected source-publisher
-   variable `MAESTRO_GUARDWORDS_ENABLED=1` and run publishing to seed the catalog.
-   With this flag on, missing configuration or any catalog publication failure
-   stops publication; the publisher never falls back to skipping. An approval
-   failure after the application push leaves that candidate blocked until a successful retry.
-7. Set the GitHub repository variable `GUARDWORDS_ENABLED=true`. Check the numeric
-   `GUARDWORDS_APPROVAL_BOT_ID` against the actual bot before testing an approved
-   mirror. An absent or incorrect ID rejects mirror requests before catalog access
-   and is visible in the controller's request-validation step.
-8. Validate known clean and synthetic-finding commits, a projection PR, an
-   approved outside PR, and a merge group. Verify that a new public module passes
-   without a policy update. Also test an unapproved policy rollback and stale
-   queue requests. Verify exact candidate SHAs, generic outside/native/queue/manual
-   reports, and failure behavior with an unavailable catalog or approval. Then
-   require the App-owned `Guardwords` check for PRs and merge groups. Keep both switches on
-   while the check is required. For rollback, remove the requirement first,
-   disable the GitHub workflows, then disable catalog publication.
+5. For a new installation, deploy with activation off, configure the Apps and seed
+   the reviewed snapshot and lock before enabling `GUARDWORDS_ENABLED`. On the
+   private repository, configure `GUARDWORDS_PUBLISHER_APP_ID`, its environment
+   secret `GUARDWORDS_PUBLISHER_APP_PRIVATE_KEY`, and then enable
+   `GUARDWORDS_PUBLISHING_ENABLED=true`. Existing installations keep enforcing the
+   required scanner while the publisher is rolled out; disabling publication does
+   not disable scanning.
+6. Validate clean and synthetic-finding commits, approved fork PRs, native policy
+   PRs and merge groups. Check new public modules without policy updates, inherited
+   old locks, explicit rollback approval,
+   unavailable catalogs and superseded publications. Then require the App-owned
+   `Guardwords` check for PRs and merge groups. Keep `GUARDWORDS_ENABLED` on while
+   that check is required. To disable scanning, remove the requirement first.
+
+The application lock contains each file's SHA-256 hash and a combined `digest`.
+The digest hashes sorted `<file-hash>  <filename>\n` records, with two spaces
+between hash and filename and a final newline. Active policy uses
+`refs/heads/snapshots/<digest>`; explicit transitions use their private approval ref.
+Both paths verify the downloaded file hashes. The application receives hashes only,
+never private catalog contents.
 
 ## Private maintainer triage
 
@@ -181,58 +173,78 @@ probing: even pass/fail reveals information, so exact-commit approval is require
 Scanner exit codes are 0 for clean, 1 for findings, and 2 for infrastructure or
 configuration errors. Only a complete clean scan produces a successful check.
 
-## Policy updates and GitHub-only development
+## Policy updates
 
-After activation during projection-based development, the protected publisher automatically
-publishes the reviewed policy snapshot before the application tree. When its lock
-differs from the current public default branch, it also creates a private ref:
+The private catalog repository's `Guardwords policy` workflow replaces the
+projection-era publisher. A catalog PR requires independent review. New public
+modules need no catalog entry or publication. Changes to existing classifications,
+disclosure rules and exceptions require private review; an application PR cannot
+change the reviewed catalog.
+
+On a reviewed private default-branch update, the publisher validates the catalog,
+creates its immutable two-file snapshot and prepares a lock-only application PR.
+It publishes the intended lock to the protected `policy/approved` branch and
+creates the matching private approval before requesting the PR's scan:
 
 ```text
 approvals/<application-owner>/<application-repository>/<baseline-digest>/<candidate-digest>/<publication-commit>
 ```
 
-The snapshot is published first. The approval is created only after the application
-push succeeds, and only when the live publication branch still points to that commit
-and contains the expected lock. The ref contains exactly the candidate's two policy
-files. The default-branch controller resolves the live publication branch and requires
-an approval bound to that exact commit, repository, baseline, and candidate policy.
-It verifies the downloaded file hashes and rechecks publication freshness before
-reporting success. Failed pushes cannot create approvals, and abandoned or superseded
-publications cannot authorize new scans. Thus a reviewed policy update and its new
-lock can land together without executing the candidate's scanner or changing the controller first.
+The application receives only the two file hashes and combined digest in
+`.github/guardwords-policy.json`. Private catalog contents stay in the policy
+repository. The generated PR follows normal application review and merge checks.
+The private repository's README documents the publisher App and one-time setup.
 
-PR checks run on native branch pushes before queue admission. GitHub's
-`merge_group` request then scans the complete combined queue commit and reports
-`Guardwords` on that SHA using its approved policy. Queue changes that combine
-different policy updates must produce one coherent approved lock. If the default
-branch moves to a different policy while a PR waits, republish or obtain approval
-from the new baseline before retrying; ordinary code-only base changes do not
-invalidate an approval while its publication commit remains current.
+Publication runs only from protected private `main` with separate, scoped App
+tokens. Existing snapshots and approval refs are verified and reused; their
+contents cannot be rewritten or deleted. Publication is serialized, and only
+older publisher-owned lock PRs are closed when superseded. Ordinary contributor
+PRs and their branches are not modified.
 
-The snapshot digest and file hashes travel together in the candidate lock.
-Existing snapshot and approval refs are verified and reused, including when
-another publisher creates a ref concurrently. Mismatched contents fail publication
-without rewriting the ref. Superseded source publications do not create approvals.
-Old snapshots and approvals remain stored, but a changed-policy scan must use the
-current publication's approval. A publication failure stops the publisher. If a
-request runs before its post-push approval exists, retry the controller after publication
-completes. MR validation generates and checks the lock
-without accessing or writing the private repository. The projection validates
-that both scanner scripts and the lock survive generation unchanged.
+### Refreshing existing PRs
 
-After GitHub becomes the primary development repository, maintain the generic
-scanner here and the catalog in the private GitHub repository. Reviewed catalog
-changes update the snapshot digest and file hashes together in the application PR's
-lock. A trusted publisher in the private catalog repository must create the snapshot
-and approve its transition from the application default branch's current policy
-after publishing the intended application lock to the protected `policy/approved`
-branch. Keep this branch separate from `main` so a proposed lock can receive its
-independent policy approval before the application PR merges.
-Set `GUARDWORDS_POLICY_APPROVAL_BRANCH=policy/approved` when retiring projection;
-the controller requires its current commit throughout the scan. Changing the branch
-requires a trusted maintainer configuration change. Application PR workflows never receive policy-write
-credentials. Retire the projection path
-mapping and internal CI wrapper when the old source layout is retired.
+Merging a default-branch policy lock update starts `Refresh Guardwords policy`.
+It finds each open PR's current scan request and revalidates the existing
+copy-pr-bot approval and exact mirror SHA, or the current native branch SHA.
+Request lookup filters by branch and commit and searches subsequent pages. If
+the API's 1,000-result limit is reached without an approved request, the refresh
+reports failure instead of silently skipping that PR.
+Unapproved fork heads receive no private-policy scan. Each recheck uses the trusted
+default-branch controller and reports on the original current PR commit.
+
+Candidate checkout includes shared history. When its lock equals the lock at the
+merge base with the trusted controller revision, the PR inherited that lock and
+uses the current approved snapshot. Authors do not need to change hashes or
+rebase merely to pick up an approved classification. An explicit lock edit,
+including a rollback, continues to require the existing repository-, baseline-
+and publication-specific approval. Invalid locks, symlinks, missing history and
+unverifiable approvals fail closed.
+
+The selected policy is verified before scanning. Checks record its digest without
+exposing private findings. Before every attempt to report a clean result, including
+reporting retries, the controller
+confirms that the default-branch policy has not changed, and that any transition's
+publication is still current. A superseded scan must be refreshed.
+
+Maintainers can rerun `Refresh Guardwords policy` on `main` to recover interrupted
+refreshes. Per-PR failures are reported without stopping later PRs; the batch
+still fails if any refresh could not complete. This dispatch accepts no candidate
+payload; every PR is selected from
+GitHub metadata and its approved request run. The refresh workflow has no catalog
+credentials. Application PR jobs never receive policy-write credentials.
+
+### Explicit policy transitions
+
+The snapshot is published first, and the approval is created only after the
+intended lock is on `policy/approved`. The controller requires that branch's exact
+current commit throughout a changed-policy scan. Historical approvals cannot
+authorize a superseding publication. Keep `policy/approved` separate from `main`
+and restrict it to trusted policy publishers and maintainers.
+
+If the default-branch policy changes while an explicit lock update waits, the
+publisher must authorize its transition from the new baseline. Code-only changes
+on the default branch do not invalidate an approval. Merge groups are scanned as
+complete combined commits under the same policy selection and approval rules.
 
 Pulse secret-scan enforcement remains at `unverified`. Moving Pulse to `strict`
 enforcement requires a hosted baseline review first; the guardword rollout
