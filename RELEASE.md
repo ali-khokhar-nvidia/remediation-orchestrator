@@ -4,6 +4,33 @@ This document describes how NVIDIA Remediation Orchestrator (NRO) is branched,
 versioned, tested, published, and supported. The release manager coordinates QA,
 reviews the candidate's check results, and publishes the approved revision.
 
+## Experimental project and module lifecycle
+
+NRO is Experimental and intended for evaluation. Interfaces, configuration,
+and behavior may change incompatibly. This policy does not publish a release
+or change earlier releases' terms.
+
+The [module catalog](MODULES.md) lists each module and named family with its
+lifecycle. Modules inherit Experimental unless they declare an override.
+Experimental modules can change incompatibly. Stable modules are recommended
+by maintainers under their documented conditions and guarantees. Deprecated
+modules explain why they are deprecated and whether removal is scheduled.
+They may remain as references for future replacements. Prerequisites describe
+required external services, tools, credentials, and access.
+
+A stable release tag records QA approval through the process below. It does
+not promote Experimental modules to Stable or establish an SLA. The
+maintenance window in this document identifies which release series receives
+selected fixes. Read module prerequisites and release-specific compatibility
+and migration notes before upgrading.
+
+Every release's notes must state the project lifecycle and identify lifecycle
+changes, breaking changes, migrations, and unavailable prerequisites relevant
+to that release. The release workflow adds the project notice and module catalog
+link to the reviewed version-specific notes. Maintainers review release-specific
+lifecycle, compatibility, and migration information before approving the selected
+candidate for promotion.
+
 ## TL;DR
 
 - Deploy the latest stable `vX.Y.Z` tag from the current minor release series.
@@ -35,7 +62,8 @@ or agents select the fixes that also need to reach a release branch.
 
 Pushing tag `vX.Y.Z-rc.1` at a reviewed commit on `main` creates branch
 `release/X.Y.Z` at that commit. All candidates for that version share the branch
-while QA and fixes advance it. After publication, leave the branch unchanged.
+while QA and fixes advance it. Once the stable tag is created, leave the branch
+unchanged, even if GitHub release publication still needs to be retried.
 
 Patch versions use separate branches. For example, `release/0.11.0` and
 `release/0.11.1` each have their own candidate cycle and final tag. Create a
@@ -60,6 +88,8 @@ Never move or reuse a release tag for a different commit.
 release per quarter. Patch releases ship as fixes warrant them; security releases
 ship after coordinated disclosure and validation. These are planning guidelines,
 not a fixed QA duration or delivery SLA.
+
+Record the source revision, configuration, and scope for each validation run.
 
 Minor releases undergo QA of the application as a whole. Patch-release QA focuses
 on the fix and affected behavior, with scope based on severity and risk. Every
@@ -121,6 +151,40 @@ checks were started, not that they passed. Review outstanding security findings;
 a successful or skipped scan does not establish that there are no findings.
 Checks do not replace QA, and no candidate run publishes a GitHub release.
 
+### Preparing release notes
+
+Every stable release requires `release-notes/vX.Y.Z.md` in the selected
+candidate. For example, `v0.12.0-rc.2` publishes `release-notes/v0.12.0.md`.
+Notes may be drafted and reviewed in any tool; publication reads only the
+committed Markdown file.
+
+1. Copy the finished draft into the version's file. Summarize user-visible
+   changes and any upgrade actions, prerequisites, or known limitations that
+   apply. Use absolute links so references work on the GitHub release page.
+2. Submit the file through the normal reviewed PR process, before the first RC
+   or during release-branch stabilization. Keep earlier versions' files unchanged.
+3. Select an RC that contains the final notes and obtain approval for that
+   revision and its notes. A notes-only commit on the release branch creates
+   another RC, just like a code change.
+4. Run **Release** with that RC tag and `promote=true`, as described below.
+
+Use whatever Markdown headings suit the release. Omit `Project lifecycle` and
+`Promotion`: the workflow adds those sections before the reviewed text. Put
+one-time context in the notes itself; for `v0.12.0`, explain that this is the first
+public release and continues the earlier private version sequence. Maintainers
+review Markdown content and rendering; the script does not parse it.
+
+Candidate checks validate the file when present, before starting the other CI
+workflows. A missing file is allowed during stabilization, but promotion requires
+a nonempty regular file. There is no fallback to generated notes. The complete
+release body must fit the publication action's 124999 UTF-16 code-unit limit;
+oversized bodies fail before stable-tag creation.
+
+Later edits on `main` or a newer release-branch tip do not change the selected
+RC's notes. Before the stable tag is created, revise them by committing the edit
+and approving a new RC. Once that tag exists, follow
+[Retry and Recovery](#retry-and-recovery); never move an existing tag.
+
 ### Final Publication
 
 Run **Release** from the default branch with `tag=vX.Y.Z-rc.N` and `promote=true`.
@@ -133,14 +197,24 @@ rejects a moved tag or an already published version. It creates stable tag
 `vX.Y.Z` at that exact SHA, never at an implicitly selected branch tip.
 
 The GitHub release contains source archives, a CycloneDX source dependency SBOM,
-and generated notes since the previous stable ancestor release. Its Promotion
-section records the approved RC tag, source SHA, and promotion-run URL. See
+and the selected version's notes. The workflow reads the notes from the approved
+source SHA and prepares the complete body before creating the stable tag.
+Trusted workflow helpers come from the default branch. The body includes an
+Experimental project notice and a Promotion section recording the approved RC
+tag, source SHA, and promotion-run URL. See
 [SECURITY.md](SECURITY.md#release-dependency-sbom) for the SBOM's coverage.
 
 SBOM generation uses an archive of the approved commit and must succeed before
 the stable tag is created. The release remains a draft until the SBOM upload
 succeeds. If upload or publication fails, rerun the workflow with the same RC
-to finish publishing the draft.
+to finish publishing the draft. Retries read the notes from the same approved
+revision and replace the draft body without appending duplicate sections. The
+promotion-run URL identifies the attempt that publishes the release.
+
+The candidate must contain a regular `MODULES.md` file before a new stable tag
+is created. When retrying an older tag without that file, the catalog link uses
+the trusted workflow helper revision; it describes that revision rather than
+the older release.
 
 ## Which Version Should I Use?
 
@@ -177,7 +251,9 @@ and breaking changes during release-branch stabilization; candidate automation
 does not infer compatibility from commit titles.
 
 [Deprecated public interfaces](GOVERNANCE.md#deprecation-and-project-retirement)
-receive migration guidance and a stated removal release. When practical, removal
+receive migration guidance. State the removal release when one is scheduled.
+Otherwise, state that no removal release is scheduled. Preserve the
+interfaces needed to replay recorded workflow histories. When practical, removal
 waits for the next major version.
 
 ## Maintainer Operations
@@ -213,8 +289,12 @@ that queue.
 - Rerun **Release candidate** on its release branch to recover tag creation or
   check dispatches. An existing RC tag at that commit is reused. Stale events
   cannot number a candidate behind the latest RC.
-- Retry manual promotion if stable-tag creation succeeded but publication failed.
-  The stable tag must match the selected RC. Once the GitHub release is published,
-  another promotion is rejected; edit its notes directly if needed.
+- Retry manual promotion with the same RC if stable-tag creation succeeded but
+  publication failed. The stable tag closes the candidate cycle and must keep
+  pointing to that RC. Retries replace the draft body, including any manual edits.
+  For wording-only corrections, finish the retry and then edit the published
+  GitHub release notes; another promotion is rejected after publication. If the
+  corrected notes must be included in the committed source, prepare a new release
+  version instead.
 - A conflicting existing tag fails. Resolve the version choice rather than
   moving a release tag.

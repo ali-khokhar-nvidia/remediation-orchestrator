@@ -10,8 +10,7 @@ import (
 )
 
 // A create request carries a module's settings as JSON in module_configs or
-// as TOML from the wizard, and both must build the same config. This runs
-// over the public forms; the loader tests run it over every form.
+// as TOML from the wizard, and both must build the same config.
 func TestJSONAndTOMLInputDecodeAlike(t *testing.T) {
 	onboardingtest.CheckFormInputsDecodeAlike(t)
 }

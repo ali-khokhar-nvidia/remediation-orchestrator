@@ -10,6 +10,7 @@ go_test(
         "workflow_test.go",
     ],
     data = [
+        "//:MODULES.md",
         "//:github_files",
         "//docs:projection_test_guides",
         "//fern:sources",

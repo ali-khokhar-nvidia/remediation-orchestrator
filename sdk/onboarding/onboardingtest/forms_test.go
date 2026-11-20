@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,16 +20,32 @@ type SharedSettings struct {
 	Region string `toml:"region"`
 }
 
+// FormLabel is a scalar a config can embed. Both decoders key it by its type
+// name, so field lookup must not walk into it.
+type FormLabel string
+
+// graceDuration decodes a duration from text, as a duration wrapper does.
+type graceDuration time.Duration
+
+func (d *graceDuration) UnmarshalText(text []byte) error {
+	parsed, err := time.ParseDuration(string(text))
+	*d = graceDuration(parsed)
+	return err
+}
+
 type formClient struct {
 	Token string `toml:"token"`
 }
 
 type formConfig struct {
+	FormLabel
 	SharedSettings
 	Name     string                `toml:"name"`
 	Address  net.IP                `toml:"address"`
 	Interval string                `toml:"interval"`
 	Wait     time.Duration         `toml:"wait"`
+	Grace    graceDuration         `toml:"grace"`
+	Skipped  string                `toml:"-"`
 	Count    int                   `toml:"count"`
 	Ratio    *float64              `toml:"ratio"`
 	Enabled  bool                  `toml:"enabled"`
@@ -46,6 +63,15 @@ type formConfig struct {
 }
 
 func (formConfig) Validate() error { return nil }
+
+// shadowConfig has a direct field and a promoted one with the same key, and
+// both decoders fill the direct one.
+type shadowConfig struct {
+	SharedSettings
+	Region bool `toml:"region"`
+}
+
+func (shadowConfig) Validate() error { return nil }
 
 func configs(byModule map[string]modules.ModuleConfig) ConfigOf {
 	return func(module string) (modules.ModuleConfig, error) {
@@ -74,7 +100,8 @@ func TestFormProblemsAcceptsEveryFieldShape(t *testing.T) {
 		field("a-address", "address", "text"),
 		field("a-interval", "interval", "duration"),
 		field("a-wait", "wait", "duration"),
-		field("a-address-duration", "address", "duration"),
+		field("a-grace", "grace", "duration"),
+		field("a-label", "FormLabel", "text"),
 		field("a-count", "count", "number"),
 		field("a-ratio", "ratio", "number"),
 		field("a-enabled", "enabled", "checkbox"),
@@ -87,9 +114,10 @@ func TestFormProblemsAcceptsEveryFieldShape(t *testing.T) {
 	)
 	alpha.Dependencies = []string{"beta"}
 	beta := form("beta", field("b-name", "name", "text"))
-	byModule := map[string]modules.ModuleConfig{"alpha": formConfig{}, "beta": &formConfig{}}
+	shadow := form("shadow", field("s-region", "region", "checkbox"))
+	byModule := map[string]modules.ModuleConfig{"alpha": formConfig{}, "beta": &formConfig{}, "shadow": shadowConfig{}}
 
-	if problems := FormProblems([]modules.ModuleConfigDescriptor{alpha, beta}, configs(byModule)); len(problems) > 0 {
+	if problems := FormProblems([]modules.ModuleConfigDescriptor{alpha, beta, shadow}, configs(byModule)); len(problems) > 0 {
 		t.Fatalf("FormProblems = %v, want none", problems)
 	}
 }
@@ -124,6 +152,16 @@ func TestFormProblemsCatchesEachMismatch(t *testing.T) {
 			name:  "text on a number",
 			forms: []modules.ModuleConfigDescriptor{form("alpha", field("a-x", "count", "text"))},
 			want:  `alpha field "count": type "text" cannot hold a int; pick the form type for that Go type`,
+		},
+		{
+			name:  "duration on an address",
+			forms: []modules.ModuleConfigDescriptor{form("alpha", field("a-x", "address", "duration"))},
+			want:  `alpha field "address": type "duration" cannot hold a net.IP`,
+		},
+		{
+			name:  "path to a field tagged -",
+			forms: []modules.ModuleConfigDescriptor{form("alpha", field("a-x", "-", "text"))},
+			want:  `alpha field "-": onboardingtest.formConfig has no toml key "-"`,
 		},
 		{
 			name:  "duration on a number",
@@ -245,12 +283,18 @@ type editConfig struct {
 
 func (editConfig) Validate() error { return nil }
 
+// registerEditFixture registers the round-trip module once per process,
+// since RegisterConstruct panics on a second registration under -count.
+var registerEditFixture sync.Once
+
 func TestEditRoundTrip(t *testing.T) {
-	// No ParseConfig, so the registry decodes through editConfig's toml tags.
-	modules.RegisterConstruct("edit_round_trip", func(*editConfig, *modules.Loader, modules.Infra, worker.Worker) (scriptrt.Module, error) {
-		return nil, nil
+	registerEditFixture.Do(func() {
+		// No ParseConfig, so the registry decodes through editConfig's toml tags.
+		modules.RegisterConstruct("edit_round_trip", func(*editConfig, *modules.Loader, modules.Infra, worker.Worker) (scriptrt.Module, error) {
+			return nil, nil
+		})
+		modules.RegisterModuleDescriptor("edit_round_trip", modules.ModuleRegistration{})
 	})
-	modules.RegisterModuleDescriptor("edit_round_trip", modules.ModuleRegistration{})
 	tests := []struct {
 		name  string
 		table map[string]any

@@ -142,28 +142,14 @@ def prepare(api, tag):
     if not candidates:
         raise ValueError("stable tag must identify an existing release candidate")
     validate_candidate(api, candidates[0])
-    previous = []
-    for release in api.pages("/releases"):
-        name = release["tag_name"]
-        if release["draft"] or release["prerelease"] or not TAG.fullmatch(name):
-            continue
-        base, number = parse_tag(name)
-        if number is None and tuple(map(int, base.split("."))) < tuple(map(int, version.split("."))):
-            previous_sha = api.ref("tags/" + name)
-            if previous_sha and ancestor(previous_sha, sha):
-                previous.append((tuple(map(int, base.split("."))), name))
-    return {
-        "tag": tag,
-        "version": version,
-        "sha": sha,
-        "previous_tag": max(previous)[1] if previous else "",
-    }
+    return {"tag": tag, "version": version, "sha": sha}
 
 
 def select_candidate(api, tag):
     version, sha = validate_candidate(api, tag)
     if any(r["tag_name"] == "v" + version and not r["draft"] for r in api.pages("/releases")):
         raise ValueError("this version has already been published")
+    custom_notes(version, sha)
     return {"version": version, "sha": sha}
 
 
@@ -178,6 +164,7 @@ def check_candidate(api, tag):
         previous = api.ref(f"tags/v{version}-rc.{rc - 1}")
         if not previous or not ancestor(previous, result["sha"]):
             raise ValueError("RC tags must be sequential and follow the previous candidate")
+    custom_notes(version, result["sha"], required=False)
     for workflow in (
         "ci.yml",
         "helm.yml",
@@ -191,14 +178,84 @@ def check_candidate(api, tag):
     return result
 
 
+def custom_notes(version, sha, *, required=True):
+    """Read this version's notes; early candidates may omit the file."""
+    parse_tag("v" + version)
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("release notes require the approved commit SHA")
+    path = f"release-notes/v{version}.md"
+    entry = git("ls-tree", sha, "--", path)
+    if not entry:
+        if required:
+            raise ValueError(f"{path} is required in the approved candidate")
+        return None
+    if entry.split()[0] not in ("100644", "100755") or entry.split()[1] != "blob":
+        raise ValueError(f"{path} must be a regular Markdown file")
+    notes = subprocess.run(["git", "show", f"{sha}:{path}"], check=True, capture_output=True).stdout.decode("utf-8")
+    if not notes.strip():
+        raise ValueError(f"{path} must not be empty")
+    return notes
+
+
+def catalog_reference(api, version, sha):
+    """Select a verified catalog revision for new releases and publication retries."""
+    catalog_ref = sha
+    entry = git("ls-tree", sha, "--", "MODULES.md").split()
+    if not entry or entry[0] not in {"100644", "100755"}:
+        if not api.ref("tags/v" + version):
+            raise ValueError("release candidate must contain a regular MODULES.md file")
+        # Old tags stay fixed; retry notes link to the trusted helper revision.
+        catalog_ref = git("rev-parse", "HEAD")
+        entry = git("ls-tree", catalog_ref, "--", "MODULES.md").split()
+        if not entry or entry[0] not in {"100644", "100755"}:
+            raise ValueError("trusted workflow revision must contain a regular MODULES.md file")
+    return catalog_ref
+
+
+def release_notes(api, tag, expected_sha, output):
+    """Compose one complete body before stable-tag creation or publication."""
+    selected = select_candidate(api, tag)
+    version, sha = selected["version"], selected["sha"]
+    if not expected_sha or sha != expected_sha:
+        raise ValueError("candidate changed after it was selected for promotion")
+    notes = custom_notes(version, sha)
+    catalog_ref = catalog_reference(api, version, sha)
+    lifecycle = (
+        "### Project lifecycle\n\n"
+        "Remediation Orchestrator is Experimental and intended for evaluation.\n"
+        "Interfaces, configuration, and behavior may change incompatibly.\n"
+        "Modules inherit Experimental unless they declare a lifecycle override.\n"
+        "Review effective lifecycles and prerequisites in\n"
+        f"[the module catalog](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/{catalog_ref}/MODULES.md).\n"
+        "A stable release tag does not promote Experimental modules to Stable."
+    )
+    run_url = f"{os.environ['GITHUB_SERVER_URL']}/{api.repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    body = (
+        f"{lifecycle}\n\n### Promotion\n\n"
+        f"- Approved release candidate: `{tag}`\n"
+        f"- Approved source revision: `{sha}`\n"
+        f"- Promotion run: {run_url}\n\n{notes}\n"
+    )
+    # The pinned publication action truncates JavaScript strings at this size.
+    # Count UTF-16 code units so astral characters cannot truncate provenance.
+    if len(body.encode("utf-16-le")) // 2 > 124999:
+        raise ValueError("release notes exceed the publication action's 124999-character limit")
+    output = Path(output).resolve()
+    output.write_text(body)
+    return {"body_path": str(output)}
+
+
 def promote(api, tag, expected_sha):
     selected = select_candidate(api, tag)
     version, sha = selected["version"], selected["sha"]
     if not expected_sha or sha != expected_sha:
         raise ValueError("candidate changed after it was selected for promotion")
     stable = "v" + version
+    catalog_ref = catalog_reference(api, version, sha)
     api.ensure_ref("tags/" + stable, sha)
-    return prepare(api, stable)
+    result = prepare(api, stable)
+    result["catalog_ref"] = catalog_ref
+    return result
 
 
 def candidate(api, branch, sha):
@@ -276,7 +333,7 @@ def source_sbom(sha, tag, trivy, output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["check", "select", "promote", "candidate", "sbom"])
+    parser.add_argument("command", choices=["check", "select", "promote", "candidate", "sbom", "notes"])
     args = parser.parse_args()
     api = None if args.command == "sbom" else GitHub()
     tag = os.environ.get("RELEASE_TAG", "")
@@ -286,6 +343,8 @@ def main():
         result = select_candidate(api, tag)
     elif args.command == "promote":
         result = promote(api, tag, os.environ.get("APPROVED_SHA", ""))
+    elif args.command == "notes":
+        result = release_notes(api, tag, os.environ.get("APPROVED_SHA", ""), os.environ["NOTES_OUTPUT"])
     elif args.command == "sbom":
         result = source_sbom(os.environ["APPROVED_SHA"], tag, os.environ["TRIVY_PATH"], os.environ["SBOM_OUTPUT"])
     else:

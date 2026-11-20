@@ -4,17 +4,26 @@
 package config
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/BurntSushi/toml"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/rbac"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalstorage"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 )
 
 type Config struct {
 	ConfigFile                      string
+	SiteConfigFile                  string
+	SiteRoleMapping                 *rbac.RoleMapping
 	TemporalURI                     string
 	TemporalNamespace               string // Temporal namespace; empty means SDK default ("default")
 	TemporalAPIKey                  string // Temporal API key; empty uses unauthenticated local/self-hosted Temporal
@@ -166,9 +175,25 @@ func NewConfigFromFlagSet(fs *flag.FlagSet) *Config {
 	return &c
 }
 
-// FinalizeConfigFromFlagsAndEnv applies environment variables after command-line flags are parsed.
+// FinalizeConfigFromFlagsAndEnv applies environment variables after command-line
+// flags are parsed and loads site policy before commands can change the database.
 func FinalizeConfigFromFlagsAndEnv(c *Config, fs *flag.FlagSet) error {
-	return newConfigOptions(c).processEnvVars(fs)
+	if err := newConfigOptions(c).processEnvVars(fs); err != nil {
+		return err
+	}
+	if c.AuthorizationProvider == "rbac" && c.SiteConfigFile != "" {
+		path := c.SiteConfigFile
+		// Serving startup changes to the workspace directory under bazel run.
+		if workspaceDir := os.Getenv("BUILD_WORKSPACE_DIRECTORY"); workspaceDir != "" && !filepath.IsAbs(path) {
+			path = filepath.Join(workspaceDir, path)
+		}
+		mapping, err := loadSiteRoleMappingFile(path)
+		if err != nil {
+			return fmt.Errorf("configure site RBAC: %w", err)
+		}
+		c.SiteRoleMapping = mapping
+	}
+	return nil
 }
 
 func newConfigOptions(c *Config) configOptions {
@@ -424,6 +449,13 @@ func newConfigOptions(c *Config) configOptions {
 			description:  "comma-separated OIDC groups allowed to administer tenants across the deployment; set when authorization-provider is rbac",
 			flagName:     "site-admin-groups",
 			envName:      "MAESTRO_SITE_ADMIN_GROUPS",
+		},
+		{
+			destination:  &c.SiteConfigFile,
+			defaultValue: "",
+			description:  "path to site-wide role-mapping TOML loaded at startup; requires RBAC authorization",
+			flagName:     "site-config",
+			envName:      "MAESTRO_SITE_CONFIG_FILE",
 		},
 		{
 			destination:  &c.KubernetesAuthIssuer,
@@ -799,6 +831,74 @@ func processEnvVars[T any](options []configOption[T], explicitFlags map[string]b
 				*dest = val
 			}
 		}
+	}
+	return nil
+}
+
+type siteConfig struct {
+	RBAC tenant.RBACConfig `toml:"rbac"`
+}
+
+// siteConfigKeys lists exact key names, because the TOML decoder falls back to
+// case-insensitive matching and would let Role and role fill the same field.
+var siteConfigKeys = map[string]bool{
+	"rbac": true, "default_role": true, "group_mappings": true, "role_mappings": true, "client_mappings": true,
+	"group": true, "claim_role": true, "client_id": true, "role": true,
+}
+
+// loadSiteRoleMappingFile rejects invalid policy at startup rather than silently
+// falling through to tenant defaults when a deployment intended to deny access.
+func loadSiteRoleMappingFile(path string) (*rbac.RoleMapping, error) {
+	var c siteConfig
+	metadata, err := toml.DecodeFile(path, &c)
+	if err != nil {
+		return nil, fmt.Errorf("read site config %q: %w", path, err)
+	}
+	if unknown := metadata.Undecoded(); len(unknown) > 0 {
+		return nil, fmt.Errorf("site config %q: unknown field %s", path, unknown[0])
+	}
+	for _, key := range metadata.Keys() {
+		for _, part := range key {
+			if !siteConfigKeys[part] {
+				return nil, fmt.Errorf("site config %q: field %s must use lowercase names exactly", path, key)
+			}
+		}
+	}
+	if err := validateSiteRBAC(c.RBAC); err != nil {
+		return nil, fmt.Errorf("site config %q: %w", path, err)
+	}
+	mapping, problems := tenant.RoleMappingFromRBACConfig(&c.RBAC)
+	if len(problems) > 0 {
+		return nil, fmt.Errorf("site config %q: invalid RBAC roles: %s", path, strings.Join(rbac.ProblemStrings(problems), "; "))
+	}
+	return mapping, nil
+}
+
+// validateSiteRBAC keeps defaults tenant-owned and rejects ambiguous keys.
+func validateSiteRBAC(c tenant.RBACConfig) error {
+	if c.DefaultRole != "" {
+		return errors.New("rbac.default_role is tenant-owned and cannot be set in the site config")
+	}
+	if err := validateKeys(c.GroupMappings, func(m tenant.GroupMapping) string { return m.Group }, "group_mappings"); err != nil {
+		return err
+	}
+	if err := validateKeys(c.ClaimRoleMappings, func(m tenant.ClaimRoleMapping) string { return m.ClaimRole }, "role_mappings"); err != nil {
+		return err
+	}
+	return validateKeys(c.ClientMappings, func(m tenant.ClientMapping) string { return m.ClientID }, "client_mappings")
+}
+
+func validateKeys[T any](entries []T, key func(T) string, field string) error {
+	seen := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		value := key(entry)
+		if strings.TrimSpace(value) == "" {
+			return fmt.Errorf("rbac.%s: mapping key must not be empty", field)
+		}
+		if seen[value] {
+			return fmt.Errorf("rbac.%s: duplicate mapping key %q", field, value)
+		}
+		seen[value] = true
 	}
 	return nil
 }

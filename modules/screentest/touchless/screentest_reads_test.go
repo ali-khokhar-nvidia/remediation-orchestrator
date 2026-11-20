@@ -98,10 +98,10 @@ func TestReadTestStatusesMapsIntoVocabulary(t *testing.T) {
 	if call.ScriptName != "st" || call.WorkflowName != "mnst" || call.Scope != liveScope(t).Scope() {
 		t.Errorf("read args = %+v, want the test identity and scope relayed", call)
 	}
-	// reads carry the cluster identity tags, like launches: a read filtered
-	// narrower than the launch tagged would miss the pipeline's own runs
-	if !reflect.DeepEqual(call.Tags, liveScope(t).RunSelectionTags()) {
-		t.Errorf("read tags = %v, want the cluster identity tags", call.Tags)
+	// reads select by the pipeline's one tag alone: any other tag would match
+	// another pipeline's runs too
+	if !reflect.DeepEqual(call.Tags, []string{liveScope(t).RunSelectionTag()}) {
+		t.Errorf("read tags = %v, want only the pipeline's tag", call.Tags)
 	}
 	// the pipeline's read contract: no age bound, reset epochs applied
 	if call.Lookback != 0 || !call.ApplyResets {
@@ -125,10 +125,10 @@ func TestDispatchEvidenceSelectsPhaseForStatusesAndParticipants(t *testing.T) {
 				t.Fatalf("RunParticipants: %v", err)
 			}
 			want := suiteName
-			if len(fake.statusCalls) != 1 || fake.statusCalls[0].PhaseName != want || !reflect.DeepEqual(fake.statusCalls[0].Tags, liveScope(t).RunSelectionTags()) {
+			if len(fake.statusCalls) != 1 || fake.statusCalls[0].PhaseName != want || !reflect.DeepEqual(fake.statusCalls[0].Tags, []string{liveScope(t).RunSelectionTag()}) {
 				t.Errorf("status calls = %+v, want required %v alongside pipeline tags", fake.statusCalls, want)
 			}
-			if len(fake.participantCalls) != 1 || fake.participantCalls[0].PhaseName != want || !reflect.DeepEqual(fake.participantCalls[0].Tags, liveScope(t).RunSelectionTags()) {
+			if len(fake.participantCalls) != 1 || fake.participantCalls[0].PhaseName != want || !reflect.DeepEqual(fake.participantCalls[0].Tags, []string{liveScope(t).RunSelectionTag()}) {
 				t.Errorf("participant calls = %+v, want required %v alongside pipeline tags", fake.participantCalls, want)
 			}
 		})

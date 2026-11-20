@@ -544,7 +544,7 @@ func TestFlushKeysNoticesOnTheGroupingUnit(t *testing.T) {
 				return c.Kind != conditionParticipantOverdue
 			})
 		}
-		if _, err := module.runPipeline(ctx, dict, liveScope(t), false); err != nil {
+		if _, err := runPipelineDict(module, ctx, dict, liveScope(t), false); err != nil {
 			return err
 		}
 		if sent := overdueSent(); len(sent) != 1 || sent[0].Group != "dom1" || sent[0].Clearing() || !slices.Equal(sent[0].Hostnames, overdue) || !sent[0].groupIsDomain {
@@ -552,14 +552,14 @@ func TestFlushKeysNoticesOnTheGroupingUnit(t *testing.T) {
 		}
 		// five leave the cluster: the one still overdue keeps the notice standing
 		cluster.roleMembers["breakfix"] = []string{"n6"}
-		if _, err := module.runPipeline(ctx, dict, liveScope(t), false); err != nil {
+		if _, err := runPipelineDict(module, ctx, dict, liveScope(t), false); err != nil {
 			return err
 		}
 		if slices.ContainsFunc(overdueSent(), NotificationCondition.Clearing) {
 			return fmt.Errorf("sent = %+v, want no clear while n6 still raises", overdueSent())
 		}
 		cluster.roleMembers["breakfix"] = nil
-		if _, err := module.runPipeline(ctx, dict, liveScope(t), false); err != nil {
+		if _, err := runPipelineDict(module, ctx, dict, liveScope(t), false); err != nil {
 			return err
 		}
 		if sent := overdueSent(); !sent[len(sent)-1].Clearing() || sent[len(sent)-1].Group != "dom1" {

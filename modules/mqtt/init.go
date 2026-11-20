@@ -5,7 +5,6 @@ package mqtt
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -38,15 +37,7 @@ func init() {
 		}
 		return NewModule(cfg, w, ss, infra.Logger, opts...)
 	})
-	// The form comes from ModuleConfig. MQTT's json tags match its toml keys,
-	// so JSON input decodes straight into the config.
-	modules.RegisterModuleDescriptor(moduleName, modules.ModuleRegistration{
-		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
-			var config ModuleConfig
-			if err := json.Unmarshal(raw, &config); err != nil {
-				return nil, err
-			}
-			return &config, nil
-		},
-	})
+	// The form comes from ModuleConfig, and JSON input decodes through its toml
+	// tags.
+	modules.RegisterModuleDescriptor(moduleName, modules.ModuleRegistration{})
 }

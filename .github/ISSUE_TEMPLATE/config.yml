@@ -3,9 +3,6 @@
 
 blank_issues_enabled: false
 contact_links:
-  - name: Ask a question
-    url: https://github.com/dsx-ai-factory/remediation-orchestrator/discussions
-    about: Ask and answer software usage questions.
   - name: Report a security vulnerability privately
     url: https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/SECURITY.md
     about: Follow NVIDIA's private reporting instructions; do not open a public issue or pull request for a vulnerability.

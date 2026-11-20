@@ -37,6 +37,7 @@ const (
 	EntrypointTypeSchedule                    EntrypointType = "schedule"
 	EntrypointTypeHTTP                        EntrypointType = "http"
 	EntrypointTypeOnDrainNode                 EntrypointType = "on_drain_node"
+	EntrypointTypeOnFact                      EntrypointType = "on_fact"
 	EntrypointTypeOnReserveNode               EntrypointType = "on_reserve_node"
 	EntrypointTypeOnTaintNode                 EntrypointType = "on_taint_node"
 	EntrypointTypeOnCordonNode                EntrypointType = "on_cordon_node"

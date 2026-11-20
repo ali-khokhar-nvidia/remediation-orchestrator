@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -101,25 +102,25 @@ func (synthConfig) Validate() error { return nil }
 
 func TestSynthesizeTableSetsEveryKindAFormHolds(t *testing.T) {
 	want := map[string]any{
-		"region":   "sample",
-		"host":     "sample",
+		"region":   "sample-Region",
+		"host":     "sample-Host",
 		"port":     7,
 		"ratio":    1.5,
 		"enabled":  true,
 		"verify":   true,
 		"retries":  7,
 		"timeout":  "1m30s",
-		"channels": []any{"first", "second"},
-		"labels":   map[string]any{"key": "value"},
-		"tls":      map[string]any{"ca_path": "sample"},
-		"nodes":    []any{map[string]any{"name": "sample"}},
-		"by_name":  map[string]any{"key": map[string]any{"name": "sample"}},
-		"proxy":    map[string]any{"ca_path": "sample"},
-		"peers":    []any{map[string]any{"name": "sample"}},
-		"by_peer":  map[string]any{"key": map[string]any{"name": "sample"}},
+		"channels": []any{"first-Channels", "second-Channels"},
+		"labels":   map[string]any{"key": "value-Labels"},
+		"tls":      map[string]any{"ca_path": "sample-TLS.CAPath"},
+		"nodes":    []any{map[string]any{"name": "sample-Nodes[].Name"}},
+		"by_name":  map[string]any{"key": map[string]any{"name": "sample-ByName[].Name"}},
+		"proxy":    map[string]any{"ca_path": "sample-Proxy.CAPath"},
+		"peers":    []any{map[string]any{"name": "sample-Peers[].Name"}},
+		"by_peer":  map[string]any{"key": map[string]any{"name": "sample-ByPeer[].Name"}},
 		"level":    "sample",
 		"addr":     "192.0.2.7",
-		"Untagged": "sample",
+		"Untagged": "sample-Untagged",
 	}
 	if got := SynthesizeTable(&synthConfig{hidden: "unused"}); !reflect.DeepEqual(got, want) {
 		t.Fatalf("SynthesizeTable = %v\nwant              %v", got, want)
@@ -139,6 +140,55 @@ func TestSynthesizeTableRecordsTheFieldsItLeavesOut(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("unsampled = %v\nwant        %v", got, want)
+	}
+}
+
+func TestSynthesizeTableStopsAtARecurringType(t *testing.T) {
+	var s synthesizer
+	if got := s.table(reflect.TypeFor[keyLoop](), ""); len(got) != 0 {
+		t.Fatalf("table = %v, want it empty", got)
+	}
+	if len(s.unsampled) != 1 || s.unsampled[0].path != "Next" {
+		t.Fatalf("unsampled = %v, want only Next", s.unsampled)
+	}
+}
+
+type promotedMode struct {
+	Mode string `toml:"mode"`
+}
+
+// directFirst and embeddedFirst give a direct field and a promoted one the
+// same key, in both orders.
+type directFirst struct {
+	Mode bool `toml:"mode"`
+	promotedMode
+}
+
+type embeddedFirst struct {
+	promotedMode
+	Mode bool `toml:"mode"`
+}
+
+func TestSynthesizeTableKeepsTheDirectField(t *testing.T) {
+	for _, cfg := range []any{directFirst{}, embeddedFirst{}} {
+		if got := SynthesizeTable(cfg)["mode"]; got != true {
+			t.Errorf("%T mode = %v, want the direct bool", cfg, got)
+		}
+	}
+}
+
+// Label is a scalar a config can embed. Both decoders key it by its type name.
+type Label string
+
+type labelled struct {
+	Label
+	Name string `toml:"name"`
+}
+
+func TestSynthesizeTableSamplesAnEmbeddedScalar(t *testing.T) {
+	want := map[string]any{"Label": "sample-Label", "name": "sample-Name"}
+	if got := SynthesizeTable(labelled{}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("SynthesizeTable = %v, want %v", got, want)
 	}
 }
 
@@ -204,6 +254,15 @@ type nothingSampledConfig struct {
 
 func (nothingSampledConfig) Validate() error { return nil }
 
+// swappedConfig has two string fields whose json tags name each other's
+// toml key, so JSON input fills the wrong fields.
+type swappedConfig struct {
+	Primary   string `toml:"primary" json:"secondary"`
+	Secondary string `toml:"secondary" json:"primary"`
+}
+
+func (swappedConfig) Validate() error { return nil }
+
 // untaggedConfig has no tags, so both inputs key its fields by Go name.
 type untaggedConfig struct {
 	Domain string
@@ -212,7 +271,14 @@ type untaggedConfig struct {
 
 func (untaggedConfig) Validate() error { return nil }
 
-func TestFormInputProblems(t *testing.T) {
+// RegisterConstruct panics on a second registration, so each test registers
+// its fixture modules once per process, and -count reruns still pass.
+var (
+	registerInputFixtures  sync.Once
+	registerDecodeFixtures sync.Once
+)
+
+func registerInputModules() {
 	modules.RegisterModuleDescriptor("inputs_unsampled_json", modules.ModuleRegistration{ParseConfig: jsonParser[unsampledConfig]()})
 	// No ParseConfig, so JSON input decodes through the toml tags as well.
 	modules.RegisterConstruct("inputs_unsampled_toml", func(*unsampledConfig, *modules.Loader, modules.Infra, worker.Worker) (scriptrt.Module, error) {
@@ -231,6 +297,11 @@ func TestFormInputProblems(t *testing.T) {
 			return cfg, nil
 		},
 	})
+	modules.RegisterModuleDescriptor("inputs_swapped_json", modules.ModuleRegistration{ParseConfig: jsonParser[swappedConfig]()})
+}
+
+func TestFormInputProblems(t *testing.T) {
+	registerInputFixtures.Do(registerInputModules)
 	withFields := []modules.FormFieldGroup{{Rows: []modules.FormRow{{Fields: []modules.FormField{{JSONPath: "host"}}}}}}
 
 	tests := []struct {
@@ -257,6 +328,10 @@ func TestFormInputProblems(t *testing.T) {
 		{
 			name: "parser drops an untagged field", module: "inputs_untagged_drops", groups: withFields,
 			want: []string{"inputs_untagged_drops: JSON and TOML input decode differently"},
+		},
+		{
+			name: "own parser, json tags swapped between two fields", module: "inputs_swapped_json", groups: withFields,
+			want: []string{"inputs_swapped_json: JSON and TOML input decode differently"},
 		},
 	}
 	for _, tc := range tests {
@@ -335,7 +410,7 @@ func jsonParser[T any, PT interface {
 	}
 }
 
-func TestCompareInputDecoding(t *testing.T) {
+func registerDecodeModules() {
 	// No ParseConfig, so the registry derives one through the toml tags.
 	modules.RegisterConstruct("decode_tags_only", func(*tagsOnlyConfig, *modules.Loader, modules.Infra, worker.Worker) (scriptrt.Module, error) {
 		return nil, nil
@@ -357,6 +432,10 @@ func TestCompareInputDecoding(t *testing.T) {
 			return nil, errors.New("rejected")
 		},
 	})
+}
+
+func TestCompareInputDecoding(t *testing.T) {
+	registerDecodeFixtures.Do(registerDecodeModules)
 
 	tests := []struct {
 		module  string

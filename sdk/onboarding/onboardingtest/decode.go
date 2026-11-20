@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package onboardingtest holds checks that run over every registered
-// onboarding form, from the public onboarding tests and from the private
-// loader tests that link every module.
+// onboarding form.
 package onboardingtest
 
 import (
@@ -37,8 +36,11 @@ func SynthesizeTable(cfg any) map[string]any {
 }
 
 // synthesizer builds a sample table and records each field it leaves out.
+// active holds the struct types on the path being filled, so a config that
+// holds its own type stops instead of expanding forever.
 type synthesizer struct {
 	unsampled []unsampledField
+	active    map[reflect.Type]bool
 }
 
 // unsampledField is a field no sample value reaches, with its Go path from
@@ -58,14 +60,20 @@ func (s *synthesizer) into(t reflect.Type, table map[string]any, path string) {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	if t.Kind() != reflect.Struct {
+	if t.Kind() != reflect.Struct || s.active[t] {
 		return
 	}
+	if s.active == nil {
+		s.active = map[reflect.Type]bool{}
+	}
+	s.active[t] = true
+	defer delete(s.active, t)
+	var embedded []reflect.StructField
 	for i := range t.NumField() {
 		f := t.Field(i)
 		key, _, _ := strings.Cut(f.Tag.Get("toml"), ",")
-		if f.Anonymous && key == "" {
-			s.into(f.Type, table, path)
+		if f.Anonymous && key == "" && isStruct(f.Type) {
+			embedded = append(embedded, f)
 			continue
 		}
 		if !f.IsExported() || key == "-" {
@@ -81,6 +89,27 @@ func (s *synthesizer) into(t reflect.Type, table map[string]any, path string) {
 			s.unsampled = append(s.unsampled, unsampledField{path: fieldPath, field: f})
 		}
 	}
+	// A promoted field loses to a direct field with the same key in both
+	// decoders, so an embedded struct fills only the keys still open.
+	for _, f := range embedded {
+		promoted := map[string]any{}
+		s.into(f.Type, promoted, path)
+		for key, value := range promoted {
+			if _, taken := table[key]; !taken {
+				table[key] = value
+			}
+		}
+	}
+}
+
+// isStruct reports whether t is a struct or a pointer to one. Both decoders
+// flatten only those when embedded; any other embedded type is a field named
+// after its type.
+func isStruct(t reflect.Type) bool {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	return t.Kind() == reflect.Struct
 }
 
 func joinPath(path, name string) string {
@@ -98,7 +127,8 @@ var (
 )
 
 // value returns an ordinary value for a field of type t, written the way an
-// operator writes it in TOML, so a duration is a string.
+// operator writes it in TOML, so a duration is a string. A string carries its
+// field path, so two fields whose json tags are swapped decode differently.
 func (s *synthesizer) value(t reflect.Type, path string) (any, bool) {
 	if t == durationType {
 		return "1m30s", true
@@ -108,7 +138,7 @@ func (s *synthesizer) value(t reflect.Type, path string) (any, bool) {
 	}
 	switch t.Kind() {
 	case reflect.String:
-		return "sample", true
+		return "sample-" + path, true
 	case reflect.Bool:
 		return true, true
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
@@ -120,7 +150,7 @@ func (s *synthesizer) value(t reflect.Type, path string) (any, bool) {
 		return s.value(t.Elem(), path)
 	case reflect.Slice:
 		if t.Elem().Kind() == reflect.String && !decodesItself(t.Elem()) {
-			return []any{"first", "second"}, true
+			return []any{"first-" + path, "second-" + path}, true
 		}
 		if element, ok := s.element(t.Elem(), path+"[]"); ok {
 			return []any{element}, true
@@ -130,7 +160,7 @@ func (s *synthesizer) value(t reflect.Type, path string) (any, bool) {
 			break
 		}
 		if t.Elem().Kind() == reflect.String && !decodesItself(t.Elem()) {
-			return map[string]any{"key": "value"}, true
+			return map[string]any{"key": "value-" + path}, true
 		}
 		if element, ok := s.element(t.Elem(), path+"[]"); ok {
 			return map[string]any{"key": element}, true

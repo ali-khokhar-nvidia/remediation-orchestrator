@@ -3,7 +3,7 @@ description: Configure Remediation Orchestrator's built-in role-based access con
 title: Authorization
 ---
 
-Remediation Orchestrator's built-in role-based access control (RBAC) maps OIDC groups, role claims, and authenticated client IDs to a role for each tenant. A role grants a set of scopes, which control the UI actions and API endpoints an identity can use.
+Remediation Orchestrator's built-in role-based access control (RBAC) maps OIDC groups, role claims, and authenticated client IDs to a role for each tenant. Mappings come from each tenant's configuration and, optionally, a [site-wide RBAC file](#site-wide-role-mappings) shared by all tenants. A role grants a set of scopes, which control the UI actions and API endpoints an identity can use.
 
 Enable built-in RBAC by setting `MAESTRO_AUTHORIZATION_PROVIDER=rbac`. When authorization is disabled, Remediation Orchestrator does not enforce role or scope checks. See the [deployment checklist](./deployment-checklist.md#appendix-b-authentication-and-authorization) for authentication prerequisites. With the Helm charts, the [Helm authorization settings](../deployment/helm/reference/application-chart.md#authorization) set the provider and site administrator groups; this page owns the role and scope semantics.
 
@@ -100,6 +100,39 @@ When RBAC is enabled, members of a configured Site Admin group receive the `site
 
 If `MAESTRO_SITE_ADMIN_GROUPS` is empty, no user receives `site:admin`. When authorization is disabled, this setting has no effect because Remediation Orchestrator allows all requests.
 
+## Site-wide role mappings
+
+A site-wide RBAC file grants roles in every tenant without repeating the same mapping in each tenant's configuration. Use it for identities that need the same role everywhere, such as a platform operations group or a reporting client.
+
+Set `MAESTRO_SITE_CONFIG_FILE` (or the `--site-config` flag) to the path of a deployment-managed TOML file. In a container, use an absolute path to the mounted file. The file is read only when `MAESTRO_AUTHORIZATION_PROVIDER=rbac`, and only at startup, so restart Remediation Orchestrator after changing it.
+
+The file supports the same mapping types as tenant RBAC:
+
+```toml
+[[rbac.group_mappings]]
+group = "platform-operators"
+role = "operator"
+
+[[rbac.role_mappings]]
+claim_role = "workflow-maintainer"
+role = "maintainer"
+
+[[rbac.client_mappings]]
+client_id = "reporting-client"
+role = "viewer"
+```
+
+Remediation Orchestrator resolves a role for each tenant in this order:
+
+1. Site Admin membership grants every scope.
+2. The tenant's own group, role, and client mappings. Any tenant match wins over every site mapping.
+3. The site file's group mappings, then role mappings, then client mappings. The first match within each type wins.
+4. The tenant's `default_role`, or `no-access` when it is absent.
+
+An explicit `no-access` mapping counts as a match and stops resolution at its level. A tenant can therefore deny an identity that the site file grants, but a site `no-access` mapping cannot override a tenant grant.
+
+The site file cannot set `default_role` or Site Admin membership; defaults stay tenant-owned and Site Admin stays in `MAESTRO_SITE_ADMIN_GROUPS`. Remediation Orchestrator refuses to start if the file is missing or contains unknown fields, unknown roles, empty mapping keys, or a key repeated within one mapping type. Values match authenticated claims exactly, as they do in tenant mappings.
+
 ## Verify access
 
-After changing group membership or tenant RBAC configuration, sign in as a representative user and confirm that the UI exposes only the expected actions. A missing action or an HTTP `403 Forbidden` response means the role does not have the required scope. Review group-claim values and the mapping order before granting a broader role.
+After changing group membership, tenant RBAC configuration, or the site-wide RBAC file, sign in as a representative user and confirm that the UI exposes only the expected actions. A missing action or an HTTP `403 Forbidden` response means the role does not have the required scope. Review group-claim values and the mapping order before granting a broader role.

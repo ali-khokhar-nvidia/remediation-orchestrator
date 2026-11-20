@@ -722,7 +722,7 @@ func TestRetestMarksReadErrorFailsTheTick(t *testing.T) {
 	wf := func(ctx workflow.Context) error {
 		retestUnit(cluster, workflow.Now(ctx))
 		cluster.retestMarksErr = errBoom
-		_, tickErr = module.runPipeline(ctx, engineRetestDict(), liveScope(t), false)
+		_, tickErr = runPipelineDict(module, ctx, engineRetestDict(), liveScope(t), false)
 		return nil
 	}
 	env.RegisterWorkflow(wf)

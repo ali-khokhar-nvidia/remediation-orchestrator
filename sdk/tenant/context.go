@@ -171,11 +171,18 @@ func RoleNameProblemsFromParsedConfig(pc *ParsedConfig) []rbac.RoleNameProblem {
 }
 
 func roleMappingFromParsedConfig(pc *ParsedConfig) (*rbac.RoleMapping, []rbac.RoleNameProblem) {
-	if pc == nil || pc.RBAC == nil {
+	if pc == nil {
 		return rbac.NewRoleMapping(), nil
 	}
+	return RoleMappingFromRBACConfig(pc.RBAC)
+}
 
-	cfg := pc.RBAC
+// RoleMappingFromRBACConfig builds a RoleMapping from an [rbac] table and
+// reports every entry naming a role that does not exist.
+func RoleMappingFromRBACConfig(cfg *RBACConfig) (*rbac.RoleMapping, []rbac.RoleNameProblem) {
+	if cfg == nil {
+		return rbac.NewRoleMapping(), nil
+	}
 	groups := make([]rbac.GroupToRoleMapping, 0, len(cfg.GroupMappings))
 	for _, gm := range cfg.GroupMappings {
 		groups = append(groups, rbac.GroupToRoleMapping{Group: gm.Group, Role: gm.Role})

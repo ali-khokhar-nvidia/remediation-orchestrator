@@ -41,9 +41,7 @@ def bounded_size(size: int, total: int) -> int:
 
 # Waivers clear only their named severity. Corporate restricted/protected
 # findings are never waivable.
-COMPLIANCE_SEVERITIES = frozenset(
-    {"provenance", "codegen", "internal-url", "private-surface", "private-lexicon", "unclassified-module"}
-)
+COMPLIANCE_SEVERITIES = frozenset({"provenance", "codegen", "internal-url", "private-surface", "private-lexicon"})
 
 
 ALLOW_MARKER = re.compile(r"oss-allow:\s*(?P<severity>\S+)")
@@ -404,7 +402,6 @@ def scan_git_objects(
         listing = git_bytes(repo, "ls-tree", "-r", "-z", revision)
 
     findings: list[Violation] = []
-    modules: set[tuple[str, str]] = set()
     entries = []
     count = 0
     public_excludes = [glob for glob in excludes if glob in PUBLIC_ROOT_EXCLUDES] if public_tree else []
@@ -415,10 +412,6 @@ def scan_git_objects(
         mode, oid_or_type, stage_or_oid = metadata.decode("ascii").split()
         rel = path_bytes.decode("utf-8")
         mapped = path_prefix + rel if public_tree else rel
-        module = module_of(mapped, roots)
-        if module:
-            module_path = next(root + module for root in roots if mapped.startswith(root))
-            modules.add((module, "modules/" + module if public_tree else module_path))
         if changed is not None and path_bytes not in changed:
             continue
         oid = stage_or_oid if revision is not None else oid_or_type
@@ -438,16 +431,19 @@ def scan_git_objects(
             lines.append(numbered)
         module = module_of(mapped, roots)
         findings.extend(
-            scan_lines(mapped, lines, patterns, excludes, registry.get(module), display_path=rel, tree_mode=public_tree)
+            scan_lines(
+                mapped,
+                lines,
+                patterns,
+                excludes,
+                registry.get(module, CLASS_PUBLIC) if module else None,
+                display_path=rel,
+                tree_mode=public_tree,
+            )
         )
         if len(findings) > MAX_FINDINGS:
             raise ValueError("candidate exceeds finding limit")
         count += 1
-    for module, path in sorted(modules):
-        if module not in registry:
-            findings.append(unclassified_violation(path, 0, "", module))
-            if len(findings) > MAX_FINDINGS:
-                raise ValueError("candidate exceeds finding limit")
     return findings, count
 
 
@@ -544,17 +540,6 @@ def module_of(filepath: str, module_roots: str | tuple[str, ...]) -> str | None:
         if rest != filepath and "/" in rest:
             return rest.split("/", 1)[0]
     return None
-
-
-def unclassified_violation(filepath: str, lineno: int, line: str, module: str) -> Violation:
-    marker = Pattern(
-        raw="module requires classification",
-        severity="unclassified-module",
-        case_sensitive=True,
-        is_regex=False,
-        exclude_paths=(),
-    )
-    return Violation(filepath=filepath, lineno=lineno, line=line, pattern=marker, match_text=module)
 
 
 def main() -> int:

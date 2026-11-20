@@ -22,7 +22,7 @@ import (
 
 func engineTwoPhaseDict() map[string]any {
 	return map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}},
 		"bindings":    testBindings([]string{"screening"}, []string{"breakfix", "healthy"}),
 		"suites": map[string]any{
@@ -457,7 +457,7 @@ func TestSelectReadyRefusesForeignDiscoveryHandle(t *testing.T) {
 // membership evidence
 func TestSelectReadyHoldsGroupOnWalkOwedOccupant(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"screening", "multirack"}, nil),
 		"suites": map[string]any{
 			"snst": map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -509,7 +509,7 @@ func TestSelectReadyHoldsGroupOnWalkOwedOccupant(t *testing.T) {
 // found by location alone, and it stays due wherever it sits
 func TestAbsentMembersFindsWalkOwedOccupant(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"screening", "multirack"}, nil),
 		"suites": map[string]any{
 			"snst": map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -570,7 +570,7 @@ func TestAbsentMembersFindsWalkOwedOccupant(t *testing.T) {
 // insufficient_nodes
 func TestSelectReadyAbsentCanceledPeerRaisesOnlyReview(t *testing.T) {
 	root := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{},
 		"bindings":    testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
@@ -601,7 +601,7 @@ func TestSelectReadyAbsentCanceledPeerRaisesOnlyReview(t *testing.T) {
 		cluster.groups[hostname] = "dom1"
 		cluster.seedParticipant(hostname, "dom1", time.Time{})
 	}
-	result, err := New(cluster.deps()).runPipeline(nil, root, liveScope(t), false)
+	result, err := runPipelineDict(New(cluster.deps()), nil, root, liveScope(t), false)
 	if err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
@@ -637,7 +637,7 @@ func assertOneNoticePerIssue(t *testing.T, sent []NotificationCondition, origin 
 // parks for review instead of reading as a shortfall
 func TestSelectReadyGraduatedRunOnlyPeersFileUnderTheirDomain(t *testing.T) {
 	root := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{},
 		"bindings":    testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
@@ -669,7 +669,7 @@ func TestSelectReadyGraduatedRunOnlyPeersFileUnderTheirDomain(t *testing.T) {
 	for _, hostname := range []string{"a", "b", "c"} {
 		cluster.withTestStatus("st/mnst", "d-"+hostname, nodeTestStatus{LatestEvent: EventPassed, NumberOfRuns: 1})
 	}
-	result, err := New(cluster.deps()).runPipeline(nil, root, liveScope(t), false)
+	result, err := runPipelineDict(New(cluster.deps()), nil, root, liveScope(t), false)
 	if err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
@@ -708,7 +708,7 @@ func singleResDict() map[string]any {
 	mrst := phase("MRST", "WLST", 2, 3)
 	mrst["launch"] = map[string]any{"unit": "domain", "mode": "available", "combine": 2}
 	return map[string]any{
-		"name": "touchless",
+		"name": pipeline.E2ETouchlessPipelineTag,
 		"bindings": map[string]any{
 			"role_bindings":        map[string]any{"screening": "r-screening"},
 			"notification_channel": "#pipeline-alerts",
@@ -764,7 +764,7 @@ func TestSelectReadyParkHoldsWhateverLiveStateSays(t *testing.T) {
 				if down {
 					cluster.bcmDown = map[string]string{"n4": "DOWN"}
 				}
-				result, err := New(cluster.deps()).runPipeline(nil, singleResDict(), liveScope(t), false)
+				result, err := runPipelineDict(New(cluster.deps()), nil, singleResDict(), liveScope(t), false)
 				if err != nil {
 					t.Fatalf("runPipeline: %v", err)
 				}
@@ -787,7 +787,7 @@ func TestSelectReadyParkUpstreamSilencesEveryBlockedPhase(t *testing.T) {
 		return map[string]any{"script_name": "st", "workflow_name": name}
 	}
 	root := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{},
 		"bindings":    testBindings([]string{"r1", "r2", "r3"}, []string{"healthy"}),
 		"suites":      map[string]any{"a": suiteDict("a"), "b": suiteDict("b"), "c": suiteDict("c")},
@@ -818,7 +818,7 @@ func TestSelectReadyParkUpstreamSilencesEveryBlockedPhase(t *testing.T) {
 		cluster.groups[hostname] = "dom1"
 		cluster.seedParticipant(hostname, "dom1", time.Time{})
 	}
-	result, err := New(cluster.deps()).runPipeline(nil, root, liveScope(t), false)
+	result, err := runPipelineDict(New(cluster.deps()), nil, root, liveScope(t), false)
 	if err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
@@ -834,7 +834,7 @@ func TestSelectReadyParkUpstreamSilencesEveryBlockedPhase(t *testing.T) {
 // shortfall — MNST must not also withhold n1/n2 over it (peers unaffected)
 func TestSelectReadyStrandedRelaunchDoesNotBlockPeersDownstream(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"snst": map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -885,7 +885,7 @@ func TestSelectReadyStrandedRelaunchDoesNotBlockPeersDownstream(t *testing.T) {
 func TestSelectReadyStrandedMemberIsStrandedInEitherRole(t *testing.T) {
 	t.Parallel()
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"snst": map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -970,7 +970,7 @@ func requireVerdictsMatchFacts(t *testing.T, module *Module, spec *pipelineSpec,
 // same group run, is coming back to it, never stranded, and holds MNST
 func TestSelectReadyFailingInTheSameRunIsNotStranded(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"snst": map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -1026,7 +1026,7 @@ func TestSelectReadyFailingInTheSameRunIsNotStranded(t *testing.T) {
 // occupant census locates it
 func TestSelectReadyPeersPastFilesLocatedNomineeByItsPlace(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"snst": map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -1098,7 +1098,7 @@ func TestSelectReadyPeersPastFilesLocatedNomineeByItsPlace(t *testing.T) {
 // second review, no insufficient_nodes either
 func TestSelectReadyStrandedAcrossThreePhasesPostsOneReviewOnly(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"r1", "r2", "r3"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"a": map[string]any{"script_name": "st", "workflow_name": "a"},
@@ -1162,7 +1162,7 @@ func TestSelectReadyStrandedAcrossThreePhasesPostsOneReviewOnly(t *testing.T) {
 // explicit clear, not just go silent
 func TestSelectReadyFreshPassClearsStrandedReview(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"r1", "r2"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"a": map[string]any{"script_name": "st", "workflow_name": "a"},
@@ -1226,7 +1226,7 @@ func discoveryForGroups(phase pipeline.PhaseType, groupByHostname map[string]str
 func newStrandedTwoDomainFixture(t *testing.T) (*fakeCluster, *Module, *pipelineSpec) {
 	t.Helper()
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"r1", "r2"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"a": map[string]any{"script_name": "st", "workflow_name": "a"},
@@ -1323,7 +1323,7 @@ func TestSelectReadyEligibleRemovalClearsStrandedReview(t *testing.T) {
 // strand n3 the other direction once it does pass SNST
 func TestSelectReadyNodeGroupedPrerequisiteRelaunchStillHoldsMNST(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"snst": map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -1535,7 +1535,7 @@ func TestSelectReadyClearsOrphanedConditions(t *testing.T) {
 // nothing, so nothing here is short: its standing insufficient_nodes clears
 func TestSelectReadyClearsAnUpstreamComingGroupsStandingShortfall(t *testing.T) {
 	dict := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"bindings":    testBindings([]string{"screening"}, []string{"breakfix", "healthy"}),
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}},
 		"suites": map[string]any{
@@ -2542,7 +2542,7 @@ func TestSelectReadyRoutedExhaustionCountsAsComing(t *testing.T) {
 // drains it there still gets SNST's one review, and MNST stays silent
 func TestSelectReadyDrainedParkStillRaisesOneReview(t *testing.T) {
 	root := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{},
 		"bindings":    testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
@@ -2573,7 +2573,7 @@ func TestSelectReadyDrainedParkStillRaisesOneReview(t *testing.T) {
 		cluster.groups[hostname] = "dom1"
 		cluster.seedParticipant(hostname, "dom1", time.Time{})
 	}
-	result, err := New(cluster.deps()).runPipeline(nil, root, liveScope(t), false)
+	result, err := runPipelineDict(New(cluster.deps()), nil, root, liveScope(t), false)
 	if err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
@@ -2688,7 +2688,7 @@ func TestSelectReadyStrandedAtAnyDepthKeepsLaterPhasesSilent(t *testing.T) {
 	for _, owes := range []string{"SNST", "MNST"} {
 		t.Run("owes "+owes, func(t *testing.T) {
 			root := map[string]any{
-				"name":     "touchless",
+				"name":     pipeline.E2ETouchlessPipelineTag,
 				"bindings": testBindings([]string{"r1", "r2", "r3"}, []string{"healthy"}),
 				"suites": map[string]any{
 					"a": map[string]any{"script_name": "st", "workflow_name": "a"},
@@ -2892,7 +2892,7 @@ func TestRunPipelineLateReturnStaysOverdue(t *testing.T) {
 		entered := now.Add(-3*time.Hour + time.Minute)
 		cluster.remediationByHostname = map[string]remediationEvents{"n1": {EnteredAt: entered}}
 		tick := func(name string) error {
-			result, err := module.runPipeline(ctx, engineTwoPhaseDict(), liveScope(t), false)
+			result, err := runPipelineDict(module, ctx, engineTwoPhaseDict(), liveScope(t), false)
 			if err != nil {
 				return fmt.Errorf("%s: %w", name, err)
 			}
@@ -3024,7 +3024,7 @@ func runRemovals(t *testing.T, remove func(cluster *fakeCluster)) {
 					if stage == "removed" {
 						remove(cluster)
 					}
-					result, err := module.runPipeline(ctx, dict, liveScope(t), false)
+					result, err := runPipelineDict(module, ctx, dict, liveScope(t), false)
 					if err != nil {
 						return fmt.Errorf("%s: %w", stage, err)
 					}

@@ -5,6 +5,7 @@ package syncnoderegistry
 
 import (
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -327,7 +328,9 @@ func TestModuleConfigDependenciesIncludeThePopulatorsModule(t *testing.T) {
 	}
 	for populator, want := range tests {
 		t.Run(populator, func(t *testing.T) {
-			assert.Equal(t, want, ModuleConfig{Populator: populator}.Dependencies())
+			if got := (ModuleConfig{Populator: populator}).Dependencies(); !slices.Equal(got, want) {
+				t.Fatalf("Dependencies() = %v, want %v", got, want)
+			}
 		})
 	}
 }

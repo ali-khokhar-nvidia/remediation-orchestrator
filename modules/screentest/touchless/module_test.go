@@ -64,7 +64,7 @@ func runPipelineFixture() (*Module, *fakeCluster) {
 func TestRunPipeline(t *testing.T) {
 	module, cluster := runPipelineFixture()
 
-	result, err := module.runPipeline(nil, engineRootDict(), liveScope(t), false)
+	result, err := runPipelineDict(module, nil, engineRootDict(), liveScope(t), false)
 	if err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestRunPipeline(t *testing.T) {
 func TestRunPipelineDryRun(t *testing.T) {
 	module, cluster := runPipelineFixture()
 
-	result, err := module.runPipeline(nil, engineRootDict(), liveScope(t), true)
+	result, err := runPipelineDict(module, nil, engineRootDict(), liveScope(t), true)
 	if err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestRunPipelineExecuteErrorLandsInPhaseErrorsAndStillFlushes(t *testing.T) 
 	module, cluster := runPipelineFixture()
 	cluster.launchErr = errBoom
 
-	result, err := module.runPipeline(nil, engineRootDict(), liveScope(t), false)
+	result, err := runPipelineDict(module, nil, engineRootDict(), liveScope(t), false)
 	if err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestRunPipelineDiscoverErrorFailsTheTick(t *testing.T) {
 	module, cluster := runPipelineFixture()
 	cluster.classifyErr = errBoom
 
-	result, err := module.runPipeline(nil, engineRootDict(), liveScope(t), false)
+	result, err := runPipelineDict(module, nil, engineRootDict(), liveScope(t), false)
 	if err == nil {
 		t.Fatalf("runPipeline = %+v, want the discover read error returned", result)
 	}
@@ -155,7 +155,7 @@ func TestRunPipelinePerTestTagsReachLaunchNotEvidenceReads(t *testing.T) {
 		"snst": map[string]any{"script_name": "st", "workflow_name": "snst", "tags": []any{"per_test_tag"}},
 	}
 
-	if _, err := module.runPipeline(nil, raw, liveScope(t), false); err != nil {
+	if _, err := runPipelineDict(module, nil, raw, liveScope(t), false); err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
 

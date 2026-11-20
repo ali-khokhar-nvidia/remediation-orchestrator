@@ -148,7 +148,7 @@ func TestDCGMValidationEmitsBoundedReplacementMetrics(t *testing.T) {
 			testSuite := &testsuite.WorkflowTestSuite{}
 			testSuite.SetMetricsHandler(dcgmRecordingMetricsHandler{state: state})
 			env := testSuite.NewTestWorkflowEnvironment()
-			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2).Return(workflow.Version(1))
+			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 4).Return(workflow.Version(1))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				_, err := dcgmValidationImpl(ctx, directDCGMTestModule(test.executor), &DcgmValidationArgs{
 					config: &ClusterConfig{}, nodeID: "fake-node", runLevel: 2,

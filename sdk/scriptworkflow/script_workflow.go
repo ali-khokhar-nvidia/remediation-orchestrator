@@ -520,7 +520,7 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 			tls := scriptrt.NewThreadLocalStorage(args.ClusterID, args.DatacenterID)
 			// args.ScriptName is empty when the run is started by script ID, so
 			// the name comes from the resolved script
-			tls.SetRunningWorkflow(script.Name, args.FunctionName)
+			tls.SetRunningWorkflow(scriptrt.RunningWorkflow{ScriptID: script.ID, ScriptName: script.Name, Workflow: args.FunctionName})
 			ctx = scriptrt.WithThreadLocalStorageInContext(ctx, tls)
 
 			// Set up thread modifiers

@@ -475,6 +475,13 @@ func (s *Session) Runtime() *Runtime {
 	return s.rt
 }
 
+// ModuleLoaded includes session-specific modules when validating provider
+// references, including modules supplied only for configuration validation.
+func (s *Session) ModuleLoaded(name string) bool {
+	_, additional := s.additionalNamedModules[name]
+	return additional || s.rt.ModuleLoaded(name)
+}
+
 func (s *Session) Logger() *slog.Logger {
 	return s.logger
 }
@@ -1079,10 +1086,9 @@ type ThreadLocalStorage struct {
 	ClusterID    string
 	DatacenterID string
 
-	// the script and workflow function this run executes; empty outside a
-	// script workflow, such as in the REPL or an agent
-	runningScript   string
-	runningWorkflow string
+	// the script version and workflow function this run executes; zero
+	// outside a script workflow, such as in the REPL or an agent
+	running RunningWorkflow
 
 	vals                map[string]starlark.Value
 	globals             starlark.StringDict
@@ -1159,15 +1165,23 @@ func (t *ThreadLocalStorage) SetAny(key string, val any) {
 	t.anyVals[key] = val
 }
 
-// SetRunningWorkflow records the script and workflow function this run executes
-func (t *ThreadLocalStorage) SetRunningWorkflow(script, workflowName string) {
-	t.runningScript, t.runningWorkflow = script, workflowName
+// RunningWorkflow is the script version and workflow function a script
+// workflow run executes
+type RunningWorkflow struct {
+	ScriptID   uuid.UUID
+	ScriptName string
+	Workflow   string
 }
 
-// RunningWorkflow reports the script and workflow function this run
-// executes, and whether a script workflow recorded them
-func (t *ThreadLocalStorage) RunningWorkflow() (script, workflowName string, ok bool) {
-	return t.runningScript, t.runningWorkflow, t.runningScript != "" && t.runningWorkflow != ""
+// SetRunningWorkflow records the script version and workflow function this run executes
+func (t *ThreadLocalStorage) SetRunningWorkflow(running RunningWorkflow) {
+	t.running = running
+}
+
+// RunningWorkflow reports the script version and workflow function this run
+// executes, and whether a script workflow recorded all of them
+func (t *ThreadLocalStorage) RunningWorkflow() (RunningWorkflow, bool) {
+	return t.running, t.running.ScriptID != uuid.Nil && t.running.ScriptName != "" && t.running.Workflow != ""
 }
 
 // GetFunctionSources returns all cached function definitions

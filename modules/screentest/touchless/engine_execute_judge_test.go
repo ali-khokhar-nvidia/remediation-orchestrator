@@ -1918,7 +1918,7 @@ func TestExecuteTestRoundsJudgesManyReadyGroups(t *testing.T) {
 	var result *PipelineRunResult
 	inWorkflow(t, func(ctx workflow.Context) error {
 		var err error
-		result, err = New(cluster.deps()).runPipeline(ctx, engineRootDict(), liveScope(t), false)
+		result, err = runPipelineDict(New(cluster.deps()), ctx, engineRootDict(), liveScope(t), false)
 		return err
 	})
 	if got := slices.Sorted(slices.Values(cluster.launched())); !slices.Equal(got, want) {
