@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -106,6 +107,9 @@ func (s *stubScreentestWorkflowOps) GetEntrypointsByScriptID(workflow.Context, u
 // Each per-test instance can be inspected after env.ExecuteWorkflow returns
 // to assert that the workflow drove the right (state, category) write.
 type stubAgentClassificationActivities struct {
+	// Activities from concurrent child workflows share the call records.
+	mu sync.Mutex
+
 	lockAcquired  bool
 	lockRecovered bool
 	lockErr       error
@@ -139,6 +143,8 @@ type stubAgentClassificationActivities struct {
 }
 
 func (s *stubAgentClassificationActivities) acquireAgentLock(_ context.Context, args acquireAgentLockArgs) (*acquireAgentLockResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.lockCalls = append(s.lockCalls, args)
 	if args.FailureID <= 0 {
 		return nil, temporal.NewNonRetryableApplicationError("invalid failure_id", "InvalidArgument", nil)
@@ -160,6 +166,8 @@ func (s *stubAgentClassificationActivities) getFailureDetails(_ context.Context,
 }
 
 func (s *stubAgentClassificationActivities) writeAgentClassification(_ context.Context, args WriteAgentClassificationArgs) (*writeAgentClassificationResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.writeCalls = append(s.writeCalls, args)
 	if s.writeErr != nil {
 		return nil, s.writeErr
@@ -168,6 +176,8 @@ func (s *stubAgentClassificationActivities) writeAgentClassification(_ context.C
 }
 
 func (s *stubAgentClassificationActivities) writeAgentClassificationMetrics(_ context.Context, args WriteAgentClassificationMetricsArgs) (*writeAgentClassificationMetricsResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.metricsCalls = append(s.metricsCalls, args)
 	if s.metricsErr != nil {
 		return nil, s.metricsErr
@@ -176,6 +186,8 @@ func (s *stubAgentClassificationActivities) writeAgentClassificationMetrics(_ co
 }
 
 func (s *stubAgentClassificationActivities) writeShadowClassification(_ context.Context, args writeShadowClassificationArgs) (*writeShadowClassificationResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.shadowWriteCalls = append(s.shadowWriteCalls, args)
 	if s.shadowWriteErr != nil {
 		return nil, s.shadowWriteErr
@@ -198,6 +210,8 @@ func (s *stubAgentClassificationActivities) getFailuresByState(_ context.Context
 }
 
 func (s *stubAgentClassificationActivities) markUnprocessedFailureTerminal(_ context.Context, args markUnprocessedFailureTerminalArgs) (*markUnprocessedFailureTerminalResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.markCalls = append(s.markCalls, args)
 	if s.markErr != nil {
 		return nil, s.markErr
