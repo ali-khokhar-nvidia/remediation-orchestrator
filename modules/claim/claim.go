@@ -28,8 +28,13 @@ const (
 )
 
 // ModuleConfig holds the configuration for the claim module.
+//
+//moduleforms:title Claim
+//moduleforms:summary Limits how many workflows hold a resource at once
 type ModuleConfig struct {
-	// EnableDurableClaims is opt-in until verified completion and operator recovery are available.
+	// EnableDurableClaims lets workflows take durable claims and complete DPU
+	// recovery under them. It is off by default until verified completion and
+	// operator recovery are available.
 	EnableDurableClaims bool `toml:"enable_durable_claims"`
 }
 

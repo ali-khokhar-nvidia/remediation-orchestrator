@@ -34,6 +34,7 @@ go_library(
         "cleanup.go",
         "config.go",
         "enroot.go",
+        "form_generated.go",
         "init.go",
         "mount_guard.go",
         "paths.go",

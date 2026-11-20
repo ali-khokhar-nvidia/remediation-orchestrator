@@ -32,7 +32,14 @@ type form struct {
 	typeName string
 	title    string
 	summary  string
-	fields   []formField
+	fields   []formField // the config's own fields, and those of the structs it embeds
+	groups   []formGroup // one per nested struct, after the fields
+}
+
+// formGroup holds the fields of a nested struct under the field's label.
+type formGroup struct {
+	label  string
+	fields []formField
 }
 
 type formField struct {
@@ -51,6 +58,12 @@ type options struct {
 	secret   bool
 	duration bool
 	label    string
+}
+
+// fieldOnly reports whether o holds an option that applies to one input, so
+// a group or an embedded struct cannot take it.
+func (o options) fieldOnly() bool {
+	return o.required || o.secret || o.duration
 }
 
 func parseOptions(tag string) (options, error) {
@@ -206,7 +219,8 @@ func pluralS(runes []rune, i int) bool {
 
 // secretHint is the placeholder of a secret field, the reference shape that
 // keeps the value out of the stored config. It names the package, which is
-// the module's name for every module with a form.
-func secretHint(pkgName, key string) string {
-	return "e.g. {env:" + strings.ToUpper(pkgName+"_"+key) + "}"
+// the module's name for every module with a form, and the field's dotted path
+// with underscores, since an environment variable name holds no dot.
+func secretHint(pkgName, path string) string {
+	return "e.g. {env:" + strings.ToUpper(pkgName+"_"+strings.ReplaceAll(path, ".", "_")) + "}"
 }

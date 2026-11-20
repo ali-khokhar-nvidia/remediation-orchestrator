@@ -9,19 +9,25 @@ import (
 )
 
 // ModuleConfig configures the http module.
+//
+//moduleforms:title HTTP
+//moduleforms:summary Sends HTTP requests from workflows. Add OAuth2 client-credentials profiles as [http.auth.<name>] tables in Advanced Config.
 type ModuleConfig struct {
-	// Timeout is the maximum time allowed for a single HTTP request (activity).
-	Timeout string `toml:"timeout,omitempty" json:"timeout,omitempty"`
+	// Timeout is the maximum time one HTTP request activity may take, as a
+	// duration such as 30s or 2m. It must be at least 5s. The default is 2m.
+	Timeout string `toml:"timeout,omitempty" json:"timeout,omitempty" form:"duration"`
 	// ForceIPv4 dials over tcp4 only. Some corporate networks advertise IPv6
 	// routes that black-hole; forcing IPv4 avoids the resulting hangs.
-	ForceIPv4 bool `toml:"force_ipv4,omitempty" json:"force_ipv4,omitempty"`
-	// DisableHTTP2 pins requests to HTTP/1.1 and sends `Connection: close`.
+	ForceIPv4 bool `toml:"force_ipv4,omitempty" json:"force_ipv4,omitempty" form:"label=Force IPv4"`
+	// DisableHTTP2 pins requests to HTTP/1.1 and sends a Connection: close header.
 	// Some upstreams leave HTTP/2 streams half-open, which manifests as request
 	// timeouts; disabling HTTP/2 sidesteps that.
 	DisableHTTP2 bool `toml:"disable_http2,omitempty" json:"disable_http2,omitempty"`
 	// Auth holds named OAuth2 client-credentials profiles selected by name; the
 	// token is minted inside the activity, so it never enters workflow history.
-	Auth map[string]OAuthClientCredentials `toml:"auth,omitempty" json:"auth,omitempty"`
+	// TODO: put the profiles on the form once a control can edit a map of
+	// tables; until then the summary sends operators to Advanced Config.
+	Auth map[string]OAuthClientCredentials `toml:"auth,omitempty" json:"auth,omitempty" form:"-"`
 }
 
 // OAuthClientCredentials configures a single OAuth2 client-credentials grant.

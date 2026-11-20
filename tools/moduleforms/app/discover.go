@@ -23,13 +23,14 @@ const formFile = "form_generated.go"
 // pkg is one Go package under a modules directory, read without its tests
 // and without its form file.
 type pkg struct {
-	dir     string
-	name    string
-	fset    *token.FileSet
-	files   []*ast.File
-	form    []byte                     // the current form file, nil when there is none
-	types   map[string]typeDecl        // package-level types by name
-	methods map[string]map[string]bool // method names by receiver type name
+	dir        string
+	importPath string
+	name       string
+	fset       *token.FileSet
+	files      []*ast.File
+	form       []byte                     // the current form file, nil when there is none
+	types      map[string]typeDecl        // package-level types by name
+	methods    map[string]map[string]bool // method names by receiver type name
 }
 
 // typeDecl is a package-level type declaration. doc is the comment go/ast

@@ -9,6 +9,7 @@ go_library(
     srcs = [
         "activities.go",
         "filesource.go",
+        "form_generated.go",
         "gcs_provider.go",
         "immutable.go",
         "init.go",

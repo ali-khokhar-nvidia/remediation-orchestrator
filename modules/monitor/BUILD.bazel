@@ -9,6 +9,7 @@ load("//rules/go:defs.bzl", "go_test")
 go_library(
     name = "monitor",
     srcs = [
+        "form_generated.go",
         "helpers.go",
         "init.go",
         "monitor.go",

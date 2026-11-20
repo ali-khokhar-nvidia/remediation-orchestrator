@@ -8,6 +8,7 @@ go_library(
     name = "gcp",
     srcs = [
         "discover_gcp_domains.go",
+        "form_generated.go",
         "gcp.go",
         "gcp_activities.go",
         "gcp_client_provider.go",

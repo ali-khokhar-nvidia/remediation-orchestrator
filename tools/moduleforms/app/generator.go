@@ -10,22 +10,64 @@ import (
 	"go/token"
 	"go/types"
 	"maps"
+	"path"
 	"slices"
+	"strconv"
 	"strings"
 )
 
 const directivePrefix = "//moduleforms:"
 
 // generator builds the forms of one package and records every rule the
-// package breaks.
+// package breaks, including those in the structs its configs embed or nest
+// from other packages of the tree.
 type generator struct {
 	pkg      *pkg
+	byImport map[string]*pkg // every package of the tree, by import path
+	// reached holds every struct a titled config reaches, across the tree, so
+	// a form tag elsewhere is known to change nothing.
+	reached  map[*ast.StructType]bool
 	findings []finding
 }
 
+// scope is where a struct's field types resolve: the package that declares
+// the struct and the file whose imports those types name.
+type scope struct {
+	pkg  *pkg
+	file *ast.File
+}
+
 func (g *generator) addf(pos token.Pos, format string, args ...any) {
-	p := g.pkg.fset.Position(pos)
-	g.findings = append(g.findings, finding{pos: fmt.Sprintf("%s:%d", p.Filename, p.Line), message: fmt.Sprintf(format, args...)})
+	g.addfIn(g.pkg, pos, format, args...)
+}
+
+// addfIn records a finding at a position in p, which is another package when
+// the finding is in a struct a config embeds from there.
+func (g *generator) addfIn(p *pkg, pos token.Pos, format string, args ...any) {
+	at := p.fset.Position(pos)
+	g.findings = append(g.findings, finding{pos: fmt.Sprintf("%s:%d", at.Filename, at.Line), message: fmt.Sprintf(format, args...)})
+}
+
+// buildForms builds the forms of every package in the tree. Tags on a struct
+// no config reaches are reported only once every package has built its
+// forms, since a config can reach a struct in another package.
+func buildForms(pkgs []*pkg, tree Tree) ([]*generator, [][]form) {
+	byImport := map[string]*pkg{}
+	for _, p := range pkgs {
+		p.importPath = path.Join(tree.ImportPath, strings.TrimPrefix(p.dir, tree.Dir))
+		byImport[p.importPath] = p
+	}
+	reached := map[*ast.StructType]bool{}
+	gens := make([]*generator, len(pkgs))
+	forms := make([][]form, len(pkgs))
+	for i, p := range pkgs {
+		gens[i] = &generator{pkg: p, byImport: byImport, reached: reached}
+		forms[i] = gens[i].forms()
+	}
+	for _, g := range gens {
+		g.checkUnreachedTags()
+	}
+	return gens, forms
 }
 
 // forms walks the types in name order. Map order would shuffle the generated
@@ -33,7 +75,6 @@ func (g *generator) addf(pos token.Pos, format string, args ...any) {
 // byte for byte.
 func (g *generator) forms() []form {
 	var out []form
-	titled := map[string]bool{}
 	docs := map[*ast.CommentGroup]bool{}
 	for _, name := range slices.Sorted(maps.Keys(g.pkg.types)) {
 		decl := g.pkg.types[name]
@@ -42,13 +83,14 @@ func (g *generator) forms() []form {
 		if title == "" {
 			continue
 		}
-		titled[name] = true
+		if st, ok := decl.spec.Type.(*ast.StructType); ok {
+			g.reached[st] = true
+		}
 		if f, ok := g.form(name, decl, title, summary); ok {
 			out = append(out, f)
 		}
 	}
 	g.checkStrayDirectives(docs)
-	g.checkUnreachedTags(titled)
 	return out
 }
 
@@ -139,7 +181,9 @@ func (g *generator) form(name string, decl typeDecl, title, summary string) (for
 		g.addf(spec.Pos(), "%s is a table inside %s, and onboarding reads the form of the module's config only. Remove the title and keep this table in a hand-written form.", name, parent)
 		return form{}, false
 	}
-	return form{typeName: name, title: title, summary: summary, fields: g.fields(decl.file, st)}, true
+	f := form{typeName: name, title: title, summary: summary}
+	f.fields = g.fields(scope{g.pkg, decl.file}, st, "", &f)
+	return f, true
 }
 
 // nestingStruct returns the first struct in the package, by name, with a field
@@ -188,10 +232,10 @@ func decodable(f *ast.Field) bool {
 
 // checkUnreachedTags reports form tags on structs that no titled config
 // reaches, since those tags change nothing.
-func (g *generator) checkUnreachedTags(titled map[string]bool) {
+func (g *generator) checkUnreachedTags() {
 	for _, name := range slices.Sorted(maps.Keys(g.pkg.types)) {
 		st, ok := g.pkg.types[name].spec.Type.(*ast.StructType)
-		if !ok || titled[name] {
+		if !ok || g.reached[st] {
 			continue
 		}
 		for _, f := range st.Fields.List {
@@ -202,21 +246,31 @@ func (g *generator) checkUnreachedTags(titled map[string]bool) {
 	}
 }
 
-// fields maps the fields of a titled config, in declaration order.
-func (g *generator) fields(file *ast.File, st *ast.StructType) []formField {
+// fields maps the fields of st, in declaration order, as BurntSushi/toml
+// decodes them. An embedded struct's fields join st's in place. A nested
+// struct becomes a labelled group in into, its paths under the nested
+// table's key, and prefix is that table's dotted path inside a group.
+func (g *generator) fields(sc scope, st *ast.StructType, prefix string, into *form) []formField {
+	direct := directPaths(st, prefix)
 	var out []formField
 	for _, f := range st.Fields.List {
 		tag := structTag(f)
 		opts, err := parseOptions(tag.Get("form"))
 		if err != nil {
-			g.addf(f.Pos(), "%v.", err)
+			g.addfIn(sc.pkg, f.Pos(), "%v.", err)
 			continue
 		}
 		if opts.skip {
 			continue
 		}
 		if len(f.Names) == 0 {
-			g.addf(f.Pos(), "embedded field %s has no form type."+errSkip, types.ExprString(f.Type))
+			// A promoted field loses to a direct field with the same key in the
+			// decoder, so a control for it would set nothing.
+			for _, ff := range g.embedded(sc, f, tomlKey(tag, ""), prefix, opts, into) {
+				if !direct[ff.path] {
+					out = append(out, ff)
+				}
+			}
 			continue
 		}
 		for _, name := range f.Names {
@@ -224,9 +278,13 @@ func (g *generator) fields(file *ast.File, st *ast.StructType) []formField {
 			if !name.IsExported() || key == "-" {
 				continue
 			}
-			ff, err := g.field(file, f, name.Name, key, opts)
+			if nested, nsc, ok := g.resolveStruct(sc, f.Type); ok {
+				g.nested(sc, nsc, nested, name, prefix+key, opts, into)
+				continue
+			}
+			ff, err := g.field(sc, f, name.Name, prefix+key, opts)
 			if err != nil {
-				g.addf(name.Pos(), "field %s %v", name.Name, err)
+				g.addfIn(sc.pkg, name.Pos(), "field %s %v", name.Name, err)
 				continue
 			}
 			out = append(out, ff)
@@ -235,8 +293,116 @@ func (g *generator) fields(file *ast.File, st *ast.StructType) []formField {
 	return out
 }
 
-func (g *generator) field(file *ast.File, f *ast.Field, name, key string, opts options) (formField, error) {
-	typ, err := g.formType(file, f.Type)
+// directPaths returns the paths st's own named fields decode into, form tag
+// or not, since the decoder fills them either way.
+func directPaths(st *ast.StructType, prefix string) map[string]bool {
+	paths := map[string]bool{}
+	for _, f := range st.Fields.List {
+		tag := structTag(f)
+		for _, name := range f.Names {
+			if key := tomlKey(tag, name.Name); name.IsExported() && key != "-" {
+				paths[prefix+key] = true
+			}
+		}
+	}
+	return paths
+}
+
+// embedded returns the fields of an embedded struct, which the TOML decoder
+// reads from the embedding table itself unless the field names a key.
+func (g *generator) embedded(sc scope, f *ast.Field, key, prefix string, opts options, into *form) []formField {
+	typeName := types.ExprString(f.Type)
+	est, esc, ok := g.resolveStruct(sc, f.Type)
+	if !ok {
+		g.addfIn(sc.pkg, f.Pos(), "embedded field %s has no form type."+errSkip, typeName)
+		return nil
+	}
+	g.reached[est] = true
+	if key != "" {
+		g.addfIn(sc.pkg, f.Pos(), "embedded field %s has the toml key %s, so it decodes as a nested table. Give the field a name."+errSkip, typeName, strconv.Quote(key))
+		return nil
+	}
+	if opts.fieldOnly() || opts.label != "" {
+		g.addfIn(sc.pkg, f.Pos(), "embedded field %s has form options, but its fields join the form one by one. Tag those fields instead.", typeName)
+		return nil
+	}
+	return g.fields(esc, est, prefix, into)
+}
+
+// nested adds the group of a struct field. A group holds fields only, since a
+// form shows groups one after another with no place for a group inside a
+// group.
+func (g *generator) nested(sc, nsc scope, st *ast.StructType, name *ast.Ident, path string, opts options, into *form) {
+	g.reached[st] = true
+	if strings.Contains(path, ".") {
+		g.addfIn(sc.pkg, name.Pos(), "field %s is a table inside the table %s, and a form group cannot hold another group."+errSkip, name.Name, path[:strings.LastIndex(path, ".")])
+		return
+	}
+	if opts.fieldOnly() {
+		g.addfIn(sc.pkg, name.Pos(), "field %s is a group, which takes only a label. Put required, secret and duration on the group's fields.", name.Name)
+		return
+	}
+	group := formGroup{label: label(name.Name)}
+	if opts.label != "" {
+		group.label = opts.label
+	}
+	// Collect the group's fields before adding it, so an empty one is never
+	// shown.
+	group.fields = g.fields(nsc, st, path+".", into)
+	if len(group.fields) > 0 {
+		into.groups = append(into.groups, group)
+	}
+}
+
+// resolveStruct returns the struct a field type names, in this package or
+// in another package of the tree, with the scope its own fields resolve in.
+func (g *generator) resolveStruct(sc scope, expr ast.Expr) (*ast.StructType, scope, bool) {
+	var p *pkg
+	var name string
+	switch t := expr.(type) {
+	case *ast.Ident:
+		p, name = sc.pkg, t.Name
+	case *ast.SelectorExpr:
+		if x, ok := t.X.(*ast.Ident); ok {
+			p, name = g.imported(sc.file, x.Name), t.Sel.Name
+		}
+	}
+	if p == nil {
+		return nil, scope{}, false
+	}
+	decl, ok := p.types[name]
+	// A struct that decodes itself is one value to the TOML decoder, so its
+	// fields are not keys a form can set.
+	if m := p.methods[name]; !ok || m["UnmarshalText"] || m["UnmarshalTOML"] {
+		return nil, scope{}, false
+	}
+	st, ok := decl.spec.Type.(*ast.StructType)
+	return st, scope{p, decl.file}, ok
+}
+
+// imported returns the package of the tree that file imports under local, or
+// nil when local names a package outside the tree.
+func (g *generator) imported(file *ast.File, local string) *pkg {
+	for _, imp := range file.Imports {
+		// go/parser accepted the literal, so it unquotes.
+		importPath, _ := strconv.Unquote(imp.Path.Value)
+		p := g.byImport[importPath]
+		if p == nil {
+			continue
+		}
+		name := p.name
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		if name == local {
+			return p
+		}
+	}
+	return nil
+}
+
+func (g *generator) field(sc scope, f *ast.Field, name, key string, opts options) (formField, error) {
+	typ, err := g.formType(sc, f.Type)
 	if err != nil {
 		return formField{}, err
 	}
@@ -265,14 +431,14 @@ func (g *generator) field(file *ast.File, f *ast.Field, name, key string, opts o
 
 // formType returns the form type for a field's Go type. A named type
 // declared in the package maps by its underlying type.
-func (g *generator) formType(file *ast.File, expr ast.Expr) (string, error) {
+func (g *generator) formType(sc scope, expr ast.Expr) (string, error) {
 	switch t := expr.(type) {
 	case *ast.Ident:
-		return g.namedType(t.Name)
+		return g.namedType(sc, t.Name)
 	case *ast.StarExpr:
-		return g.pointerType(file, t.X)
+		return g.pointerType(sc, t.X)
 	case *ast.SelectorExpr:
-		if isTimeDuration(file, t) {
+		if isTimeDuration(sc.file, t) {
 			return typeDuration, nil
 		}
 	case *ast.ArrayType:
@@ -287,7 +453,7 @@ func (g *generator) formType(file *ast.File, expr ast.Expr) (string, error) {
 	return "", fmt.Errorf("has type %s, which no form type holds."+errSkip, types.ExprString(expr))
 }
 
-func (g *generator) namedType(name string) (string, error) {
+func (g *generator) namedType(sc scope, name string) (string, error) {
 	switch name {
 	case "string":
 		return typeText, nil
@@ -296,25 +462,25 @@ func (g *generator) namedType(name string) (string, error) {
 	case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "float32", "float64":
 		return typeNumber, nil
 	}
-	decl, ok := g.pkg.types[name]
+	decl, ok := sc.pkg.types[name]
 	if !ok {
 		return "", fmt.Errorf("has type %s, which no form type holds."+errSkip, name)
 	}
-	if m := g.pkg.methods[name]; m["UnmarshalText"] || m["UnmarshalTOML"] {
+	if m := sc.pkg.methods[name]; m["UnmarshalText"] || m["UnmarshalTOML"] {
 		return "", fmt.Errorf("has type %s, which decodes itself, so no form type knows what it accepts."+errSkip, name)
 	}
-	typ, err := g.formType(decl.file, decl.spec.Type)
+	typ, err := g.formType(scope{sc.pkg, decl.file}, decl.spec.Type)
 	if err != nil {
 		return "", fmt.Errorf("has type %s, which no form type holds."+errSkip, name)
 	}
 	return typ, nil
 }
 
-func (g *generator) pointerType(file *ast.File, elem ast.Expr) (string, error) {
-	if g.isStruct(elem) {
+func (g *generator) pointerType(sc scope, elem ast.Expr) (string, error) {
+	if g.isStruct(sc, elem) {
 		return "", fmt.Errorf("is a *%s table whose presence turns a feature on, so filling one of its fields would switch the feature on."+errSkip, types.ExprString(elem))
 	}
-	typ, err := g.formType(file, elem)
+	typ, err := g.formType(sc, elem)
 	if err == nil && typ == typeCheckbox {
 		return typeTristate, nil
 	}
@@ -326,13 +492,13 @@ func (g *generator) pointerType(file *ast.File, elem ast.Expr) (string, error) {
 
 // isStruct reports whether expr is a struct, or names one declared in the
 // package.
-func (g *generator) isStruct(expr ast.Expr) bool {
+func (g *generator) isStruct(sc scope, expr ast.Expr) bool {
 	switch t := expr.(type) {
 	case *ast.StructType:
 		return true
 	case *ast.Ident:
-		decl, ok := g.pkg.types[t.Name]
-		return ok && g.isStruct(decl.spec.Type)
+		decl, ok := sc.pkg.types[t.Name]
+		return ok && g.isStruct(sc, decl.spec.Type)
 	}
 	return false
 }

@@ -10,15 +10,36 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
+// ModuleConfig configures the agent workflows.
+//
+//moduleforms:title Agent
+//moduleforms:summary LLM agent workflows that pick and run tools to resolve a node
 type ModuleConfig struct {
+	// DefaultCapability is the llm capability agent requests use. The
+	// default is standard.
 	DefaultCapability string `toml:"default_capability"`
-	DefaultModel      string `toml:"default_model"`
+	// DefaultModel is the model agent requests try first. Leave it blank to
+	// use the capability's model ladder.
+	DefaultModel string `toml:"default_model"`
 
+	// MaxIterations caps the reasoning iterations of one agent run. The
+	// default is 20 and the most is 50.
 	MaxIterations int `toml:"max_iterations"`
 
+	// RequireApproval makes an agent wait for an operator to approve a tool
+	// call. A registered tool still runs without approval unless it is marked
+	// approval_required, which is off by default.
 	RequireApproval bool `toml:"require_approval"`
 
+	// WorkflowTimeout is how long one agent run may take, as a duration such
+	// as 4h. The default is 4h.
 	WorkflowTimeout time.Duration `toml:"workflow_timeout"`
+}
+
+// Dependencies lets onboarding reject an agent table without llm, which
+// every agent run calls. metrics, which it also needs, loads on its own.
+func (ModuleConfig) Dependencies() []string {
+	return []string{"llm"}
 }
 
 const (

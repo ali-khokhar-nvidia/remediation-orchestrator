@@ -35,9 +35,32 @@ type immutableObjectStore interface {
 
 // ModuleConfig configures the file transfer module. Transfer credentials and
 // provider settings are owned by the objectstore dependency.
+//
+//moduleforms:title File Transfer
+//moduleforms:summary Uploads files from nodes to an object store
 type ModuleConfig struct {
-	// ObjectStoreModule selects a configured objectstore module.
-	ObjectStoreModule string `toml:"objectstore_module"`
+	// ObjectStoreModule selects a configured objectstore module, objectstore
+	// or one named objectstore_<name>. The default is objectstore. A named
+	// store works only when editing a tenant, with its [objectstore_<name>]
+	// table in Advanced Config, since tenant creation cannot add that table.
+	ObjectStoreModule string `toml:"objectstore_module" form:"label=Object Store Module"`
+}
+
+// Dependencies lets onboarding reject a filetransfer table without command,
+// ssh or the object store it names. NewModule loads command and the object
+// store, and command cannot load without ssh. A name such as
+// objectstore_reports cannot be met when a tenant is created, since onboarding
+// creates no objectstore_ table; it can be on an edit.
+func (c ModuleConfig) Dependencies() []string {
+	return []string{"command", "ssh", c.objectStoreModuleName()}
+}
+
+// objectStoreModuleName is the object store module NewModule loads.
+func (c ModuleConfig) objectStoreModuleName() string {
+	if c.ObjectStoreModule == "" {
+		return "objectstore"
+	}
+	return c.ObjectStoreModule
 }
 
 // Validate validates the file transfer module configuration.

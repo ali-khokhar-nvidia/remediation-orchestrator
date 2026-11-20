@@ -6,6 +6,7 @@ package onboarding
 import (
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -163,6 +164,50 @@ endpoint = "https://broker.example.com"
 	}
 	if _, ok := resume.Modules["featureflags"]; !ok {
 		t.Errorf("Modules = %v, want featureflags kept for its form card", resume.Modules)
+	}
+}
+
+// The http form has no auth controls, so its summary sends operators to
+// Advanced Config, whose [http.auth.<name>] tables join the form's [http]
+// table when the wizard appends them after the form tables. A
+// resumed or edited wizard hands a stored profile to the http card, which
+// sends it back, so it must not also return in Advanced Config, where its
+// table would be defined twice.
+func TestLoadOnboardingResumeKeepsHTTPAuthProfilesInTheHTTPCard(t *testing.T) {
+	srv := newTestServer(t)
+	tenantUUID := createConfiguringTenant(t, srv, "resume-http-auth")
+	stepCumulativeTOML(t, srv, tenantUUID, `
+[http]
+timeout = "30s"
+
+[http.auth.billing]
+token_url = "https://auth.example.com/token"
+client_id = "billing"
+client_secret = "{env:HTTP_BILLING_SECRET}"
+`)
+	tenant, err := srv.store.GetByUUID(t.Context(), tenantUUID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resume, err := srv.loadOnboardingResume(t.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if resume.AdvancedTOML != "" {
+		t.Errorf("AdvancedTOML = %q, want the profile in the http card only", resume.AdvancedTOML)
+	}
+	want := map[string]any{
+		"timeout": "30s",
+		"auth": map[string]any{"billing": map[string]any{
+			"token_url":     "https://auth.example.com/token",
+			"client_id":     "billing",
+			"client_secret": "{env:HTTP_BILLING_SECRET}",
+		}},
+	}
+	if got := resume.Modules["http"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("Modules[http] = %v, want %v", got, want)
 	}
 }
 

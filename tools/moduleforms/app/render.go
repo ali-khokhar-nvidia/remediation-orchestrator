@@ -30,12 +30,16 @@ func render(header, pkgName string, forms []form) ([]byte, error) {
 		if f.summary != "" {
 			fmt.Fprintf(&b, "Description: %s,\n", strconv.Quote(f.summary))
 		}
+		groups := f.groups
 		if len(f.fields) > 0 {
-			b.WriteString("FieldGroups: []modules.FormFieldGroup{\n{\nRows: []modules.FormRow{\n")
-			for _, ff := range f.fields {
-				writeField(&b, ff)
+			groups = append([]formGroup{{fields: f.fields}}, groups...)
+		}
+		if len(groups) > 0 {
+			b.WriteString("FieldGroups: []modules.FormFieldGroup{\n")
+			for _, group := range groups {
+				writeGroup(&b, group)
 			}
-			b.WriteString("},\n},\n},\n")
+			b.WriteString("},\n")
 		}
 		b.WriteString("}\n}\n")
 	}
@@ -44,6 +48,20 @@ func render(header, pkgName string, forms []form) ([]byte, error) {
 		return nil, fmt.Errorf("format the form of package %s: %w", pkgName, err)
 	}
 	return out, nil
+}
+
+// writeGroup writes a group with a label only for a nested struct, so the
+// config's own fields sit under the form's title.
+func writeGroup(b *bytes.Buffer, group formGroup) {
+	b.WriteString("{\n")
+	if group.label != "" {
+		fmt.Fprintf(b, "Label: %s,\n", strconv.Quote(group.label))
+	}
+	b.WriteString("Rows: []modules.FormRow{\n")
+	for _, ff := range group.fields {
+		writeField(b, ff)
+	}
+	b.WriteString("},\n},\n")
 }
 
 // writeField gives each field a row of its own, since a config struct carries

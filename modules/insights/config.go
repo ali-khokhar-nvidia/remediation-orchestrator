@@ -10,20 +10,39 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/history"
 )
 
+// ModuleConfig configures the insights module.
+//
+//moduleforms:title Insights
+//moduleforms:summary Host determination, breakfix effectiveness metrics and the operator dashboard
 type ModuleConfig struct {
-	IntervalSecs      int      `toml:"interval_secs"`
-	UnattendanceRules []string `toml:"unattendance_rules"`
-	SkipNoWorkflow    bool     `toml:"skip_no_workflow"`
-	// Remove ClusterID - we'll query all clusters
+	// IntervalSecs is how often host determination and breakfix effectiveness
+	// run, in seconds. The default is 300.
+	IntervalSecs int `toml:"interval_secs" form:"label=Interval Seconds"`
+	// UnattendanceRules decide which hosts automation does not handle. They
+	// stay in raw TOML, since a rule's regular expression can hold a comma and
+	// the form splits a list on commas.
+	// TODO: return them to the form once a list control keeps commas.
+	UnattendanceRules []string `toml:"unattendance_rules" form:"-"`
+	// SkipNoWorkflow leaves NO_WORKFLOW hosts out of the irregular-host
+	// results. The default is false.
+	SkipNoWorkflow bool `toml:"skip_no_workflow"`
 
-	// Ticket configuration for hyperlinks
-	JiraIssueBaseURL     string   `toml:"jira_issue_base_url"`
-	JiraIssueProjects    []string `toml:"jira_issue_projects"`
-	ProviderIssueBaseURL string   `toml:"provider_issue_base_url"`
-	ProviderIssuePrefix  string   `toml:"provider_issue_prefix"`
+	// JiraIssueBaseURL is the base URL that Jira issue keys in the Ticket
+	// column of the Host Determination page link to, such as the tracker's
+	// browse URL.
+	JiraIssueBaseURL string `toml:"jira_issue_base_url"`
+	// JiraIssueProjects are the Jira project keys whose issue keys the Ticket
+	// column turns into links.
+	JiraIssueProjects []string `toml:"jira_issue_projects"`
+	// ProviderIssueBaseURL is the base URL that provider ticket IDs in the
+	// Ticket column link to.
+	ProviderIssueBaseURL string `toml:"provider_issue_base_url"`
+	// ProviderIssuePrefix is the prefix of provider ticket IDs. Leave it blank
+	// when they are numeric or UUIDs.
+	ProviderIssuePrefix string `toml:"provider_issue_prefix"`
 
-	// Allowed Slurm drain reason tags for break/fix automation
-	// These tags indicate nodes that break/fix automation is allowed to pick up
+	// AllowedSlurmReasonTags are the drain reason tags of nodes breakfix
+	// automation may pick up. Scripts read them through get_allowed_tags.
 	AllowedSlurmReasonTags []string `toml:"allowed_slurm_reason_tags"`
 
 	// AutomationPolicy controls which drain reasons make a node eligible for
@@ -33,66 +52,92 @@ type ModuleConfig struct {
 	// DomainPolicy selects and groups hosts for the domain availability metric.
 	DomainPolicy DomainPolicy `toml:"domain_policy"`
 
-	// Node Routed Configuration
-	NodeRoutedConfig NodeRoutedConfig `toml:"node_routed"`
+	// NodeRoutedConfig configures the node routed metrics.
+	NodeRoutedConfig NodeRoutedConfig `toml:"node_routed" form:"label=Node Routed"`
 
 	// DashboardConfig holds operator dashboard display settings.
-	DashboardConfig DashboardConfig `toml:"dashboard"`
+	DashboardConfig DashboardConfig `toml:"dashboard" form:"label=Dashboard"`
 
-	// NVL Domains Configuration
 	// NVLHostsPerDomain is the number of hosts required to consider a domain complete.
 	// Set to 0 to disable NVL domains metric collection.
 	NVLHostsPerDomain int `toml:"nvl_hosts_per_domain"`
 	// NVLGPUPerHost is the number of GPUs per host, used to label the domain size
 	// (e.g., 16 hosts * 4 GPUs = NVL64).
-	NVLGPUPerHost int `toml:"nvl_gpu_per_host"`
+	NVLGPUPerHost int `toml:"nvl_gpu_per_host" form:"label=NVL GPU Per Host"`
 }
 
 // AutomationPolicy configures drain-reason eligibility and automation markers.
+// Its lists stay in raw TOML, since a prefix or marker can hold a comma and
+// the form splits a list on commas.
 //
-// A node's reason is eligible when it carries only tags from
-// ModuleConfig.AllowedSlurmReasonTags, the same list scripts read through
-// get_allowed_tags. Without that list, a reason is eligible unless it starts with
-// one of ExcludedReasonPrefixes. ReasonMarkers are substrings that show
-// automation owns a node; with none configured, the missing and residual marker
-// checks are off.
+// TODO: return the lists to the form once a list control keeps commas.
 type AutomationPolicy struct {
-	ExcludedReasonPrefixes []string `toml:"excluded_reason_prefixes"`
-	ReasonMarkers          []string `toml:"reason_markers"`
+	// ExcludedReasonPrefixes are drain reason prefixes that automation does
+	// not pick up. Used only when allowed_slurm_reason_tags is empty, and then
+	// every reason without one of these prefixes is eligible.
+	ExcludedReasonPrefixes []string `toml:"excluded_reason_prefixes" form:"-"`
+	// ReasonMarkers are drain reason substrings that show automation owns a
+	// node. With none, the missing and residual marker checks are off.
+	ReasonMarkers []string `toml:"reason_markers" form:"-"`
 }
 
 // DomainPolicy configures how hosts are selected, grouped into domains and
 // counted as unavailable for the domain availability metric.
-//
-// HostnameLike is a SQL LIKE pattern. Hosts are grouped by the GroupPart-th
-// field of the hostname split on GroupDelimiter; the metric is skipped while
-// GroupDelimiter is empty. The unavailable patterns are case-insensitive
-// PostgreSQL regular expressions matched against each Slurm state and
-// reservation value; an empty pattern marks nothing unavailable.
 type DomainPolicy struct {
-	HostnameLike                  string `toml:"hostname_like"`
-	GroupDelimiter                string `toml:"group_delimiter"`
-	GroupPart                     int    `toml:"group_part"`
-	UnavailableStatePattern       string `toml:"unavailable_state_pattern"`
+	// HostnameLike is the SQL LIKE pattern of the hostnames the metric counts.
+	// The default is %, every host.
+	HostnameLike string `toml:"hostname_like"`
+	// GroupDelimiter splits a hostname into fields to find its domain. The
+	// metric is skipped while it is blank.
+	GroupDelimiter string `toml:"group_delimiter"`
+	// GroupPart is which field of the split hostname, counting from 1, names
+	// the host's domain. The default is 1.
+	GroupPart int `toml:"group_part"`
+	// UnavailableStatePattern is a case-insensitive PostgreSQL regular
+	// expression. A host with a Slurm state it matches is unavailable. Leave
+	// it blank to mark no state unavailable.
+	UnavailableStatePattern string `toml:"unavailable_state_pattern"`
+	// UnavailableReservationPattern is a case-insensitive PostgreSQL regular
+	// expression. A host in a reservation it matches is unavailable. Leave it
+	// blank to mark no reservation unavailable.
 	UnavailableReservationPattern string `toml:"unavailable_reservation_pattern"`
 }
 
 // DashboardConfig holds operator dashboard display settings.
-//
-// OverdueProviderThresholdHours controls the cutoff for the Overdue Provider
-// Nodes gauge: a node is "overdue" once `now - assigned_at` exceeds this
-// value. Default: 336 h (14 days).
 type DashboardConfig struct {
+	// OverdueProviderThresholdHours is how many hours after it was assigned to
+	// the provider a node counts as overdue on the Overdue Provider Nodes
+	// gauge. The default is 336, two weeks.
 	OverdueProviderThresholdHours int `toml:"overdue_provider_threshold_hours"`
 }
 
 // NodeRoutedConfig contains configuration for the node routed metrics.
 type NodeRoutedConfig struct {
-	ScheduleIntervalMinutes int      `toml:"schedule_interval_minutes"` // The interval at which the node routed workflow will be scheduled
-	QueryWindowHours        int      `toml:"query_window_hours"`        // The window of time over which the node routed workflow will query for events
-	TimeoutHours            int      `toml:"timeout_hours"`             // The maximum time a decision point should be made after it enters automation
-	InitialEvents           []string `toml:"initial_events"`            // The event types that should be considered as the start of an automation decision path
-	TerminateEvents         []string `toml:"terminate_events"`          // The event types that should be considered as the end of an automation decision path
+	// ScheduleIntervalMinutes is how often the node routed workflow runs, in
+	// minutes. Leave it at 0 to turn the workflow off.
+	ScheduleIntervalMinutes int `toml:"schedule_interval_minutes"`
+	// QueryWindowHours is how many hours of events each run reads. The
+	// default is 12.
+	QueryWindowHours int `toml:"query_window_hours"`
+	// TimeoutHours is how many hours after a node enters automation a routing
+	// decision must be made. The default is 6, and it is capped at
+	// query_window_hours.
+	TimeoutHours int `toml:"timeout_hours"`
+	// InitialEvents are the history event types that start an automation
+	// decision path. The default is ENTERED_BREAKFIX, DIAGNOSED, VALIDATION
+	// and REPAIR.
+	InitialEvents []string `toml:"initial_events"`
+	// TerminateEvents are the history event types that end an automation
+	// decision path. The default is EXITED_BREAKFIX, ASSIGNED_TO_OPERATOR,
+	// ASSIGNED_TO_PROVIDER, ASSIGNED_TO_ENGINEER and QUARANTINE.
+	TerminateEvents []string `toml:"terminate_events"`
+}
+
+// Dependencies lets onboarding reject an insights table without history,
+// whose breakfix events every insight reads. metrics, which it also needs,
+// loads on its own.
+func (ModuleConfig) Dependencies() []string {
+	return []string{"history"}
 }
 
 func (mc *ModuleConfig) InitDefaults() {
@@ -127,10 +172,9 @@ func (nc *NodeRoutedConfig) SetDefaults() {
 
 	if nc.TimeoutHours <= 0 {
 		nc.TimeoutHours = 6 // Default to 6 hours
-	} else if nc.TimeoutHours > nc.QueryWindowHours {
-		// timeout window cannot be longer than the query window
-		nc.TimeoutHours = nc.QueryWindowHours
 	}
+	// The timeout window cannot be longer than the query window, defaulted or not.
+	nc.TimeoutHours = min(nc.TimeoutHours, nc.QueryWindowHours)
 
 	if len(nc.InitialEvents) == 0 {
 		nc.InitialEvents = []string{

@@ -13,6 +13,8 @@ import (
 )
 
 func init() {
+	// An empty registration offers monitor in onboarding.
+	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{})
 	modules.RegisterConstruct(ModuleName, func(cfg *ModuleConfig, l *modules.Loader, infra modules.Infra, _ worker.Worker) (scriptrt.Module, error) {
 		historyMod, err := modules.LoadDependency[*history.Module](l, "history")
 		if err != nil {

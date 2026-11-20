@@ -30,12 +30,26 @@ const (
 	ModuleName = "ocisr"
 )
 
+// ModuleConfig configures the OCI support request module.
+//
+//moduleforms:title OCI Support Requests
+//moduleforms:summary Opens, closes and tracks OCI support requests
 type ModuleConfig struct {
 	oci.BaseModuleConfig
 
-	CimsAPIEndpointOverride string `toml:"cims_api_endpoint_override"`
+	// CimsAPIEndpointOverride sends support request calls to this URL instead
+	// of the OCI endpoint. Tests set it.
+	CimsAPIEndpointOverride string `toml:"cims_api_endpoint_override" form:"-"`
 
-	CustomerSupportID string `toml:"customer_support_id"`
+	// CustomerSupportID is the customer support identifier (CSI) that support
+	// requests are filed under.
+	CustomerSupportID string `toml:"customer_support_id" form:"required,label=Customer Support ID"`
+}
+
+// Dependencies lets onboarding reject an ocisr table without signalstore,
+// which holds the signals of the support request poller.
+func (ModuleConfig) Dependencies() []string {
+	return []string{"signalstore"}
 }
 
 func (mc ModuleConfig) Validate() error {

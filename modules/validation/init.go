@@ -11,6 +11,8 @@ import (
 )
 
 func init() {
+	// An empty registration offers validation in onboarding.
+	modules.RegisterModuleDescriptor(validationModuleName, modules.ModuleRegistration{})
 	modules.RegisterConstruct(validationModuleName, func(cfg *ModuleConfig, l *modules.Loader, infra modules.Infra, w worker.Worker) (scriptrt.Module, error) {
 		objectstoreMod, _, err := modules.LoadOptionalDependency[*objectstore.Module](l, "objectstore")
 		if err != nil {

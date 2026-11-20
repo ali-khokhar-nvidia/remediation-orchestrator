@@ -19,14 +19,39 @@ import (
 
 const ModuleName = "causalgraph"
 
+// ModuleConfig configures the causal graph builder.
+//
+//moduleforms:title Causal Graph
+//moduleforms:summary Builds causal graphs of workflow runs, with LLM-classified function roles
 type ModuleConfig struct {
-	LLMCapability             string   `toml:"llm_capability"`
-	CallPathDepth             int      `toml:"call_path_depth"`
-	RoleCacheMinHits          int      `toml:"role_cache_min_hits"`
-	ClassifyPromptTemplate    string   `toml:"classify_prompt_template"`
-	LowSignalFunctions        []string `toml:"low_signal_functions"`
-	LowSignalSubcommands      []string `toml:"low_signal_subcommands"`
+	// LLMCapability is the llm capability that classifies function roles.
+	// The default is standard.
+	LLMCapability string `toml:"llm_capability" form:"label=LLM Capability"`
+	// CallPathDepth is how many named functions a role identity's call path
+	// includes, counting the classified function itself. The default of 3 is
+	// that function and its two nearest named callers.
+	CallPathDepth int `toml:"call_path_depth"`
+	// RoleCacheMinHits is how many times a classified role must repeat before
+	// the graph reuses it without asking the llm. The default is 3.
+	RoleCacheMinHits int `toml:"role_cache_min_hits"`
+	// ClassifyPromptTemplate replaces the built-in classification prompt. A
+	// multi-line template has no form field, so it stays in raw TOML.
+	ClassifyPromptTemplate string `toml:"classify_prompt_template" form:"-"`
+	// LowSignalFunctions are function names the graph prunes as noise, added
+	// to the built-in list.
+	LowSignalFunctions []string `toml:"low_signal_functions"`
+	// LowSignalSubcommands are command subcommands the graph prunes as noise,
+	// added to the built-in list.
+	LowSignalSubcommands []string `toml:"low_signal_subcommands"`
+	// LowSignalFunctionPrefixes are function name prefixes the graph prunes
+	// as noise, added to the built-in list.
 	LowSignalFunctionPrefixes []string `toml:"low_signal_function_prefixes"`
+}
+
+// Dependencies lets onboarding reject a causalgraph table without llm, which
+// NewModule needs for every role classification.
+func (ModuleConfig) Dependencies() []string {
+	return []string{"llm"}
 }
 
 func (mc ModuleConfig) Validate() error {

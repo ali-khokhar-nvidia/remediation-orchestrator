@@ -4,7 +4,11 @@
 package kv
 
 // ModuleConfig configures the kv module. It has no fields today; presence of a
-// `[modules.kv]` section is what enables the durable key-value store.
+// `[modules.kv]` section is what enables the durable key-value store. Its form
+// lets the wizard turn kv on.
+//
+//moduleforms:title Key-Value Store
+//moduleforms:summary A durable key-value store that workflows read and write per tenant
 type ModuleConfig struct{}
 
 // Validate implements modules.ModuleConfig.
