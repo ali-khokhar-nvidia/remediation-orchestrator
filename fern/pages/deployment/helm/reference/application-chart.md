@@ -892,7 +892,7 @@ instead. Schema validation is required; `--skip-schema-validation` is unsupporte
 
 For the same reason, `helm upgrade --reuse-values` fails once a newer chart adds a key,
 because Helm keeps the previous chart's defaults and the new key is missing. Upgrade with
-`--reset-then-reuse-values`, or pass your values files again.
+`--reset-then-reuse-values`, or pass your values files and every `--set` override again.
 
 Null is allowed only in these places:
 
