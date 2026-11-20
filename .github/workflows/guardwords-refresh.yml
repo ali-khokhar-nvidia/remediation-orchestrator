@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Refresh Guardwords policy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/guardwords-policy.json
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: write
+
+concurrency:
+  group: guardwords-policy-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.repository == 'dsx-ai-factory/remediation-orchestrator' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      vars.GUARDWORDS_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out trusted controller
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Refresh approved pull request heads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          APPROVAL_BOT_ID: ${{ vars.GUARDWORDS_APPROVAL_BOT_ID }}
+        run: python3 -I .github/guardwords/guardwords_github.py refresh
