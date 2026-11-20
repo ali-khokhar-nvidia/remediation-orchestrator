@@ -5,6 +5,7 @@ package objectstore
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -17,6 +18,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 )
 
 const (
@@ -143,7 +145,7 @@ func (sa *objectStoreActivities) uploadFile(ctx context.Context, args UploadFile
 			err,
 		)
 	}
-	filePath = filePath + "/" + filepath.Base(args.File.Name)
+	filePath = strings.TrimRight(filePath, "/") + "/" + filepath.Base(args.File.Name)
 	if filePath == "/" {
 		return nil, temporal.NewNonRetryableApplicationError(
 			"file path is empty",
@@ -157,16 +159,27 @@ func (sa *objectStoreActivities) uploadFile(ctx context.Context, args UploadFile
 	l.Info("opening source file")
 	reader, err := args.File.Open(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("reading file: %w", err)
+		return nil, wrapFileUploadError(err, "reading file")
 	}
+	defer reader.Close()
 
 	l.Info("uploading file")
 	err = sa.objectStoreProvider.Upload(ctx, bucketName, filePath, reader)
 	if err != nil {
-		return nil, fmt.Errorf("uploading file: %w", err)
+		return nil, wrapFileUploadError(err, "uploading file")
 	}
 
 	return &UploadFileResult{FilePath: filePath}, nil
+}
+
+// Temporal serializes retry flags only on a top-level ApplicationError, even
+// when a provider wraps a permanent File.Open or streaming failure.
+func wrapFileUploadError(err error, operation string) error {
+	var appErr *temporal.ApplicationError
+	if errors.As(err, &appErr) && appErr.NonRetryable() {
+		return temporalutil.WrapAsNonRetryable(err, "%s", operation)
+	}
+	return fmt.Errorf("%s: %w", operation, err)
 }
 
 type (
