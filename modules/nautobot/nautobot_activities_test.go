@@ -10,10 +10,21 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/neilotoole/slogt"
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/api/workflowservice/v1"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/testsuite"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 )
@@ -149,7 +160,6 @@ func TestProcessDeviceCallbacks(t *testing.T) {
 
 	m := core.New(mockStore, nil, worker.NewMockWorker(), temporaltest.SetupInProcessTestTemporal(t).GetClient(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	activities.store = m.Store
-	activities.taskQueue = m.Worker.TaskQueue()
 	activities.executeWorkflow = m.ExecuteWorkflow
 	activities.executeFn = m.ExecuteFn
 
@@ -161,6 +171,62 @@ func TestProcessDeviceCallbacks(t *testing.T) {
 
 	if len(result.Errors) > 0 {
 		t.Errorf("expected no errors, got %d errors: %v", len(result.Errors), result.Errors)
+	}
+}
+
+// startRecordingClient records the options of the one workflow start it sees.
+type startRecordingClient struct {
+	client.Client
+	starts []client.StartWorkflowOptions
+}
+
+func (c *startRecordingClient) DescribeWorkflowExecution(context.Context, string, string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+	return nil, serviceerror.NewNotFound("workflow not found")
+}
+
+func (c *startRecordingClient) ExecuteWorkflow(_ context.Context, opts client.StartWorkflowOptions, _ interface{}, _ ...interface{}) (client.WorkflowRun, error) {
+	c.starts = append(c.starts, opts)
+	return nil, nil
+}
+
+// A tenant runtime builds nautobot against a worker with no queue, so a
+// callback launched from the poll activity starts on that activity's queue.
+func TestLaunchWorkflowStartsOnTheActivityQueue(t *testing.T) {
+	temporalClient := &startRecordingClient{}
+	ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: temporalClient})
+	scripts := mockstore.NewMockStore(mockstore.MockStoreData{})
+	const script = `def on_device(target):
+    """Handle a device.
+
+    Args:
+        target: string, the device ID.
+    """
+    pass
+
+register_workflow(on_device)
+`
+	if _, err := scripts.AddNewScript(ctx, "callbacks.star", script, store.DefaultUser); err != nil {
+		t.Fatalf("AddNewScript() error = %v", err)
+	}
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(nil))))
+	m := core.NewMinimal(ctx, scripts, rt, worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
+	a := &nautobotActivities{executeWorkflow: m.ExecuteWorkflow}
+	callback := scriptrt.NewTestEntrypoint("on_device", targetCallbackEntrypointType, uuid.Nil, "callbacks.star")
+
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestActivityEnvironment()
+	env.RegisterActivityWithOptions(func(ctx context.Context) error {
+		return a.launchWorkflow(ctx, callback, "device-1", "on_target_callbacks.star_on_device-device-1")
+	}, activity.RegisterOptions{Name: "launch_callback"})
+
+	if _, err := env.ExecuteActivity("launch_callback"); err != nil {
+		t.Fatalf("ExecuteActivity() error = %v", err)
+	}
+	if len(temporalClient.starts) != 1 {
+		t.Fatalf("starts = %d, want 1", len(temporalClient.starts))
+	}
+	if got := temporalClient.starts[0].TaskQueue; got != "default-test-taskqueue" {
+		t.Fatalf("start TaskQueue = %q, want the activity queue %q", got, "default-test-taskqueue")
 	}
 }
 

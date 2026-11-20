@@ -50,6 +50,7 @@ Modules and named families inherit the Experimental project default unless they 
 | `mqtt` | Experimental |
 | `nautobot` | Experimental |
 | `nebius` | Experimental |
+| `nexus` | Experimental |
 | `nico` | Experimental |
 | `noderegistry` | Experimental |
 | `objectstore` | Experimental |

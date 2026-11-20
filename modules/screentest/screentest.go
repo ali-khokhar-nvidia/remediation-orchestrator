@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -354,9 +355,14 @@ const (
 	// e2e touchless pipeline tag
 	E2ETouchlessPipelineTag = pipeline.E2ETouchlessPipelineTag
 
-	// the maximum allowed byte length of a Temporal workflow ID
-	// Temporal rejects workflow IDs with 1000 or more characters
-	MaxWorkflowIDLength = 999
+	// MaxWorkflowIDLength bounds workflow IDs derived in screen test workflows:
+	// Temporal on Postgres stores workflow_id as VARCHAR(255), and a longer ID
+	// passes API validation but never persists, so the start hangs
+	MaxWorkflowIDLength = 255
+
+	// legacyMaxWorkflowIDLength is Temporal's API bound, which histories recorded
+	// before the Postgres bound keep using on replay
+	legacyMaxWorkflowIDLength = 999
 
 	// Runtime config defaults applied by applyRuntimeDefaults when the operator
 	// leaves a field unset. These are the single source of truth for both the
@@ -3633,30 +3639,64 @@ func generateWorkflowIDWithSlurmNodes(workflowID string, nodes []string) string 
 
 const hashClampedScreenTestWorkflowIDChangeID = "hash_clamped_screentest_workflow_id"
 
-func screenTestWorkflowIDWithNodes(ctx workflow.Context, tenantScoped bool, workflowID string, nodes []string) string {
+const postgresWorkflowIDLengthChangeID = "clamp_screentest_workflow_id_to_255"
+
+// postgresWorkflowIDBoundInWorkflow says whether this execution bounds IDs by
+// the Postgres column; histories recorded before it replay with the legacy bound
+func postgresWorkflowIDBoundInWorkflow(ctx workflow.Context) bool {
+	return workflow.GetVersion(ctx, postgresWorkflowIDLengthChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion
+}
+
+func workflowIDLengthLimit(postgresBound bool) int {
+	if postgresBound {
+		return MaxWorkflowIDLength
+	}
+	return legacyMaxWorkflowIDLength
+}
+
+func screenTestWorkflowIDWithNodes(ctx workflow.Context, tenantScoped bool, workflowID string, nodes []string, postgresBound bool) string {
 	workflowIDWithNodes := workflowIDWithSlurmNodes(workflowID, nodes)
+	// Single-tenant IDs are hashed too under the Postgres bound: truncating at
+	// 255 would merge node sets that differ only past the cut
+	if postgresBound {
+		return ClampWorkflowID(workflowIDWithNodes, MaxWorkflowIDLength)
+	}
 	if tenantScoped &&
 		workflow.GetVersion(ctx, hashClampedScreenTestWorkflowIDChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
-		return ClampWorkflowID(workflowIDWithNodes)
+		return ClampWorkflowID(workflowIDWithNodes, legacyMaxWorkflowIDLength)
 	}
 	return clampWorkflowIDLegacy(workflowIDWithNodes)
 }
 
-// ClampWorkflowID shortens an oversized workflow ID and retains a SHA-256
-// suffix so IDs that differ beyond the retained prefix remain distinct.
-func ClampWorkflowID(workflowID string) string {
-	if len(workflowID) <= MaxWorkflowIDLength {
+// ClampWorkflowID shortens a workflow ID longer than maxLen and retains a
+// SHA-256 suffix so IDs that differ beyond the retained prefix remain distinct
+func ClampWorkflowID(workflowID string, maxLen int) string {
+	if len(workflowID) <= maxLen {
 		return workflowID
 	}
 	hashSuffix := fmt.Sprintf("-%x", sha256.Sum256([]byte(workflowID)))
-	return workflowID[:MaxWorkflowIDLength-len(hashSuffix)] + hashSuffix
+	return runeBoundaryPrefix(workflowID, maxLen-len(hashSuffix)) + hashSuffix
 }
 
+// runeBoundaryPrefix cuts s to at most n bytes without splitting a rune: a
+// split rune is invalid UTF-8, which Temporal cannot serialize in a start command
+func runeBoundaryPrefix(s string, n int) string {
+	if n >= len(s) {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
+// clampWorkflowIDLegacy is the plain truncation that histories recorded before
+// the hash clamp and the Postgres bound replay with
 func clampWorkflowIDLegacy(workflowID string) string {
-	if len(workflowID) <= MaxWorkflowIDLength {
+	if len(workflowID) <= legacyMaxWorkflowIDLength {
 		return workflowID
 	}
-	return workflowID[:MaxWorkflowIDLength]
+	return workflowID[:legacyMaxWorkflowIDLength]
 }
 
 // scopeStartedScreenTestWorkflowID retains the existing version marker while
@@ -3771,10 +3811,11 @@ func (m *Module) startScreenTestInWorkflow(ctx workflow.Context, scriptName, wor
 	if err != nil {
 		return "", "", fmt.Errorf("failed to resolve screen test workflow ID: %w", err)
 	}
+	postgresBound := postgresWorkflowIDBoundInWorkflow(ctx)
 	if naming.PipelineName != "" {
 		// Dispatch skips node suffixes, but its suite name and tenant prefix
 		// still need the final ID bound that the node-suffix path provides.
-		workflowID = ClampWorkflowID(workflowID)
+		workflowID = ClampWorkflowID(workflowID, workflowIDLengthLimit(postgresBound))
 	}
 
 	// guarded so in-flight parents started before this code was deployed keep
@@ -3785,7 +3826,7 @@ func (m *Module) startScreenTestInWorkflow(ctx workflow.Context, scriptName, wor
 		options.NodeSelection != nil {
 		nodes := options.NodeSelection.ExplicitNodes
 		if len(nodes) > 0 {
-			workflowID = screenTestWorkflowIDWithNodes(ctx, tenantScoped, workflowID, nodes)
+			workflowID = screenTestWorkflowIDWithNodes(ctx, tenantScoped, workflowID, nodes, postgresBound)
 		}
 	}
 

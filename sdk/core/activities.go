@@ -4,6 +4,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -54,11 +55,14 @@ type (
 
 func (a *activities) executeWorkflow(ctx context.Context, args executeWorkflowArgs) (*executeWorkflowResult, error) {
 	scriptWorkflowName := fmt.Sprintf("%s/%s", args.ScriptName, args.FunctionName)
+	// A workflow built by a tenant runtime names no queue, so the start runs on
+	// the queue this activity was scheduled on, the calling workflow's own.
+	taskQueue := cmp.Or(args.TaskQueue, activity.GetInfo(ctx).TaskQueue)
 
 	wfRun, err := a.maestro.TenantWorkflowExecutor.Execute(ctx, activity.GetClient(ctx), workflowexec.TenantStartRequest{
 		ID: workflowIDPolicy(args.WorkflowID),
 		Options: client.StartWorkflowOptions{
-			TaskQueue:             args.TaskQueue,
+			TaskQueue:             taskQueue,
 			TypedSearchAttributes: buildScriptWorkflowSearchAttributes(scriptWorkflowName, args.Hostname, args.ClusterID, createdByFromContext(ctx, args.CreatedBy)),
 		},
 	}, ScriptWorkflowName, ScriptWorkflowArgs{

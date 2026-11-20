@@ -188,7 +188,7 @@ func (art authRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	return art.rt.RoundTrip(r)
 }
 
-func NewModule(mc *ModuleConfig, w worker.Worker, s store.Store, dbPool *pgxpool.Pool, taskQueue string, executeWorkflow func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error), executeFn func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error)) (*Module, error) {
+func NewModule(mc *ModuleConfig, w worker.Worker, s store.Store, dbPool *pgxpool.Pool, executeWorkflow func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error), executeFn func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error)) (*Module, error) {
 	if mc == nil {
 		return nil, errors.New("nautobot config is required")
 	}
@@ -218,7 +218,6 @@ func NewModule(mc *ModuleConfig, w worker.Worker, s store.Store, dbPool *pgxpool
 	a := &nautobotActivities{
 		client:          httpClient,
 		store:           s,
-		taskQueue:       taskQueue,
 		executeWorkflow: executeWorkflow,
 		executeFn:       executeFn,
 		url:             parsedURL.Scheme + "://" + parsedURL.Host,

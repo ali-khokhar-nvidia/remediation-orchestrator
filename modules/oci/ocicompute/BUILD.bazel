@@ -10,6 +10,7 @@ go_library(
         "activities.go",
         "compute_client.go",
         "constants.go",
+        "form_generated.go",
         "init.go",
         "interface.go",
         "ocicompute.go",

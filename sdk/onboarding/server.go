@@ -307,7 +307,6 @@ func (s *Server) handleOnboardingEditPage(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) renderOnboardingPage(w http.ResponseWriter, r *http.Request, resume *onboardingResumeData) {
-	// TODO: Build linter to ensure configs and forms don't deviate from each other.
 	// Render stages in declared-dependency order: every smoke test the wizard
 	// fires for module A needs A's dependencies present in the cumulative TOML,
 	// which in turn requires their stages to have run earlier.
@@ -373,7 +372,7 @@ type createNewTenantRequest struct {
 	RBAC                *tenant.RBACConfig  `json:"rbac,omitempty"`
 	Secrets             map[string]string   `json:"secrets,omitempty"`
 	ModuleConfigs       []moduleConfigInput `json:"module_configs"`                // Module configs; include one entry per module (e.g. module "ssh" with ssh config for cluster_type ssh).
-	ModuleConfigsTOML   string              `json:"module_configs_toml,omitempty"` // Optional TOML form of module configs; each top-level table becomes a module entry. If set, it replaces module_configs.
+	ModuleConfigsTOML   string              `json:"module_configs_toml,omitempty"` // Optional TOML form of module configs; each top-level table becomes a module entry. Set this or module_configs, not both.
 	ValidateOnly        bool                `json:"validate_only,omitempty"`       // If true, the handler only validates module_configs / module_configs_toml and returns a validation result without persisting anything. Other fields are not required in this mode.
 	PreserveAdvanced    bool                `json:"preserve_advanced_modules,omitempty"`
 }
@@ -432,7 +431,8 @@ func (m *moduleConfigInput) opaqueConverter() (modules.ModuleConfig, error) {
 
 // moduleConfigsFromRequest converts each module_configs entry into a moduleConfigEntry
 // by dispatching to the registered module parser. Unregistered modules are rejected.
-// If ModuleConfigsTOML is set, it is parsed and used in place of ModuleConfigs.
+// ModuleConfigsTOML, when set, is parsed in place of ModuleConfigs, and a
+// request that sets both is rejected.
 // Modules that declare dependencies via DependencyDeclarer must have those
 // dependencies present in the request; otherwise an error is returned so that
 // non-UI clients (TOML, raw API) cannot bypass the rule.
@@ -449,6 +449,9 @@ func moduleConfigsFromRequestMode(req *createNewTenantRequest, preserveAdvanced 
 		return nil, fmt.Errorf("request is required")
 	}
 	if strings.TrimSpace(req.ModuleConfigsTOML) != "" {
+		if len(req.ModuleConfigs) > 0 {
+			return nil, errors.New("set module_configs or module_configs_toml, not both")
+		}
 		inputs, err := parseModuleConfigsTOML(req.ModuleConfigsTOML)
 		if err != nil {
 			return nil, err

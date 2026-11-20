@@ -475,6 +475,13 @@ func (s *Session) Runtime() *Runtime {
 	return s.rt
 }
 
+// ModuleLoaded includes session-specific modules when validating provider
+// references, including modules supplied only for configuration validation.
+func (s *Session) ModuleLoaded(name string) bool {
+	_, additional := s.additionalNamedModules[name]
+	return additional || s.rt.ModuleLoaded(name)
+}
+
 func (s *Session) Logger() *slog.Logger {
 	return s.logger
 }

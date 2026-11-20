@@ -11,6 +11,7 @@ go_library(
         "auth.go",
         "client.go",
         "config.go",
+        "form_generated.go",
         "init.go",
         "module.go",
         "poll_json.go",

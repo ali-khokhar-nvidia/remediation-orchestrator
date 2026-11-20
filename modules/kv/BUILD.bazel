@@ -9,6 +9,7 @@ go_library(
     srcs = [
         "activities.go",
         "config.go",
+        "form_generated.go",
         "init.go",
         "module.go",
         "types.go",

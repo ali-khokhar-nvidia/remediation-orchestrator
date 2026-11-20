@@ -11,6 +11,7 @@ go_library(
         "bcm_activities.go",
         "bcm_responses.go",
         "discover_oci_fabrics.go",
+        "form_generated.go",
         "init.go",
         "logger.go",
         "metrics.go",

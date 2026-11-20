@@ -140,7 +140,7 @@ jobs:
         id: policy-token
         uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
         with:
-          app-id: ${{ vars.GUARDWORDS_APP_ID }}
+          client-id: ${{ vars.GUARDWORDS_APP_ID }}
           private-key: ${{ secrets.GUARDWORDS_APP_PRIVATE_KEY }}
           owner: ${{ steps.policy.outputs.policy_owner }}
           repositories: ${{ steps.policy.outputs.policy_name }}

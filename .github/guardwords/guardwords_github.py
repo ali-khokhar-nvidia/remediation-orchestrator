@@ -6,8 +6,9 @@
 
 from __future__ import annotations
 
-import json
+import base64
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -86,7 +87,15 @@ def api(
         },
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.load(response)
+        raw = response.read()
+        if (
+            not raw
+            and response.status == 204
+            and request.get_method() == "POST"
+            and re.fullmatch(r"actions/workflows/[^/]+/dispatches", resource)
+        ):
+            return {}
+        return json.loads(raw)
 
 
 def candidate(repository: str, event_name: str, event: dict) -> tuple[str, bool] | None:
@@ -141,6 +150,13 @@ def candidate(repository: str, event_name: str, event: dict) -> tuple[str, bool]
         else:
             raise ValueError("unsupported request event")
     elif event_name == "workflow_dispatch":
+        inputs = event.get("inputs", {})
+        request_run = inputs.get("request_run_id", "")
+        if request_run:
+            if inputs.get("commit_sha") or not re.fullmatch(r"[1-9][0-9]{0,19}", request_run):
+                raise ValueError("invalid refresh request")
+            selected = candidate(repository, "workflow_run", {**event, "workflow_run": {"id": int(request_run)}})
+            return (selected[0], False) if selected else None
         sha = event.get("inputs", {}).get("commit_sha") or os.environ["GITHUB_SHA"]
         # Dispatch may target an outside contributor's public commit. Detailed
         # triage belongs in a local scan, never in a publicly visible check.
@@ -204,28 +220,29 @@ def policy_lock() -> dict:
     return parse_policy_lock((Path(__file__).parent.parent / "guardwords-policy.json").read_bytes())
 
 
-def candidate_policy_lock() -> dict:
+def candidate_git(*arguments: str) -> bytes:
+    return subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-c",
+            "core.fsmonitor=false",
+            "-C",
+            os.environ["CANDIDATE_DIRECTORY"],
+            *arguments,
+        ],
+        check=True,
+        capture_output=True,
+    ).stdout
+
+
+def candidate_policy_lock(revision: str | None = None) -> dict:
     """Read the lock as Git data; candidate files never supply controller code."""
-    sha = os.environ["CANDIDATE_SHA"]
+    sha = revision or os.environ["CANDIDATE_SHA"]
     if not SHA.fullmatch(sha):
         raise ValueError("invalid candidate SHA")
 
-    def git(*arguments: str) -> bytes:
-        return subprocess.run(
-            [
-                "git",
-                "--no-optional-locks",
-                "-c",
-                "core.fsmonitor=false",
-                "-C",
-                os.environ["CANDIDATE_DIRECTORY"],
-                *arguments,
-            ],
-            check=True,
-            capture_output=True,
-        ).stdout
-
-    entry = git("ls-tree", "-z", sha, "--", POLICY_PATH)
+    entry = candidate_git("ls-tree", "-z", sha, "--", POLICY_PATH)
     metadata, separator, path = entry.partition(b"\t")
     if (
         not separator
@@ -233,7 +250,37 @@ def candidate_policy_lock() -> dict:
         or not re.fullmatch(rb"100644 blob [0-9a-f]{40}", metadata)
     ):
         raise ValueError("candidate must contain a regular policy lock")
-    return parse_policy_lock(git("cat-file", "blob", f"{sha}:{POLICY_PATH}"))
+    return parse_policy_lock(candidate_git("cat-file", "blob", f"{sha}:{POLICY_PATH}"))
+
+
+def selected_policy_lock() -> dict:
+    proposed = candidate_policy_lock()
+    trusted_sha = os.environ.get("TRUSTED_SHA", "")
+    if not trusted_sha:
+        # Older callers retain the explicit-transition behavior.
+        return proposed
+    if not SHA.fullmatch(trusted_sha):
+        raise ValueError("invalid trusted controller revision")
+    baseline = policy_lock()
+    if proposed == baseline:
+        return proposed
+    # Only a lock inherited from shared, reviewed history can follow the current
+    # policy. An explicit edit or rollback still needs transition approval.
+    merge_base = candidate_git("merge-base", trusted_sha, os.environ["CANDIDATE_SHA"]).decode().strip()
+    if proposed == candidate_policy_lock(merge_base):
+        return baseline
+    return proposed
+
+
+def current_default_policy(repository: str) -> dict:
+    branch = os.environ["DEFAULT_BRANCH"]
+    resource = f"contents/{POLICY_PATH}?ref={urllib.parse.quote(branch, safe='')}"
+    data = request_data(
+        repository, resource, os.environ["CANDIDATE_SHA"], token=os.environ["POLICY_READ_TOKEN"], timeout=5
+    )
+    if data.get("type") != "file" or data.get("encoding") != "base64" or data.get("size", 4097) > 4096:
+        raise ValueError("invalid current policy lock")
+    return parse_policy_lock(base64.b64decode(data["content"].replace("\n", ""), validate=True))
 
 
 def policy_publication(repository: str, *, token: str | None = None) -> str:
@@ -260,7 +307,7 @@ def load_policy(repository: str) -> None:
     if not REPOSITORY.fullmatch(policy_repo):
         raise ValueError("configure the private policy repository")
     baseline = policy_lock()
-    lock = candidate_policy_lock()
+    lock = selected_policy_lock()
     publication = ""
     if lock == baseline:
         revision = f"refs/heads/snapshots/{lock['digest']}"
@@ -270,7 +317,13 @@ def load_policy(repository: str) -> None:
         publication = policy_publication(repository)
         revision = f"refs/heads/approvals/{repository}/{baseline['digest']}/{lock['digest']}/{publication}"
     owner, name = policy_repo.split("/")
-    output(policy_owner=owner, policy_name=name, policy_revision=revision, policy_publication_sha=publication)
+    output(
+        policy_owner=owner,
+        policy_name=name,
+        policy_revision=revision,
+        policy_publication_sha=publication,
+        policy_digest=lock["digest"],
+    )
 
 
 def load_publish_policy(repository: str) -> None:
@@ -302,7 +355,7 @@ def start(repository: str) -> None:
 
 
 def verify_policy(repository: str) -> None:
-    verify_policy_files(candidate_policy_lock())
+    verify_policy_files(selected_policy_lock())
 
 
 def verify_publish_policy(repository: str) -> None:
@@ -354,12 +407,17 @@ def scan_output() -> tuple[str, dict]:
                 }
             )
         conclusion = "success" if status == "0" else "failure"
+        digest = os.environ.get("POLICY_DIGEST", "")
+        if digest and not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("invalid selected policy digest")
+        provenance = f" Policy snapshot: `{digest}`." if digest else ""
         if os.environ.get("DETAILED_REPORT") != "true":
             return conclusion, {
                 "title": "Guardwords scan passed" if conclusion == "success" else "Guardwords findings",
-                "summary": "Scan completed."
-                if conclusion == "success"
-                else "A maintainer must review the scan result.",
+                "summary": (
+                    "Scan completed." if conclusion == "success" else "A maintainer must review the scan result."
+                )
+                + provenance,
             }
         report_output = {
             "title": "Guardwords scan passed" if conclusion == "success" else "Guardwords findings",
@@ -371,15 +429,11 @@ def scan_output() -> tuple[str, dict]:
 
 
 def finish(repository: str) -> None:
-    publication_failed = False
+    authorization_failed = False
     try:
         conclusion, report_output = scan_output()
-        publication = os.environ.get("POLICY_PUBLICATION_SHA", "")
-        if conclusion == "success" and publication:
-            if policy_publication(repository, token=os.environ["POLICY_READ_TOKEN"]) != publication:
-                raise ValueError("policy publication was superseded")
     except Exception:
-        publication_failed = bool(os.environ.get("POLICY_PUBLICATION_SHA"))
+        authorization_failed = bool(os.environ.get("POLICY_PUBLICATION_SHA") or os.environ.get("POLICY_DIGEST"))
         conclusion = "failure"
         report_output = {
             "title": "Guardwords scan could not complete",
@@ -387,6 +441,21 @@ def finish(repository: str) -> None:
         }
     check_id = int(os.environ["CHECK_ID"])
     for attempt in range(3):
+        try:
+            if conclusion == "success" and os.environ.get("POLICY_DIGEST"):
+                if current_default_policy(repository) != policy_lock():
+                    raise ValueError("default-branch policy was superseded")
+            publication = os.environ.get("POLICY_PUBLICATION_SHA", "")
+            if conclusion == "success" and publication:
+                if policy_publication(repository, token=os.environ["POLICY_READ_TOKEN"]) != publication:
+                    raise ValueError("policy publication was superseded")
+        except Exception:
+            authorization_failed = True
+            conclusion = "failure"
+            report_output = {
+                "title": "Guardwords scan could not complete",
+                "summary": "The scanner report or current policy authorization could not be verified.",
+            }
         if attempt == 2:
             report_output = {key: value for key, value in report_output.items() if key != "annotations"}
         try:
@@ -395,8 +464,11 @@ def finish(repository: str) -> None:
                 f"check-runs/{check_id}",
                 {"status": "completed", "conclusion": conclusion, "output": report_output},
                 method="PATCH",
+                # Bound both authorization reads and reporting retries within
+                # the completion step's three-minute deadline.
+                timeout=15,
             )
-            if publication_failed:
+            if authorization_failed:
                 raise ValueError("scan completion could not be verified")
             return
         except urllib.error.HTTPError as error:
@@ -412,6 +484,73 @@ def finish(repository: str) -> None:
         time.sleep(attempt + 1)
 
 
+def refresh_pr(repository: str, branch: str, pr: dict) -> None:
+    number, sha = pr["number"], pr["head"]["sha"]
+    if not isinstance(number, int) or number < 1 or not isinstance(sha, str) or not SHA.fullmatch(sha):
+        raise ValueError("invalid pull request")
+    head_repo = pr["head"].get("repo") or {}
+    requested_branch = pr["head"]["ref"] if head_repo.get("full_name") == repository else f"pull-request/{number}"
+    event = {"repository": {"full_name": repository, "default_branch": branch}}
+    # Filtered workflow-run queries expose at most 1,000 results. Fail visibly
+    # at that cap rather than claiming that no approved request exists.
+    for page in range(1, 11):
+        runs = request_data(
+            repository,
+            "actions/workflows/guardwords-request.yml/runs"
+            f"?event=push&head_sha={sha}&branch={urllib.parse.quote(requested_branch, safe='')}"
+            f"&status=completed&per_page=100&page={page}",
+            sha,
+        )["workflow_runs"]
+        for run in runs:
+            if run["head_branch"] != requested_branch or run["head_sha"] != sha:
+                continue
+            try:
+                selected = candidate(repository, "workflow_run", {**event, "workflow_run": {"id": run["id"]}})
+            except ValueError:
+                continue
+            if selected is None or selected[0] != sha:
+                continue
+            api(
+                repository,
+                "actions/workflows/guardwords.yml/dispatches",
+                {"ref": branch, "inputs": {"request_run_id": str(run["id"])}},
+                method="POST",
+            )
+            print(f"Requested Guardwords refresh for PR #{number}.")
+            return
+        if len(runs) < 100:
+            print(f"PR #{number} has no current approved scan request; skipped.")
+            return
+    raise ValueError("too many matching request runs")
+
+
+def refresh(repository: str) -> None:
+    """Recheck current PR heads through their previously vetted request runs."""
+    branch = os.environ["DEFAULT_BRANCH"]
+    if os.environ["GITHUB_REF"] != f"refs/heads/{branch}":
+        raise ValueError("policy refresh must run on the default branch")
+    if not os.environ.get("APPROVAL_BOT_ID", "").isdecimal():
+        raise ValueError("configure GUARDWORDS_APPROVAL_BOT_ID at repository scope")
+    failures = 0
+    for page in range(1, 101):
+        prs = api(repository, f"pulls?state=open&per_page=100&page={page}")
+        for pr in prs:
+            try:
+                refresh_pr(repository, branch, pr)
+            except Exception:
+                # Keep refreshing other heads and fail the job after the batch.
+                # Never print request payloads or HTTP error bodies.
+                number = pr.get("number") if isinstance(pr, dict) else None
+                label = f"PR #{number}" if isinstance(number, int) and number > 0 else "a PR"
+                print(f"Guardwords refresh failed for {label}; continuing with other PRs.")
+                failures += 1
+        if len(prs) < 100:
+            if failures:
+                raise ValueError("refresh incomplete for some pull requests")
+            return
+    raise ValueError("too many open pull requests")
+
+
 def main() -> int:
     try:
         repository = os.environ["GITHUB_REPOSITORY"]
@@ -425,6 +564,7 @@ def main() -> int:
             "verify-policy": verify_policy,
             "verify-publish-policy": verify_publish_policy,
             "finish": finish,
+            "refresh": refresh,
         }[sys.argv[1]](repository)
         return 0
     except Exception:

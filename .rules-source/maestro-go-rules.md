@@ -162,9 +162,10 @@ func NewWorker(config Config, logger *slog.Logger) (*WorkerImpl, error) {
 - ModuleConfig must implement a Validate() method
 - Use constructor functions (New*) that accept config and return concrete types
 - Config values should be exposed via getter functions using workflow.SideEffect() to ensure deterministic behavior in Temporal workflows
-- Whenever adding, renaming, or removing a `ModuleConfig` field, inspect the module's `ModuleRegistration`. If its `ConfigDescriptor` is non-nil, update the onboarding form in the same change:
-  - Add, rename, or remove the corresponding `FormField` in the appropriate `FieldGroups` section
-  - Make `JSONPath` exactly match the field's JSON tag, including nested paths
+- Whenever adding, renaming, or removing a `ModuleConfig` field, check whether the module has an onboarding form: a `ConfigDescriptor` method on the config, hand-written or generated into `form_generated.go` from a `//moduleforms:title` directive, or a non-nil `ConfigDescriptor` in its `ModuleRegistration`. If it has one, update the form in the same change:
+  - For a generated form, give a new field a doc comment that starts with its Go name, or tag it `form:"-"`, then run `bazel run //tools/moduleforms` and `bazel run //tools/gazelle`. Never edit `form_generated.go` by hand
+  - For a hand-written form, add, rename, or remove the corresponding `FormField` in the appropriate `FieldGroups` section
+  - Make `JSONPath` exactly match the field's TOML key, including nested paths: its toml tag, or its Go name when it has none. This holds whether or not the registration sets `ParseConfig`, since the wizard submits the form as TOML and `ParseModuleTOMLInput` decodes it through toml tags. A `ParseConfig` that decodes JSON itself also needs each json tag to name the same key, which `TestJSONAndTOMLInputDecodeAlike` checks
   - Keep the field type, required state, placeholder default, label, and help text consistent with validation and runtime behavior
   - Add or update a test proving the form payload populates the intended config field and displayed defaults match runtime defaults
 - Do not silently leave a new field available only through TOML when the module has an onboarding form. If the field cannot or should not be exposed there, document the reason and call it out in the change summary

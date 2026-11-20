@@ -27,7 +27,16 @@ type ModuleConfig struct {
 	HostnameTagPatterns map[string]string              `toml:"hostname_tag_patterns" json:"hostname_tag_patterns,omitempty"` // map of tag_name -> hostname_regex_pattern
 }
 
-func (ModuleConfig) Dependencies() []string {
+// Dependencies names the populator's module too, since NewModule fails
+// without the module its populator reads from.
+// TODO: declare nautobot for its populator once nautobot has a form.
+func (c ModuleConfig) Dependencies() []string {
+	switch c.Populator {
+	case PopulatorScript:
+		return []string{"noderegistry", "scriptnoderegistrypopulator"}
+	case PopulatorKubernetes:
+		return []string{"noderegistry", "kubernetes"}
+	}
 	return []string{"noderegistry"}
 }
 

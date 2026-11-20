@@ -8,6 +8,7 @@ go_library(
     name = "llm",
     srcs = [
         "config.go",
+        "form_generated.go",
         "init.go",
         "module.go",
     ],

@@ -180,39 +180,50 @@ type FeatureFlagGetter interface {
 	IsEnabled(ctx workflow.Context, flagName string) (bool, error)
 }
 
+// ModuleConfig configures one BCM head node.
+//
+//moduleforms:title BCM
+//moduleforms:summary Reads and controls nodes through Base Command Manager
 type ModuleConfig struct {
 	// URL is the URL to the BCM service running on the BCM head node, as accessible to the Remediation Orchestrator service installed in the same data center.
-	URL string `toml:"url"`
-	// SlurmClusterID is the cluster ID of the associated Slurm cluster.
-	SlurmClusterID string `toml:"slurm_cluster_id"`
+	URL string `toml:"url" form:"required"`
+	// SlurmClusterID is the cluster ID of the associated Slurm cluster. The
+	// form leaves it out; existing configs keep it through TOML.
+	// TODO: remove once cluster IDs give way to tenant scoping.
+	SlurmClusterID string `toml:"slurm_cluster_id" form:"-"`
 	// CertFile is the path to the certificate file for the BCM service.
 	CertFile string `toml:"cert_file"`
 	// CertKeyFile is the path to the key file for the BCM service.
 	CertKeyFile string `toml:"cert_key_file"`
 	// DisableSSLVerification is a flag to disable SSL verification for the BCM service.
 	DisableSSLVerification bool `toml:"disable_ssl_verification"`
-	// UseSSHTunnel routes BCM RPC traffic through an SSH tunnel.
+	// UseSSHTunnel routes BCM RPC traffic through an SSH tunnel. The ssh
+	// module must be configured too.
 	UseSSHTunnel bool `toml:"use_ssh_tunnel"`
 	// SSHTunnelHost is the host to tunnel through when use_ssh_tunnel is enabled.
 	// If empty, the SSH module's configured jumpbox is used for backward compatibility.
 	SSHTunnelHost string `toml:"ssh_tunnel_host"`
-	// SSHTunnelHostClusterID is used to look up the tunnel host's cached Teleport node ID.
-	SSHTunnelHostClusterID string `toml:"ssh_tunnel_host_cluster_id"`
+	// SSHTunnelHostClusterID is used to look up the tunnel host's cached
+	// Teleport node ID. The form leaves it out; existing configs keep it
+	// through TOML.
+	// TODO: remove once cluster IDs give way to tenant scoping.
+	SSHTunnelHostClusterID string `toml:"ssh_tunnel_host_cluster_id" form:"-"`
 	// WaitForNodeUptimeSleepDurationOverride overrides all wait for node uptime sleep durations.
 	// This is typically used with integration testing.
-	WaitForNodeUptimeSleepDurationOverride time.Duration `toml:"wait_for_node_uptime_sleep_duration_override"`
+	WaitForNodeUptimeSleepDurationOverride time.Duration `toml:"wait_for_node_uptime_sleep_duration_override" form:"-"`
 	// InitialPollingDelayOverride overrides the initial delay before polling for node status.
 	// This is typically used with integration testing. Default is 5 minutes.
-	InitialPollingDelayOverride time.Duration `toml:"initial_polling_delay_override"`
-	// PollOciNodesInterval is the interval to poll for OCI nodes.
-	PollOciNodesInterval string `toml:"poll_oci_nodes_interval"`
+	InitialPollingDelayOverride time.Duration `toml:"initial_polling_delay_override" form:"-"`
+	// PollOciNodesInterval is how often to poll for OCI nodes, as a duration
+	// such as 10m. Leave it blank to turn the poller off.
+	PollOciNodesInterval string `toml:"poll_oci_nodes_interval" form:"duration,label=Poll OCI Nodes Interval"`
 	// EnableOciBCM enables integration with the OCI compute module for health checks.
 	// When enabled, the BCM module will use OCI compute module to filter nodes based on compute host health.
-	EnableOciBCM bool `toml:"enable_oci_compute_integration"`
+	EnableOciBCM bool `toml:"enable_oci_compute_integration" form:"label=Enable OCI Compute Integration"`
 	// MaxAvailableOciNodesToDeferToRackScaleup is the maximum number of available OCI nodes that can be processed
 	// before deferring to rack scaleup. Racks with more than this number of healthy and available compute hosts
-	// will be ignored as they'll be scaled up by SRE through rack scaleup.
-	MaxAvailableOciNodesToDeferToRackScaleup int `toml:"max_available_oci_nodes_to_defer_to_rack_scaleup"`
+	// will be ignored as they'll be scaled up by SRE through rack scaleup. The default is 14.
+	MaxAvailableOciNodesToDeferToRackScaleup int `toml:"max_available_oci_nodes_to_defer_to_rack_scaleup" form:"label=Max Available OCI Nodes To Defer To Rack Scaleup"`
 	// RequestsPerSecond is the rate limit for BCM requests when the bcm_rate_limiter
 	// feature flag is enabled. Applies to rate-limited BCM operations (e.g. get_server_status).
 	// Default is 2.0. Set to 0 to use the default.
@@ -220,13 +231,29 @@ type ModuleConfig struct {
 	// EnableOciFabricDiscoverySchedule enables the scheduled workflow that discovers
 	// unregistered OCI GPU memory fabrics and persists them to the CSP discovered domains store.
 	// Requires enable_oci_compute_integration to be set.
-	EnableOciFabricDiscoverySchedule bool `toml:"enable_oci_fabric_discovery_schedule"`
+	EnableOciFabricDiscoverySchedule bool `toml:"enable_oci_fabric_discovery_schedule" form:"label=Enable OCI Fabric Discovery Schedule"`
 	// OciFabricDiscoveryInterval is the interval between discovery runs (e.g. "15m", "1h").
 	// Required when enable_oci_fabric_discovery_schedule is set.
-	OciFabricDiscoveryInterval string `toml:"oci_fabric_discovery_interval"`
+	OciFabricDiscoveryInterval string `toml:"oci_fabric_discovery_interval" form:"duration,label=OCI Fabric Discovery Interval"`
 	// SlurmConfigFrozen reports slurm.conf as frozen without asking BCM, for clusters
 	// that freeze it in a way BCM's file write status does not show.
 	SlurmConfigFrozen bool `toml:"slurm_config_frozen"`
+}
+
+// Dependencies lets onboarding reject a bcm table without the modules its
+// settings need: ssh when use_ssh_tunnel is set, and ocicompute when
+// enable_oci_fabric_discovery_schedule or enable_oci_compute_integration is
+// set. Without ocicompute the first fails NewModule and the second silently
+// skips the health filter.
+func (bcmc ModuleConfig) Dependencies() []string {
+	var deps []string
+	if bcmc.UseSSHTunnel {
+		deps = append(deps, "ssh")
+	}
+	if bcmc.EnableOciFabricDiscoverySchedule || bcmc.EnableOciBCM {
+		deps = append(deps, "ocicompute")
+	}
+	return deps
 }
 
 func (bcmc ModuleConfig) Validate() error {

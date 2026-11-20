@@ -6,6 +6,7 @@ package screentest
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/tracker"
@@ -203,14 +204,14 @@ func TestPhaseWorkflowID_TenantScoped(t *testing.T) {
 // do not collide (tail truncation alone would map them to the same ID).
 func TestComputePhaseRunnerWorkflowID(t *testing.T) {
 	t.Run("short parent keeps the readable form", func(t *testing.T) {
-		got := computePhaseRunnerWorkflowID("screen-test-abc-123", 2)
+		got := computePhaseRunnerWorkflowID("screen-test-abc-123", 2, MaxWorkflowIDLength)
 		if want := "screen-test-abc-123-phase-2"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	})
 
 	t.Run("over-budget parent stays within the limit and keeps the suffix", func(t *testing.T) {
-		got := computePhaseRunnerWorkflowID(strings.Repeat("a", MaxWorkflowIDLength), 7)
+		got := computePhaseRunnerWorkflowID(strings.Repeat("a", MaxWorkflowIDLength), 7, MaxWorkflowIDLength)
 		if len(got) > MaxWorkflowIDLength {
 			t.Errorf("ID length %d exceeds %d", len(got), MaxWorkflowIDLength)
 		}
@@ -224,8 +225,8 @@ func TestComputePhaseRunnerWorkflowID(t *testing.T) {
 		// truncation would drop; the full-parent digest keeps them distinct.
 		a := strings.Repeat("a", MaxWorkflowIDLength-1) + "X"
 		b := strings.Repeat("a", MaxWorkflowIDLength-1) + "Y"
-		idA := computePhaseRunnerWorkflowID(a, 1)
-		idB := computePhaseRunnerWorkflowID(b, 1)
+		idA := computePhaseRunnerWorkflowID(a, 1, MaxWorkflowIDLength)
+		idB := computePhaseRunnerWorkflowID(b, 1, MaxWorkflowIDLength)
 		if idA == idB {
 			t.Fatalf("distinct parents collided on the same phase ID: %q", idA)
 		}
@@ -520,4 +521,39 @@ func TestNodeLockModeValidate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestComputePhaseRunnerWorkflowID_PostgresBound pins that a parent ID near
+// Postgres' 255-character workflow_id column still yields a storable child ID,
+// while the legacy bound keeps the readable pre-change form for replay
+func TestComputePhaseRunnerWorkflowID_PostgresBound(t *testing.T) {
+	t.Parallel()
+
+	parent := strings.Repeat("p", 250)
+	t.Run("new bound", func(t *testing.T) {
+		t.Parallel()
+		got := computePhaseRunnerWorkflowID(parent, 3, MaxWorkflowIDLength)
+		if len(got) > MaxWorkflowIDLength {
+			t.Errorf("ID length %d exceeds %d: %q", len(got), MaxWorkflowIDLength, got)
+		}
+		if !strings.HasSuffix(got, "-phase-3") {
+			t.Errorf("phase suffix dropped: %q", got)
+		}
+	})
+	t.Run("new bound keeps runes whole", func(t *testing.T) {
+		t.Parallel()
+		got := computePhaseRunnerWorkflowID(strings.Repeat("a", 229)+strings.Repeat("é", 10), 3, MaxWorkflowIDLength)
+		if !utf8.ValidString(got) {
+			t.Errorf("phase ID is not valid UTF-8: %q", got)
+		}
+		if len(got) > MaxWorkflowIDLength || !strings.HasSuffix(got, "-phase-3") {
+			t.Errorf("phase ID %q is over %d bytes or lost its suffix", got, MaxWorkflowIDLength)
+		}
+	})
+	t.Run("legacy bound", func(t *testing.T) {
+		t.Parallel()
+		if got, want := computePhaseRunnerWorkflowID(parent, 3, legacyMaxWorkflowIDLength), parent+"-phase-3"; got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	})
 }

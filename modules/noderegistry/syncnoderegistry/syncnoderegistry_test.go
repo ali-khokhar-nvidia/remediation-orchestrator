@@ -5,6 +5,7 @@ package syncnoderegistry
 
 import (
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -316,4 +317,20 @@ func TestApplyTagMappings(t *testing.T) {
 			return nil
 		})
 	})
+}
+
+func TestModuleConfigDependenciesIncludeThePopulatorsModule(t *testing.T) {
+	tests := map[string][]string{
+		PopulatorScript:     {"noderegistry", "scriptnoderegistrypopulator"},
+		PopulatorKubernetes: {"noderegistry", "kubernetes"},
+		PopulatorNautobot:   {"noderegistry"},
+		"":                  {"noderegistry"},
+	}
+	for populator, want := range tests {
+		t.Run(populator, func(t *testing.T) {
+			if got := (ModuleConfig{Populator: populator}).Dependencies(); !slices.Equal(got, want) {
+				t.Fatalf("Dependencies() = %v, want %v", got, want)
+			}
+		})
+	}
 }

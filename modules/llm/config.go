@@ -13,18 +13,38 @@ import (
 // ModuleConfig holds everything needed to talk to a configured
 // /chat/completions API and decide which model ladder should service a given
 // capability request. It is loaded from the [modules.llm] TOML section.
+//
+//moduleforms:title LLM
+//moduleforms:summary Chat completions client that scripts and the analysis modules call
 type ModuleConfig struct {
-	APIKey  string `toml:"api_key"`
-	BaseURL string `toml:"base_url"`
+	// APIKey is the key the /chat/completions API accepts.
+	APIKey string `toml:"api_key" form:"required,secret,label=API Key"`
+	// BaseURL is the base URL of the /chat/completions API.
+	BaseURL string `toml:"base_url" form:"required"`
 
-	Capabilities      map[string][]string `toml:"capabilities"`
-	DefaultCapability string              `toml:"default_capability"`
-	DefaultModel      string              `toml:"default_model"`
+	// Capabilities maps capability names to model ladders. A map of lists has
+	// no form field, so it stays in raw TOML.
+	Capabilities map[string][]string `toml:"capabilities" form:"-"`
+	// DefaultCapability is the capability a request without one uses. It must
+	// name one of capabilities when those are set. The default is standard.
+	DefaultCapability string `toml:"default_capability"`
+	// DefaultModel is the model a request uses when no capability ladder
+	// applies. Required unless capabilities is set, which only TOML can do.
+	DefaultModel string `toml:"default_model"`
 
-	Temperature     float32 `toml:"temperature"`
-	TopP            float32 `toml:"top_p"`
-	MaxTokens       *int    `toml:"max_tokens"`
-	ReasoningEffort string  `toml:"reasoning_effort"`
+	// Temperature is the sampling temperature a request without one uses.
+	// Leave it at 0 to use the model's default.
+	Temperature float32 `toml:"temperature"`
+	// TopP is the nucleus sampling value a request without one uses. Leave it
+	// at 0 to use the model's default.
+	TopP float32 `toml:"top_p"`
+	// MaxTokens caps the tokens of a response for a request that sets no cap.
+	// Leave it blank for no cap.
+	MaxTokens *int `toml:"max_tokens"`
+	// ReasoningEffort is low, medium, high or minimal, for a request that sets
+	// none. The high_reasoning capability always uses high. Leave it blank to
+	// use the model's default.
+	ReasoningEffort string `toml:"reasoning_effort"`
 }
 
 func (c ModuleConfig) Validate() error {

@@ -17,6 +17,7 @@ go_library(
         "causal_workflow_signal_json.go",
         "causal_workflow_signal_llm_factbook.go",
         "causal_workflow_signal_output.go",
+        "form_generated.go",
         "init.go",
         "llm_summary_cache.go",
         "node_workflow_history.go",

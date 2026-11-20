@@ -23,6 +23,7 @@ import (
 // writers.
 type Tree struct {
 	Dir        string // the modules directory, relative to the workspace root
+	ImportPath string // the import path of Dir, which resolves a config's imports of other packages in the tree
 	Header     string // the license header of every form file in the tree
 	Regenerate string // the commands that bring the tree's forms up to date
 }
@@ -99,16 +100,23 @@ func generate(fsys fs.FS, tree Tree) ([]change, []finding, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	gens, forms := buildForms(pkgs, tree)
 	var changes []change
 	var findings []finding
-	for _, p := range pkgs {
-		g := &generator{pkg: p}
-		forms := g.forms()
+	// Each config that embeds a broken shared struct reports it, so the same
+	// finding can come from several packages.
+	seen := map[finding]bool{}
+	for i, g := range gens {
 		if len(g.findings) > 0 {
-			findings = append(findings, g.findings...)
+			for _, f := range g.findings {
+				if !seen[f] {
+					seen[f] = true
+					findings = append(findings, f)
+				}
+			}
 			continue
 		}
-		c, ok, err := planChange(p, tree.Header, forms)
+		c, ok, err := planChange(g.pkg, tree.Header, forms[i])
 		if err != nil {
 			return nil, nil, err
 		}

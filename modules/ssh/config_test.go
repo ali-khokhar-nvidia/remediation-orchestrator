@@ -5,12 +5,15 @@ package ssh
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 )
 
 func TestConfigNormalization(t *testing.T) {
@@ -455,6 +458,28 @@ known_hosts_file = ""
 				}
 			}
 		})
+	}
+}
+
+// The tenant API accepts module_configs as JSON, where operators write
+// durations the way the TOML table does.
+func TestParseConfigDecodesDurationStrings(t *testing.T) {
+	got, err := modules.ParseModuleInput("ssh", json.RawMessage(`{
+		"user": "svc-ssh",
+		"connect_timeout": "30s",
+		"agent_dial_timeout": "2s",
+		"command_retry_wait": "500ms"
+	}`))
+	if err != nil {
+		t.Fatalf("ParseModuleInput: %v", err)
+	}
+	cfg, ok := got.(*ModuleConfig)
+	if !ok {
+		t.Fatalf("ParseModuleInput returned %T, want *ModuleConfig", got)
+	}
+	if cfg.User != "svc-ssh" || cfg.ConnectTimeout != 30*time.Second || cfg.AgentDialTimeout != 2*time.Second || cfg.CommandRetryWait != 500*time.Millisecond {
+		t.Fatalf("decoded user %q, connect_timeout %v, agent_dial_timeout %v, command_retry_wait %v; want svc-ssh, 30s, 2s, 500ms",
+			cfg.User, cfg.ConnectTimeout, cfg.AgentDialTimeout, cfg.CommandRetryWait)
 	}
 }
 

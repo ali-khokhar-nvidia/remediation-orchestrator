@@ -5,40 +5,43 @@ package modules
 
 // FormField describes a single form input field for module onboarding.
 type FormField struct {
-	ID       string // HTML element ID
-	JSONPath string // Dot-separated path in the module config JSON (e.g., "user", "teleport.identity_path")
+	ID string // HTML element ID
+	// JSONPath is the dot-separated path of TOML keys to the field in the
+	// module's table (e.g., "user", "teleport.identity_path"). Each key is a
+	// toml tag, or the Go name of a field without one. The wizard submits
+	// the form as TOML and restores it from the stored TOML by this path.
+	// TODO: rename to TOMLPath once the template reads the new name.
+	JSONPath string
 	Label    string
 	// Type is one of:
-	//   - "text":      single-line text input, submitted as a JSON string.
+	//   - "text":      single-line text input, submitted as a TOML string.
 	//   - "duration":  single-line text input intended for a Go duration string
-	//                  (e.g. "5m", "1h30m"). Renders and submits as a JSON
+	//                  (e.g. "5m", "1h30m"). Renders and submits as a TOML
 	//                  string; the `duration` tag is exposed via
 	//                  `data-field-type` so future client-side validation or
 	//                  styling can target it. Backend modules still parse the
 	//                  string with `time.ParseDuration`.
-	//   - "number":    numeric input, submitted as a JSON number (int or float).
+	//   - "number":    numeric input, submitted as a TOML integer or float.
 	//                  Empty or non-finite input is omitted so TOML defaults apply.
-	//   - "checkbox":  boolean toggle, submitted as a JSON bool (omitted when unchecked).
+	//   - "checkbox":  boolean toggle, submitted as a TOML boolean (omitted when unchecked).
 	//   - "tristate":  select with Unset, Enabled and Disabled choices, submitted
-	//                  as a JSON true or false. Unset omits the key so the
+	//                  as a TOML true or false. Unset omits the key so the
 	//                  module's fallback applies (use for `*bool` config fields).
 	//   - "text_list": single-line text input whose value is split on commas and
-	//                  submitted as a JSON array of trimmed, non-empty strings
+	//                  submitted as a TOML array of trimmed, non-empty strings
 	//                  (suitable for `[]string` config fields). Empty input is
 	//                  omitted entirely so TOML defaults apply.
 	//   - "key_value_map": multi-line textarea, one `key = value` pair per line,
 	//                  split on the first `=` only (so regex values containing
-	//                  `=` survive). Submitted as a JSON object of trimmed
+	//                  `=` survive). Submitted as a TOML table of trimmed
 	//                  string keys to string values (suitable for
 	//                  `map[string]string` config fields). Blank lines and
 	//                  entries with an empty key are dropped; empty input is
 	//                  omitted entirely so TOML defaults apply.
 	Type string
-	// Placeholder is the grey hint shown in an empty input. For a defaulted
-	// field, set it to the module's default value so the operator sees the
-	// default without it being submitted: leaving the field blank keeps the
-	// default because the module applies it at load time. For an opt-in field,
-	// use it as a format hint (e.g. "e.g. 0 2 * * *").
+	// Placeholder is the grey hint shown in an empty input, such as a format
+	// hint ("e.g. 0 2 * * *"), a secret reference, or the module's default,
+	// which a blank field keeps.
 	Placeholder string
 	HelpText    string
 	// Required identifies fields that must be configured before the module can
@@ -58,10 +61,18 @@ type FormFieldGroup struct {
 	Rows  []FormRow
 }
 
+// ConfigDescriber is an optional interface a ModuleConfig implements to carry
+// its onboarding form beside its settings. Implement it on the value
+// receiver, since a parser may return T or *T.
+type ConfigDescriber interface {
+	ConfigDescriptor() ModuleConfigDescriptor
+}
+
 // ModuleConfigDescriptor describes a module's onboarding form step.
-// ModuleName is populated automatically by the registry from the registration key.
-// Dependencies is populated automatically from the module's ModuleConfig if it
-// implements DependencyDeclarer.
+// The registry fills ModuleName from the registration key, each empty field ID
+// as "<module>-<path>" with dots and underscores turned into dashes, and
+// Dependencies from the module's ModuleConfig if it implements
+// DependencyDeclarer.
 type ModuleConfigDescriptor struct {
 	ModuleName   string
 	DisplayName  string

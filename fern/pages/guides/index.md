@@ -20,4 +20,5 @@ deploying, and repairing workflow scripts.
 - [Receiving External Events](./receiving-external-events.md): trigger a Remediation Orchestrator workflow from an external event (e.g. an Alertmanager alert or other monitoring source) through the script API instead of building your own webhook receiver. Covers the request payload, authentication, and idempotency, with a worked example.
 - [Handling Files](./file-handling.md): pass `File` references through Starlark script workflows, use modules and objectstore APIs to download and upload files.
 - [Managing Secrets](./secrets-management.md): keep credentials out of workflow history with `{env:...}` in config, `{secret:NAME}` in module inputs, and HTTP OAuth auth profiles.
+- [Nexus Service Lifecycle](./nexus-lifecycle.md): configure satellite services, refresh discovery, and retire services with recorded workflow dependencies.
 - [Deploying Scripts from CI](./deploying-scripts.md): set up a script repository whose GitLab CI validates, plans, and deploys tenant bundles with `maestroctl`.

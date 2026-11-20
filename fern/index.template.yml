@@ -52,6 +52,9 @@ navigation:
       - page: Deploying Scripts from CI
         slug: deploying-scripts
         path: ./pages/guides/deploying-scripts.md
+      - page: Nexus Service Lifecycle
+        slug: nexus-lifecycle
+        path: ./pages/guides/nexus-lifecycle.md
 
   - section: Deployment
     slug: deployment

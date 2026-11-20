@@ -4,8 +4,6 @@
 package ssh
 
 import (
-	"encoding/json"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/featureflags"
@@ -33,13 +31,6 @@ func init() {
 		return NewModule(cfg, w, nr, ff, infra.Config.Datacenter)
 	})
 	modules.RegisterModuleDescriptor("ssh", modules.ModuleRegistration{
-		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
-			var c ModuleConfig
-			if err := json.Unmarshal(raw, &c); err != nil {
-				return nil, err
-			}
-			return &c, nil
-		},
 		ConfigDescriptor: &modules.ModuleConfigDescriptor{
 			DisplayName: "SSH Module",
 			Description: "SSH user, keys, host verification, and Teleport",
@@ -47,7 +38,7 @@ func init() {
 				{
 					Rows: []modules.FormRow{
 						{Fields: []modules.FormField{
-							{ID: "ssh-user", JSONPath: "user", Label: "SSH User", Type: "text", Placeholder: "e.g. svc-maestro-ssh-sudo", HelpText: "The username used to authenticate SSH connections to nodes", Required: true},
+							{ID: "ssh-user", JSONPath: "user", Label: "SSH User", Type: "text", Placeholder: "e.g. svc-automation", HelpText: "The username used to authenticate SSH connections to nodes", Required: true},
 							{ID: "ssh-group-name", JSONPath: "group_name", Label: "Group Name", Type: "text", Placeholder: defaultGroupName, HelpText: "Default group used when executing commands; leave blank to use the displayed default"},
 							{ID: "ssh-private-key-path", JSONPath: "private_key_path", Label: "Private Key Path", Type: "text", Placeholder: "e.g. /home/user/.ssh/id_rsa", HelpText: "Absolute path to the SSH private key file on the Remediation Orchestrator host"},
 						}},
@@ -56,7 +47,7 @@ func init() {
 							{ID: "ssh-allow-insecure", JSONPath: "allow_insecure_host_key", Label: "Allow Insecure Host Key", Type: "checkbox", HelpText: "Skip host key verification (not recommended for production)"},
 						}},
 						{Fields: []modules.FormField{
-							{ID: "ssh-execution-management-directory", JSONPath: "execution_management_directory", Label: "Execution Management Directory", Type: "text", Placeholder: "e.g. /tmp/maestro-svc-maestro-ssh-sudo", HelpText: "Directory on the remote host where Remediation Orchestrator stores execution-management files"},
+							{ID: "ssh-execution-management-directory", JSONPath: "execution_management_directory", Label: "Execution Management Directory", Type: "text", Placeholder: "e.g. /tmp/maestro-svc-automation", HelpText: "Directory on the remote host where Remediation Orchestrator stores execution-management files"},
 							{ID: "ssh-jumpbox", JSONPath: "jumpbox", Label: "Jumpbox", Type: "text", Placeholder: "e.g. cluster-login-01", HelpText: "If set, route SSH connections through this jumpbox host"},
 						}},
 						{Fields: []modules.FormField{
@@ -69,7 +60,7 @@ func init() {
 					Rows: []modules.FormRow{
 						{Fields: []modules.FormField{
 							{ID: "ssh-client-options-default-user", JSONPath: "client_options.default.user", Label: "User", Type: "text", Placeholder: "e.g. root", HelpText: "SSH username for the default connection profile; leave blank to use the top-level SSH user"},
-							{ID: "ssh-client-options-default-identity-file", JSONPath: "client_options.default.identity_file", Label: "Identity File", Type: "text", Placeholder: "e.g. {jsonfile_as_file:/etc/secrets/...:svc-maestro-ssh-sudo.privatekey}", HelpText: "Private key (or secret reference) for the default SSH connection profile; overrides the top-level private key for this profile"},
+							{ID: "ssh-client-options-default-identity-file", JSONPath: "client_options.default.identity_file", Label: "Identity File", Type: "text", Placeholder: "e.g. {jsonfile_as_file:/etc/secrets/...:svc-automation.privatekey}", HelpText: "Private key (or secret reference) for the default SSH connection profile; overrides the top-level private key for this profile"},
 						}},
 						{Fields: []modules.FormField{
 							{ID: "ssh-client-options-default-port", JSONPath: "client_options.default.port", Label: "Port", Type: "number", Placeholder: "e.g. 2223", HelpText: "SSH port for the default connection profile"},

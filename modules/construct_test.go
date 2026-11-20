@@ -5,10 +5,12 @@ package modules
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BurntSushi/toml"
 
@@ -94,13 +96,28 @@ func TestRegisterConstructRoundTripsTheConfigType(t *testing.T) {
 	}
 }
 
-// Onboarding parses a module only through the ParseConfig that
-// RegisterModuleDescriptor sets, so a module that registered just a
-// constructor stays unknown to a tenant create request.
+// formConfig has toml tags only and carries a generated-style form, so a
+// derived parser can decode into it and the registry can list its form.
+type formConfig struct {
+	Host    string        `toml:"host"`
+	Timeout time.Duration `toml:"timeout"`
+}
+
+func (formConfig) Validate() error        { return nil }
+func (formConfig) Dependencies() []string { return []string{"signalstore"} }
+func (formConfig) ConfigDescriptor() ModuleConfigDescriptor {
+	return ModuleConfigDescriptor{DisplayName: "Form"}
+}
+
+func noopFormConstructor(_ *formConfig, _ *Loader, _ Infra, _ worker.Worker) (scriptrt.Module, error) {
+	return stubModule{}, nil
+}
+
+// Only RegisterModuleDescriptor opts a module into onboarding, so a module
+// that registered just a constructor stays unknown to a tenant create
+// request, even when its config has a form.
 func TestRegisterConstructAloneIsUnknownToOnboarding(t *testing.T) {
-	registerConstructForTest(t, "constructor_only", func(_ *plainConfig, _ *Loader, _ Infra, _ worker.Worker) (scriptrt.Module, error) {
-		return stubModule{}, nil
-	})
+	registerConstructForTest(t, "constructor_only", noopFormConstructor)
 
 	const want = "unknown module: constructor_only"
 	if _, err := ParseModuleInput("constructor_only", json.RawMessage(`{}`)); err == nil || err.Error() != want {
@@ -109,6 +126,62 @@ func TestRegisterConstructAloneIsUnknownToOnboarding(t *testing.T) {
 	if _, err := ParseModuleTOMLInput("constructor_only", ""); err == nil || err.Error() != want {
 		t.Fatalf("ParseModuleTOMLInput err = %v, want %q", err, want)
 	}
+	if _, ok := GetModuleConfigDescriptor("constructor_only"); ok {
+		t.Fatal("GetModuleConfigDescriptor listed a module that never called RegisterModuleDescriptor")
+	}
+}
+
+func TestRegisterModuleDescriptorWithoutAParserDecodesIntoTheConstructorsConfig(t *testing.T) {
+	for _, order := range []string{"constructor first", "descriptor first"} {
+		t.Run(order, func(t *testing.T) {
+			if order == "constructor first" {
+				registerConstructForTest(t, "derived", noopFormConstructor)
+				RegisterModuleDescriptor("derived", ModuleRegistration{})
+			} else {
+				registerTestModule(t, "derived", ModuleRegistration{})
+				RegisterConstruct("derived", noopFormConstructor)
+			}
+
+			got, err := ParseModuleInput("derived", json.RawMessage(`{"host": "db1", "timeout": "30s"}`))
+			if err != nil {
+				t.Fatalf("ParseModuleInput: %v", err)
+			}
+			if cfg, ok := got.(*formConfig); !ok || cfg.Host != "db1" || cfg.Timeout != 30*time.Second {
+				t.Fatalf("ParseModuleInput = %#v, want *formConfig{db1, 30s}", got)
+			}
+			if got, err := ParseModuleTOMLInput("derived", `host = "db2"`); err != nil || got.(*formConfig).Host != "db2" {
+				t.Fatalf("ParseModuleTOMLInput = %#v, %v; want host db2", got, err)
+			}
+			desc, ok := GetModuleConfigDescriptor("derived")
+			if !ok || desc.DisplayName != "Form" || !slices.Equal(desc.Dependencies, []string{"signalstore"}) {
+				t.Fatalf("descriptor = %+v, %t; want the config's form and dependencies", desc, ok)
+			}
+		})
+	}
+}
+
+func TestExplicitParserWinsOverTheDerivedOne(t *testing.T) {
+	registerConstructForTest(t, "explicit", noopFormConstructor)
+	RegisterModuleDescriptor("explicit", ModuleRegistration{
+		ParseConfig: func(json.RawMessage) (ModuleConfig, error) { return &formConfig{Host: "from-parser"}, nil },
+	})
+
+	got, err := ParseModuleInput("explicit", json.RawMessage(`{"host": "from-input"}`))
+	if err != nil || got.(*formConfig).Host != "from-parser" {
+		t.Fatalf("ParseModuleInput = %#v, %v; want the explicit parser's config", got, err)
+	}
+}
+
+// The constructor can register after a hand-written form, so the check runs
+// on that side too.
+func TestRegisterConstructPanicsOnAFormInBothPlaces(t *testing.T) {
+	registerTestModule(t, "twoforms_late", ModuleRegistration{ConfigDescriptor: &ModuleConfigDescriptor{DisplayName: "Hand-written"}})
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), `"twoforms_late" sets ConfigDescriptor`) {
+			t.Fatalf("recover() = %v, want a panic naming twoforms_late", r)
+		}
+	}()
+	RegisterConstruct("twoforms_late", noopFormConstructor)
 }
 
 func TestRegisterConstructRejectsTheWrongConfigType(t *testing.T) {

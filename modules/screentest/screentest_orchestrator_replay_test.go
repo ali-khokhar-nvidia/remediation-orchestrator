@@ -145,7 +145,7 @@ func TestHashClampedScreenTestWorkflowIDReplaysPreMarkerHistory(t *testing.T) {
 	replayer := temporalworker.NewWorkflowReplayer()
 	replayer.RegisterWorkflowWithOptions(
 		func(ctx workflow.Context) error {
-			got := screenTestWorkflowIDWithNodes(ctx, true, workflowID, nodes)
+			got := screenTestWorkflowIDWithNodes(ctx, true, workflowID, nodes, postgresWorkflowIDBoundInWorkflow(ctx))
 			if got != legacyID {
 				return fmt.Errorf("pre-marker workflow ID = %q, want legacy ID %q", got, legacyID)
 			}

@@ -5,8 +5,11 @@ package modules
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -31,9 +34,149 @@ type durationConfig struct {
 
 func (durationConfig) Validate() error { return nil }
 
+// describedConfig carries its form in a ConfigDescriptor method.
+type describedConfig struct {
+	Host string `json:"host" toml:"host"`
+}
+
+func (describedConfig) Validate() error { return nil }
+
+func (describedConfig) ConfigDescriptor() ModuleConfigDescriptor {
+	return ModuleConfigDescriptor{
+		DisplayName: "Described",
+		FieldGroups: []FormFieldGroup{{Rows: []FormRow{
+			{Fields: []FormField{{JSONPath: "host", Label: "Host", Type: "text"}}},
+			{Fields: []FormField{{JSONPath: "tls.ca_path", Label: "CA Path", Type: "text"}}},
+			{Fields: []FormField{{ID: "kept-id", JSONPath: "port", Label: "Port", Type: "number"}}},
+		}}},
+	}
+}
+
+func describedParser(raw json.RawMessage) (ModuleConfig, error) {
+	var c describedConfig
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func fieldIDs(desc ModuleConfigDescriptor) []string {
+	var ids []string
+	for _, g := range desc.FieldGroups {
+		for _, r := range g.Rows {
+			for _, f := range r.Fields {
+				ids = append(ids, f.ID)
+			}
+		}
+	}
+	return ids
+}
+
+func TestGetModuleConfigDescriptorReadsTheMethod(t *testing.T) {
+	registerTestModule(t, "described", ModuleRegistration{ParseConfig: describedParser})
+
+	desc, ok := GetModuleConfigDescriptor("described")
+	if !ok || desc.DisplayName != "Described" || desc.ModuleName != "described" {
+		t.Fatalf("descriptor = %+v, %t; want the config's method, named described", desc, ok)
+	}
+	if names := namesOf(ListModuleConfigDescriptors()); !slices.Contains(names, "described") {
+		t.Fatalf("ListModuleConfigDescriptors = %v, want described listed", names)
+	}
+}
+
+func TestRegistryFillsEmptyFieldIDsFromTheModuleAndPath(t *testing.T) {
+	registerTestModule(t, "described_cloud", ModuleRegistration{ParseConfig: describedParser})
+
+	desc, _ := GetModuleConfigDescriptor("described_cloud")
+	if got, want := fieldIDs(desc), []string{"described-cloud-host", "described-cloud-tls-ca-path", "kept-id"}; !slices.Equal(got, want) {
+		t.Fatalf("field IDs = %v, want %v", got, want)
+	}
+}
+
+func TestRegistryLeavesAHandWrittenFormUnchanged(t *testing.T) {
+	form := describedConfig{}.ConfigDescriptor()
+	registerTestModule(t, "handwritten", ModuleRegistration{
+		ParseConfig:      func(json.RawMessage) (ModuleConfig, error) { return stubConfig{}, nil },
+		ConfigDescriptor: &form,
+	})
+
+	desc, _ := GetModuleConfigDescriptor("handwritten")
+	if got := fieldIDs(desc); got[0] != "handwritten-host" {
+		t.Fatalf("field IDs = %v, want the empty one filled", got)
+	}
+	if got := fieldIDs(form); got[0] != "" {
+		t.Fatalf("registered form IDs = %v after a lookup, want the first still empty", got)
+	}
+}
+
+func TestRegisterModuleDescriptorPanicsOnAFormInBothPlaces(t *testing.T) {
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), `"twoforms" sets ConfigDescriptor`) {
+			t.Fatalf("recover() = %v, want a panic naming twoforms", r)
+		}
+	}()
+	RegisterModuleDescriptor("twoforms", ModuleRegistration{
+		ParseConfig:      describedParser,
+		ConfigDescriptor: &ModuleConfigDescriptor{DisplayName: "Hand-written"},
+	})
+}
+
+func TestRegisterModuleDescriptorPanicsOnAParserThatRejectsNull(t *testing.T) {
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), `"rejectsnull" ParseConfig rejects null`) {
+			t.Fatalf("recover() = %v, want a panic naming rejectsnull", r)
+		}
+	}()
+	RegisterModuleDescriptor("rejectsnull", ModuleRegistration{
+		ParseConfig: func(json.RawMessage) (ModuleConfig, error) { return nil, errors.New("rejected") },
+	})
+}
+
+// Filling IDs copies the form, and a form whose IDs are all set comes back
+// equal to it, group labels and nil lists included.
+func TestRegistryChangesOnlyEmptyFieldIDs(t *testing.T) {
+	for name, groups := range map[string][]FormFieldGroup{
+		"nil groups": nil,
+		"labelled group": {{
+			Label: "Connection",
+			Rows:  []FormRow{{Fields: []FormField{{ID: "set-id", JSONPath: "host", Label: "Host", Type: "text"}}}, {}},
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			module := "unchanged_" + strings.ReplaceAll(name, " ", "_")
+			registerTestModule(t, module, ModuleRegistration{
+				ParseConfig:      func(json.RawMessage) (ModuleConfig, error) { return stubConfig{}, nil },
+				ConfigDescriptor: &ModuleConfigDescriptor{FieldGroups: groups},
+			})
+			desc, _ := GetModuleConfigDescriptor(module)
+			if !reflect.DeepEqual(desc.FieldGroups, groups) {
+				t.Fatalf("FieldGroups = %#v, want %#v", desc.FieldGroups, groups)
+			}
+		})
+	}
+}
+
+func TestHasParseConfig(t *testing.T) {
+	registerTestModule(t, "own_parser", ModuleRegistration{ParseConfig: describedParser})
+	registerConstructForTest(t, "derived_parser", noopFormConstructor)
+	RegisterModuleDescriptor("derived_parser", ModuleRegistration{})
+
+	for name, want := range map[string]bool{"own_parser": true, "derived_parser": false, "unregistered": false} {
+		if got := HasParseConfig(name); got != want {
+			t.Errorf("HasParseConfig(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
 func registerTestModule(t *testing.T, name string, reg ModuleRegistration) {
 	t.Helper()
 	RegisterModuleDescriptor(name, reg)
+	unregisterOnCleanup(t, name)
+}
+
+// unregisterOnCleanup removes name from the registry when the test ends.
+func unregisterOnCleanup(t *testing.T, name string) {
+	t.Helper()
 	t.Cleanup(func() {
 		delete(moduleRegistry, name)
 		if idx := slices.Index(moduleOrder, name); idx >= 0 {
@@ -351,6 +494,9 @@ func TestListModuleConfigDescriptorsTopo_IndependentGroups_PreserveRegistrationO
 func TestParseModuleInput_ParserError(t *testing.T) {
 	registerTestModule(t, "badparser", ModuleRegistration{
 		ParseConfig: func(raw json.RawMessage) (ModuleConfig, error) {
+			if string(raw) == "null" {
+				return stubConfig{}, nil
+			}
 			return nil, fmt.Errorf("parse failed")
 		},
 	})

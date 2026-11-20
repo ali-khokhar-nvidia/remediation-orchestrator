@@ -5,7 +5,6 @@ package mqtt
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -38,14 +37,6 @@ func init() {
 		}
 		return NewModule(cfg, w, ss, infra.Logger, opts...)
 	})
-	// Tenant creation needs the parser even though the wizard has no MQTT form.
-	modules.RegisterModuleDescriptor(moduleName, modules.ModuleRegistration{
-		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
-			var config ModuleConfig
-			if err := json.Unmarshal(raw, &config); err != nil {
-				return nil, err
-			}
-			return &config, nil
-		},
-	})
+	// An empty registration offers mqtt in onboarding.
+	modules.RegisterModuleDescriptor(moduleName, modules.ModuleRegistration{})
 }

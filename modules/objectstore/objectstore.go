@@ -31,28 +31,42 @@ const (
 	backendGCS = "gcs"
 )
 
+// ModuleConfig configures one object store bucket.
+//
+//moduleforms:title Object Store
+//moduleforms:summary Reads, lists and uploads objects in an S3 or GCS bucket
 type ModuleConfig struct {
 	// Backend selects the storage backend: "s3" (default) or "gcs".
 	Backend string `toml:"backend"`
 
-	// S3 Credentials
-	AccessKeyID     string `toml:"access_key_id"`
-	SecretAccessKey string `toml:"secret_access_key"`
-	// RoleArn, when set, makes S3 requests use this role, assumed with the static keys above.
+	// AccessKeyID is the S3 access key. Required for the s3 backend.
+	AccessKeyID string `toml:"access_key_id"`
+	// SecretAccessKey is the secret for access_key_id. Required for the s3
+	// backend.
+	SecretAccessKey string `toml:"secret_access_key" form:"secret"`
+	// RoleArn is an IAM role S3 requests run as, assumed with the access key
+	// above. Leave it blank to use the access key directly.
 	RoleArn string `toml:"role_arn"`
 
-	// General
-	BucketName string `toml:"bucket_name"`
+	// BucketName is the bucket the module reads and writes.
+	BucketName string `toml:"bucket_name" form:"required"`
 
-	// S3 Client Options (optional)
-	BaseEndpoint                string `toml:"base_endpoint"`
-	Region                      string `toml:"region"`
-	DisableIntegrityProtections bool   `toml:"disable_integrity_protections"`
+	// BaseEndpoint is the URL of the S3 service. Required for the s3 backend.
+	BaseEndpoint string `toml:"base_endpoint"`
+	// Region is the S3 region of the bucket. Leave it blank to use auto,
+	// unless role_arn is set, which needs it.
+	Region string `toml:"region"`
+	// DisableIntegrityProtections limits the S3 client's request and response
+	// checksums to the operations that require them, for S3-compatible stores
+	// that reject them.
+	DisableIntegrityProtections bool `toml:"disable_integrity_protections"`
 
-	// GCS Signing Options (optional)
+	// SignerServiceAccountEmail is the service account that signs GCS URLs.
+	// For the gcs backend only.
 	SignerServiceAccountEmail string `toml:"signer_service_account_email"`
 	// CredentialsFile optionally scopes GCS authentication to this module
-	// instead of changing process-wide Google application credentials.
+	// instead of changing process-wide Google application credentials. For the
+	// gcs backend only, as an absolute path.
 	CredentialsFile string `toml:"credentials_file"`
 }
 

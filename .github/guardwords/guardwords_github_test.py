@@ -5,6 +5,7 @@
 """Check immutable candidate selection and fail-closed public reporting."""
 
 import contextlib
+import base64
 import hashlib
 import io
 import json
@@ -228,7 +229,7 @@ class Candidates(unittest.TestCase):
                 checks = []
                 reads = []
 
-                def api(repository, resource, body=None, method=None):
+                def api(repository, resource, body=None, method=None, *, timeout=30):
                     reads.append(resource)
                     if resource == "actions/runs/42":
                         return run
@@ -334,7 +335,7 @@ class PolicySelection(unittest.TestCase):
         self.git("-c", "commit.gpgsign=false", "commit", "-qm", "Synthetic policy fixture")
         return self.git("rev-parse", "HEAD")
 
-    def selected(self, sha):
+    def selected(self, sha, trusted_sha=""):
         with (
             mock.patch.dict(
                 os.environ,
@@ -343,6 +344,7 @@ class PolicySelection(unittest.TestCase):
                     "CANDIDATE_DIRECTORY": str(self.repo),
                     "POLICY_REPOSITORY": "example/policy",
                     "POLICY_REVISION": "untrusted-override",
+                    "TRUSTED_SHA": trusted_sha,
                 },
             ),
             mock.patch.object(gh, "policy_lock", return_value=self.baseline),
@@ -483,8 +485,324 @@ class PolicySelection(unittest.TestCase):
         )
         self.assertEqual(findings, [])
 
+    def test_old_pr_inherits_the_current_policy_without_editing_its_lock(self):
+        old_lock = self.baseline
+        shared = self.commit(old_lock)
+        self.git("checkout", "-qb", "feature")
+        (self.repo / "feature.txt").write_text("A feature that leaves the lock untouched.\n")
+        feature = self.commit(old_lock)
+        self.git("checkout", "-q", "--detach", shared)
+        trusted = self.commit(self.updated)
+        self.baseline = self.updated
+        self.assertEqual(self.selected(feature, trusted), f"refs/heads/snapshots/{self.updated['digest']}")
+
+    def test_explicit_rollback_still_requires_approval(self):
+        old_lock = self.baseline
+        self.commit(old_lock)
+        trusted = self.commit(self.updated)
+        candidate = self.commit(old_lock)
+        self.baseline = self.updated
+        self.assertEqual(
+            self.selected(candidate, trusted),
+            f"refs/heads/approvals/{REPO}/{self.updated['digest']}/{old_lock['digest']}/{self.publication}",
+        )
+
+    def test_explicit_policy_edit_on_an_old_branch_still_requires_approval(self):
+        shared = self.commit(self.baseline)
+        self.git("checkout", "-qb", "feature")
+        feature_lock = policy_lock({name: "c" * 64 for name in self.baseline["files"]})
+        feature = self.commit(feature_lock)
+        self.git("checkout", "-q", "--detach", shared)
+        trusted = self.commit(self.updated)
+        self.baseline = self.updated
+        self.assertEqual(
+            self.selected(feature, trusted),
+            f"refs/heads/approvals/{REPO}/{self.updated['digest']}/{feature_lock['digest']}/{self.publication}",
+        )
+
+    def test_missing_shared_history_cannot_silently_select_current_policy(self):
+        candidate = self.commit(self.updated)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.selected(candidate, "f" * 40)
+
+    def test_inherited_lock_is_verified_against_current_catalog_bytes(self):
+        old = self.commit(self.baseline)
+        self.git("checkout", "-qb", "feature")
+        (self.repo / "feature.txt").write_text("A public feature.\n")
+        feature = self.commit(self.baseline)
+        self.git("checkout", "-q", "--detach", old)
+        policy = self.root / "current-policy"
+        policy.mkdir()
+        hashes = {}
+        for name in ("guardwords.json", "private-modules.json"):
+            value = b"reviewed current policy"
+            (policy / name).write_bytes(value)
+            hashes[name] = hashlib.sha256(value).hexdigest()
+        current = policy_lock(hashes)
+        trusted = self.commit(current)
+        with (
+            mock.patch.dict(
+                os.environ,
+                {
+                    "CANDIDATE_SHA": feature,
+                    "CANDIDATE_DIRECTORY": str(self.repo),
+                    "TRUSTED_SHA": trusted,
+                    "POLICY_DIRECTORY": str(policy),
+                },
+            ),
+            mock.patch.object(gh, "policy_lock", return_value=current),
+        ):
+            gh.verify_policy(REPO)
+            (policy / "guardwords.json").write_bytes(b"unreviewed bytes")
+            with self.assertRaises(ValueError):
+                gh.verify_policy(REPO)
+
+
+class Refresh(unittest.TestCase):
+    def test_refresh_dispatch_revalidates_the_original_request(self):
+        run = {
+            "repository": {"full_name": REPO},
+            "path": gh.REQUEST_PATH,
+            "status": "completed",
+            "event": "push",
+            "head_branch": "pull-request/17",
+            "head_sha": SHA,
+            "actor": {"type": "Bot", "id": 123},
+        }
+        pr = {"base": {"repo": {"full_name": REPO}}, "head": {"sha": SHA}, "state": "open"}
+        with (
+            mock.patch.dict(os.environ, {"APPROVAL_BOT_ID": "123"}),
+            mock.patch.object(gh, "api", side_effect=[run, pr, {"object": {"sha": SHA}}, {}]) as api,
+        ):
+            selected = gh.candidate(REPO, "workflow_dispatch", {**EVENT, "inputs": {"request_run_id": "42"}})
+        self.assertEqual(selected, (SHA, False))
+        self.assertEqual(api.call_args_list[0].args[1], "actions/runs/42")
+        for inputs in ({"request_run_id": "42", "commit_sha": SHA}, {"request_run_id": "bad"}):
+            with mock.patch.object(gh, "api") as api, self.assertRaises(ValueError):
+                gh.candidate(REPO, "workflow_dispatch", {**EVENT, "inputs": inputs})
+            api.assert_not_called()
+
+    def test_refresh_skips_unapproved_forks_and_dispatches_current_exact_heads(self):
+        approved = {
+            "number": 17,
+            "head": {"sha": SHA, "ref": "feature", "repo": {"full_name": "outside/fork"}},
+        }
+        unapproved = {**approved, "number": 18, "head": {**approved["head"], "sha": "b" * 40}}
+        native = {**approved, "number": 19, "head": {"sha": "c" * 40, "ref": "feature", "repo": {"full_name": REPO}}}
+        dispatched = []
+
+        def api(repository, resource, body=None, **kwargs):
+            if resource.startswith("pulls?"):
+                return [approved, unapproved, native]
+            if resource.startswith("actions/workflows/guardwords-request.yml/runs"):
+                if "b" * 40 in resource:
+                    return {"workflow_runs": []}
+                return {
+                    "workflow_runs": [
+                        {
+                            "id": 42 if SHA in resource else 43,
+                            "head_branch": "pull-request/17" if SHA in resource else "feature",
+                            "head_sha": SHA if SHA in resource else "c" * 40,
+                        }
+                    ]
+                }
+            dispatched.append((resource, body))
+            return {}
+
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"DEFAULT_BRANCH": "main", "GITHUB_REF": "refs/heads/main", "APPROVAL_BOT_ID": "123"},
+            ),
+            mock.patch.object(gh, "api", side_effect=api),
+            mock.patch.object(gh, "candidate", side_effect=[(SHA, False), ("c" * 40, False)]) as candidate,
+        ):
+            gh.refresh(REPO)
+        self.assertEqual(
+            [body["inputs"] for _, body in dispatched], [{"request_run_id": "42"}, {"request_run_id": "43"}]
+        )
+        self.assertEqual(candidate.call_count, 2)
+
+    def test_refresh_continues_after_per_pr_failures_and_reports_batch_failure(self):
+        first = {
+            "number": 17,
+            "head": {"sha": SHA, "ref": "feature", "repo": {"full_name": "outside/fork"}},
+        }
+        second = {**first, "number": 18, "head": {**first["head"], "sha": "b" * 40}}
+        for failure in ("candidate", "run-list", "payload", "dispatch"):
+            dispatched = []
+
+            def api(repository, resource, body=None, **kwargs):
+                if resource.startswith("pulls?"):
+                    bad = {"number": 17, "head": {}} if failure == "payload" else first
+                    return [bad, second]
+                if resource.startswith("actions/workflows/guardwords-request.yml/runs"):
+                    if SHA in resource and failure == "run-list":
+                        raise urllib.error.HTTPError("https://example.invalid", 404, "private detail", {}, None)
+                    number, sha, run = (17, SHA, 42) if SHA in resource else (18, "b" * 40, 43)
+                    return {"workflow_runs": [{"id": run, "head_branch": f"pull-request/{number}", "head_sha": sha}]}
+                if body["inputs"]["request_run_id"] == "42" and failure == "dispatch":
+                    raise urllib.error.URLError("private detail")
+                dispatched.append(body["inputs"])
+                return {}
+
+            def candidate(repository, event_name, event):
+                if event["workflow_run"]["id"] == 42:
+                    if failure == "candidate":
+                        raise gh.RequestUnavailable(SHA)
+                    return SHA, False
+                return "b" * 40, False
+
+            out = io.StringIO()
+            with (
+                self.subTest(failure=failure),
+                mock.patch.dict(
+                    os.environ,
+                    {"DEFAULT_BRANCH": "main", "GITHUB_REF": "refs/heads/main", "APPROVAL_BOT_ID": "123"},
+                ),
+                mock.patch.object(gh, "api", side_effect=api),
+                mock.patch.object(gh, "candidate", side_effect=candidate),
+                mock.patch("sys.stdout", out),
+                self.assertRaisesRegex(ValueError, "refresh incomplete"),
+            ):
+                gh.refresh(REPO)
+            self.assertEqual(dispatched, [{"request_run_id": "43"}])
+            self.assertIn("failed for PR #17", out.getvalue())
+            self.assertNotIn("private detail", out.getvalue())
+
+    def test_refresh_requires_repository_scoped_bot_configuration(self):
+        with (
+            mock.patch.dict(
+                os.environ, {"DEFAULT_BRANCH": "main", "GITHUB_REF": "refs/heads/main", "APPROVAL_BOT_ID": ""}
+            ),
+            mock.patch.object(gh, "api") as api,
+            self.assertRaisesRegex(ValueError, "repository scope"),
+        ):
+            gh.refresh(REPO)
+        api.assert_not_called()
+
+    def test_refresh_searches_later_request_pages_and_validates_each_run(self):
+        pr = {"number": 17, "head": {"sha": SHA, "ref": "feature", "repo": {"full_name": "outside/fork"}}}
+        rejected = [{"id": n, "head_branch": "pull-request/17", "head_sha": SHA} for n in range(1, 101)]
+        approved = {"id": 101, "head_branch": "pull-request/17", "head_sha": SHA}
+        with (
+            mock.patch.object(
+                gh, "request_data", side_effect=[{"workflow_runs": rejected}, {"workflow_runs": [approved]}]
+            ) as reads,
+            mock.patch.object(
+                gh, "candidate", side_effect=[ValueError("unapproved")] * 100 + [(SHA, False)]
+            ) as validate,
+            mock.patch.object(gh, "api", return_value={}) as dispatch,
+        ):
+            gh.refresh_pr(REPO, "main", pr)
+        self.assertEqual(validate.call_count, 101)
+        self.assertEqual(reads.call_count, 2)
+        for page, call in enumerate(reads.call_args_list, 1):
+            self.assertIn("branch=pull-request%2F17", call.args[1])
+            self.assertIn(f"&page={page}", call.args[1])
+        self.assertEqual(dispatch.call_args.args[2]["inputs"], {"request_run_id": "101"})
+
+    def test_refresh_reports_failure_when_request_history_exceeds_api_limit(self):
+        pr = {"number": 17, "head": {"sha": SHA, "ref": "feature", "repo": {"full_name": "outside/fork"}}}
+        runs = [{"id": 42, "head_branch": "pull-request/17", "head_sha": SHA}] * 100
+        with (
+            mock.patch.object(gh, "request_data", return_value={"workflow_runs": runs}) as reads,
+            mock.patch.object(gh, "candidate", side_effect=ValueError("unapproved")),
+            mock.patch.object(gh, "api") as dispatch,
+            self.assertRaisesRegex(ValueError, "too many matching request runs"),
+        ):
+            gh.refresh_pr(REPO, "main", pr)
+        self.assertEqual(reads.call_count, 10)
+        dispatch.assert_not_called()
+
+    def test_refresh_cannot_run_from_a_feature_branch(self):
+        with (
+            mock.patch.dict(os.environ, {"DEFAULT_BRANCH": "main", "GITHUB_REF": "refs/heads/feature"}),
+            mock.patch.object(gh, "api") as api,
+            self.assertRaises(ValueError),
+        ):
+            gh.refresh(REPO)
+        api.assert_not_called()
+
 
 class Reporting(unittest.TestCase):
+    def test_dispatch_accepts_the_empty_github_api_response(self):
+        response = io.BytesIO(b"")
+        response.status = 204
+        with (
+            mock.patch.dict(os.environ, {"GH_TOKEN": "synthetic-token"}),
+            mock.patch.object(gh.urllib.request, "urlopen", return_value=response),
+        ):
+            self.assertEqual(gh.api(REPO, "actions/workflows/guardwords.yml/dispatches", {"ref": "main"}, "POST"), {})
+
+    def test_empty_json_responses_fail_outside_dispatch_no_content(self):
+        for resource, method, status in (
+            (f"git/commits/{SHA}", "GET", 200),
+            ("check-runs", "POST", 201),
+            ("actions/workflows/guardwords.yml/dispatches", "POST", 200),
+            ("actions/workflows/guardwords.yml/dispatches", "GET", 204),
+        ):
+            response = io.BytesIO(b"")
+            response.status = status
+            with (
+                self.subTest(resource=resource, method=method, status=status),
+                mock.patch.dict(os.environ, {"GH_TOKEN": "synthetic-token"}),
+                mock.patch.object(gh.urllib.request, "urlopen", return_value=response),
+                self.assertRaises(json.JSONDecodeError),
+            ):
+                gh.api(REPO, resource, method=method)
+
+    def test_current_policy_recheck_uses_read_only_credentials_and_validates_hashes(self):
+        lock = policy_lock({name: "a" * 64 for name in ("guardwords.json", "private-modules.json")})
+        response = {
+            "type": "file",
+            "encoding": "base64",
+            "size": 300,
+            "content": base64.b64encode(json.dumps(lock).encode()).decode(),
+        }
+        with (
+            mock.patch.dict(
+                os.environ, {"CANDIDATE_SHA": SHA, "DEFAULT_BRANCH": "main", "POLICY_READ_TOKEN": "read-token"}
+            ),
+            mock.patch.object(gh, "api", return_value=response) as api,
+        ):
+            self.assertEqual(gh.current_default_policy(REPO), lock)
+            self.assertEqual(api.call_args.kwargs["token"], "read-token")
+            self.assertEqual(api.call_args.kwargs["timeout"], 5)
+            api.return_value = {
+                **response,
+                "content": base64.b64encode(json.dumps({**lock, "digest": "f" * 64}).encode()).decode(),
+            }
+            with self.assertRaises(ValueError):
+                gh.current_default_policy(REPO)
+
+    def test_external_check_records_only_public_policy_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            report.write_text(json.dumps({"scanned_files": 1, "findings": []}))
+            with mock.patch.dict(
+                os.environ,
+                {"SCAN_STATUS": "0", "SCAN_REPORT": str(report), "DETAILED_REPORT": "false", "POLICY_DIGEST": "a" * 64},
+            ):
+                conclusion, output = gh.scan_output()
+        self.assertEqual(conclusion, "success")
+        self.assertIn("a" * 64, output["summary"])
+        self.assertNotIn("annotations", output)
+
+    def test_clean_scan_cannot_finish_under_a_superseded_default_policy(self):
+        baseline = policy_lock({name: "a" * 64 for name in ("guardwords.json", "private-modules.json")})
+        updated = policy_lock({name: "b" * 64 for name in baseline["files"]})
+        with (
+            mock.patch.dict(os.environ, {"CHECK_ID": "3", "POLICY_DIGEST": baseline["digest"]}),
+            mock.patch.object(gh, "scan_output", return_value=("success", {"title": "Clean"})),
+            mock.patch.object(gh, "policy_lock", return_value=baseline),
+            mock.patch.object(gh, "current_default_policy", return_value=updated),
+            mock.patch.object(gh, "api", return_value={}) as api,
+            self.assertRaises(ValueError),
+        ):
+            gh.finish(REPO)
+        self.assertEqual(api.call_args.args[2]["conclusion"], "failure")
+
     def test_publish_uses_current_snapshot_and_rejects_other_catalog_bytes(self):
         with tempfile.TemporaryDirectory() as temporary:
             policy = Path(temporary)
@@ -539,6 +857,7 @@ class Reporting(unittest.TestCase):
             gh.finish(REPO)
         publication.assert_called_once_with(REPO, token="read-token")
         self.assertEqual(api.call_args.args[2]["conclusion"], "success")
+        self.assertEqual(api.call_args.kwargs["timeout"], 15)
 
     def report(self, status, findings):
         with tempfile.TemporaryDirectory() as temporary:
@@ -669,6 +988,72 @@ class Reporting(unittest.TestCase):
         ):
             gh.finish(REPO)
         self.assertEqual(api.call_count, 3)
+
+    def test_completion_retry_rechecks_default_policy_and_publication(self):
+        baseline = policy_lock({name: "a" * 64 for name in ("guardwords.json", "private-modules.json")})
+        updated = policy_lock({name: "b" * 64 for name in baseline["files"]})
+        for change in ("default", "publication", "unavailable"):
+            reads = [baseline, baseline if change == "publication" else updated]
+            if change == "unavailable":
+                reads[1] = urllib.error.URLError("synthetic-private-value")
+            with (
+                self.subTest(change=change),
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "CHECK_ID": "3",
+                        "POLICY_DIGEST": baseline["digest"],
+                        "POLICY_PUBLICATION_SHA": "d" * 40,
+                        "POLICY_READ_TOKEN": "read-token",
+                    },
+                ),
+                mock.patch.object(gh, "scan_output", return_value=("success", {"title": "Clean"})),
+                mock.patch.object(gh, "policy_lock", return_value=baseline),
+                mock.patch.object(gh, "current_default_policy", side_effect=reads) as current,
+                mock.patch.object(
+                    gh,
+                    "policy_publication",
+                    side_effect=["d" * 40, "e" * 40] if change == "publication" else None,
+                    return_value="d" * 40,
+                ),
+                mock.patch.object(
+                    gh,
+                    "api",
+                    side_effect=[urllib.error.HTTPError("https://example.invalid", 503, "retry", {}, None), {}],
+                ) as report,
+                mock.patch.object(gh.time, "sleep"),
+                self.assertRaisesRegex(ValueError, "scan completion could not be verified"),
+            ):
+                gh.finish(REPO)
+            self.assertEqual(current.call_count, 2)
+            self.assertEqual(report.call_count, 2)
+            self.assertEqual(report.call_args_list[0].args[2]["conclusion"], "success")
+            self.assertEqual(report.call_args_list[1].args[2]["conclusion"], "failure")
+            self.assertNotIn("synthetic-private-value", json.dumps(report.call_args.args[2]))
+
+    def test_completion_retry_can_succeed_when_authorization_is_still_current(self):
+        baseline = policy_lock({name: "a" * 64 for name in ("guardwords.json", "private-modules.json")})
+        with (
+            mock.patch.dict(
+                os.environ,
+                {
+                    "CHECK_ID": "3",
+                    "POLICY_DIGEST": baseline["digest"],
+                    "POLICY_PUBLICATION_SHA": "d" * 40,
+                    "POLICY_READ_TOKEN": "read-token",
+                },
+            ),
+            mock.patch.object(gh, "scan_output", return_value=("success", {"title": "Clean"})),
+            mock.patch.object(gh, "policy_lock", return_value=baseline),
+            mock.patch.object(gh, "current_default_policy", return_value=baseline) as current,
+            mock.patch.object(gh, "policy_publication", return_value="d" * 40) as publication,
+            mock.patch.object(gh, "api", side_effect=[urllib.error.URLError("retry"), {}]) as report,
+            mock.patch.object(gh.time, "sleep"),
+        ):
+            gh.finish(REPO)
+        self.assertEqual(current.call_count, 2)
+        self.assertEqual(publication.call_count, 2)
+        self.assertEqual(report.call_args.args[2]["conclusion"], "success")
 
     def test_annotation_limit(self):
         body = self.report("1", [{"path": f"file-{i}.txt", "line": 1, "severity": "restricted"} for i in range(70)])

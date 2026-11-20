@@ -56,8 +56,14 @@ This module provides functionality for interacting with Kubernetes clusters.
 - [delete_pod](#delete_pod)
 - [describe_pod](#describe_pod)
 - [exec_in_pod](#exec_in_pod)
+- [export_daemonsets](#export_daemonsets)
+- [export_events](#export_events)
+- [export_node](#export_node)
+- [export_pod](#export_pod)
+- [export_pods](#export_pods)
 - [get_cr](#get_cr)
 - [get_node](#get_node)
+- [get_pod_logs](#get_pod_logs)
 - [gvr](#gvr)
 - [list_crs](#list_crs)
 - [list_idle_blocker_pods](#list_idle_blocker_pods)
@@ -303,6 +309,88 @@ Execute a command in a running pod. Returns stdout, stderr, and exit code. Nothi
 
 </StarlarkMember>
 
+## export_daemonsets
+
+<StarlarkMember signature="kubernetes.export_daemonsets(namespace, label_selector?)">
+Prepare a lazy JSON DaemonSetList File using the tenant's single configured cluster. Example: f = kubernetes.export\_daemonsets("gpu-operator"); key = objectstore.upload\_file(f, "diagnostics/collection"). Includes complete Pod templates. Follows all Kubernetes pages inside the consuming activity. Expired continuation tokens or inconsistent resource versions fail the consumer; retry collection. Requires list on daemonsets in the namespace when consumed. Only a selection reference enters Temporal history; resource contents are read when a File consumer opens it. No content redaction or export byte ceiling. Resource contents can include literal environment values, arguments and annotations. The File is not a snapshot until consumed: reopening can read changed or replacement resources. Upload promptly to a distinct collection prefix, then reuse the stored File for durable evidence.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="namespace" type="string">Required namespace containing the DaemonSets.</StarlarkParam>
+<StarlarkParam name="label_selector" type="string" optional>Kubernetes label selector.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">JSON File containing a complete DaemonSetList for the selection, including full Pod templates and status; size is unknown until consumed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## export_events
+
+<StarlarkMember signature="kubernetes.export_events(namespace?, object_name?, object_kind?, object_uid?)">
+Prepare a lazy JSON EventList File using the tenant's single configured cluster. Example: f = kubernetes.export\_events(object\_kind="Node", object\_uid="node-instance-uid"); key = objectstore.upload\_file(f, "diagnostics/collection"). Requires a namespace or object\_uid; object name or kind alone is insufficient across namespaces. Object filters are combined. Follows all Kubernetes pages inside the consuming activity. Expired pages or inconsistent resource versions fail the consumer; retry collection. Requires list on events in the selected scope. Expired events cannot be recovered. Only a selection reference enters Temporal history; resource contents are read when a File consumer opens it. No content redaction or export byte ceiling. Resource contents can include literal environment values, arguments and annotations. The File is not a snapshot until consumed: reopening can read changed or replacement resources. Upload promptly to a distinct collection prefix, then reuse the stored File for durable evidence.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="namespace" type="string" optional>Namespace; empty requires object\_uid and includes matching events across namespaces.</StarlarkParam>
+<StarlarkParam name="object_name" type="string" optional>Filter by involvedObject.name.</StarlarkParam>
+<StarlarkParam name="object_kind" type="string" optional>Filter by involvedObject.kind, such as Node or Pod.</StarlarkParam>
+<StarlarkParam name="object_uid" type="string" optional>Filter by involvedObject.uid to distinguish resource instances. Required when namespace is empty.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">JSON File containing a complete EventList for the selection; size is unknown until consumed. No event bodies return to Starlark.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## export_node
+
+<StarlarkMember signature="kubernetes.export_node(cluster, node)">
+Prepare a lazy JSON File containing one complete Node resource. Example: f = kubernetes.export\_node("cluster-context", "worker-1"); key = objectstore.upload\_file(f, "diagnostics/collection"). Requires get on nodes when consumed. Only a selection reference enters Temporal history; resource contents are read when a File consumer opens it. No content redaction or export byte ceiling. Resource contents can include literal environment values, arguments and annotations. The File is not a snapshot until consumed: reopening can read changed or replacement resources. Upload promptly to a distinct collection prefix, then reuse the stored File for durable evidence.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="cluster" type="string">Configured Kubernetes cluster context.</StarlarkParam>
+<StarlarkParam name="node" type="string">Node name selecting the live resource at consumption time.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">JSON File containing the complete Node, including metadata, spec and status; size is unknown until consumed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## export_pod
+
+<StarlarkMember signature="kubernetes.export_pod(pod)">
+Prepare a lazy JSON File containing one complete Pod resource. Example: f = kubernetes.export\_pod(kubernetes.tenant\_pod\_handle("default", "worker-pod")); key = objectstore.upload\_file(f, "diagnostics/collection"). Requires get on pods when consumed. Only a selection reference enters Temporal history; resource contents are read when a File consumer opens it. No content redaction or export byte ceiling. Resource contents can include literal environment values, arguments and annotations. The File is not a snapshot until consumed: reopening can read changed or replacement resources. Upload promptly to a distinct collection prefix, then reuse the stored File for durable evidence.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">PodHandle selecting the pod.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">JSON File containing the complete Pod, including metadata, spec and status; size is unknown until consumed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## export_pods
+
+<StarlarkMember signature="kubernetes.export_pods(namespace?, node?, label_selector?)">
+Prepare a lazy JSON PodList File using the tenant's single configured cluster. Example: f = kubernetes.export\_pods(node="worker-1"); key = objectstore.upload\_file(f, "diagnostics/collection"). Requires a namespace or node; a label selector alone is insufficient. Follows all Kubernetes pages inside the consuming activity; no resource bodies or continuation tokens return to Starlark. Expired continuation tokens or inconsistent resource versions fail the consumer; retry collection. Requires list on pods in the selected scope when consumed. Only a selection reference enters Temporal history; resource contents are read when a File consumer opens it. No content redaction or export byte ceiling. Resource contents can include literal environment values, arguments and annotations. The File is not a snapshot until consumed: reopening can read changed or replacement resources. Upload promptly to a distinct collection prefix, then reuse the stored File for durable evidence.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="namespace" type="string" optional>Namespace; empty requires node and includes matching Pods across namespaces.</StarlarkParam>
+<StarlarkParam name="node" type="string" optional>Only Pods scheduled on this node; empty requires namespace and includes all nodes in that namespace.</StarlarkParam>
+<StarlarkParam name="label_selector" type="string" optional>Kubernetes label selector.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">JSON File containing a complete PodList for the selection, including full Pod specs and status; size is unknown until consumed.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
 ## get_cr
 
 <StarlarkMember signature="kubernetes.get_cr(cluster, cr_name, gvr)">
@@ -332,6 +420,27 @@ Get a single node by name, including its provider ID, boot ID, and NodeCondition
 
 <StarlarkParams label="Returns">
 <StarlarkParam name="node" type="kubernetes.NodeInfo">NodeInfo with name, cluster, provider ID, boot ID, taints, unschedulable status, and conditions.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## get_pod_logs
+
+<StarlarkMember signature="kubernetes.get_pod_logs(pod, container, previous?, since_time?, tail_lines?, max_bytes?, timestamps?)">
+Prepare a lazy File for current or previous container logs. Example: f = kubernetes.get\_pod\_logs(kubernetes.tenant\_pod\_handle("default", "worker-pod"), "worker"); key = objectstore.upload\_file(f, "diagnostics/run-unique-id"). Only reference metadata enters history; bytes stream when a File consumer opens it. Requires get on pods and pods/log. No content redaction. The observed Pod/container identity is checked at open time; retained logs can still grow or rotate. Upload promptly for a durable snapshot and use a distinct workflow/collection destination prefix for each snapshot.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="pod" type="kubernetes.PodHandle">PodHandle selecting the pod.</StarlarkParam>
+<StarlarkParam name="container" type="string">Explicit regular, init or ephemeral container name.</StarlarkParam>
+<StarlarkParam name="previous" type="bool" optional>Select the previous terminated container instance; default false.</StarlarkParam>
+<StarlarkParam name="since_time" type="string" optional>RFC3339 lower time bound; empty selects all retained history within the other filters.</StarlarkParam>
+<StarlarkParam name="tail_lines" type="int" optional>Positive line limit; zero leaves the line count unbounded.</StarlarkParam>
+<StarlarkParam name="max_bytes" type="int" optional>Optional byte limit; zero (the default) adds no byte limit. A positive value fails the consumer read if exceeded instead of silently truncating.</StarlarkParam>
+<StarlarkParam name="timestamps" type="bool" optional>Include Kubernetes log timestamps; default true.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="file" type="scriptrt.File">File with unknown size until consumed. Pass to objectstore.upload\_file or a File-based attachment API; no log text is returned to Starlark. Native retention and explicit time/line filters can omit history.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>

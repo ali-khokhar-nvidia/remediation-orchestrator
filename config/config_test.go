@@ -4,6 +4,7 @@
 package config
 
 import (
+	"errors"
 	"flag"
 	"io"
 	"os"
@@ -813,6 +814,70 @@ func TestSiteAdminGroupsConfiguration(t *testing.T) {
 	cfg = configFromArgs(t, "-site-admin-groups=override-admins")
 	if cfg.SiteAdminGroups != "override-admins" {
 		t.Fatalf("SiteAdminGroups = %q, want override-admins", cfg.SiteAdminGroups)
+	}
+}
+
+func TestAuthorizationProviderConfiguration(t *testing.T) {
+	tests := []struct {
+		name string
+		env  *string
+		args []string
+		want string
+	}{
+		{name: "default", want: "none"},
+		{name: "environment", env: new("rbac"), want: "rbac"},
+		{name: "empty environment disables authorization", env: new(""), want: ""},
+		{name: "flag overrides environment", env: new("rbac"), args: []string{"-authorization-provider=none"}, want: "none"},
+		{name: "flag overrides unknown environment", env: new("RBAC"), args: []string{"-authorization-provider=rbac"}, want: "rbac"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.env != nil {
+				t.Setenv("MAESTRO_AUTHORIZATION_PROVIDER", *tt.env)
+			}
+			cfg := configFromArgs(t, tt.args...)
+			if cfg.AuthorizationProvider != tt.want {
+				t.Fatalf("AuthorizationProvider = %q, want %q", cfg.AuthorizationProvider, tt.want)
+			}
+		})
+	}
+}
+
+func TestAuthorizationProviderRejectsUnknownValues(t *testing.T) {
+	tests := []struct {
+		name     string
+		env      *string
+		args     []string
+		rejected string
+	}{
+		{name: "miscased environment", env: new("RBAC"), rejected: "RBAC"},
+		{name: "padded environment", env: new(" rbac"), rejected: " rbac"},
+		{name: "unknown flag", args: []string{"-authorization-provider=opa"}, rejected: "opa"},
+		{name: "unknown flag overrides environment", env: new("rbac"), args: []string{"-authorization-provider=Rbac"}, rejected: "Rbac"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.env != nil {
+				t.Setenv("MAESTRO_AUTHORIZATION_PROVIDER", *tt.env)
+			}
+			fs := flag.NewFlagSet(t.Name(), flag.ContinueOnError)
+			fs.SetOutput(io.Discard)
+			cfg := NewConfigFromFlagSet(fs)
+			if err := fs.Parse(tt.args); err != nil {
+				t.Fatalf("parse config flags: %v", err)
+			}
+
+			err := FinalizeConfigFromFlagsAndEnv(cfg, fs)
+			optionErr, ok := errors.AsType[*InvalidOptionError](err)
+			if !ok {
+				t.Fatalf("FinalizeConfigFromFlagsAndEnv() error = %v, want *InvalidOptionError", err)
+			}
+			if optionErr.Flag != "authorization-provider" || optionErr.Value != tt.rejected {
+				t.Fatalf("rejected -%s %q, want -authorization-provider %q", optionErr.Flag, optionErr.Value, tt.rejected)
+			}
+		})
 	}
 }
 

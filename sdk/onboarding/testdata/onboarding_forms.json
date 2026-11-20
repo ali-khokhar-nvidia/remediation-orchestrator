@@ -1,0 +1,3199 @@
+[
+  {
+    "ModuleName": "akamai",
+    "DisplayName": "Akamai",
+    "Description": "Linode breakfix power, managed-node recycling, and support-ticket operations",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "akamai-base-url",
+                "JSONPath": "base_url",
+                "Label": "API Base URL",
+                "Type": "text",
+                "Placeholder": "https://api.linode.com/v4",
+                "HelpText": "Include the API version path. HTTPS required except loopback test servers; credentials are sent to this endpoint.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "akamai-token",
+                "JSONPath": "token",
+                "Label": "API Token",
+                "Type": "text",
+                "Placeholder": "{env:AKAMAI_API_TOKEN}",
+                "HelpText": "Bearer token; provider IAM controls accessible resources and actions.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "akamai-request-timeout",
+                "JSONPath": "request_timeout",
+                "Label": "Request Timeout",
+                "Type": "text",
+                "Placeholder": "30s",
+                "HelpText": "Positive duration below 1m.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "claim",
+    "DisplayName": "Claim",
+    "Description": "Limits how many workflows hold a resource at once",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "claim-enable-durable-claims",
+                "JSONPath": "enable_durable_claims",
+                "Label": "Enable Durable Claims",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Lets workflows take durable claims and complete DPU recovery under them. It is off by default until verified completion and operator recovery are available.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "history",
+    "DisplayName": "History Module",
+    "Description": "Issue tracking links for provider and Jira tickets",
+    "FieldGroups": [
+      {
+        "Label": "Provider Issues",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "history-provider-issue-base-url",
+                "JSONPath": "provider_issue_base_url",
+                "Label": "Provider Issue Base URL",
+                "Type": "text",
+                "Placeholder": "e.g. https://provider.example.com/issues/",
+                "HelpText": "Base URL for linking to provider issue tickets",
+                "Required": false
+              },
+              {
+                "ID": "history-provider-issue-prefix",
+                "JSONPath": "provider_issue_prefix",
+                "Label": "Provider Issue Prefix",
+                "Type": "text",
+                "Placeholder": "e.g. SDO-",
+                "HelpText": "Optional ticket prefix; leave blank for numeric or UUID provider ticket IDs",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Jira Issues",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "history-jira-issue-base-url",
+                "JSONPath": "jira_issue_base_url",
+                "Label": "Jira Issue Base URL",
+                "Type": "text",
+                "Placeholder": "e.g. https://jira.example.com/browse/",
+                "HelpText": "Base URL for linking to Jira issue tickets",
+                "Required": false
+              },
+              {
+                "ID": "history-jira-issue-projects",
+                "JSONPath": "jira_issue_projects",
+                "Label": "Jira Issue Projects",
+                "Type": "text_list",
+                "Placeholder": "e.g. PROJ1, PROJ2",
+                "HelpText": "Comma-separated list of Jira project keys to surface in node history",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "http",
+    "DisplayName": "HTTP",
+    "Description": "Sends HTTP requests from workflows. Add OAuth2 client-credentials profiles as [http.auth.\u003cname\u003e] tables in Advanced Config.",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "http-timeout",
+                "JSONPath": "timeout",
+                "Label": "Timeout",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "The maximum time one HTTP request activity may take, as a duration such as 30s or 2m. It must be at least 5s. The default is 2m.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "http-force-ipv4",
+                "JSONPath": "force_ipv4",
+                "Label": "Force IPv4",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Dials over tcp4 only. Some corporate networks advertise IPv6 routes that black-hole; forcing IPv4 avoids the resulting hangs.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "http-disable-http2",
+                "JSONPath": "disable_http2",
+                "Label": "Disable HTTP2",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Pins requests to HTTP/1.1 and sends a Connection: close header. Some upstreams leave HTTP/2 streams half-open, which manifests as request timeouts; disabling HTTP/2 sidesteps that.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "kv",
+    "DisplayName": "Key-Value Store",
+    "Description": "A durable key-value store that workflows read and write per tenant",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "llm",
+    "DisplayName": "LLM",
+    "Description": "Chat completions client that scripts and the analysis modules call",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "llm-api-key",
+                "JSONPath": "api_key",
+                "Label": "API Key",
+                "Type": "text",
+                "Placeholder": "e.g. {env:LLM_API_KEY}",
+                "HelpText": "The key the /chat/completions API accepts.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "llm-base-url",
+                "JSONPath": "base_url",
+                "Label": "Base URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The base URL of the /chat/completions API.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "llm-default-capability",
+                "JSONPath": "default_capability",
+                "Label": "Default Capability",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The capability a request without one uses. It must name one of capabilities when those are set. The default is standard.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "llm-default-model",
+                "JSONPath": "default_model",
+                "Label": "Default Model",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The model a request uses when no capability ladder applies. Required unless capabilities is set, which only TOML can do.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "llm-temperature",
+                "JSONPath": "temperature",
+                "Label": "Temperature",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "The sampling temperature a request without one uses. Leave it at 0 to use the model's default.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "llm-top-p",
+                "JSONPath": "top_p",
+                "Label": "Top P",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "The nucleus sampling value a request without one uses. Leave it at 0 to use the model's default.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "llm-max-tokens",
+                "JSONPath": "max_tokens",
+                "Label": "Max Tokens",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "Caps the tokens of a response for a request that sets no cap. Leave it blank for no cap.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "llm-reasoning-effort",
+                "JSONPath": "reasoning_effort",
+                "Label": "Reasoning Effort",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Low, medium, high or minimal, for a request that sets none. The high_reasoning capability always uses high. Leave it blank to use the model's default.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "causalgraph",
+    "DisplayName": "Causal Graph",
+    "Description": "Builds causal graphs of workflow runs, with LLM-classified function roles",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "causalgraph-llm-capability",
+                "JSONPath": "llm_capability",
+                "Label": "LLM Capability",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The llm capability that classifies function roles. The default is standard.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "causalgraph-call-path-depth",
+                "JSONPath": "call_path_depth",
+                "Label": "Call Path Depth",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "How many named functions a role identity's call path includes, counting the classified function itself. The default of 3 is that function and its two nearest named callers.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "causalgraph-role-cache-min-hits",
+                "JSONPath": "role_cache_min_hits",
+                "Label": "Role Cache Min Hits",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "How many times a classified role must repeat before the graph reuses it without asking the llm. The default is 3.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "causalgraph-low-signal-functions",
+                "JSONPath": "low_signal_functions",
+                "Label": "Low Signal Functions",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "Function names the graph prunes as noise, added to the built-in list.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "causalgraph-low-signal-subcommands",
+                "JSONPath": "low_signal_subcommands",
+                "Label": "Low Signal Subcommands",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "Command subcommands the graph prunes as noise, added to the built-in list.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "causalgraph-low-signal-function-prefixes",
+                "JSONPath": "low_signal_function_prefixes",
+                "Label": "Low Signal Function Prefixes",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "Function name prefixes the graph prunes as noise, added to the built-in list.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "llm"
+    ]
+  },
+  {
+    "ModuleName": "analysis",
+    "DisplayName": "Analysis",
+    "Description": "LLM summaries of node failure logs and breakfix history",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "analysis-default-capability",
+                "JSONPath": "default_capability",
+                "Label": "Default Capability",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The llm capability analysis requests use. The default is standard.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "analysis-default-model",
+                "JSONPath": "default_model",
+                "Label": "Default Model",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The model analysis requests try first. Leave it blank to use the capability's model ladder.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "llm"
+    ]
+  },
+  {
+    "ModuleName": "metrics",
+    "DisplayName": "Metrics Module",
+    "Description": "OpenTelemetry workflow metrics emission. Loaded automatically for every tenant; the table exists so dependents can declare a dependency on it.",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "noderegistry",
+    "DisplayName": "Node Registry Module",
+    "Description": "Node registry sync behavior",
+    "FieldGroups": [
+      {
+        "Label": "Topology",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "noderegistry-topology-provider",
+                "JSONPath": "topology_provider",
+                "Label": "Topology Provider",
+                "Type": "text",
+                "Placeholder": "empty or \"per_node\"",
+                "HelpText": "Leave blank when another module (slurm or nautobot) provides topology. Set to per_node to treat every node as its own domain and rack, for clusters with no topology source at all (e.g. single-node GPU architectures such as RTX PRO 6000). per_node is never a fallback: it only applies when set here.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "noderegistry-enable-knowledge-graph-sync",
+                "JSONPath": "enable_knowledge_graph_sync",
+                "Label": "Enable Knowledge Graph Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Sync node registry facts to the knowledge graph",
+                "Required": false
+              },
+              {
+                "ID": "noderegistry-enable-atomic-sync",
+                "JSONPath": "enable_atomic_sync",
+                "Label": "Enable Atomic Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Buffer batches in a Temporal session and commit them in a single transaction",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "objectstore",
+    "DisplayName": "Object Store",
+    "Description": "Reads, lists and uploads objects in an S3 or GCS bucket",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-backend",
+                "JSONPath": "backend",
+                "Label": "Backend",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Selects the storage backend: \"s3\" (default) or \"gcs\".",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-access-key-id",
+                "JSONPath": "access_key_id",
+                "Label": "Access Key ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The S3 access key. Required for the s3 backend.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-secret-access-key",
+                "JSONPath": "secret_access_key",
+                "Label": "Secret Access Key",
+                "Type": "text",
+                "Placeholder": "e.g. {env:OBJECTSTORE_SECRET_ACCESS_KEY}",
+                "HelpText": "The secret for access_key_id. Required for the s3 backend.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-role-arn",
+                "JSONPath": "role_arn",
+                "Label": "Role ARN",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "An IAM role S3 requests run as, assumed with the access key above. Leave it blank to use the access key directly.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-bucket-name",
+                "JSONPath": "bucket_name",
+                "Label": "Bucket Name",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The bucket the module reads and writes.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-base-endpoint",
+                "JSONPath": "base_endpoint",
+                "Label": "Base Endpoint",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The URL of the S3 service. Required for the s3 backend.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-region",
+                "JSONPath": "region",
+                "Label": "Region",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The S3 region of the bucket. Leave it blank to use auto, unless role_arn is set, which needs it.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-disable-integrity-protections",
+                "JSONPath": "disable_integrity_protections",
+                "Label": "Disable Integrity Protections",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Limits the S3 client's request and response checksums to the operations that require them, for S3-compatible stores that reject them.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-signer-service-account-email",
+                "JSONPath": "signer_service_account_email",
+                "Label": "Signer Service Account Email",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The service account that signs GCS URLs. For the gcs backend only.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "objectstore-credentials-file",
+                "JSONPath": "credentials_file",
+                "Label": "Credentials File",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Optionally scopes GCS authentication to this module instead of changing process-wide Google application credentials. For the gcs backend only, as an absolute path.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "ociobjectstorage",
+    "DisplayName": "OCI Object Storage",
+    "Description": "Creates pre-authenticated request URLs for OCI Object Storage",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ociobjectstorage-user-ocid",
+                "JSONPath": "user_ocid",
+                "Label": "User OCID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCID of the OCI user whose API signing key the module uses.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ociobjectstorage-tenancy-ocid",
+                "JSONPath": "tenancy_ocid",
+                "Label": "Tenancy OCID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCID of the tenancy that user belongs to.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ociobjectstorage-region",
+                "JSONPath": "region",
+                "Label": "Region",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCI region the module calls, such as us-ashburn-1.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ociobjectstorage-fingerprint",
+                "JSONPath": "fingerprint",
+                "Label": "Fingerprint",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The fingerprint of the API signing key. Every request is signed with a key ID that includes it, so OCI rejects requests without it.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ociobjectstorage-private-key-file-path",
+                "JSONPath": "private_key_file_path",
+                "Label": "Private Key File Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path, on the Remediation Orchestrator host, of the PEM file that holds the API signing key. A client cannot start without it.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ociobjectstorage-private-key-passphrase",
+                "JSONPath": "private_key_passphrase",
+                "Label": "Private Key Passphrase",
+                "Type": "text",
+                "Placeholder": "e.g. {env:OCIOBJECTSTORAGE_PRIVATE_KEY_PASSPHRASE}",
+                "HelpText": "The passphrase of the private key, if it has one.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ociobjectstorage-namespace",
+                "JSONPath": "namespace",
+                "Label": "Namespace",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The Object Storage namespace of the bucket to use.",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "providerrecidivism",
+    "DisplayName": "Provider Recidivism",
+    "Description": "Shows nodes repeatedly assigned to the provider, grouped by hostname",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "screentest_results",
+    "DisplayName": "Screentest Results Module",
+    "Description": "Parses and stores screentest result files. A hard dependency of screentest; the table exists so screentest can declare a dependency on it and so tenants can be onboarded with it configured.",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "signalstore",
+    "DisplayName": "Signal Store Module",
+    "Description": "Durable workflow signal storage used by modules that poll external systems.",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "ocisr",
+    "DisplayName": "OCI Support Requests",
+    "Description": "Opens, closes and tracks OCI support requests",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ocisr-user-ocid",
+                "JSONPath": "user_ocid",
+                "Label": "User OCID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCID of the OCI user whose API signing key the module uses.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocisr-tenancy-ocid",
+                "JSONPath": "tenancy_ocid",
+                "Label": "Tenancy OCID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCID of the tenancy that user belongs to.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocisr-region",
+                "JSONPath": "region",
+                "Label": "Region",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCI region the module calls, such as us-ashburn-1.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocisr-fingerprint",
+                "JSONPath": "fingerprint",
+                "Label": "Fingerprint",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The fingerprint of the API signing key. Every request is signed with a key ID that includes it, so OCI rejects requests without it.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocisr-private-key-file-path",
+                "JSONPath": "private_key_file_path",
+                "Label": "Private Key File Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path, on the Remediation Orchestrator host, of the PEM file that holds the API signing key. A client cannot start without it.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocisr-private-key-passphrase",
+                "JSONPath": "private_key_passphrase",
+                "Label": "Private Key Passphrase",
+                "Type": "text",
+                "Placeholder": "e.g. {env:OCISR_PRIVATE_KEY_PASSPHRASE}",
+                "HelpText": "The passphrase of the private key, if it has one.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocisr-customer-support-id",
+                "JSONPath": "customer_support_id",
+                "Label": "Customer Support ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The customer support identifier (CSI) that support requests are filed under.",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "signalstore"
+    ]
+  },
+  {
+    "ModuleName": "teleport",
+    "DisplayName": "Teleport Module",
+    "Description": "Lists Teleport nodes for scripts and optionally syncs them into the knowledge graph",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "teleport-identity-path",
+                "JSONPath": "identity_path",
+                "Label": "Identity Path",
+                "Type": "text",
+                "Placeholder": "e.g. /etc/tbot/identity/identity",
+                "HelpText": "Path to a Teleport identity file, such as one written by tbot. The module rereads it on every call, so renewals need no restart",
+                "Required": true
+              },
+              {
+                "ID": "teleport-proxy-address",
+                "JSONPath": "proxy_address",
+                "Label": "Proxy Address",
+                "Type": "text",
+                "Placeholder": "e.g. teleport.example.com:443",
+                "HelpText": "Teleport proxy address including port",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Knowledge Graph Sync",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "teleport-enable-knowledge-graph-sync",
+                "JSONPath": "enable_knowledge_graph_sync",
+                "Label": "Enable Knowledge Graph Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Periodically sync Teleport node state into the knowledge graph (requires labels or knowledge_graph_labels to be set via advanced config)",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "teleport-knowledge-graph-property-labels",
+                "JSONPath": "knowledge_graph_property_labels",
+                "Label": "Knowledge Graph Property Labels",
+                "Type": "text_list",
+                "Placeholder": "e.g. cluster, environment, site",
+                "HelpText": "Comma-separated allow-list of Teleport label keys promoted to knowledge graph properties (defaults apply when unset)",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "validation",
+    "DisplayName": "Validation",
+    "Description": "Aggregates node validation results into a report file",
+    "FieldGroups": null,
+    "Dependencies": [
+      "objectstore"
+    ]
+  },
+  {
+    "ModuleName": "kubernetes",
+    "DisplayName": "Kubernetes Module",
+    "Description": "Kubernetes cluster connection and node sync settings. Pair with noderegistry and syncnoderegistry (populator = \"kubernetes\") to populate the Node Registry from cluster nodes.",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "k8s-kube-config-path",
+                "JSONPath": "kube_config_path",
+                "Label": "Kube Config Path",
+                "Type": "text",
+                "Placeholder": "e.g. /etc/maestro/kubeconfig",
+                "HelpText": "Path to the kubeconfig file for cluster authentication",
+                "Required": true
+              },
+              {
+                "ID": "k8s-sync-nodes-interval",
+                "JSONPath": "sync_nodes_interval",
+                "Label": "Sync Nodes Interval",
+                "Type": "text",
+                "Placeholder": "e.g. 5m",
+                "HelpText": "How often to sync node state from the cluster (Go duration)",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "k8s-cr-status-polling-interval",
+                "JSONPath": "cr_status_polling_interval",
+                "Label": "CR Status Polling Interval",
+                "Type": "text",
+                "Placeholder": "e.g. 30s",
+                "HelpText": "How often to poll custom resource status (Go duration, optional)",
+                "Required": false
+              },
+              {
+                "ID": "k8s-domain-label-key",
+                "JSONPath": "domain_label_key",
+                "Label": "Domain Label Key",
+                "Type": "text",
+                "Placeholder": "e.g. nvidia.com/domain",
+                "HelpText": "Kubernetes node label key used to identify domains",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "k8s-cluster-names",
+                "JSONPath": "cluster_names",
+                "Label": "Cluster Names",
+                "Type": "text_list",
+                "Placeholder": "e.g. alpha,beta",
+                "HelpText": "Optional kubeconfig context names to sync. Empty syncs all contexts.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "k8s-idle-blocker-enabled",
+                "JSONPath": "idle_blocker_enabled",
+                "Label": "Idle Blocker Enabled",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "When enabled, Remediation Orchestrator maintains idle-blocker pods on cluster nodes until explicitly released via delete_idle_blocker_pod. Release is keyed to the node's Kubernetes UID; sync does not recreate a released pod for that UID. A replacement node reusing the hostname but with a new UID is treated as newly ingested. Disabling stops reconciliation but does not remove existing pods.",
+                "Required": false
+              },
+              {
+                "ID": "k8s-idle-blocker-namespace",
+                "JSONPath": "idle_blocker_namespace",
+                "Label": "Idle Blocker Namespace",
+                "Type": "text",
+                "Placeholder": "default",
+                "HelpText": "Optional. Defaults to \"default\". Overrides the default namespace for idle-blocker pods during sync auto-activation and when Starlark calls omit namespace.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "mqtt",
+    "DisplayName": "MQTT",
+    "Description": "Starts workflows from messages on an MQTT broker",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-broker-url",
+                "JSONPath": "broker_url",
+                "Label": "Broker URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The broker address, such as tcp://broker:1883 or ssl://broker:8883. An ssl:// or tls:// address connects over TLS.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-mqtt-client-id",
+                "JSONPath": "mqtt_client_id",
+                "Label": "MQTT Client ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Identifies the broker session. When empty, the connection uses maestro-mqtt for the default tenant or maestro-mqtt-\u003cUUID\u003e for other tenants.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-auth-method",
+                "JSONPath": "auth_method",
+                "Label": "Auth Method",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Controls broker authentication. Supported values are \"none\" and \"oauth2\". When unset, TLS broker URLs default to OAuth2 and plaintext broker URLs default to none.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-ssa-token-url",
+                "JSONPath": "ssa_token_url",
+                "Label": "OAuth2 Token URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The token endpoint that mints OAuth2 access tokens. Required for OAuth2.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-client-id",
+                "JSONPath": "client_id",
+                "Label": "OAuth2 Client ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OAuth2 client the token is minted for. Required for OAuth2.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-scope",
+                "JSONPath": "scope",
+                "Label": "Scope",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OAuth2 scope to request. The default is mqtt.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-client-secret-path",
+                "JSONPath": "client_secret_path",
+                "Label": "Client Secret Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path to a file holding the OAuth2 client secret. Required for OAuth2. The file is read on each token mint, so a rotated secret needs no restart.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "mqtt-root-ca-path",
+                "JSONPath": "root_ca_path",
+                "Label": "Root CA Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path to the CA bundle that signs the broker's certificate. Required for TLS brokers. The file is read when the client is built, and automatic reconnects reuse it, so a rotated CA needs a restart.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "signalstore"
+    ]
+  },
+  {
+    "ModuleName": "scriptnoderegistrypopulator",
+    "DisplayName": "Script Node Registry Populator",
+    "Description": "Populates the node registry from a Starlark script entrypoint; no additional configuration required",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "syncnoderegistry",
+    "DisplayName": "Sync Node Registry Module",
+    "Description": "Periodically syncs the node registry from a populator (e.g. a Starlark script)",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "syncnoderegistry-sync-interval",
+                "JSONPath": "sync_interval",
+                "Label": "Sync Interval",
+                "Type": "duration",
+                "Placeholder": "e.g. 300s, 5m, 1h",
+                "HelpText": "How often to run the populator and sync the node registry",
+                "Required": true
+              },
+              {
+                "ID": "syncnoderegistry-populator",
+                "JSONPath": "populator",
+                "Label": "Populator",
+                "Type": "text",
+                "Placeholder": "script",
+                "HelpText": "Source used to populate node registry rows; 'script' or 'kubernetes' are supported. Select that module too: script needs Script Node Registry Populator and kubernetes needs Kubernetes Module",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "syncnoderegistry-hostname-tag-patterns",
+                "JSONPath": "hostname_tag_patterns",
+                "Label": "Hostname Tag Patterns",
+                "Type": "key_value_map",
+                "Placeholder": "scontrol-host = .*-login.*",
+                "HelpText": "One `tag = hostname_regex` pair per line; nodes whose hostname matches the regex get the tag",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "noderegistry"
+    ]
+  },
+  {
+    "ModuleName": "firebird",
+    "DisplayName": "Firebird Module",
+    "Description": "Firebird bare-metal power operations and maintenance events",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "firebird-client-id",
+                "JSONPath": "client_id",
+                "Label": "Client ID",
+                "Type": "text",
+                "Placeholder": "{env:FIREBIRD_CLIENT_ID}",
+                "HelpText": "Firebird service-account client ID or placeholder",
+                "Required": true
+              },
+              {
+                "ID": "firebird-client-secret",
+                "JSONPath": "client_secret",
+                "Label": "Client Secret",
+                "Type": "text",
+                "Placeholder": "{env:FIREBIRD_CLIENT_SECRET}",
+                "HelpText": "Firebird service-account client secret placeholder",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Endpoints and Project",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "firebird-grpc-endpoint",
+                "JSONPath": "grpc_endpoint",
+                "Label": "gRPC Endpoint",
+                "Type": "text",
+                "Placeholder": "{env:FIREBIRD_GRPC_ENDPOINT}",
+                "HelpText": "HTTPS Firebird gRPC endpoint",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "firebird-default-project",
+                "JSONPath": "default_project",
+                "Label": "Default Project",
+                "Type": "text",
+                "Placeholder": "default",
+                "HelpText": "Default Firebird project name or ID",
+                "Required": false
+              },
+              {
+                "ID": "firebird-hostname-tag",
+                "JSONPath": "hostname_tag",
+                "Label": "Hostname Tag",
+                "Type": "text",
+                "Placeholder": "e.g. hostname",
+                "HelpText": "Firebird tag containing the canonical hostname; omitted when unset",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Reliability",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "firebird-request-timeout",
+                "JSONPath": "request_timeout",
+                "Label": "Request Timeout",
+                "Type": "duration",
+                "Placeholder": "30s",
+                "HelpText": "Per-RPC timeout; must be less than one minute",
+                "Required": false
+              },
+              {
+                "ID": "firebird-operation-wait-timeout",
+                "JSONPath": "operation_wait_timeout",
+                "Label": "Operation Wait Timeout",
+                "Type": "duration",
+                "Placeholder": "10m0s",
+                "HelpText": "",
+                "Required": false
+              },
+              {
+                "ID": "firebird-retry-count",
+                "JSONPath": "retry_count",
+                "Label": "Retry Count",
+                "Type": "number",
+                "Placeholder": "5",
+                "HelpText": "",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Knowledge Graph Sync",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "firebird-enable-knowledge-graph-sync",
+                "JSONPath": "enable_knowledge_graph_sync",
+                "Label": "Enable Knowledge Graph Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Sync a full tenant BM snapshot every five minutes",
+                "Required": false
+              },
+              {
+                "ID": "firebird-knowledge-graph-tags",
+                "JSONPath": "knowledge_graph_tags",
+                "Label": "Allowlisted Tags",
+                "Type": "text_list",
+                "Placeholder": "e.g. role, environment",
+                "HelpText": "Only these Firebird tags are copied into the knowledge graph",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "signalstore"
+    ]
+  },
+  {
+    "ModuleName": "nebius",
+    "DisplayName": "Nebius Module",
+    "Description": "Nebius cloud compute integration for instance lifecycle management and maintenance events.",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "nebius-private-key",
+                "JSONPath": "PrivateKey",
+                "Label": "Private Key",
+                "Type": "text",
+                "Placeholder": "e.g. {env:NEBIUS_PRIVATE_KEY}",
+                "HelpText": "PEM-encoded RSA private key. Replace newlines with \\n when using an environment variable.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-public-key-id",
+                "JSONPath": "PublicKeyId",
+                "Label": "Public Key ID",
+                "Type": "text",
+                "Placeholder": "e.g. publickey-##################",
+                "HelpText": "",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-service-account-id",
+                "JSONPath": "ServiceAccountId",
+                "Label": "Service Account ID",
+                "Type": "text",
+                "Placeholder": "e.g. serviceaccount-##################",
+                "HelpText": "",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-tenant-id",
+                "JSONPath": "TenantID",
+                "Label": "Tenant ID",
+                "Type": "text",
+                "Placeholder": "e.g. project-######################",
+                "HelpText": "Nebius project ID.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-domain",
+                "JSONPath": "Domain",
+                "Label": "Domain",
+                "Type": "text",
+                "Placeholder": "Nebius API target, (hostname:port)",
+                "HelpText": "",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "nebius-enable-knowledge-graph-sync",
+                "JSONPath": "EnableKnowledgeGraphSync",
+                "Label": "Enable Knowledge Graph Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Periodically sync Nebius instance state into the knowledge graph.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "signalstore"
+    ]
+  },
+  {
+    "ModuleName": "ocicompute",
+    "DisplayName": "OCI Compute",
+    "Description": "Resets and terminates OCI instances and starts workflows for their maintenance events",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ocicompute-user-ocid",
+                "JSONPath": "user_ocid",
+                "Label": "User OCID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCID of the OCI user whose API signing key the module uses.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocicompute-tenancy-ocid",
+                "JSONPath": "tenancy_ocid",
+                "Label": "Tenancy OCID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCID of the tenancy that user belongs to.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocicompute-region",
+                "JSONPath": "region",
+                "Label": "Region",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The OCI region the module calls, such as us-ashburn-1.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocicompute-fingerprint",
+                "JSONPath": "fingerprint",
+                "Label": "Fingerprint",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The fingerprint of the API signing key. Every request is signed with a key ID that includes it, so OCI rejects requests without it.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocicompute-private-key-file-path",
+                "JSONPath": "private_key_file_path",
+                "Label": "Private Key File Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path, on the Remediation Orchestrator host, of the PEM file that holds the API signing key. A client cannot start without it.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocicompute-private-key-passphrase",
+                "JSONPath": "private_key_passphrase",
+                "Label": "Private Key Passphrase",
+                "Type": "text",
+                "Placeholder": "e.g. {env:OCICOMPUTE_PRIVATE_KEY_PASSPHRASE}",
+                "HelpText": "The passphrase of the private key, if it has one.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocicompute-instance-compartment-ocids",
+                "JSONPath": "instance_compartment_ocids",
+                "Label": "Instance Compartment OCIDs",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "A list of OCIDs of all compartments that contain instances.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ocicompute-poll-interval",
+                "JSONPath": "poll_interval",
+                "Label": "Poll Interval",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "How often the module polls for host and maintenance events and starts workflows for them, as a duration such as 5m.",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "signalstore"
+    ]
+  },
+  {
+    "ModuleName": "agent",
+    "DisplayName": "Agent",
+    "Description": "LLM agent workflows that pick and run tools to resolve a node",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "agent-default-capability",
+                "JSONPath": "default_capability",
+                "Label": "Default Capability",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The llm capability agent requests use. The default is standard.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "agent-default-model",
+                "JSONPath": "default_model",
+                "Label": "Default Model",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The model agent requests try first. Leave it blank to use the capability's model ladder.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "agent-max-iterations",
+                "JSONPath": "max_iterations",
+                "Label": "Max Iterations",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "Caps the reasoning iterations of one agent run. The default is 20 and the most is 50.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "agent-require-approval",
+                "JSONPath": "require_approval",
+                "Label": "Require Approval",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Makes an agent wait for an operator to approve a tool call. A registered tool still runs without approval unless it is marked approval_required, which is off by default.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "agent-workflow-timeout",
+                "JSONPath": "workflow_timeout",
+                "Label": "Workflow Timeout",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "How long one agent run may take, as a duration such as 4h. The default is 4h.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "llm"
+    ]
+  },
+  {
+    "ModuleName": "featureflags",
+    "DisplayName": "Feature Flags Module",
+    "Description": "Feature flag toggles for runtime behavior",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "featureflags-use-ambient-featureflags",
+                "JSONPath": "use_ambient_featureflags",
+                "Label": "Use Ambient Feature Flags",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Read feature flags from the ambient workflow context instead of querying the store",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "command",
+    "DisplayName": "Command Module",
+    "Description": "Settings for executing shell commands on remote nodes",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "command-default-timeout",
+                "JSONPath": "default_timeout",
+                "Label": "Default Timeout",
+                "Type": "duration",
+                "Placeholder": "e.g. 30s",
+                "HelpText": "Default timeout for a single command (Go duration, must be \u003e= 1s)",
+                "Required": true
+              },
+              {
+                "ID": "command-execution-method",
+                "JSONPath": "execution_method",
+                "Label": "Execution Method",
+                "Type": "text",
+                "Placeholder": "ssh",
+                "HelpText": "Transport used to run commands; only 'ssh' is supported",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "filetransfer",
+    "DisplayName": "File Transfer",
+    "Description": "Uploads files from nodes to an object store",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "filetransfer-objectstore-module",
+                "JSONPath": "objectstore_module",
+                "Label": "Object Store Module",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Selects a configured objectstore module, objectstore or one named objectstore_\u003cname\u003e. The default is objectstore. A named store works only when editing a tenant, with its [objectstore_\u003cname\u003e] table in Advanced Config, since tenant creation cannot add that table.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "command",
+      "ssh",
+      "objectstore"
+    ]
+  },
+  {
+    "ModuleName": "enroot",
+    "DisplayName": "Enroot",
+    "Description": "Runs container images on nodes with enroot",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "enroot-image-import-timeout",
+                "JSONPath": "image_import_timeout",
+                "Label": "Image Import Timeout",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "How long one image import on a node may run, as a positive duration such as 10m. The default is 10m.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "enroot-image-import-retry-allowance",
+                "JSONPath": "image_import_retry_allowance",
+                "Label": "Image Import Retry Allowance",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "The extra time image preparation may take beyond image_import_timeout, so a failed import can be retried, as a positive duration. The default is 10m.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "command",
+      "ssh"
+    ]
+  },
+  {
+    "ModuleName": "ssh",
+    "DisplayName": "SSH Module",
+    "Description": "SSH user, keys, host verification, and Teleport",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ssh-user",
+                "JSONPath": "user",
+                "Label": "SSH User",
+                "Type": "text",
+                "Placeholder": "e.g. svc-automation",
+                "HelpText": "The username used to authenticate SSH connections to nodes",
+                "Required": true
+              },
+              {
+                "ID": "ssh-group-name",
+                "JSONPath": "group_name",
+                "Label": "Group Name",
+                "Type": "text",
+                "Placeholder": "maestro-svc-users",
+                "HelpText": "Default group used when executing commands; leave blank to use the displayed default",
+                "Required": false
+              },
+              {
+                "ID": "ssh-private-key-path",
+                "JSONPath": "private_key_path",
+                "Label": "Private Key Path",
+                "Type": "text",
+                "Placeholder": "e.g. /home/user/.ssh/id_rsa",
+                "HelpText": "Absolute path to the SSH private key file on the Remediation Orchestrator host",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-known-hosts",
+                "JSONPath": "known_hosts_file",
+                "Label": "Known Hosts File",
+                "Type": "text",
+                "Placeholder": "e.g. /home/user/.ssh/known_hosts",
+                "HelpText": "Path to the known_hosts file for host key verification; required unless insecure host keys are allowed or Client Options supplies the value",
+                "Required": false
+              },
+              {
+                "ID": "ssh-allow-insecure",
+                "JSONPath": "allow_insecure_host_key",
+                "Label": "Allow Insecure Host Key",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Skip host key verification (not recommended for production)",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-execution-management-directory",
+                "JSONPath": "execution_management_directory",
+                "Label": "Execution Management Directory",
+                "Type": "text",
+                "Placeholder": "e.g. /tmp/maestro-svc-automation",
+                "HelpText": "Directory on the remote host where Remediation Orchestrator stores execution-management files",
+                "Required": false
+              },
+              {
+                "ID": "ssh-jumpbox",
+                "JSONPath": "jumpbox",
+                "Label": "Jumpbox",
+                "Type": "text",
+                "Placeholder": "e.g. cluster-login-01",
+                "HelpText": "If set, route SSH connections through this jumpbox host",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-smoke-test-host",
+                "JSONPath": "smoke_test_host",
+                "Label": "Smoke Test Host",
+                "Type": "text",
+                "Placeholder": "e.g. cluster-login-01",
+                "HelpText": "Hostname the SSH connectivity smoke test connects to when verifying this config. Not used by workflows.",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Client Options",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ssh-client-options-default-user",
+                "JSONPath": "client_options.default.user",
+                "Label": "User",
+                "Type": "text",
+                "Placeholder": "e.g. root",
+                "HelpText": "SSH username for the default connection profile; leave blank to use the top-level SSH user",
+                "Required": false
+              },
+              {
+                "ID": "ssh-client-options-default-identity-file",
+                "JSONPath": "client_options.default.identity_file",
+                "Label": "Identity File",
+                "Type": "text",
+                "Placeholder": "e.g. {jsonfile_as_file:/etc/secrets/...:svc-automation.privatekey}",
+                "HelpText": "Private key (or secret reference) for the default SSH connection profile; overrides the top-level private key for this profile",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-client-options-default-port",
+                "JSONPath": "client_options.default.port",
+                "Label": "Port",
+                "Type": "number",
+                "Placeholder": "e.g. 2223",
+                "HelpText": "SSH port for the default connection profile",
+                "Required": false
+              },
+              {
+                "ID": "ssh-client-options-default-known-hosts",
+                "JSONPath": "client_options.default.known_hosts_file",
+                "Label": "Known Hosts File",
+                "Type": "text",
+                "Placeholder": "e.g. /etc/maestro/ssh/known_hosts",
+                "HelpText": "known_hosts file for the default connection profile; leave blank to use the top-level known_hosts file",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Teleport",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "ssh-use-teleport",
+                "JSONPath": "use_teleport",
+                "Label": "Use Teleport",
+                "Type": "tristate",
+                "Placeholder": "",
+                "HelpText": "Route SSH connections through Teleport. Unset follows the ssh_use_teleport feature flag",
+                "Required": false
+              },
+              {
+                "ID": "ssh-use-teleport-direct",
+                "JSONPath": "use_teleport_direct",
+                "Label": "Use Teleport Direct Client Options",
+                "Type": "tristate",
+                "Placeholder": "",
+                "HelpText": "Use the Teleport direct client options. Unset follows the ssh_use_teleport_direct feature flag",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-tunnel-use-teleport",
+                "JSONPath": "tunnel_use_teleport",
+                "Label": "Use Teleport For Tunnels",
+                "Type": "tristate",
+                "Placeholder": "",
+                "HelpText": "Route SSH tunnels through Teleport. Unset follows the ssh_tunnel_use_teleport feature flag",
+                "Required": false
+              },
+              {
+                "ID": "ssh-teleport-skip-jumpbox",
+                "JSONPath": "teleport_skip_jumpbox",
+                "Label": "Skip Teleport Jumpbox",
+                "Type": "tristate",
+                "Placeholder": "",
+                "HelpText": "Connect Teleport directly to the target. Unset follows the ssh_teleport_skip_jumpbox feature flag",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-teleport-identity",
+                "JSONPath": "teleport.identity_path",
+                "Label": "Identity Path",
+                "Type": "text",
+                "Placeholder": "e.g. /etc/teleport/identity",
+                "HelpText": "Path to the Teleport identity file for authentication",
+                "Required": false
+              },
+              {
+                "ID": "ssh-teleport-proxy",
+                "JSONPath": "teleport.proxy_address",
+                "Label": "Proxy Address",
+                "Type": "text",
+                "Placeholder": "e.g. teleport.example.com:443",
+                "HelpText": "Address of the Teleport proxy server including port",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "ssh-teleport-jumpbox",
+                "JSONPath": "teleport.jumpbox",
+                "Label": "Teleport Jumpbox",
+                "Type": "text",
+                "Placeholder": "e.g. cluster-login-01",
+                "HelpText": "Hostname of the Teleport jumpbox; setting it enables the Teleport jumpbox path even when the SSH jumpbox is unset. With configured labels, it must exactly match the node's hostname label or real hostname field. If unset, uses the SSH jumpbox value before the first dot",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "command",
+      "noderegistry"
+    ]
+  },
+  {
+    "ModuleName": "bcm",
+    "DisplayName": "BCM",
+    "Description": "Reads and controls nodes through Base Command Manager",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "bcm-url",
+                "JSONPath": "url",
+                "Label": "URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The URL to the BCM service running on the BCM head node, as accessible to the Remediation Orchestrator service installed in the same data center.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-cert-file",
+                "JSONPath": "cert_file",
+                "Label": "Cert File",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path to the certificate file for the BCM service.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-cert-key-file",
+                "JSONPath": "cert_key_file",
+                "Label": "Cert Key File",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The path to the key file for the BCM service.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-disable-ssl-verification",
+                "JSONPath": "disable_ssl_verification",
+                "Label": "Disable SSL Verification",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "A flag to disable SSL verification for the BCM service.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-use-ssh-tunnel",
+                "JSONPath": "use_ssh_tunnel",
+                "Label": "Use SSH Tunnel",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Routes BCM RPC traffic through an SSH tunnel. The ssh module must be configured too.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-ssh-tunnel-host",
+                "JSONPath": "ssh_tunnel_host",
+                "Label": "SSH Tunnel Host",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The host to tunnel through when use_ssh_tunnel is enabled. If empty, the SSH module's configured jumpbox is used for backward compatibility.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-poll-oci-nodes-interval",
+                "JSONPath": "poll_oci_nodes_interval",
+                "Label": "Poll OCI Nodes Interval",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "How often to poll for OCI nodes, as a duration such as 10m. Leave it blank to turn the poller off.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-enable-oci-compute-integration",
+                "JSONPath": "enable_oci_compute_integration",
+                "Label": "Enable OCI Compute Integration",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Enables integration with the OCI compute module for health checks. When enabled, the BCM module will use OCI compute module to filter nodes based on compute host health.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-max-available-oci-nodes-to-defer-to-rack-scaleup",
+                "JSONPath": "max_available_oci_nodes_to_defer_to_rack_scaleup",
+                "Label": "Max Available OCI Nodes To Defer To Rack Scaleup",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "The maximum number of available OCI nodes that can be processed before deferring to rack scaleup. Racks with more than this number of healthy and available compute hosts will be ignored as they'll be scaled up by SRE through rack scaleup. The default is 14.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-requests-per-second",
+                "JSONPath": "requests_per_second",
+                "Label": "Requests Per Second",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "The rate limit for BCM requests when the bcm_rate_limiter feature flag is enabled. Applies to rate-limited BCM operations (e.g. get_server_status). Default is 2.0. Set to 0 to use the default.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-enable-oci-fabric-discovery-schedule",
+                "JSONPath": "enable_oci_fabric_discovery_schedule",
+                "Label": "Enable OCI Fabric Discovery Schedule",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Enables the scheduled workflow that discovers unregistered OCI GPU memory fabrics and persists them to the CSP discovered domains store. Requires enable_oci_compute_integration to be set.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-oci-fabric-discovery-interval",
+                "JSONPath": "oci_fabric_discovery_interval",
+                "Label": "OCI Fabric Discovery Interval",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "The interval between discovery runs (e.g. \"15m\", \"1h\"). Required when enable_oci_fabric_discovery_schedule is set.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "bcm-slurm-config-frozen",
+                "JSONPath": "slurm_config_frozen",
+                "Label": "Slurm Config Frozen",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Reports slurm.conf as frozen without asking BCM, for clusters that freeze it in a way BCM's file write status does not show.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "gcp",
+    "DisplayName": "GCP",
+    "Description": "Reads Compute Engine instances and reservations and runs their maintenance",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "gcp-project",
+                "JSONPath": "project",
+                "Label": "Project",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The GCP project the tenant's instances run in.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "gcp-zone",
+                "JSONPath": "zone",
+                "Label": "Zone",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The GCP zone the instances run in, such as us-central1-a.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "gcp-poll-interval",
+                "JSONPath": "poll_interval",
+                "Label": "Poll Interval",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "How often the module looks for instance maintenance to start the on_gcp_maintenance entrypoints, as a duration such as 5m. The default is 5m.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "gcp-domain-poll-interval",
+                "JSONPath": "domain_poll_interval",
+                "Label": "Domain Poll Interval",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "How often the module looks for domain maintenance to start the on_gcp_domain_maintenance entrypoints, as a duration such as 15m. The default is 15m.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "gcp-bcm-module-name",
+                "JSONPath": "bcm_module_name",
+                "Label": "BCM Module Name",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Names the configured bcm module, such as bcm_prod, whose node cloud settings list_orphan_instances compares against. Leave it blank to turn list_orphan_instances off.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "gcp-reservation-project",
+                "JSONPath": "reservation_project",
+                "Label": "Reservation Project",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The GCP project that owns the reservations. A script call that passes no reservation project uses it.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "gcp-reservation-project-id",
+                "JSONPath": "reservation_project_id",
+                "Label": "Reservation Project ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The ID of the GCP project that owns the reservations, which matches instances to the reservation sub-blocks they run on when sub-blocks with maintenance events are listed.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "gcp-enable-reservation-sub-block-discovery-schedule",
+                "JSONPath": "enable_reservation_sub_block_discovery_schedule",
+                "Label": "Enable Reservation Sub Block Discovery Schedule",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Enables the scheduled workflow that discovers GCP reservation sub-blocks and persists them to the CSP discovered domains store.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "gcp-reservation-sub-block-discovery-interval",
+                "JSONPath": "reservation_sub_block_discovery_interval",
+                "Label": "Reservation Sub Block Discovery Interval",
+                "Type": "duration",
+                "Placeholder": "",
+                "HelpText": "The interval between discovery runs (e.g. \"15m\", \"1h\"). Required when enable_reservation_sub_block_discovery_schedule is set.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
+    "ModuleName": "slurm",
+    "DisplayName": "Slurm Module",
+    "Description": "Slurm cluster sync, scontrol, and reservation filtering",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "slurm-cluster-id",
+                "JSONPath": "cluster_id",
+                "Label": "Cluster ID",
+                "Type": "text",
+                "Placeholder": "e.g. pdx-cluster-01",
+                "HelpText": "Identifier of the Slurm cluster this tenant manages",
+                "Required": true
+              },
+              {
+                "ID": "slurm-scontrol-node-tag",
+                "JSONPath": "scontrol_node_tag",
+                "Label": "Scontrol Node Tag",
+                "Type": "text",
+                "Placeholder": "e.g. scontrol",
+                "HelpText": "Node tag used to select nodes that can run scontrol",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-sync-interval",
+                "JSONPath": "sync_interval",
+                "Label": "Sync Interval",
+                "Type": "duration",
+                "Placeholder": "e.g. 5m",
+                "HelpText": "How often to sync node state from Slurm (Go duration)",
+                "Required": true
+              },
+              {
+                "ID": "slurm-breakfix-batch-size",
+                "JSONPath": "breakfix_batch_size",
+                "Label": "Breakfix Batch Size",
+                "Type": "number",
+                "Placeholder": "e.g. 25",
+                "HelpText": "Maximum number of nodes processed per breakfix batch (must be \u003e 0)",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Advanced",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "slurm-sync-enabled",
+                "JSONPath": "sync_enabled",
+                "Label": "Sync Enabled",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Enable the periodic Slurm node-state sync workflow",
+                "Required": false
+              },
+              {
+                "ID": "slurm-exclude-from-sync-regex",
+                "JSONPath": "exclude_from_sync_node_id_regex",
+                "Label": "Exclude From Sync Regex",
+                "Type": "text",
+                "Placeholder": "e.g. ^test-.*",
+                "HelpText": "Regex of node IDs to exclude when populating the Slurm table",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-topology-enabled",
+                "JSONPath": "topology_enabled",
+                "Label": "Topology Enabled",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Sync the cluster topology in addition to node state",
+                "Required": false
+              },
+              {
+                "ID": "slurm-topology-source",
+                "JSONPath": "topology_source",
+                "Label": "Topology Source",
+                "Type": "text",
+                "Placeholder": "slurm",
+                "HelpText": "slurm reads domains from the synced Slurm topology; rack_naming derives them from synced node names with the rack naming pattern. Use rack_naming when Slurm has no block topology.",
+                "Required": false
+              },
+              {
+                "ID": "slurm-topology-name",
+                "JSONPath": "topology_name",
+                "Label": "Topology Name",
+                "Type": "text",
+                "Placeholder": "e.g. batch",
+                "HelpText": "Optional topology name passed to scontrol show topology; set this when the cluster defines multiple topologies",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-filter-available-by-reservation",
+                "JSONPath": "filter_available_nodes_by_reservation",
+                "Label": "Filter Available Nodes By Reservation",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Only treat nodes in allowed reservations as available",
+                "Required": false
+              },
+              {
+                "ID": "slurm-allowed-reservations",
+                "JSONPath": "allowed_reservations_for_available_nodes",
+                "Label": "Allowed Reservations",
+                "Type": "text_list",
+                "Placeholder": "e.g. res1, res2",
+                "HelpText": "Comma-separated reservations that count as available when filtering is enabled",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Breakfix Policies",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "slurm-breakfix-reservation",
+                "JSONPath": "breakfix_policies.breakfix_reservation",
+                "Label": "Breakfix Reservation",
+                "Type": "text",
+                "Placeholder": "e.g. oos_triage_breakfix",
+                "HelpText": "Reservation assigned to nodes while they undergo breakfix remediation",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-breakfix-allowed-ingest-reservations",
+                "JSONPath": "breakfix_policies.allowed_ingest_reservations",
+                "Label": "Allowed Ingest Reservations",
+                "Type": "text_list",
+                "Placeholder": "e.g. res_1, res_2",
+                "HelpText": "Reservations from which nodes may enter a breakfix workflow; nodes without a reservation are also allowed",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Rack Naming",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "slurm-rack-node-id-pattern",
+                "JSONPath": "rack_naming_pattern.node_id_pattern",
+                "Label": "Node ID Pattern",
+                "Type": "text",
+                "Placeholder": "e.g. (nvl72\\d+)-T(\\d+)",
+                "HelpText": "Regular expression used to extract rack and node information from Slurm node IDs",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-rack-name-match-group",
+                "JSONPath": "rack_naming_pattern.rack_name_match_group",
+                "Label": "Rack Name Match Group",
+                "Type": "number",
+                "Placeholder": "e.g. 1",
+                "HelpText": "Capture group number containing the rack name",
+                "Required": false
+              },
+              {
+                "ID": "slurm-rack-domain-name-match-group",
+                "JSONPath": "rack_naming_pattern.domain_name_match_group",
+                "Label": "Domain Name Match Group",
+                "Type": "number",
+                "Placeholder": "e.g. 0",
+                "HelpText": "Optional capture group number containing the domain name; leave blank for flat topologies",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "slurm-rack-node-index-match-group",
+                "JSONPath": "rack_naming_pattern.node_index_match_group",
+                "Label": "Node Index Match Group",
+                "Type": "number",
+                "Placeholder": "e.g. 2",
+                "HelpText": "Capture group number containing the node index within the rack",
+                "Required": false
+              },
+              {
+                "ID": "slurm-rack-nodes-per-rack",
+                "JSONPath": "rack_naming_pattern.nodes_per_rack",
+                "Label": "Nodes Per Rack",
+                "Type": "number",
+                "Placeholder": "e.g. 18",
+                "HelpText": "Expected number of nodes in each rack",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "history",
+      "command",
+      "noderegistry",
+      "ssh",
+      "metrics"
+    ]
+  },
+  {
+    "ModuleName": "insights",
+    "DisplayName": "Insights",
+    "Description": "Host determination, breakfix effectiveness metrics and the operator dashboard",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "insights-interval-secs",
+                "JSONPath": "interval_secs",
+                "Label": "Interval Seconds",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "How often host determination and breakfix effectiveness run, in seconds. The default is 300.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-skip-no-workflow",
+                "JSONPath": "skip_no_workflow",
+                "Label": "Skip No Workflow",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Leaves NO_WORKFLOW hosts out of the irregular-host results. The default is false.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-jira-issue-base-url",
+                "JSONPath": "jira_issue_base_url",
+                "Label": "Jira Issue Base URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The base URL that Jira issue keys in the Ticket column of the Host Determination page link to, such as the tracker's browse URL.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-jira-issue-projects",
+                "JSONPath": "jira_issue_projects",
+                "Label": "Jira Issue Projects",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "The Jira project keys whose issue keys the Ticket column turns into links.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-provider-issue-base-url",
+                "JSONPath": "provider_issue_base_url",
+                "Label": "Provider Issue Base URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The base URL that provider ticket IDs in the Ticket column link to.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-provider-issue-prefix",
+                "JSONPath": "provider_issue_prefix",
+                "Label": "Provider Issue Prefix",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The prefix of provider ticket IDs. Leave it blank when they are numeric or UUIDs.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-allowed-slurm-reason-tags",
+                "JSONPath": "allowed_slurm_reason_tags",
+                "Label": "Allowed Slurm Reason Tags",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "The drain reason tags of nodes breakfix automation may pick up. Scripts read them through get_allowed_tags.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-nvl-hosts-per-domain",
+                "JSONPath": "nvl_hosts_per_domain",
+                "Label": "NVL Hosts Per Domain",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "The number of hosts required to consider a domain complete. Set to 0 to disable NVL domains metric collection.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-nvl-gpu-per-host",
+                "JSONPath": "nvl_gpu_per_host",
+                "Label": "NVL GPU Per Host",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "The number of GPUs per host, used to label the domain size (e.g., 16 hosts * 4 GPUs = NVL64).",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Domain Policy",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "insights-domain-policy-hostname-like",
+                "JSONPath": "domain_policy.hostname_like",
+                "Label": "Hostname Like",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The SQL LIKE pattern of the hostnames the metric counts. The default is %, every host.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-domain-policy-group-delimiter",
+                "JSONPath": "domain_policy.group_delimiter",
+                "Label": "Group Delimiter",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Splits a hostname into fields to find its domain. The metric is skipped while it is blank.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-domain-policy-group-part",
+                "JSONPath": "domain_policy.group_part",
+                "Label": "Group Part",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "Which field of the split hostname, counting from 1, names the host's domain. The default is 1.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-domain-policy-unavailable-state-pattern",
+                "JSONPath": "domain_policy.unavailable_state_pattern",
+                "Label": "Unavailable State Pattern",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "A case-insensitive PostgreSQL regular expression. A host with a Slurm state it matches is unavailable. Leave it blank to mark no state unavailable.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-domain-policy-unavailable-reservation-pattern",
+                "JSONPath": "domain_policy.unavailable_reservation_pattern",
+                "Label": "Unavailable Reservation Pattern",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "A case-insensitive PostgreSQL regular expression. A host in a reservation it matches is unavailable. Leave it blank to mark no reservation unavailable.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Node Routed",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "insights-node-routed-schedule-interval-minutes",
+                "JSONPath": "node_routed.schedule_interval_minutes",
+                "Label": "Schedule Interval Minutes",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "How often the node routed workflow runs, in minutes. Leave it at 0 to turn the workflow off.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-node-routed-query-window-hours",
+                "JSONPath": "node_routed.query_window_hours",
+                "Label": "Query Window Hours",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "How many hours of events each run reads. The default is 12.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-node-routed-timeout-hours",
+                "JSONPath": "node_routed.timeout_hours",
+                "Label": "Timeout Hours",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "How many hours after a node enters automation a routing decision must be made. The default is 6, and it is capped at query_window_hours.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-node-routed-initial-events",
+                "JSONPath": "node_routed.initial_events",
+                "Label": "Initial Events",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "The history event types that start an automation decision path. The default is ENTERED_BREAKFIX, DIAGNOSED, VALIDATION and REPAIR.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "insights-node-routed-terminate-events",
+                "JSONPath": "node_routed.terminate_events",
+                "Label": "Terminate Events",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "The history event types that end an automation decision path. The default is EXITED_BREAKFIX, ASSIGNED_TO_OPERATOR, ASSIGNED_TO_PROVIDER, ASSIGNED_TO_ENGINEER and QUARANTINE.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Dashboard",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "insights-dashboard-overdue-provider-threshold-hours",
+                "JSONPath": "dashboard.overdue_provider_threshold_hours",
+                "Label": "Overdue Provider Threshold Hours",
+                "Type": "number",
+                "Placeholder": "",
+                "HelpText": "How many hours after it was assigned to the provider a node counts as overdue on the Overdue Provider Nodes gauge. The default is 336, two weeks.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "history"
+    ]
+  },
+  {
+    "ModuleName": "monitor",
+    "DisplayName": "Monitor",
+    "Description": "Node overview and node detail pages built from Slurm, node registry and breakfix history",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "monitor-jira-issue-base-url",
+                "JSONPath": "jira_issue_base_url",
+                "Label": "Jira Issue Base URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The base URL that Jira issue keys in node history link to, such as the tracker's browse URL.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "monitor-jira-issue-projects",
+                "JSONPath": "jira_issue_projects",
+                "Label": "Jira Issue Projects",
+                "Type": "text_list",
+                "Placeholder": "",
+                "HelpText": "The Jira project keys whose issue keys in node history become links.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "monitor-provider-issue-base-url",
+                "JSONPath": "provider_issue_base_url",
+                "Label": "Provider Issue Base URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The base URL that provider ticket IDs in node history link to.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "monitor-provider-issue-prefix",
+                "JSONPath": "provider_issue_prefix",
+                "Label": "Provider Issue Prefix",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The prefix of provider ticket IDs. Leave it blank when they are numeric or UUIDs.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "monitor-hostname-group-pattern",
+                "JSONPath": "hostname_group_pattern",
+                "Label": "Hostname Group Pattern",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Lets the overview table group nodes by hostname. It is a PostgreSQL regular expression whose capture group is the group key. Leave it blank to turn grouping off.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "monitor-hostname-group-label",
+                "JSONPath": "hostname_group_label",
+                "Label": "Hostname Group Label",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The name the overview table shows for the hostname groups.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Teleport Console",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "monitor-teleport-console-proxy-address",
+                "JSONPath": "teleport_console.proxy_address",
+                "Label": "Proxy Address",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The Teleport proxy address including port (e.g. \"teleport.example.com:443\"). Links appear only when identifier_key is set and the noderegistry module is loaded.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "monitor-teleport-console-identifier-key",
+                "JSONPath": "teleport_console.identifier_key",
+                "Label": "Identifier Key",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "The key in the node registry identifiers map that holds the Teleport node UUID (e.g. \"teleport\"). Must match whatever key your node registry populator uses. Links appear only when proxy_address is set and the noderegistry module is loaded.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "history"
+    ]
+  },
+  {
+    "ModuleName": "screentest",
+    "DisplayName": "Screen Test Module",
+    "Description": "Screen testing execution, node-health-history sync, threshold generation, and completion notifications. Default values are shown as placeholder hints; leave a field blank to keep the default.",
+    "FieldGroups": [
+      {
+        "Label": "Execution",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-max-parallel-tests",
+                "JSONPath": "max_parallel_tests",
+                "Label": "Max Parallel Tests",
+                "Type": "number",
+                "Placeholder": "50",
+                "HelpText": "Default maximum number of parallel test executions.",
+                "Required": false
+              },
+              {
+                "ID": "screentest-max-parallel-tests-cap",
+                "JSONPath": "max_parallel_tests_cap",
+                "Label": "Max Parallel Tests Cap",
+                "Type": "number",
+                "Placeholder": "5000",
+                "HelpText": "Upper bound a user may set for parallel test executions.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "screentest-retry-attempts",
+                "JSONPath": "retry_attempts",
+                "Label": "Retry Attempts",
+                "Type": "number",
+                "Placeholder": "3",
+                "HelpText": "Default number of retry attempts for failed tests.",
+                "Required": false
+              },
+              {
+                "ID": "screentest-node-lock-cleanup-interval",
+                "JSONPath": "node_lock_cleanup_interval",
+                "Label": "Node Lock Cleanup Interval",
+                "Type": "duration",
+                "Placeholder": "10m",
+                "HelpText": "How often to clean up stale node locks (Go duration).",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Shared Result Store Publisher",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-shared-store-base-url",
+                "JSONPath": "shared_result_store_publisher.base_url",
+                "Label": "Posting URL",
+                "Type": "text",
+                "Placeholder": "e.g. https://ingest.example.com/documents",
+                "HelpText": "Complete HTTPS posting URL for dispatch and result documents. No API path is appended. Leave the entire publisher section unset to disable uploads. This posting URL must not be used with a touchless on_pass fitness_policy.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "screentest-shared-store-auth-profile",
+                "JSONPath": "shared_result_store_publisher.auth_profile",
+                "Label": "Optional Auth Profile",
+                "Type": "text",
+                "Placeholder": "e.g. shared_result_store",
+                "HelpText": "Existing modules.http.auth profile for posting requests. Leave blank to send without a bearer token.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "screentest-publication-format",
+                "JSONPath": "shared_result_store_publisher.format",
+                "Label": "Publication Format",
+                "Type": "text",
+                "Placeholder": "raw",
+                "HelpText": "raw (default) sends the original JSON unchanged and accepts any HTTP 2xx response. envelope adds indexed metadata and requires HTTP 201 with status Created. HTTP acceptance does not confirm downstream storage.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Node Health History Sync",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-sync-node-health-history-enabled",
+                "JSONPath": "sync_node_health_history_enabled",
+                "Label": "Enable Node Health History Sync",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Periodically sync node health history from another Remediation Orchestrator instance.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "screentest-sync-node-health-history-interval",
+                "JSONPath": "sync_node_health_history_interval",
+                "Label": "Sync Interval",
+                "Type": "duration",
+                "Placeholder": "30m",
+                "HelpText": "How often to sync node health history (Go duration). Only used when sync is enabled.",
+                "Required": false
+              },
+              {
+                "ID": "screentest-sync-node-health-history-base-url",
+                "JSONPath": "sync_node_health_history_base_url",
+                "Label": "Source Base URL",
+                "Type": "text",
+                "Placeholder": "e.g. http://maestro:8080",
+                "HelpText": "Base URL of the Remediation Orchestrator instance serving node health history. Required when sync is enabled.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Node Selection",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-claim-scoped-selection-enabled",
+                "JSONPath": "claim_scoped_selection_enabled",
+                "Label": "Claim-Scoped Node Selection",
+                "Type": "checkbox",
+                "Placeholder": "",
+                "HelpText": "Scope every node selection to nodes claimed through NICo external validation (DSX-class deployments). Requires the nico module; loading nico alone does not enable this.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Thresholds",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-min-samples-for-threshold",
+                "JSONPath": "min_samples_for_threshold",
+                "Label": "Min Samples For Threshold",
+                "Type": "number",
+                "Placeholder": "50",
+                "HelpText": "Minimum sample count for an aggregate to be eligible for threshold generation.",
+                "Required": false
+              },
+              {
+                "ID": "screentest-threshold-generation-cron",
+                "JSONPath": "threshold_generation_cron",
+                "Label": "Threshold Generation Cron",
+                "Type": "text",
+                "Placeholder": "e.g. 0 2 * * *",
+                "HelpText": "Cron expression driving daily threshold regeneration. Leave blank to disable the schedule.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Label": "Notifications",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "screentest-notification-slack-channel-v2",
+                "JSONPath": "notification_slack_channel_v2",
+                "Label": "Slack Notification Channel",
+                "Type": "text",
+                "Placeholder": "e.g. #screentest-alerts",
+                "HelpText": "Slack channel for run-completion notifications. Only set this on an instance whose Slack integration supports direct sends; setting it otherwise fails this module's load for the tenant. Leave blank to disable.",
+                "Required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": [
+      "noderegistry"
+    ]
+  }
+]

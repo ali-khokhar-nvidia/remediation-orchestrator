@@ -10,6 +10,7 @@ go_library(
         "activities.go",
         "config.go",
         "eventsource.go",
+        "form_generated.go",
         "init.go",
         "machine_state.go",
         "machine_state_subscriber.go",

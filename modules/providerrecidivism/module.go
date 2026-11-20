@@ -13,7 +13,11 @@ import (
 )
 
 // ModuleConfig is an optional config for enabling the provider recidivism UI.
-// It intentionally has no fields and always validates.
+// It intentionally has no fields and always validates. Its form lets the
+// wizard turn the page on.
+//
+//moduleforms:title Provider Recidivism
+//moduleforms:summary Shows nodes repeatedly assigned to the provider, grouped by hostname
 type ModuleConfig struct{}
 
 func (mc ModuleConfig) Validate() error { return nil }

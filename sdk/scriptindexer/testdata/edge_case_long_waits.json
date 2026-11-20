@@ -1,9 +1,9 @@
 {
     "description": "Edge case: Long-running workflow with repeated activity failures and timeouts",
     "workflow_run": {
-        "workflow_id": "on_drain_node_cw_pdx_break_fix_entry.star_break_fix_entry-10.65.255.65-gpu-h100-0085",
+        "workflow_id": "on_drain_node_example_break_fix_entry.star_break_fix_entry-192.0.2.10-node-002",
         "run_id": "01989a2a-8364-7690-8aa4-97325ef8e38b",
-        "script_name": "cw_pdx_break_fix_entry.star",
+        "script_name": "example_break_fix_entry.star",
         "status": "RUNNING",
         "started_at": "2025-08-11T17:25:34.180431327Z",
         "completed_at": null
@@ -16,7 +16,7 @@
                 "activityType": "shoreline/execute_op",
                 "args": [
                     {
-                        "op_statement": "hosts | NODE_ID=\"S889914X3806456\" | timeout(120s) | `echo test`"
+                        "op_statement": "hosts | NODE_ID=\"EXAMPLE-SERIAL-001\" | timeout(120s) | `echo test`"
                     }
                 ]
             },
@@ -27,7 +27,7 @@
             "type": "ActivityFail",
             "details": {
                 "activityType": "shoreline/execute_op",
-                "error": "activity error (type: shoreline/execute_op, scheduledEventID: 978, startedEventID: 979, identity: 1@maestro-deployment-5456bb7794-zg24n@): failed to execute op statement: host not up or not found, shoreline returned no command results or resources:  (type: NonRetryableShorelineOpExecutionError, retryable: false)",
+                "error": "activity error (type: shoreline/execute_op, scheduledEventID: 978, startedEventID: 979, identity: 1@example-worker-1@): failed to execute op statement: host not up or not found, shoreline returned no command results or resources:  (type: NonRetryableShorelineOpExecutionError, retryable: false)",
                 "activityStartSequenceID": 470
             },
             "timing": { "timestamp": "2025-08-11T19:25:36.81847271Z" }
@@ -39,7 +39,7 @@
                 "activityType": "shoreline/execute_op",
                 "args": [
                     {
-                        "op_statement": "hosts | NODE_ID=\"S889914X3806456\" | timeout(120s) | `echo test`"
+                        "op_statement": "hosts | NODE_ID=\"EXAMPLE-SERIAL-001\" | timeout(120s) | `echo test`"
                     }
                 ]
             },
@@ -50,7 +50,7 @@
             "type": "ActivityFail",
             "details": {
                 "activityType": "shoreline/execute_op",
-                "error": "activity error (type: shoreline/execute_op, scheduledEventID: 996, startedEventID: 997, identity: 1@maestro-deployment-5456bb7794-wgxv6@): failed to execute op statement: host not up or not found, shoreline returned no command results or resources:  (type: NonRetryableShorelineOpExecutionError, retryable: false)",
+                "error": "activity error (type: shoreline/execute_op, scheduledEventID: 996, startedEventID: 997, identity: 1@example-worker-2@): failed to execute op statement: host not up or not found, shoreline returned no command results or resources:  (type: NonRetryableShorelineOpExecutionError, retryable: false)",
                 "activityStartSequenceID": 474
             },
             "timing": { "timestamp": "2025-08-11T19:26:37.562701939Z" }
@@ -62,7 +62,7 @@
                 "activityType": "shoreline/execute_op",
                 "args": [
                     {
-                        "op_statement": "hosts | NODE_ID=\"S889914X3806456\" | timeout(120s) | `echo test`"
+                        "op_statement": "hosts | NODE_ID=\"EXAMPLE-SERIAL-001\" | timeout(120s) | `echo test`"
                     }
                 ]
             },
@@ -73,7 +73,7 @@
             "type": "ActivityFail",
             "details": {
                 "activityType": "shoreline/execute_op",
-                "error": "activity error (type: shoreline/execute_op, scheduledEventID: 1014, startedEventID: 1015, identity: 1@maestro-deployment-5456bb7794-5kfsj@): failed to execute op statement: host not up or not found, shoreline returned no command results or resources:  (type: NonRetryableShorelineOpExecutionError, retryable: false)",
+                "error": "activity error (type: shoreline/execute_op, scheduledEventID: 1014, startedEventID: 1015, identity: 1@example-worker-3@): failed to execute op statement: host not up or not found, shoreline returned no command results or resources:  (type: NonRetryableShorelineOpExecutionError, retryable: false)",
                 "activityStartSequenceID": 478
             },
             "timing": { "timestamp": "2025-08-11T19:27:38.280031204Z" }

@@ -40,7 +40,9 @@ func (sta *screentestActivities) dispatchRunAnalysis(ctx context.Context, args d
 	if args.OrchestrationWorkflowID == "" {
 		return nil, temporal.NewNonRetryableApplicationError("dispatchRunAnalysis: empty orchestration workflow id", "InvalidArgument", nil)
 	}
-	result, err := dispatchRunAnalysisForNonPassingSummaries(ctx, activity.GetClient(ctx), sta.module.resultsStore, sta.module.metrics, sta.module.Worker.TaskQueue(), args.OrchestrationWorkflowID, sta.module.tenantWorkflowExecutor)
+	// Start on the activity's own queue: a tenant runtime builds the module
+	// against a worker with no queue.
+	result, err := dispatchRunAnalysisForNonPassingSummaries(ctx, activity.GetClient(ctx), sta.module.resultsStore, sta.module.metrics, activity.GetInfo(ctx).TaskQueue, args.OrchestrationWorkflowID, sta.module.tenantWorkflowExecutor)
 	if err != nil {
 		activity.GetLogger(ctx).Warn("screentest.dispatch_run_analysis failed",
 			"orchestration_workflow_id", args.OrchestrationWorkflowID,

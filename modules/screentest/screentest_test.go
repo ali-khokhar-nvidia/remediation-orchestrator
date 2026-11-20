@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/testsuite"
@@ -357,11 +358,29 @@ func TestGenerateWorkflowIDWithSlurmNodes_ClampsLongNodeLists(t *testing.T) {
 	}
 
 	got := generateWorkflowIDWithSlurmNodes(generateWorkflowIDWithSlurmNodesTestBase, nodes)
-	if len(got) > MaxWorkflowIDLength {
-		t.Fatalf("generateWorkflowIDWithSlurmNodes returned length %d, want <= %d", len(got), MaxWorkflowIDLength)
+	if len(got) > legacyMaxWorkflowIDLength {
+		t.Fatalf("generateWorkflowIDWithSlurmNodes returned length %d, want <= %d", len(got), legacyMaxWorkflowIDLength)
 	}
 	if !strings.HasPrefix(got, generateWorkflowIDWithSlurmNodesTestBase+"-") {
 		t.Fatalf("clamped ID %q does not retain base prefix", got)
+	}
+}
+
+// A cut through a multi-byte rune leaves invalid UTF-8, which Temporal cannot
+// serialize in a start command
+func TestClampWorkflowIDKeepsRunesWhole(t *testing.T) {
+	t.Parallel()
+
+	id := strings.Repeat("a", 189) + strings.Repeat("é", 40)
+	got := ClampWorkflowID(id, MaxWorkflowIDLength)
+	if !utf8.ValidString(got) {
+		t.Fatalf("clamped ID is not valid UTF-8: %q", got)
+	}
+	if len(got) > MaxWorkflowIDLength {
+		t.Fatalf("clamped ID length %d exceeds %d", len(got), MaxWorkflowIDLength)
+	}
+	if hashSuffix := fmt.Sprintf("-%x", sha256.Sum256([]byte(id))); !strings.HasSuffix(got, hashSuffix) {
+		t.Fatalf("clamped ID %q lost the full-input hash %q", got, hashSuffix)
 	}
 }
 
@@ -416,7 +435,7 @@ func TestClampWorkflowID(t *testing.T) {
 		testCase := tests[i]
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
-			got := ClampWorkflowID(testCase.workflowID)
+			got := ClampWorkflowID(testCase.workflowID, MaxWorkflowIDLength)
 			if len(got) != testCase.wantLen {
 				t.Fatalf("ClampWorkflowID(len=%d) returned length %d, want %d", len(testCase.workflowID), len(got), testCase.wantLen)
 			}
@@ -437,13 +456,13 @@ func TestClampWorkflowID_DeterministicOnRepeatedCalls(t *testing.T) {
 	t.Parallel()
 
 	input := strings.Repeat("x", MaxWorkflowIDLength*2)
-	first := ClampWorkflowID(input)
-	second := ClampWorkflowID(input)
+	first := ClampWorkflowID(input, MaxWorkflowIDLength)
+	second := ClampWorkflowID(input, MaxWorkflowIDLength)
 	if first != second {
 		t.Fatalf("ClampWorkflowID is non-deterministic: %q != %q", first, second)
 	}
 	// clamping an already-clamped value returns the same value.
-	if third := ClampWorkflowID(first); third != first {
+	if third := ClampWorkflowID(first, MaxWorkflowIDLength); third != first {
 		t.Fatalf("ClampWorkflowID is not idempotent: %q != %q", third, first)
 	}
 }
@@ -475,7 +494,7 @@ func TestTenantScopedWorkflowIDClampsAfterNodeSuffix(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
-		clampedID := screenTestWorkflowIDWithNodes(ctx, true, physicalID, nodes)
+		clampedID := screenTestWorkflowIDWithNodes(ctx, true, physicalID, nodes, postgresWorkflowIDBoundInWorkflow(ctx))
 		child, err := executor.ExecuteChild(ctx, workflowexec.TenantChildRequest{
 			ID: workflowexec.LogicalID(clampedID),
 		}, childWorkflowName)
@@ -682,6 +701,91 @@ func TestResetCreatedBy(t *testing.T) {
 			if got := resetCreatedBy(tt.identity); got != tt.want {
 				t.Errorf("resetCreatedBy() = %q, want %q", got, tt.want)
 			}
+		})
+	}
+}
+
+// TestScreenTestWorkflowIDWithNodes_PostgresBound pins the hang where an
+// 8-node launch produced a child ID over Postgres' 255-character workflow_id
+// column: Temporal accepted the start, which then never persisted
+func TestScreenTestWorkflowIDWithNodes_PostgresBound(t *testing.T) {
+	t.Parallel()
+
+	const (
+		tenantPrefix = "synthetic-tenant-name-alpha:11111111-1111-4111-8111-111111111111:"
+		base         = tenantPrefix + "screen-test-mrst.star-run_mrst-1712345678"
+	)
+	hostnames := func(suffix string) []string {
+		nodes := make([]string, 0, 8)
+		for _, id := range []string{"a1b2c", "d3e4f", "g5h6j", "k7l8m", "n9p0q", "r1s2t", "u3v4w", "x5y6z"} {
+			nodes = append(nodes, "k8s-gpu-node-pool-"+id+suffix)
+		}
+		return nodes
+	}
+	nodesA := hostnames("")
+	nodesB := hostnames("b")
+	shortNodes := []string{"k8s-gpu-node-pool-a1b2c"}
+	if got := len(workflowIDWithSlurmNodes(base, nodesA)); got <= MaxWorkflowIDLength || got >= legacyMaxWorkflowIDLength {
+		t.Fatalf("unclamped 8-node ID length = %d, want between %d and %d", got, MaxWorkflowIDLength, legacyMaxWorkflowIDLength)
+	}
+
+	// deriveIDs runs the derivation in workflow context, as the launch path does
+	deriveIDs := func(t *testing.T, tenantScoped, preChange bool) []string {
+		t.Helper()
+		var suite testsuite.WorkflowTestSuite
+		env := suite.NewTestWorkflowEnvironment()
+		if preChange {
+			env.OnGetVersion(postgresWorkflowIDLengthChangeID, workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
+		}
+		env.ExecuteWorkflow(func(ctx workflow.Context) ([]string, error) {
+			postgresBound := postgresWorkflowIDBoundInWorkflow(ctx)
+			return []string{
+				screenTestWorkflowIDWithNodes(ctx, tenantScoped, base, nodesA, postgresBound),
+				screenTestWorkflowIDWithNodes(ctx, tenantScoped, base, nodesB, postgresBound),
+				screenTestWorkflowIDWithNodes(ctx, tenantScoped, base, shortNodes, postgresBound),
+			}, nil
+		})
+		if err := env.GetWorkflowError(); err != nil {
+			t.Fatalf("workflow failed: %v", err)
+		}
+		var ids []string
+		if err := env.GetWorkflowResult(&ids); err != nil {
+			t.Fatalf("get workflow result: %v", err)
+		}
+		return ids
+	}
+
+	for _, tenantScoped := range []bool{true, false} {
+		tenantScoped := tenantScoped
+		t.Run(fmt.Sprintf("tenant scoped %t", tenantScoped), func(t *testing.T) {
+			t.Parallel()
+
+			t.Run("new executions fit the Postgres column", func(t *testing.T) {
+				t.Parallel()
+				ids := deriveIDs(t, tenantScoped, false)
+				for _, id := range ids[:2] {
+					if len(id) > MaxWorkflowIDLength {
+						t.Errorf("workflow ID length = %d, want <= %d: %q", len(id), MaxWorkflowIDLength, id)
+					}
+					if n := strings.Count(id, tenantPrefix); n != 1 {
+						t.Errorf("workflow ID contains tenant prefix %d times, want once: %q", n, id)
+					}
+				}
+				if ids[0] == ids[1] {
+					t.Errorf("different node sets collided on %q", ids[0])
+				}
+				if want := workflowIDWithSlurmNodes(base, shortNodes); ids[2] != want {
+					t.Errorf("short workflow ID = %q, want unchanged %q", ids[2], want)
+				}
+			})
+
+			t.Run("pre-change histories keep the legacy bound", func(t *testing.T) {
+				t.Parallel()
+				ids := deriveIDs(t, tenantScoped, true)
+				if want := workflowIDWithSlurmNodes(base, nodesA); ids[0] != want {
+					t.Errorf("pre-change workflow ID = %q, want unclamped %q", ids[0], want)
+				}
+			})
 		})
 	}
 }

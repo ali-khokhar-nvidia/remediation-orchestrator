@@ -17,6 +17,9 @@ sdk/htmlutil/templates/table.html
 # The NICo REST generator owns this catalog's deterministic JSON formatting.
 modules/nico/rest/gen/catalog_generated.json
 
+# The onboarding forms recording is compared byte-for-byte with json.MarshalIndent output.
+sdk/onboarding/testdata/onboarding_forms.json
+
 # The canonical sources and docsync own these generated Fern files.
 fern/pages/
 fern/index.yml

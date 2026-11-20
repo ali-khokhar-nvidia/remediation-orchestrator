@@ -10,6 +10,8 @@ import (
 )
 
 func init() {
+	// An empty registration offers claim in onboarding.
+	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{})
 	modules.RegisterConstruct(ModuleName, func(cfg *ModuleConfig, _ *modules.Loader, infra modules.Infra, w worker.Worker) (scriptrt.Module, error) {
 		// A metadata-only build never runs a claim activity and may have no
 		// pool, so it skips New's pool check on a copy that leaves the

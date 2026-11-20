@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# gazelle:go_test default
+
+load("//rules/go:defs.bzl", "go_test")
+
+go_test(
+    name = "nexus_test",
+    size = "large",
+    timeout = "eternal",
+    srcs = [
+        "cancellation_test.go",
+        "default_tenant_schedules_test.go",
+        "environment_test.go",
+        "integration_nexus_test.go",
+        "modularity_test.go",
+        "replay_test.go",
+        "schedules_test.go",
+        "synchronization_test.go",
+    ],
+    args = [
+        "-test.parallel=5",
+        "-test.timeout=420s",
+    ],
+    tags = [
+        "cpu:4",
+        "no-remote-exec",
+    ],
+    deps = [
+        "//internal/nexusidentity",
+        "//moduleloader",
+        "//modules",
+        "//modules/all",
+        "//modules/nexus",
+        "//sdk/dbtest",
+        "//sdk/nexusdiscovery",
+        "//sdk/nexuslifecycle",
+        "//sdk/replserver",
+        "//sdk/scriptrt",
+        "//sdk/scriptworkflow",
+        "//sdk/temporaltest",
+        "//sdk/tenant",
+        "//sdk/tenantcontext",
+        "//sdk/worker",
+        "//sdk/workflowexec",
+        "//testenv",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@com_github_nexus_rpc_sdk_go//nexus",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//history/v1:history",
+        "@io_temporal_go_api//operatorservice/v1:operatorservice",
+        "@io_temporal_go_api//serviceerror",
+        "@io_temporal_go_sdk//activity",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//converter",
+        "@io_temporal_go_sdk//interceptor",
+        "@io_temporal_go_sdk//log",
+        "@io_temporal_go_sdk//temporal",
+        "@io_temporal_go_sdk//temporalnexus",
+        "@io_temporal_go_sdk//worker",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)

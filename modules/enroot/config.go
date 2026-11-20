@@ -14,9 +14,24 @@ const (
 )
 
 // ModuleConfig controls node-side image preparation without embedding caller policy.
+//
+//moduleforms:title Enroot
+//moduleforms:summary Runs container images on nodes with enroot
 type ModuleConfig struct {
-	ImageImportTimeout        string `toml:"image_import_timeout" json:"image_import_timeout,omitempty"`
-	ImageImportRetryAllowance string `toml:"image_import_retry_allowance" json:"image_import_retry_allowance,omitempty"`
+	// ImageImportTimeout is how long one image import on a node may run, as a
+	// positive duration such as 10m. The default is 10m.
+	ImageImportTimeout string `toml:"image_import_timeout" json:"image_import_timeout,omitempty" form:"duration"`
+	// ImageImportRetryAllowance is the extra time image preparation may take
+	// beyond image_import_timeout, so a failed import can be retried, as a
+	// positive duration. The default is 10m.
+	ImageImportRetryAllowance string `toml:"image_import_retry_allowance" json:"image_import_retry_allowance,omitempty" form:"duration"`
+}
+
+// Dependencies lets onboarding reject an enroot table without command, which
+// runs the image import and the container on the node, or without ssh, which
+// command cannot load without.
+func (ModuleConfig) Dependencies() []string {
+	return []string{"command", "ssh"}
 }
 
 // Validate checks configured durations before the module is exposed to workflows.

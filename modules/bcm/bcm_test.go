@@ -4969,3 +4969,24 @@ func TestGetCategories(t *testing.T) {
 		})
 	}
 }
+
+func TestModuleConfigDependenciesFollowTheEnabledFeatures(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  ModuleConfig
+		want []string
+	}{
+		{name: "none", cfg: ModuleConfig{}, want: nil},
+		{name: "ssh tunnel", cfg: ModuleConfig{UseSSHTunnel: true}, want: []string{"ssh"}},
+		{name: "oci compute health filter", cfg: ModuleConfig{EnableOciBCM: true}, want: []string{"ocicompute"}},
+		{name: "oci fabric discovery", cfg: ModuleConfig{EnableOciFabricDiscoverySchedule: true}, want: []string{"ocicompute"}},
+		{name: "both", cfg: ModuleConfig{UseSSHTunnel: true, EnableOciBCM: true}, want: []string{"ssh", "ocicompute"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.cfg.Dependencies(); !slices.Equal(got, tc.want) {
+				t.Fatalf("Dependencies() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

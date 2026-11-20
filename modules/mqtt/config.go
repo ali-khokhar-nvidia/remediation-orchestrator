@@ -23,8 +23,13 @@ const (
 // ModuleConfig holds TOML configuration for the MQTT module. Transport security
 // and broker authentication are configured separately because in-cluster
 // Event-Bus endpoints can use plaintext TCP with OAuth2.
+//
+//moduleforms:title MQTT
+//moduleforms:summary Starts workflows from messages on an MQTT broker
 type ModuleConfig struct {
-	BrokerURL string `toml:"broker_url" json:"broker_url"`
+	// BrokerURL is the broker address, such as tcp://broker:1883 or
+	// ssl://broker:8883. An ssl:// or tls:// address connects over TLS.
+	BrokerURL string `toml:"broker_url" json:"broker_url" form:"required"`
 
 	// MQTTClientID identifies the broker session. When empty, the connection uses
 	// maestro-mqtt for the default tenant or maestro-mqtt-<UUID> for other tenants.
@@ -35,16 +40,24 @@ type ModuleConfig struct {
 	// broker URLs default to none.
 	AuthMethod string `toml:"auth_method" json:"auth_method"`
 
-	SSATokenURL string `toml:"ssa_token_url" json:"ssa_token_url"`
-	ClientID    string `toml:"client_id" json:"client_id"`
-	Scope       string `toml:"scope" json:"scope"`
+	// SSATokenURL is the token endpoint that mints OAuth2 access tokens.
+	// Required for OAuth2.
+	SSATokenURL string `toml:"ssa_token_url" json:"ssa_token_url" form:"label=OAuth2 Token URL"`
+	// ClientID is the OAuth2 client the token is minted for. Required for
+	// OAuth2.
+	ClientID string `toml:"client_id" json:"client_id" form:"label=OAuth2 Client ID"`
+	// Scope is the OAuth2 scope to request. The default is mqtt.
+	Scope string `toml:"scope" json:"scope"`
 
-	// ClientSecretPath is read on each token mint so rotated secrets are picked
-	// up without restarting Remediation Orchestrator.
+	// ClientSecretPath is the path to a file holding the OAuth2 client secret.
+	// Required for OAuth2. The file is read on each token mint, so a rotated
+	// secret needs no restart.
 	ClientSecretPath string `toml:"client_secret_path" json:"client_secret_path"`
 
-	// RootCAPath is read when connecting so broker CA rotation can be picked up
-	// by reconnecting.
+	// RootCAPath is the path to the CA bundle that signs the broker's
+	// certificate. Required for TLS brokers. The file is read when the client
+	// is built, and automatic reconnects reuse it, so a rotated CA needs a
+	// restart.
 	RootCAPath string `toml:"root_ca_path" json:"root_ca_path"`
 }
 

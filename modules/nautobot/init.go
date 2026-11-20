@@ -23,9 +23,6 @@ func init() {
 		executeFn := func(ctx context.Context, fn *starlark.Function, args map[string]any) (*scriptrt.ExecuteHandle, error) {
 			return infra.MaestroCtx(ctx, w).ExecuteFn(ctx, fn, args)
 		}
-		// TODO: give the callback launcher an activity-context task queue fallback.
-		// w.TaskQueue() is empty under the capturing worker, so a callback started
-		// from a tenant runtime cannot start its workflow.
-		return NewModule(cfg, w, infra.Store, infra.Pool, w.TaskQueue(), executeWorkflow, executeFn)
+		return NewModule(cfg, w, infra.Store, infra.Pool, executeWorkflow, executeFn)
 	})
 }

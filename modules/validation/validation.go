@@ -21,9 +21,12 @@ const (
 	aggregateResultsToFileMethodName = "aggregate_results_to_file"
 )
 
-type ModuleConfig struct {
-	// Empty for now - validation configuration has been moved to insights module
-}
+// ModuleConfig takes no settings, since the insights module holds the
+// validation settings. Its form lets the wizard turn validation on.
+//
+//moduleforms:title Validation
+//moduleforms:summary Aggregates node validation results into a report file
+type ModuleConfig struct{}
 
 type Module struct {
 	aggregateResultsToFileFn temporalutil.ExecuteActivityFunc[aggregateResultsToFileArgs, aggregateResultsToFileResult]
@@ -33,6 +36,12 @@ type Module struct {
 
 func (mc ModuleConfig) Validate() error {
 	return nil
+}
+
+// Dependencies makes onboarding turn on objectstore with validation, since
+// aggregate_results_to_file is registered only when objectstore is loaded.
+func (mc ModuleConfig) Dependencies() []string {
+	return []string{"objectstore"}
 }
 
 func (m *Module) Doc() string {

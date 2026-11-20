@@ -50,6 +50,9 @@ func init() {
 	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{
 		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
 			// ModuleConfig.UnmarshalJSON bridges the two time.Duration fields.
+			// TODO: move its negative-interval check into Validate.
+			// UnmarshalJSON is the only place that check runs, so wizard and
+			// loader input, which decode TOML through toml tags, skip it today.
 			var c ModuleConfig
 			if err := json.Unmarshal(raw, &c); err != nil {
 				return nil, err
@@ -124,7 +127,7 @@ func init() {
 					Label: "Notifications",
 					Rows: []modules.FormRow{
 						{Fields: []modules.FormField{
-							{ID: "screentest-notification-slack-channel-v2", JSONPath: "notification_slack_channel_v2", Label: "Slack Notification Channel", Type: "text", Placeholder: "e.g. #dca-screentest-alerts", HelpText: "Slack channel for run-completion notifications. Only set this on an instance whose Slack integration supports direct sends; setting it otherwise fails this module's load for the tenant. Leave blank to disable."},
+							{ID: "screentest-notification-slack-channel-v2", JSONPath: "notification_slack_channel_v2", Label: "Slack Notification Channel", Type: "text", Placeholder: "e.g. #screentest-alerts", HelpText: "Slack channel for run-completion notifications. Only set this on an instance whose Slack integration supports direct sends; setting it otherwise fails this module's load for the tenant. Leave blank to disable."},
 						}},
 					},
 				},

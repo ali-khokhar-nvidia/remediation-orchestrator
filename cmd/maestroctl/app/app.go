@@ -95,19 +95,19 @@ func newRootCommand(stdout, stderr io.Writer) *ffcli.Command {
 	printVersion := rootFlags.Bool("version", false, "print version information and exit")
 	return &ffcli.Command{
 		Name:        "maestroctl",
-		ShortUsage:  "maestroctl scripts <discover|prepare|validate|plan|deploy|test|format>",
+		ShortUsage:  "maestroctl <scripts|nexus> <command>",
 		ShortHelp:   "Manage a Remediation Orchestrator deployment.",
 		FlagSet:     rootFlags,
-		Subcommands: []*ffcli.Command{scriptsCommand},
+		Subcommands: []*ffcli.Command{scriptsCommand, newNexusCommand(stdout, stderr, client)},
 		Exec: func(_ context.Context, args []string) error {
 			if *printVersion {
 				_, err := fmt.Fprintf(stdout, "maestroctl %s (revision %s, built %s)\n", version.Version, version.Revision, version.Date)
 				return err
 			}
 			if len(args) == 0 {
-				return errors.New("a command is required; expected scripts")
+				return errors.New("a command is required; expected scripts or nexus")
 			}
-			return fmt.Errorf("unknown command %q; expected scripts", strings.Join(args, " "))
+			return fmt.Errorf("unknown command %q; expected scripts or nexus", strings.Join(args, " "))
 		},
 	}
 }

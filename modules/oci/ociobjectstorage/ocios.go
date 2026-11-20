@@ -24,16 +24,20 @@ const (
 	activityCreatePreauthenticatedRequestURL = "create_preauthenticated_request_url"
 )
 
+// ModuleConfig configures the OCI Object Storage module.
+//
+//moduleforms:title OCI Object Storage
+//moduleforms:summary Creates pre-authenticated request URLs for OCI Object Storage
 type ModuleConfig struct {
 	oci.BaseModuleConfig
 
-	// Namespace is the namespace of the bucket to use.
-	Namespace string `toml:"namespace"`
+	// Namespace is the Object Storage namespace of the bucket to use.
+	Namespace string `toml:"namespace" form:"required"`
 
 	// ObjectStorageAPIEndpointOverride sends object storage calls to this URL
 	// instead of the regional OCI endpoint. This is typically used with
 	// integration testing.
-	ObjectStorageAPIEndpointOverride string `toml:"object_storage_api_endpoint_override"`
+	ObjectStorageAPIEndpointOverride string `toml:"object_storage_api_endpoint_override" form:"-"`
 }
 
 func (mc ModuleConfig) Validate() error {

@@ -72,8 +72,9 @@ type PageServer interface {
 
 // RegisterConstruct records how to build the named module and the config type
 // the loaders decode its table into. It is the one call a module makes to
-// exist in both loaders. It sets no ParseConfig, so onboarding treats the
-// module as unknown unless RegisterModuleDescriptor gives it one.
+// exist in both loaders. Onboarding offers the module only after
+// RegisterModuleDescriptor, which can then leave ParseConfig nil to decode
+// into this config type.
 // A second registration for the same name panics, since two constructors for
 // one name can only mean a copy-paste in an init.
 func RegisterConstruct[T any, PT interface {
@@ -86,7 +87,7 @@ func RegisterConstruct[T any, PT interface {
 	}
 	reg.construct = NewConstructor(name, construct)
 	reg.newConfig = func() ModuleConfig { return PT(new(T)) }
-	RegisterModuleDescriptor(name, reg)
+	putRegistration(name, reg)
 }
 
 // NewConstructor adapts a constructor that takes the module's own config type
