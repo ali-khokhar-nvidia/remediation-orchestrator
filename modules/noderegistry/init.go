@@ -27,7 +27,6 @@ func init() {
 		}
 		return NewModule(w, infra.Pool, metricsMod, infra.Store, knowledge.New(infra.Pool), cfg, infra.Config.ClusterID, processSyncRunBuffers, infra.TenantWorkflowExecutor)
 	})
-	// An empty registration offers noderegistry in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers noderegistry in onboarding.
 	modules.RegisterModuleDescriptor("noderegistry", modules.ModuleRegistration{})
 }

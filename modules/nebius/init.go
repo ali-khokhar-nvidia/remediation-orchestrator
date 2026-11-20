@@ -15,8 +15,7 @@ func init() {
 	modules.RegisterConstruct("nebius", func(cfg *ModuleConfig, l *modules.Loader, infra modules.Infra, w worker.Worker) (scriptrt.Module, error) {
 		return construct(cfg, l, infra, w)
 	})
-	// An empty registration offers nebius in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers nebius in onboarding.
 	modules.RegisterModuleDescriptor("nebius", modules.ModuleRegistration{})
 }
 

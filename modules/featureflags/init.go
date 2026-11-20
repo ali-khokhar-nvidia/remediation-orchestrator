@@ -18,7 +18,6 @@ func init() {
 		}
 		return NewModule(cfg, w, infra.Store, metricsMod, infra.Logger)
 	})
-	// An empty registration offers featureflags in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers featureflags in onboarding.
 	modules.RegisterModuleDescriptor("featureflags", modules.ModuleRegistration{})
 }

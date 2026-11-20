@@ -26,7 +26,6 @@ func init() {
 		}
 		return NewModule(cfg, w, infra.Store, executeWorkflow, infra.Pool, ssMod, infra.TenantWorkflowExecutor)
 	})
-	// An empty registration offers kubernetes in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers kubernetes in onboarding.
 	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{})
 }

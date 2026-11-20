@@ -35,6 +35,5 @@ func init() {
 		)
 	})
 	// An empty registration offers scriptnoderegistrypopulator in onboarding.
-	// The form comes from ModuleConfig and the parser from the constructor.
 	modules.RegisterModuleDescriptor("scriptnoderegistrypopulator", modules.ModuleRegistration{})
 }

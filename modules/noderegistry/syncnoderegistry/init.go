@@ -56,7 +56,6 @@ func init() {
 			metricsMod,
 		)
 	})
-	// An empty registration offers syncnoderegistry in onboarding. The form
-	// comes from ModuleConfig and the parser from the constructor.
+	// An empty registration offers syncnoderegistry in onboarding.
 	modules.RegisterModuleDescriptor("syncnoderegistry", modules.ModuleRegistration{})
 }

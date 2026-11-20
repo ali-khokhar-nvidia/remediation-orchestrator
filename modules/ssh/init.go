@@ -30,7 +30,6 @@ func init() {
 		}
 		return NewModule(cfg, w, nr, ff, infra.Config.Datacenter)
 	})
-	// An empty registration offers ssh in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers ssh in onboarding.
 	modules.RegisterModuleDescriptor("ssh", modules.ModuleRegistration{})
 }

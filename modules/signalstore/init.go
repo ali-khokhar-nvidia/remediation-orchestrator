@@ -19,7 +19,6 @@ func init() {
 		}
 		return New(cfg, w, signalstore.New(infra.Pool), metricsMod, infra.Config.TemporalUIBaseURL), nil
 	})
-	// An empty registration offers signalstore in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers signalstore in onboarding.
 	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{})
 }

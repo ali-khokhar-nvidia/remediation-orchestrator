@@ -19,7 +19,6 @@ func init() {
 		}
 		return NewModule(cfg, w, metricsMod, knowledge.New(infra.Pool))
 	})
-	// An empty registration offers teleport in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers teleport in onboarding.
 	modules.RegisterModuleDescriptor("teleport", modules.ModuleRegistration{})
 }

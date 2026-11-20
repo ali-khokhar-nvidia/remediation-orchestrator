@@ -39,7 +39,6 @@ func init() {
 		}
 		return NewModule(cfg, executors, ffMod)
 	})
-	// An empty registration offers command in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers command in onboarding.
 	modules.RegisterModuleDescriptor("command", modules.ModuleRegistration{})
 }

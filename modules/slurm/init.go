@@ -61,7 +61,6 @@ func init() {
 			sshMod,
 		)
 	})
-	// An empty registration offers slurm in onboarding. The form comes
-	// from ModuleConfig and the parser from the constructor.
+	// An empty registration offers slurm in onboarding.
 	modules.RegisterModuleDescriptor("slurm", modules.ModuleRegistration{})
 }
