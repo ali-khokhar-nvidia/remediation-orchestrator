@@ -44,7 +44,7 @@ register_workflow(repair, identity)
 `}
 	store := mockstore.NewMockStore(mockstore.MockStoreData{Scripts: []scriptrt.Script{original}})
 	tc := &fakeTemporalClient{describeErr: serviceerror.NewNotFound("not started"), executeErr: errors.New("start reached")}
-	ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: tc})
+	ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: tc, TaskQueue: ScriptWorkflowName})
 	m := NewMinimal(ctx, store, rt, worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	for _, authoritative := range []bool{false, true} {
 		prepared, err := m.prepareWorkflowExecutionFromScript(context.Background(), &original, "repair", "controller-id", nil, tenant.ConfigRef{}, authoritative)

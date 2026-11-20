@@ -86,10 +86,10 @@ func (infra Infra) GetWorkflowArgs(ctx context.Context, workflowID, runID string
 }
 
 // RequireCore gates the modules that only run under the static loader: they
-// hold the process Temporal client, start workflows from outside a workflow
-// on the process task queue, take the whole core.Maestro, or keep process-wide
-// state keyed by module name. Without Core it returns ErrSingleTenantOnly, so
-// under the dynamic loader they read as not configured and LoadAll skips them.
+// hold the process Temporal client, take the whole core.Maestro, or keep
+// process-wide state keyed by module name. Without Core it returns
+// ErrSingleTenantOnly, so under the dynamic loader they read as not configured
+// and LoadAll skips them.
 func (infra Infra) RequireCore(name string) error {
 	if infra.Core == nil {
 		return fmt.Errorf("%q: %w", name, ErrSingleTenantOnly)

@@ -20,14 +20,17 @@ import (
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	sdkworker "go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
@@ -44,8 +47,19 @@ type fakeTemporalClient struct {
 	describeIDs      []string
 	executeCalls     int
 	startOptions     client.StartWorkflowOptions
+	executeRun       client.WorkflowRun
 	executeErr       error
 }
+
+// startedRun is the WorkflowRun a fake start returns when the caller reads its
+// IDs.
+type startedRun struct {
+	client.WorkflowRun
+	id, runID string
+}
+
+func (r startedRun) GetID() string    { return r.id }
+func (r startedRun) GetRunID() string { return r.runID }
 
 func (c *fakeTemporalClient) DescribeWorkflowExecution(_ context.Context, workflowID, _ string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
 	c.describeIDs = append(c.describeIDs, workflowID)
@@ -60,7 +74,7 @@ func (c *fakeTemporalClient) CountWorkflow(_ context.Context, request *workflows
 func (c *fakeTemporalClient) ExecuteWorkflow(_ context.Context, opts client.StartWorkflowOptions, _ interface{}, _ ...interface{}) (client.WorkflowRun, error) {
 	c.executeCalls++
 	c.startOptions = opts
-	return nil, c.executeErr
+	return c.executeRun, c.executeErr
 }
 
 type tenantRecordingStore struct {
@@ -77,7 +91,7 @@ func TestExecuteWorkflowResolvesDefaultTenantBeforeStoreAccess(t *testing.T) {
 	s := &tenantRecordingStore{MockStore: mockstore.NewMockStore(mockstore.MockStoreData{})}
 	m := &Maestro{Client: &fakeTemporalClient{}, Store: s}
 
-	if _, err := m.ExecuteWorkflow(t.Context(), WorkflowExecutionRequest{ScriptName: "test.star"}); err == nil {
+	if _, err := m.ExecuteWorkflow(t.Context(), WorkflowExecutionRequest{ScriptName: "test.star", TaskQueue: ScriptWorkflowName}); err == nil {
 		t.Fatal("ExecuteWorkflow() error = nil, want error")
 	}
 	if s.tenantUUID != tenant.DefaultTenantUUID.String() {
@@ -169,7 +183,7 @@ func TestExecuteWorkflowPinnedDependencyPreparation(t *testing.T) {
 				}))))
 			startReached := errors.New("start reached")
 			tc := &fakeTemporalClient{describeErr: serviceerror.NewNotFound("not started"), executeErr: startReached}
-			ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: tc})
+			ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: tc, TaskQueue: ScriptWorkflowName})
 			m := NewMinimal(ctx, db, rt, worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 			req := WorkflowExecutionRequest{
 				ScriptName: root.Name, WorkflowName: "repair", WorkflowID: "repair-id",
@@ -280,6 +294,37 @@ func TestValidateWorkflowExecutionFailConflictPolicy(t *testing.T) {
 	}
 }
 
+// newScriptMaestro returns a minimal Maestro over a store holding script.star,
+// whose workflow function is registered under the name "workflow".
+func newScriptMaestro(t *testing.T, ctx context.Context) *Maestro {
+	t.Helper()
+	workflowStore := mockstore.NewMockStore(mockstore.MockStoreData{})
+	if _, err := workflowStore.AddNewScript(ctx, "script.star", "def workflow(): pass\nregister_workflow(workflow)\n", "test-user"); err != nil {
+		t.Fatalf("AddNewScript() error = %v", err)
+	}
+	return NewMinimal(
+		ctx,
+		workflowStore,
+		scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+			scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+				return scriptrt.StarDict{
+					"register_workflow": scriptrt.MakeStarFn(
+						"Register a workflow.",
+						[]scriptrt.Param{{Name: "workflow_function", Doc: "The workflow function."}},
+						[]scriptrt.Return{},
+						func(_ *starlark.Thread, fn *starlark.Function) error {
+							_, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
+							return err
+						},
+					),
+				}
+			})),
+		)),
+		worker.NewMockWorker(),
+		workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
+	)
+}
+
 func TestExecuteWorkflowFailConflictMapsAlreadyStartedRace(t *testing.T) {
 	temporalClient := &fakeTemporalClient{
 		describeErr: serviceerror.NewNotFound("workflow not found"),
@@ -311,6 +356,185 @@ func TestExecuteWorkflowFailConflictMapsAlreadyStartedRace(t *testing.T) {
 	}
 	if got := temporalClient.startOptions.WorkflowIDConflictPolicy; got != enums.WORKFLOW_ID_CONFLICT_POLICY_FAIL {
 		t.Fatalf("WorkflowIDConflictPolicy = %v, want FAIL", got)
+	}
+}
+
+// A module built by a tenant runtime names no queue, so the start takes the
+// one the HTTP request carries, and refuses to start when there is none.
+func TestExecuteWorkflowStartsOnTheContextQueue(t *testing.T) {
+	tests := []struct {
+		name           string
+		scriptName     string
+		requested      string
+		contextQueue   string
+		wantQueue      string
+		wantErr        error
+		wantStartCalls int
+	}{
+		{
+			name:           "no requested queue takes the request queue",
+			contextQueue:   ScriptWorkflowName,
+			wantQueue:      ScriptWorkflowName,
+			wantStartCalls: 1,
+		},
+		{
+			name:           "requested queue wins over the request queue",
+			requested:      "other-queue",
+			contextQueue:   ScriptWorkflowName,
+			wantQueue:      "other-queue",
+			wantStartCalls: 1,
+		},
+		{
+			name:    "no queue anywhere fails before the start",
+			wantErr: errNoTaskQueue,
+		},
+		{
+			// validation counts a start against the circuit breaker, so the
+			// queue check has to fail first
+			name:       "no queue fails before the script is loaded",
+			scriptName: "missing.star",
+			wantErr:    errNoTaskQueue,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			temporalClient := &fakeTemporalClient{describeErr: serviceerror.NewNotFound("workflow not found")}
+			ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: temporalClient, TaskQueue: tc.contextQueue})
+			maestro := newScriptMaestro(t, ctx)
+			scriptName := tc.scriptName
+			if scriptName == "" {
+				scriptName = "script.star"
+			}
+
+			_, err := maestro.ExecuteWorkflow(ctx, WorkflowExecutionRequest{
+				TaskQueue:    tc.requested,
+				ScriptName:   scriptName,
+				WorkflowName: "workflow",
+			})
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("ExecuteWorkflow() error = %v, want %v", err, tc.wantErr)
+			}
+			if temporalClient.executeCalls != tc.wantStartCalls {
+				t.Fatalf("ExecuteWorkflow calls = %d, want %d", temporalClient.executeCalls, tc.wantStartCalls)
+			}
+			if got := temporalClient.startOptions.TaskQueue; got != tc.wantQueue {
+				t.Fatalf("start TaskQueue = %q, want %q", got, tc.wantQueue)
+			}
+		})
+	}
+}
+
+func TestStartTaskQueue(t *testing.T) {
+	withQueue := func(queue string) context.Context {
+		return temporalutil.WithTemporalRuntimeContext(context.Background(), temporalutil.TemporalRuntimeContext{TaskQueue: queue})
+	}
+	tests := []struct {
+		name      string
+		ctx       context.Context
+		requested string
+		want      string
+		wantErr   error
+	}{
+		{name: "requested queue wins", ctx: withQueue("request-queue"), requested: "named-queue", want: "named-queue"},
+		{name: "request queue fills an empty request", ctx: withQueue("request-queue"), want: "request-queue"},
+		{name: "request context without a queue is no queue", ctx: withQueue(""), wantErr: errNoTaskQueue},
+		{name: "bare context is no queue", ctx: context.Background(), wantErr: errNoTaskQueue},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := startTaskQueue(tc.ctx, tc.requested)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("startTaskQueue() error = %v, want %v", err, tc.wantErr)
+			}
+			if got != tc.want {
+				t.Fatalf("startTaskQueue() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// An activity always knows its queue, which wins over a request context the
+// activity's ctx may also carry.
+func TestStartTaskQueueInActivityTakesTheActivityQueue(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestActivityEnvironment()
+	env.RegisterActivityWithOptions(func(ctx context.Context) (string, error) {
+		return startTaskQueue(temporalutil.WithTemporalRuntimeContext(ctx, temporalutil.TemporalRuntimeContext{TaskQueue: "request-queue"}), "")
+	}, activity.RegisterOptions{Name: "start_task_queue"})
+
+	val, err := env.ExecuteActivity("start_task_queue")
+	if err != nil {
+		t.Fatalf("ExecuteActivity() error = %v", err)
+	}
+	var got string
+	if err := val.Get(&got); err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	if got != "default-test-taskqueue" {
+		t.Fatalf("startTaskQueue() in an activity = %q, want the activity queue %q", got, "default-test-taskqueue")
+	}
+}
+
+// nautobot's callback launcher and the private modules start from an activity
+// with no queue, so the start takes the activity's queue.
+func TestExecuteWorkflowFromAnActivityStartsOnTheActivityQueue(t *testing.T) {
+	temporalClient := &fakeTemporalClient{describeErr: serviceerror.NewNotFound("workflow not found")}
+	maestro := newScriptMaestro(t, temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: temporalClient}))
+
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestActivityEnvironment()
+	env.RegisterActivityWithOptions(func(ctx context.Context) error {
+		_, err := maestro.ExecuteWorkflow(ctx, WorkflowExecutionRequest{ScriptName: "script.star", WorkflowName: "workflow"})
+		return err
+	}, activity.RegisterOptions{Name: "start_from_activity"})
+
+	if _, err := env.ExecuteActivity("start_from_activity"); err != nil {
+		t.Fatalf("ExecuteActivity() error = %v", err)
+	}
+	if temporalClient.executeCalls != 1 {
+		t.Fatalf("ExecuteWorkflow calls = %d, want 1", temporalClient.executeCalls)
+	}
+	if got := temporalClient.startOptions.TaskQueue; got != "default-test-taskqueue" {
+		t.Fatalf("start TaskQueue = %q, want the activity queue %q", got, "default-test-taskqueue")
+	}
+}
+
+// A workflow built by a tenant runtime calls execute_workflow with no queue, so
+// the activity starts on its own queue, the calling workflow's.
+func TestExecuteWorkflowActivityStartsOnTheCallingWorkflowsQueue(t *testing.T) {
+	tests := []struct {
+		name      string
+		requested string
+		wantQueue string
+	}{
+		{name: "no requested queue takes the activity queue", wantQueue: "default-test-taskqueue"},
+		{name: "requested queue wins", requested: "named-queue", wantQueue: "named-queue"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			temporalClient := &fakeTemporalClient{executeRun: startedRun{id: "wf-id", runID: "run-id"}}
+			a := &activities{maestro: &Maestro{TenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle)}}
+
+			var suite testsuite.WorkflowTestSuite
+			env := suite.NewTestActivityEnvironment()
+			env.SetWorkerOptions(sdkworker.Options{Interceptors: []interceptor.WorkerInterceptor{temporaltest.ActivityClient(temporalClient)}})
+			env.RegisterActivityWithOptions(a.executeWorkflow, activity.RegisterOptions{Name: "execute_workflow"})
+
+			val, err := env.ExecuteActivity("execute_workflow", executeWorkflowArgs{TaskQueue: tc.requested, ScriptName: "script.star", FunctionName: "workflow"})
+			if err != nil {
+				t.Fatalf("ExecuteActivity() error = %v", err)
+			}
+			var got executeWorkflowResult
+			if err := val.Get(&got); err != nil {
+				t.Fatalf("Get() error = %v", err)
+			}
+			if got.WorkflowID != "wf-id" || got.RunID != "run-id" {
+				t.Fatalf("result = %+v, want the started run's IDs", got)
+			}
+			if q := temporalClient.startOptions.TaskQueue; q != tc.wantQueue {
+				t.Fatalf("start TaskQueue = %q, want %q", q, tc.wantQueue)
+			}
+		})
 	}
 }
 
@@ -1114,32 +1338,8 @@ func TestExecuteWorkflowGlobalDedupeLookupErrors(t *testing.T) {
 
 func newWorkflowExecutionTestMaestro(t *testing.T, temporalClient *fakeTemporalClient) (*Maestro, context.Context) {
 	t.Helper()
-	ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: temporalClient})
-	workflowStore := mockstore.NewMockStore(mockstore.MockStoreData{})
-	if _, err := workflowStore.AddNewScript(ctx, "script.star", "def workflow(): pass\nregister_workflow(workflow)\n", "test-user"); err != nil {
-		t.Fatalf("AddNewScript() error = %v", err)
-	}
-	maestro := NewMinimal(
-		ctx,
-		workflowStore,
-		scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-			scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
-				return scriptrt.StarDict{
-					"register_workflow": scriptrt.MakeStarFn(
-						"Register a workflow.",
-						[]scriptrt.Param{{Name: "workflow_function", Doc: "The workflow function."}},
-						[]scriptrt.Return{},
-						func(_ *starlark.Thread, fn *starlark.Function) error {
-							_, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
-							return err
-						},
-					),
-				}
-			})),
-		)),
-		worker.NewMockWorker(),
-		workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
-	)
-
-	return maestro, ctx
+	// A start needs a task queue, so the context carries one, as the HTTP
+	// runtime's does.
+	ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: temporalClient, TaskQueue: ScriptWorkflowName})
+	return newScriptMaestro(t, ctx), ctx
 }
