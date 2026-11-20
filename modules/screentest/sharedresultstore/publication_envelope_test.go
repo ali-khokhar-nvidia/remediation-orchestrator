@@ -113,8 +113,8 @@ func TestPublicationEnvelopeSizeIncludesMetadataAndEscaping(t *testing.T) {
 	}
 	// A multi-node result can exceed the original one-megabyte budget.
 	largeResult := prefix + strings.Repeat("x", 3_100_000) + suffix
-	if _, err := encodePublicationEnvelope([]byte(largeResult), "result", "record-1", 1794247200123); err != nil {
-		t.Fatalf("encode multi-node result: %v", err)
+	if _, encodeErr := encodePublicationEnvelope([]byte(largeResult), "result", "record-1", 1794247200123); encodeErr != nil {
+		t.Fatalf("encode multi-node result: %v", encodeErr)
 	}
 	padding := strings.Repeat("x", maxPublicationEnvelopeBytes-len(base))
 	body := prefix + padding + suffix
