@@ -933,7 +933,7 @@
                 "Label": "Identity File",
                 "Type": "text",
                 "Placeholder": "e.g. {jsonfile_as_file:/etc/secrets/...:svc-automation.privatekey}",
-                "HelpText": "Private key (or secret reference) for the default SSH connection profile; overrides the top-level private key for this profile",
+                "HelpText": "Private key (or secret reference) for the default SSH connection profile. When private_key_path is also set, the two must match.",
                 "Required": false
               }
             ]
