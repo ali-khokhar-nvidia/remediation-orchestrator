@@ -20,7 +20,8 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
-const maxPublicationEnvelopeBytes = 1_000_000
+// Bound worker allocations while allowing a single document to carry multi-node results.
+const maxPublicationEnvelopeBytes = 8_000_000
 
 type envelopePublicationAdapter struct{}
 
@@ -79,7 +80,7 @@ func (s publicationEnvelopeFileSource) OpenFile(ctx context.Context, _, _ string
 
 func encodePublicationEnvelope(body []byte, kind, documentID string, publishedAt int64) ([]byte, error) {
 	if len(body) > maxPublicationEnvelopeBytes {
-		return nil, fmt.Errorf("envelope exceeds the 1 MB limit")
+		return nil, fmt.Errorf("envelope exceeds the %d-byte limit", maxPublicationEnvelopeBytes)
 	}
 	// encoding/json replaces invalid UTF-8, which would violate lossless delivery.
 	if !utf8.Valid(body) {
@@ -111,7 +112,7 @@ func encodePublicationEnvelope(body []byte, kind, documentID string, publishedAt
 	}
 	// JSON string escaping can push an otherwise small document over the limit.
 	if len(encoded) > maxPublicationEnvelopeBytes {
-		return nil, fmt.Errorf("envelope exceeds the 1 MB limit")
+		return nil, fmt.Errorf("envelope exceeds the %d-byte limit", maxPublicationEnvelopeBytes)
 	}
 	return encoded, nil
 }
