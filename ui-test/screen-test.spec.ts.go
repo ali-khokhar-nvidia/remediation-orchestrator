@@ -21,6 +21,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline/pipelinetest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
@@ -170,6 +171,25 @@ screentest.validator(fla_wf, launch_args_config = [
 ])
 `
 
+// registerThresholdOverridePipelines registers the pipelines the overrides UI
+// test files overrides against, since the store takes overrides only for a
+// pipeline a tick has registered, with the phases the test files them on
+func registerThresholdOverridePipelines(ctx context.Context, env *integration.TestEnvironment) error {
+	domainPhases := func(phases ...pipeline.PhaseType) []pipeline.SpecPhase {
+		out := make([]pipeline.SpecPhase, 0, len(phases))
+		for _, phase := range phases {
+			out = append(out, pipeline.SpecPhase{Name: phase, ScopeLevel: pipeline.ScopeLevelDomain})
+		}
+		return out
+	}
+	if err := pipelinetest.RegisterPipeline(ctx, env.Pool, pipeline.TouchlessPipelineScope(), pipeline.E2ETouchlessPipelineTag,
+		domainPhases(pipeline.PhaseMNST, pipeline.PhaseMRST, pipeline.PhaseWLST)); err != nil {
+		return err
+	}
+	return pipelinetest.RegisterPipeline(ctx, env.Pool, pipeline.TouchlessPipelineSpecScope(), pipeline.E2ETouchlessSpecPipelineTag,
+		domainPhases(pipeline.PhaseMRST))
+}
+
 func init() {
 	RegisterBeforeEnvStartedSetup("screen-test-domain-threshold-overrides.spec.ts", func() []integration.TestOption {
 		return []integration.TestOption{
@@ -191,6 +211,9 @@ nodes_per_rack = 18
 		if _, err := slurm.PrepopulateDB(ctx, env.Pool, 2, 1, 1, true, true, false); err != nil {
 			env.T.Fatalf("seed Slurm topology for the default tenant: %v", err)
 		}
+		if err := registerThresholdOverridePipelines(ctx, env); err != nil {
+			env.T.Fatalf("register pipelines for the default tenant: %v", err)
+		}
 		PassDataToPlaywrightTest(env.T, "screen-test-domain-threshold-overrides.spec.ts", map[string]string{
 			"DOMAIN": "nvl72001",
 		})
@@ -207,6 +230,10 @@ nodes_per_rack = 18
 			// The request context carries the default tenant, which would win over this UUID.
 			ctx := tenantcontext.WithTenantUUIDInContext(context.Background(), tenantUUID.String())
 			if _, err := slurm.PrepopulateDB(ctx, env.Pool, 2, 1, 1, true, true, false); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if err := registerThresholdOverridePipelines(ctx, env); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
