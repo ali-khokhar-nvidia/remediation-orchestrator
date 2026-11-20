@@ -125,7 +125,7 @@ func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 				Rows: []modules.FormRow{
 					{Fields: []modules.FormField{
 						{ID: "ssh-client-options-default-user", JSONPath: "client_options.default.user", Label: "User", Type: "text", Placeholder: "e.g. root", HelpText: "SSH username for the default connection profile; leave blank to use the top-level SSH user"},
-						{ID: "ssh-client-options-default-identity-file", JSONPath: "client_options.default.identity_file", Label: "Identity File", Type: "text", Placeholder: "e.g. {jsonfile_as_file:/etc/secrets/...:svc-automation.privatekey}", HelpText: "Private key (or secret reference) for the default SSH connection profile; overrides the top-level private key for this profile"},
+						{ID: "ssh-client-options-default-identity-file", JSONPath: "client_options.default.identity_file", Label: "Identity File", Type: "text", Placeholder: "e.g. {jsonfile_as_file:/etc/secrets/...:svc-automation.privatekey}", HelpText: "Private key (or secret reference) for the default SSH connection profile. When private_key_path is also set, the two must match."},
 					}},
 					{Fields: []modules.FormField{
 						{ID: "ssh-client-options-default-port", JSONPath: "client_options.default.port", Label: "Port", Type: "number", Placeholder: "e.g. 2223", HelpText: "SSH port for the default connection profile"},
