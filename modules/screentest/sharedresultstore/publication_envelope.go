@@ -21,7 +21,7 @@ import (
 )
 
 // Bound worker allocations while allowing a single document to carry multi-node results.
-const maxPublicationEnvelopeBytes = 8_000_000
+const maxPublicationEnvelopeBytes = 16_000_000
 
 type envelopePublicationAdapter struct{}
 
