@@ -37,7 +37,6 @@ func init() {
 		}
 		return NewModule(cfg, w, ss, infra.Logger, opts...)
 	})
-	// The form comes from ModuleConfig, and JSON input decodes through its toml
-	// tags.
+	// An empty registration offers mqtt in onboarding.
 	modules.RegisterModuleDescriptor(moduleName, modules.ModuleRegistration{})
 }
