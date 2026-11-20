@@ -9,6 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
+	"strconv"
 
 	"github.com/BurntSushi/toml"
 )
@@ -54,6 +57,10 @@ func decodeThroughTOML(raw json.RawMessage, target any) error {
 	if jsonDepth(object) > maxJSONInputDepth {
 		return fmt.Errorf("JSON module input nests deeper than %d levels", maxJSONInputDepth)
 	}
+	// The TOML encoder quotes a number it cannot convert, so name its key first.
+	if path, ok := numberOutOfRange(object, ""); ok {
+		return fmt.Errorf("encode JSON module input as TOML: %q holds a number out of range", path)
+	}
 	var buf bytes.Buffer
 	enc := toml.NewEncoder(&buf)
 	enc.Indent = ""
@@ -94,6 +101,34 @@ func jsonDepth(value any) int {
 		return 0
 	}
 	return deepest + 1
+}
+
+// numberOutOfRange returns the path of the first number, in key order, that
+// fits neither an int64 nor a float64, the two forms the TOML encoder writes.
+func numberOutOfRange(value any, path string) (string, bool) {
+	switch v := value.(type) {
+	case map[string]any:
+		for _, key := range slices.Sorted(maps.Keys(v)) {
+			child := key
+			if path != "" {
+				child = path + "." + key
+			}
+			if found, ok := numberOutOfRange(v[key], child); ok {
+				return found, true
+			}
+		}
+	case []any:
+		for i, element := range v {
+			if found, ok := numberOutOfRange(element, path+"["+strconv.Itoa(i)+"]"); ok {
+				return found, true
+			}
+		}
+	case json.Number:
+		_, intErr := v.Int64()
+		_, floatErr := v.Float64()
+		return path, intErr != nil && floatErr != nil
+	}
+	return "", false
 }
 
 // jsonKind names a decoded JSON value's kind without echoing it, since module
