@@ -107,7 +107,7 @@ func TestNautobot_NewModule(t *testing.T) {
 			cfg := tc.cfg
 			mockW := worker.NewMockWorker()
 			mockS := mockstore.NewMockStore(mockstore.MockStoreData{})
-			m, err := NewModule(cfg, mockW, mockS, nil, mockW.TaskQueue(),
+			m, err := NewModule(cfg, mockW, mockS, nil,
 				func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
 				func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
 					return nil, nil
@@ -179,7 +179,7 @@ func TestNautobot_Workflows_Passing(t *testing.T) {
 	defer mockServer.Close()
 	cfg.URL = server.URL
 
-	mod, err := NewModule(cfg, maestro.Worker, maestro.Store, nil, maestro.Worker.TaskQueue(), maestro.ExecuteWorkflow,
+	mod, err := NewModule(cfg, maestro.Worker, maestro.Store, nil, maestro.ExecuteWorkflow,
 		maestro.ExecuteFn,
 	)
 	if err != nil {
@@ -278,7 +278,7 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 		t.Cleanup(mock.Close)
 		m, err := NewModule(
 			&ModuleConfig{URL: server.URL, Token: testToken, Vlans: vlans},
-			mockW, mockS, nil, mockW.TaskQueue(),
+			mockW, mockS, nil,
 			func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
 			func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
 				return nil, nil
@@ -340,7 +340,7 @@ func TestNautobot_Workflows_Failing(t *testing.T) {
 		PollInterval: "1m",
 	}
 	mock := &mockErrorActivities{}
-	mod, err := NewModule(cfg, mockW, nil, nil, mockW.TaskQueue(),
+	mod, err := NewModule(cfg, mockW, nil, nil,
 		func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
 		func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
 			return nil, nil

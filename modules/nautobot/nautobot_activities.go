@@ -88,7 +88,6 @@ type nautobotActivities struct {
 	client          *http.Client
 	pollInterval    time.Duration
 	store           store.Store
-	taskQueue       string
 	executeWorkflow func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error)
 	executeFn       func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error)
 
@@ -728,7 +727,6 @@ func (a *nautobotActivities) launchWorkflow(ctx context.Context, callback *scrip
 	wfArgs := callback.Args()
 	wfArgs["target"] = filterableId
 	req := core.WorkflowExecutionRequest{
-		TaskQueue:    a.taskQueue,
 		ScriptName:   callback.ScriptName(),
 		WorkflowName: callback.WorkflowName(),
 		WorkflowID:   wfID,

@@ -13,13 +13,16 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/mocks"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	sdkworker "go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/results"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/results/parser"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
@@ -87,6 +90,39 @@ func TestDispatchRunAnalysis_emptyWorkflowID(t *testing.T) {
 	}
 	if appErr.Type() != "InvalidArgument" {
 		t.Errorf("error type: got %q, want InvalidArgument", appErr.Type())
+	}
+}
+
+// A tenant runtime builds the module against a worker with no queue, so the
+// dispatch must start on the activity's own queue, never the module worker's.
+func TestDispatchRunAnalysis_startsOnTheActivityQueue(t *testing.T) {
+	var gotOpts []client.StartWorkflowOptions
+	mc := &mockTemporalClient{
+		Client: mocks.NewClient(t),
+		ExecuteWorkflowFunc: func(_ context.Context, opts client.StartWorkflowOptions, _ interface{}, _ ...interface{}) (client.WorkflowRun, error) {
+			gotOpts = append(gotOpts, opts)
+			return nil, nil
+		},
+	}
+	sta := &screentestActivities{module: &Module{
+		Worker:                 worker.NewMockWorker(),
+		resultsStore:           &stubSummaryStore{pages: [][]*results.ScreentestRunSummary{summaryPage(11)}},
+		tenantWorkflowExecutor: singleTenantWorkflowExecutor(),
+	}}
+
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestActivityEnvironment()
+	env.SetWorkerOptions(sdkworker.Options{Interceptors: []interceptor.WorkerInterceptor{temporaltest.ActivityClient(mc)}})
+	env.RegisterActivityWithOptions(sta.dispatchRunAnalysis, activity.RegisterOptions{Name: "dispatch_run_analysis"})
+
+	if _, err := env.ExecuteActivity("dispatch_run_analysis", dispatchRunAnalysisArgs{OrchestrationWorkflowID: "orch"}); err != nil {
+		t.Fatalf("dispatch_run_analysis: %v", err)
+	}
+	if len(gotOpts) != 1 {
+		t.Fatalf("starts: got %d, want 1", len(gotOpts))
+	}
+	if gotOpts[0].TaskQueue != "default-test-taskqueue" {
+		t.Fatalf("start task queue = %q, want the activity queue %q", gotOpts[0].TaskQueue, "default-test-taskqueue")
 	}
 }
 

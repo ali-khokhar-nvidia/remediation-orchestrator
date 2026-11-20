@@ -6,7 +6,6 @@ load("@gazelle//:def.bzl", "DEFAULT_LANGUAGES", "gazelle", "gazelle_binary")
 gazelle_binary(
     name = "gazelle_binary",
     languages = DEFAULT_LANGUAGES + [
-        "//integration/gazelle_plugin",
         "//sdk/dbtest/gazelle_plugin",
         "//ui/gazelle_plugin",
     ],
