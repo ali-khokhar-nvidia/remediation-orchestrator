@@ -210,7 +210,7 @@ carries a control character, and the service refuses duplicates at startup. */ -
 {{- range index $siteMappings $field }}
 {{- $value := index . $key }}
 {{- if ne (trim $value) $value }}{{ fail (printf "auth.siteRoleMappings.%s lists %s %q with surrounding whitespace: token claims match exactly, so it would never match" $field $key $value) }}{{ end }}
-{{- if regexMatch "[[:cntrl:]]" $value }}{{ fail (printf "auth.siteRoleMappings.%s lists %s %q with a control character, which no token claim carries" $field $key $value) }}{{ end }}
+{{- if regexMatch "\\p{Cc}" $value }}{{ fail (printf "auth.siteRoleMappings.%s lists %s %q with a control character, which no token claim carries" $field $key $value) }}{{ end }}
 {{- if hasKey $seen $value }}{{ fail (printf "auth.siteRoleMappings.%s lists %s %q more than once: the service rejects duplicate mapping keys" $field $key $value) }}{{ end }}
 {{- $_ := set $seen $value true }}
 {{- end }}

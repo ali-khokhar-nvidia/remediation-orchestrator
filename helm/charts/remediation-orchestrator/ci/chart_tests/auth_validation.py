@@ -403,11 +403,13 @@ def test_invalid_site_role_mappings():
                 f"auth.siteRoleMappings.{field} lists {key} {shown} with surrounding whitespace: "
                 "token claims match exactly, so it would never match",
             )
-        s.guard(
-            site_list(field, {key: "ops\u007fteam", "role": "viewer"}),
-            f'auth.siteRoleMappings.{field} lists {key} "ops\\x7fteam" with a control character, '
-            "which no token claim carries",
-        )
+        # DEL is an ASCII control and NEL a C1 one; both sit inside the key, past the trim.
+        for value, shown in [("ops\u007fteam", '"ops\\x7fteam"'), ("ops\u0085team", '"ops\\u0085team"')]:
+            s.guard(
+                site_list(field, {key: value, "role": "viewer"}),
+                f"auth.siteRoleMappings.{field} lists {key} {shown} with a control character, "
+                "which no token claim carries",
+            )
 
         # Duplicate keys fail at render, as the service would fail at startup.
         s.guard(
