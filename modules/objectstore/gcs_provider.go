@@ -318,9 +318,12 @@ func (p *gcsObjectStoreProvider) Upload(ctx context.Context, bucketName, objectK
 
 	defer reader.Close()
 
-	writer := p.client.Bucket(bucketName).Object(objectKey).NewWriter(ctx)
+	// GCS Close commits buffered bytes even after a source read fails;
+	// canceling the writer's context aborts the upload without publishing them.
+	uploadCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	writer := p.client.Bucket(bucketName).Object(objectKey).NewWriter(uploadCtx)
 	if _, err := io.Copy(writer, reader); err != nil {
-		writer.Close()
 		return fmt.Errorf("failed to upload object: %w", err)
 	}
 

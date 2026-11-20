@@ -64,6 +64,7 @@ go_test(
         "provider_edge_test.go",
         "s3_provider_test.go",
         "tenant_scoped_provider_test.go",
+        "upload_file_test.go",
     ],
     embed = [":objectstore"],
     deps = [
@@ -83,6 +84,7 @@ go_test(
         "@io_temporal_go_sdk//converter",
         "@io_temporal_go_sdk//temporal",
         "@io_temporal_go_sdk//testsuite",
+        "@io_temporal_go_sdk//worker",
         "@io_temporal_go_sdk//workflow",
         "@org_golang_google_api//iterator",
     ],
