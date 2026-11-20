@@ -1,5 +1,5 @@
 ---
-title: Starlark / Temporal
+title: Starlark and Temporal
 ---
 
 Remediation Orchestrator is a Temporal-backed DSL system. Starlark belongs to the workflow side of Temporal execution: it is workflow code interpreted by the orchestrator. Temporal is the async, event-sourced runtime for that interpreter.
@@ -60,7 +60,7 @@ Modules expose reusable workflow operations to Starlark. They are written in Go 
 
 From a script author's view, a module function is a named operation that moves the current workflow forward while keeping the current Starlark interpreter state in memory.
 
-Calls that touch external systems have to cross a module boundary. That includes SSH, SLURM, BCM, Jira, object storage, and node registry. Inside a workflow, those module functions usually become Temporal activities or Temporal-safe commands.
+Calls that touch external systems have to cross a module boundary. That includes SSH, Slurm, BCM, Jira, object storage, and node registry. Inside a workflow, those module functions usually become Temporal activities or Temporal-safe commands.
 
 Use Starlark for environment-specific orchestration. Use Go modules for reusable effects, API details, polling, retries, authentication, and typed data conversion.
 

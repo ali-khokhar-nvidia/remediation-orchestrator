@@ -219,7 +219,7 @@ func TestDcgmValidationImpl(t *testing.T) {
 			t.Parallel()
 
 			env := testSuite.NewTestWorkflowEnvironment()
-			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2).Return(workflow.DefaultVersion)
+			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 4).Return(workflow.DefaultVersion)
 
 			mockModule := &Module{}
 			mockModule.wfrunExecImpl = func(ctx workflow.Context, m *Module, args *wfrunExecArgs) (*wfrunExecResult, error) {
@@ -264,7 +264,7 @@ func TestDcgmValidationImpl(t *testing.T) {
 			t.Parallel()
 
 			env := testSuite.NewTestWorkflowEnvironment()
-			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2).Return(workflow.DefaultVersion)
+			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 4).Return(workflow.DefaultVersion)
 
 			// Set up mock module with wfrunExecImpl
 			mockModule := &Module{}

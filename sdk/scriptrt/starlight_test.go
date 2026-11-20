@@ -167,6 +167,8 @@ func TestRuntime_ToStarValue(t *testing.T) {
 		{val: someBool, want: starlark.Bool(true)},
 		{val: &someBool, want: starlark.Bool(true)},
 		{val: someTime, want: startime.Time(someTime)},
+		{val: &someTime, want: startime.Time(someTime), skipJSON: true},
+		{val: (*time.Time)(nil), want: starlark.None, skipJSON: true},
 		{val: []int{someInt}, want: someList},
 		{val: []int32{int32(someInt)}, want: someList},
 		{val: []int64{int64(someInt)}, want: someList},

@@ -962,7 +962,7 @@ func TestExecuteTestRoundsExcludedCanceledMemberSurvivesCountedDeparture(t *test
 // select→execute plumbing
 func TestExecuteTestRoundsUpstreamComingMemberRaisesNoInsufficientNodes(t *testing.T) {
 	dict := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"bindings":    testBindings([]string{"screening"}, []string{"breakfix", "healthy", "rma"}),
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}, "rma": "never"},
 		"suites": map[string]any{
@@ -1166,7 +1166,7 @@ func TestExecuteTestRoundsBlockingHoldSuppressesDepartureClearDespiteSettledPeer
 // silent, never scarce
 func TestExecuteTestRoundsAllParkedWithUpstreamComingMemberRaisesNoInsufficientNodes(t *testing.T) {
 	dict := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"bindings":    testBindings([]string{"screening"}, []string{"breakfix", "healthy", "rma"}),
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}, "rma": "never"},
 		"suites": map[string]any{

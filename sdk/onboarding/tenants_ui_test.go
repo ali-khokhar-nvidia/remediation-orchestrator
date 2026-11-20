@@ -108,6 +108,34 @@ default_role = "no-access"
 	}
 }
 
+func TestTargetTenantAuthorizationInheritsSiteMapping(t *testing.T) {
+	store := tenantstore.NewMockTenantStore()
+	server := NewServer(slogt.New(t), store)
+	server.authorizer = authz.NewRBACAuthorizer("site-admins").WithSiteRoleMapping(
+		rbac.NewRoleMapping().Add("ops", rbac.RoleOperator))
+	for _, test := range []struct {
+		name, config, want string
+	}{
+		{"inherits site role", "[rbac]\ndefault_role = 'no-access'", "operator"},
+		{"tenant denial overrides site role", "[[rbac.group_mappings]]\ngroup = 'ops'\nrole = 'no-access'", "no-access"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tenantUUID := uuid.New()
+			record := &tenantstore.Tenant{UUID: tenantUUID, Status: tenantstore.TenantStatusActive}
+			store.Configs[tenantUUID] = &tenantstore.TenantConfig{TenantUUID: tenantUUID, ConfigTOML: test.config}
+			ctx := token.ContextWithClaims(t.Context(), &token.Claims{Groups: []string{"ops"}})
+			ctx = rbac.ContextWithRole(ctx, rbac.RoleAdmin)
+			ctx, err := server.targetTenantAuthorizationContextForTenant(ctx, record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if role, ok := rbac.RoleFromContext(ctx); !ok || role.Name != test.want {
+				t.Fatalf("target role = %q, present = %v, want %q", role.Name, ok, test.want)
+			}
+		})
+	}
+}
+
 // TestLoadSmokeTestResultsForDetail_MergesPersistedAndNeverRun verifies
 // the detail-page loader includes a persisted row for one registered
 // smoke test and synthesizes never_run for another that has no row yet.

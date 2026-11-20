@@ -30,10 +30,9 @@ const (
 
 	// TouchlessPipelineScriptName and TouchlessPipelineEntrypointName identify
 	// the registered touchless pipeline scope
-	TouchlessPipelineScriptName               = "e2e_touchless_pipeline.star"
-	TouchlessPipelineEntrypointName           = "pipeline_main_live"
-	TouchlessPipelineSpecEntrypointName       = "pipeline_spec_main"
-	TouchlessPipelineSpecDryRunEntrypointName = "pipeline_spec_dry_run"
+	TouchlessPipelineScriptName         = "e2e_touchless_pipeline.star"
+	TouchlessPipelineEntrypointName     = "pipeline_main_live"
+	TouchlessPipelineSpecEntrypointName = "pipeline_spec_main"
 )
 
 // RegisteredPipeline describes a screentest pipeline and the metadata its
@@ -48,9 +47,6 @@ type RegisteredPipeline struct {
 	Scope                 PipelineScope
 	IncludesPipelineState bool
 	SupportsResetHistory  bool
-	// DryRunEntrypoints run under Scope so a dry run previews exactly what
-	// the pipeline would do; they are never scopes of their own
-	DryRunEntrypoints []string
 }
 
 // TouchlessPipelineScope returns the registered scope for the touchless pipeline
@@ -92,7 +88,6 @@ func RegisteredPipelines() []RegisteredPipeline {
 			Scope:                 TouchlessPipelineSpecScope(),
 			IncludesPipelineState: true,
 			SupportsResetHistory:  true,
-			DryRunEntrypoints:     []string{TouchlessPipelineSpecDryRunEntrypointName},
 		},
 	}
 }

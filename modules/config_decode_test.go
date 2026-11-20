@@ -81,8 +81,7 @@ func TestParseThroughTOMLNullIsTheZeroConfig(t *testing.T) {
 	}
 }
 
-// Module input can hold credentials, so no rejection before the final TOML
-// decode may echo the value.
+// Module input can hold credentials, so no rejection may echo the value.
 func TestParseThroughTOMLRejectsBadInputWithoutEchoingIt(t *testing.T) {
 	const secret = "s3cr3t-token"
 	tests := []struct {
@@ -96,6 +95,9 @@ func TestParseThroughTOMLRejectsBadInputWithoutEchoingIt(t *testing.T) {
 		{name: "boolean", raw: `true`, wantErr: "JSON module input must be an object, got a boolean"},
 		{name: "number", raw: `1234567`, wantErr: "JSON module input must be an object, got a number"},
 		{name: "array", raw: `["` + secret + `"]`, wantErr: "JSON module input must be an object, got an array"},
+		{name: "trailing data", raw: `{"host": "db1"} "` + secret + `"`, wantErr: "decode JSON module input: unexpected data after the JSON value"},
+		{name: "second object", raw: `{"host": "db1"} {"host": "` + secret + `"}`, wantErr: "decode JSON module input: unexpected data after the JSON value"},
+		{name: "invalid duration", raw: `{"timeout": "` + secret + `"}`, wantErr: `decode JSON module input through toml tags: invalid value for "timeout"`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

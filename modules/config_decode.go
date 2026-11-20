@@ -6,7 +6,9 @@ package modules
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 
 	"github.com/BurntSushi/toml"
 )
@@ -30,15 +32,17 @@ func parseThroughTOML(newConfig func() ModuleConfig) ModuleInputParser {
 // that an int field accepts, where a float64 would be rejected. A JSON null,
 // at the top or as an object value, leaves the default in place. A null
 // inside an array is rejected, since TOML has no null element. Errors before
-// the final decode never quote the input. The final toml.Decode error can
-// quote a bad scalar, such as an invalid duration; it goes back only to the
-// caller who submitted it.
+// the final decode never quote the input, and a scalar the final decode
+// rejects, such as an invalid duration, is named by its key alone.
 func decodeThroughTOML(raw json.RawMessage, target any) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var value any
 	if err := dec.Decode(&value); err != nil {
 		return fmt.Errorf("decode JSON module input: %w", err)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("decode JSON module input: unexpected data after the JSON value")
 	}
 	if value == nil {
 		return nil
@@ -57,6 +61,11 @@ func decodeThroughTOML(raw json.RawMessage, target any) error {
 		return fmt.Errorf("encode JSON module input as TOML: %w", err)
 	}
 	if _, err := toml.Decode(buf.String(), target); err != nil {
+		// The decoder reports a rejected scalar as a ParseError that quotes it.
+		var parseErr toml.ParseError
+		if errors.As(err, &parseErr) {
+			return fmt.Errorf("decode JSON module input through toml tags: invalid value for %q", parseErr.LastKey)
+		}
 		return fmt.Errorf("decode JSON module input through toml tags: %w", err)
 	}
 	return nil

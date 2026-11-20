@@ -127,7 +127,7 @@ takes optional callbacks the next sections use:
 
 The monitor detects node health signals (link-down, NVLink bandwidth loss,
 symbol errors) and, while a node stays unhealthy, posts a fresh alert every minute.
-The script drains the node so the existing break/fix flow picks it up.
+The script drains the node so the existing breakfix flow picks it up.
 
 The monitor calls:
 
@@ -232,7 +232,7 @@ entity, but the check finds nothing wrong, so the entity passes, returns to serv
 unfixed, and the source fires again.
 
 Node health monitors show this directly. Most of their signals are transient (a port flaps,
-bandwidth drops for a window), and break/fix validates with point-in-time health
+bandwidth drops for a window), and breakfix validates with point-in-time health
 checks, so the condition is usually gone by the time the node is re-checked.
 
 ```mermaid
@@ -277,6 +277,21 @@ why:
 
 ```starlark
 def failure_handler(node_id, signal_name, event_id, error = None, errors = None, severity = "", observed_at = "", summary = "", event_url = ""):
+    """Report a failed monitor drain workflow to the integration's owners.
+
+    Args:
+        node_id: string, Slurm node hostname reported by the monitor.
+        signal_name: string, Monitor node signal or alert name.
+        event_id: string, Unique monitor alert occurrence ID.
+
+    Kwargs:
+        error: string, The most recent error from the failed workflow.
+        errors: list[string], Every error recorded for the failed workflow.
+        severity: string, Monitor signal severity.
+        observed_at: string, Monitor event timestamp in RFC3339 format.
+        summary: string, Short human-readable event summary.
+        event_url: string, Link to the monitor event.
+    """
     message = "Monitor drain workflow failed for node %s: %s. signal_name=%s event_id=%s" % (
         node_id,
         error or "unknown error",
@@ -293,6 +308,13 @@ wf = register_workflow(
     on_failure = failure_handler,
 )
 ```
+
+The handler needs its own docstring. Remediation Orchestrator drops positional
+arguments the docstring does not declare. Every keyword argument the original
+workflow receives must also be declared in the handler's docstring and signature;
+an undeclared keyword argument makes the handler fail before it runs, so no
+failure alert is sent. `error` and `errors` are passed only when declared as
+`string` and `list[string]`.
 
 The handler succeeds even though the workflow failed: that is what converts a silent
 Temporal failure into a message the right people see.
@@ -313,10 +335,11 @@ environment. This is a deployment configuration change, separate from the script
 Tokens are short-lived, so mint a fresh one and cache it until it expires rather than
 requesting one per event.
 
-For quick manual testing, you can also copy a ready-to-use token from the Remediation Orchestrator UI's
-Debug -> Auth page instead of minting one. That token is tied
-to your own session and expires within the hour, so use it for one-off `curl` checks,
-not for a standing integration.
+For quick manual testing, you can also copy a ready-to-use token from the
+**Profile** page in the Remediation Orchestrator UI (user menu, then **Profile**),
+if a token is shown, instead of minting one. The page also shows when the token
+expires and a sample `curl` command. The token is tied to your own session, so
+use it for one-off `curl` checks, not for a standing integration.
 
 ## Where To Go Next
 

@@ -253,9 +253,6 @@ func (m *Module) beginTick(ctx workflow.Context, spec *pipelineSpec, scope pipel
 	if spec == nil {
 		return nil, fmt.Errorf("begin_tick is missing its spec; refusing a producer bug")
 	}
-	if scope.DryRunOnly() && !dryRun {
-		return nil, fmt.Errorf("begin_tick: %w", pipeline.ErrDryRunOnlyScope)
-	}
 	if err := validatePhasesForScope(spec, scope); err != nil {
 		return nil, fmt.Errorf("begin_tick: %w", err)
 	}
@@ -265,6 +262,28 @@ func (m *Module) beginTick(ctx workflow.Context, spec *pipelineSpec, scope pipel
 	}
 	if err = deps.complete(); err != nil {
 		return nil, err
+	}
+	if changeVersion(ctx, pipelineRegistrationChangeID) != workflow.DefaultVersion {
+		// views still select a cataloged pipeline's runs by its catalog tag,
+		// so a spec named otherwise would hide the pipeline's runs from its
+		// pages. Gated: ticks recorded before this version accepted any name
+		// and must replay the same
+		if spec.Name != scope.RunSelectionTag() {
+			return nil, fmt.Errorf("begin_tick: spec name %q differs from %q, the tag pipeline %s/%s's pages select its runs by; name the spec %q",
+				spec.Name, scope.RunSelectionTag(), scope.Scope().ScriptName, scope.Scope().EntrypointName, scope.RunSelectionTag())
+		}
+		// first of the tick's effects, so readers learn the pipeline even from
+		// a tick that fails later. A dry tick records nothing, this included
+		if !dryRun {
+			if err = deps.ScreenTest.RegisterPipeline(ctx, pipeline.RegisterPipelineArgs{
+				Scope:    scope.Scope(),
+				ScriptID: scope.ScriptID(),
+				Name:     spec.Name,
+				Spec:     spec.encoded,
+			}); err != nil {
+				return nil, fmt.Errorf("begin_tick: %w", err)
+			}
+		}
 	}
 	// before any node work: a test the spec names but no script registers
 	// would otherwise surface only at launch, after discovery and gating

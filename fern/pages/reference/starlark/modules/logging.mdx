@@ -11,9 +11,17 @@ import { StarlarkMember } from "../../../../components/StarlarkMember";
 import { StarlarkParams } from "../../../../components/StarlarkParams";
 import { StarlarkParam } from "../../../../components/StarlarkParam";
 
-<Warning>
-Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
-</Warning>
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Emits structured script logs through the workflow logging system.
+
+### Prerequisites
+
+- None.
+
+### Setup
+
+- Loads automatically; no configuration needed.
 
 Emit structured script logs through the session logger. Custom fields are emitted as top-level slog attributes. Workflow logs use Temporal's replay-aware logger without scheduling activities.
 

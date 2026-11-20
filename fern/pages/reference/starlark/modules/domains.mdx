@@ -11,9 +11,17 @@ import { StarlarkMember } from "../../../../components/StarlarkMember";
 import { StarlarkParams } from "../../../../components/StarlarkParams";
 import { StarlarkParam } from "../../../../components/StarlarkParam";
 
-<Warning>
-Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
-</Warning>
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Coordinates operations across nodes that share infrastructure domains. Available topology depends on the configured provider.
+
+### Prerequisites
+
+- Configured [Slurm](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#slurm) or [Kubernetes](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#kubernetes) with populated topology.
+
+### Setup
+
+- Loads automatically with a configured provider; no `[modules.domains]` table is needed.
 
 Domain-level operations for managing groups of nodes that share infrastructure (e.g., NVSwitch domains).
 

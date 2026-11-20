@@ -37,7 +37,7 @@ func Handler(logger *slog.Logger, authorizer authz.Authorizer) http.HandlerFunc 
 			data["Email"] = claims.Email
 			role, ok := rbac.RoleFromContext(r.Context())
 			if !ok {
-				role = authz.RoleMappingFromContext(r.Context()).ResolveRole(claims)
+				role = authz.ResolveRole(r.Context(), authorizer)
 			}
 			if authz.Enforced(authorizer) {
 				if authorizer.Authorize(r.Context(), rbac.ScopeSiteAdmin) == nil {

@@ -11,9 +11,23 @@ import { StarlarkMember } from "../../../../components/StarlarkMember";
 import { StarlarkParams } from "../../../../components/StarlarkParams";
 import { StarlarkParam } from "../../../../components/StarlarkParam";
 
-<Warning>
-Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
-</Warning>
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Records and queries node events and breakfix timelines supplied by workflows and integrations.
+
+### Prerequisites
+
+- None.
+
+### Setup
+
+- Add to tenant TOML:
+
+```toml
+[modules.history]
+```
+
+- [Module documentation](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/history/README.md).
 
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.

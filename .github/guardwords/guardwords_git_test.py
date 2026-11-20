@@ -360,33 +360,36 @@ class GitScanning(unittest.TestCase):
         with mock.patch.object(gw, "MAX_BLOB_LINES", 2):
             self.assertEqual(self.scan("--git-tree", revision, "--public-tree")[0], 2)
 
-    def test_source_module_classification_covers_each_configured_root(self):
+    def test_public_default_covers_each_configured_source_root(self):
+        self.config["patterns"].append({"pattern": "synthetic-public", "module_class": "public"})
         self.config["module_roots"] = ["source-private/modules/", "source-public/modules/"]
         self.write_policy()
         for root in self.config["module_roots"]:
             self.write(root + "sample/a.txt", "clean\n")
-            self.write(root + "unknown/a.txt", "clean\n")
+            self.write(root + "unknown/a.txt", "synthetic-public\n")
         self.git("add", ".")
         tree = self.root / "tree"
         tree.mkdir()
         for root in ("source-private", "source-public"):
             shutil.copytree(self.repo / root, tree / root)
-        for arguments in [("--staged",), ("--git-tree", self.commit()), ("--tree", str(tree))]:
+        for mode in ("--staged", "--git-tree", "--tree"):
+            arguments = (mode,) if mode == "--staged" else (mode, self.commit() if mode == "--git-tree" else str(tree))
             with self.subTest(arguments=arguments):
                 status, report, _ = self.scan(*arguments)
                 self.assertEqual(status, 1)
                 self.assertEqual(
                     {finding["path"] for finding in json.loads(report)["findings"]},
-                    {root + "unknown" for root in self.config["module_roots"]},
+                    {root + "unknown/a.txt" for root in self.config["module_roots"]},
                 )
 
-    def test_public_module_classification_uses_projected_root(self):
+    def test_public_default_uses_projected_root(self):
+        self.config["patterns"].append({"pattern": "synthetic-public", "module_class": "public"})
         self.config["module_roots"] = ["source-private/modules/", "source-public/modules/"]
         self.write_policy()
-        self.write("modules/unknown/a.txt", "clean\n")
+        self.write("modules/unknown/a.txt", "synthetic-public\n")
         status, report, _ = self.scan("--git-tree", self.commit(), "--public-tree")
         self.assertEqual(status, 1)
-        self.assertEqual(json.loads(report)["findings"][0]["path"], "modules/unknown")
+        self.assertEqual(json.loads(report)["findings"][0]["path"], "modules/unknown/a.txt")
 
     def test_invalid_source_module_roots_fail_closed(self):
         for roots in [[], "modules/", [None], ["../modules/"], ["/modules/"], ["modules"], ["./modules/"]]:
@@ -447,9 +450,16 @@ class GitScanning(unittest.TestCase):
         self.assertEqual(self.scan("--git-tree", "main")[0], 2)
         self.assertEqual(self.scan("--git-tree", self.git("rev-parse", "HEAD"), "--skip-if-policy-unavailable")[0], 2)
 
-    def test_unknown_module_and_gitlink_fail(self):
-        self.write("modules/unclassified/a.txt", "clean\n")
+    def test_new_module_needs_no_policy_update(self):
+        self.write("modules/newmodule/a.txt", "clean\n")
+        revision = self.commit()
+        self.assertEqual(self.scan("--git-tree", revision, "--public-tree")[0], 0)
+        self.write("modules/newmodule/a.txt", "synthetic-restricted\n")
+        self.git("add", ".")
+        self.assertEqual(self.scan("--staged", "--public-tree")[0], 1)
         self.assertEqual(self.scan("--git-tree", self.commit(), "--public-tree")[0], 1)
+
+    def test_gitlink_fails(self):
         sha = self.git("rev-parse", "HEAD")
         self.git("update-index", "--add", "--cacheinfo", f"160000,{sha},submodule")
         self.assertEqual(self.scan("--staged")[0], 2)

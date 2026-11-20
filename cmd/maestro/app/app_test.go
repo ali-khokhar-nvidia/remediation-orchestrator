@@ -34,6 +34,8 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/config"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/rbac"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/token"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
@@ -904,5 +906,41 @@ func invalidStartupArgs(t *testing.T) []string {
 	return []string{
 		"-config=" + filepath.Join(t.TempDir(), "missing.toml"),
 		"-db-connection-string=://invalid",
+	}
+}
+
+func TestNewAuthorizerUsesSiteRoleMapping(t *testing.T) {
+	cfg := &config.Config{
+		AuthorizationProvider: "rbac",
+		SiteRoleMapping:       rbac.NewRoleMapping().Add("ops", rbac.RoleOperator),
+	}
+	az := newAuthorizer(cfg, slogt.New(t))
+	tenantUUID := uuid.New()
+	ctx := tenant.NewContext(t.Context(), &tenant.TenantContext{
+		SelectedTenants: []uuid.UUID{tenantUUID},
+		TenantInfos:     map[uuid.UUID]*tenant.TenantInfo{tenantUUID: {}},
+	})
+	ctx = token.ContextWithClaims(ctx, &token.Claims{Groups: []string{"ops"}})
+	if err := az.Authorize(ctx, rbac.ScopeWorkflowOperate); err != nil {
+		t.Fatalf("site operator denied: %v", err)
+	}
+}
+
+func TestMaestroCommandRejectsInvalidSiteConfigBeforeMigrations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "site.toml")
+	if err := os.WriteFile(path, []byte("invalid TOML ["), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, command := range []string{"", "migrate"} {
+		t.Run("command="+command, func(t *testing.T) {
+			args := append(invalidStartupArgs(t), "-authorization-provider=rbac", "-site-config="+path)
+			if command != "" {
+				args = append(args, command)
+			}
+			err := runMaestroCommandForTest(t, args...)
+			if err == nil || !strings.Contains(err.Error(), "configure site RBAC: read site config") {
+				t.Fatalf("got error %v, want site config error before database access", err)
+			}
+		})
 	}
 }

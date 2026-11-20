@@ -21,7 +21,7 @@ import (
 // breakfix, and MNST's terminal edge hands graduates to the debug role
 const specReconGcpScript = `
 SPEC = {
-    "name": "touchless",
+    "name": "e2e_touchless_pipeline",
     "bindings": {
         "role_bindings": {"screening": "r-screening", "breakfix": "r-breakfix", "debug": "r-debug"},
         "role_intake_policy": {"breakfix": "quiesced", "debug": "none"},
@@ -229,7 +229,7 @@ func worldMutations(calls []string) int {
 // own role, so no move ever fires
 const specSingleResScript = `
 SPEC = {
-    "name": "touchless",
+    "name": "e2e_touchless_pipeline",
     "bindings": {
         "role_bindings": {"screening": "r-screening", "breakfix": "r-breakfix"},
         "role_intake_policy": {"breakfix": "quiesced"},
@@ -481,7 +481,7 @@ func launchedFor(calls []string, suffix string) []string {
 // every phase shares one role so every edge is history
 const specRackShapeScript = `
 SPEC = {
-    "name": "touchless",
+    "name": "e2e_touchless_spec_pipeline",
     "bindings": {
         "role_bindings": {"screening": "r-screening", "breakfix": "r-breakfix"},
         "role_intake_policy": {"breakfix": "none"},

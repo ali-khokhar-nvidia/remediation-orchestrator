@@ -5,6 +5,7 @@ package onboardingtest
 
 import (
 	"bytes"
+	"encoding"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -103,17 +104,19 @@ func resolvePath(t reflect.Type, path string) (reflect.Type, error) {
 	return t, nil
 }
 
+// fieldByTOMLKey returns the type of the field both decoders fill for key.
+// A direct field wins over a promoted one, only embedded structs are
+// searched, and a field tagged "-" never matches.
 func fieldByTOMLKey(t reflect.Type, key string) (reflect.Type, bool) {
+	var embedded []reflect.Type
 	for i := range t.NumField() {
 		f := t.Field(i)
 		name, _, _ := strings.Cut(f.Tag.Get("toml"), ",")
-		if f.Anonymous && name == "" {
-			if found, ok := fieldByTOMLKey(deref(f.Type), key); ok {
-				return found, true
-			}
+		if f.Anonymous && name == "" && isStruct(f.Type) {
+			embedded = append(embedded, deref(f.Type))
 			continue
 		}
-		if !f.IsExported() {
+		if !f.IsExported() || name == "-" {
 			continue
 		}
 		if name == "" {
@@ -121,6 +124,11 @@ func fieldByTOMLKey(t reflect.Type, key string) (reflect.Type, bool) {
 		}
 		if name == key {
 			return f.Type, true
+		}
+	}
+	for _, e := range embedded {
+		if found, ok := fieldByTOMLKey(e, key); ok {
+			return found, true
 		}
 	}
 	return nil, false
@@ -132,7 +140,7 @@ func typeFits(formType string, t reflect.Type) bool {
 	case "text":
 		return base.Kind() == reflect.String || decodesText(base)
 	case "duration":
-		return base == durationType || base.Kind() == reflect.String || decodesText(base)
+		return base == durationType || base.Kind() == reflect.String || acceptsDuration(base)
 	case "number":
 		switch base.Kind() {
 		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
@@ -161,6 +169,16 @@ func deref(t reflect.Type) reflect.Type {
 
 func decodesText(t reflect.Type) bool {
 	return reflect.PointerTo(t).Implements(textDecoder)
+}
+
+// acceptsDuration reports whether a type that decodes itself from text takes
+// a duration string, as a duration wrapper does and an IP address does not.
+func acceptsDuration(t reflect.Type) bool {
+	if !decodesText(t) {
+		return false
+	}
+	target, _ := reflect.New(t).Interface().(encoding.TextUnmarshaler)
+	return target.UnmarshalText([]byte("1m30s")) == nil
 }
 
 // CheckForms reports every problem FormProblems finds in the registered forms.

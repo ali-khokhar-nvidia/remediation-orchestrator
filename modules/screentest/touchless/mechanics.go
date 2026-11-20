@@ -165,7 +165,7 @@ type LaunchRequest struct {
 	Invocations      []specInvocation
 	Phase            pipeline.PhaseType
 	// RunTags are the plan-stated tags plus whatever the tick composed above;
-	// the wrapper adds only the pipeline's identity tags
+	// the wrapper adds only the pipeline's identity tag
 	RunTags []string
 	// MinLaunchable is the plan's launch floor, relayed verbatim
 	MinLaunchable int
@@ -192,6 +192,10 @@ type ScreenTestCapability interface {
 	ResolveTests(ctx workflow.Context, phase pipeline.PhaseType, tests []suite) error
 
 	Launch(ctx workflow.Context, scope pipeline.ResolvedScope, req LaunchRequest) (*LaunchOutcome, error)
+
+	// RegisterPipeline records the tick's pipeline and the spec it ticks with,
+	// so readers without the spec in hand learn them
+	RegisterPipeline(ctx workflow.Context, args pipeline.RegisterPipelineArgs) error
 
 	// GetOrCreatePipelineRun mints or resolves the run id a tick's primitives
 	// record and notify under
@@ -736,6 +740,9 @@ const (
 	compactReadsChangeID = "touchless_compact_reads"
 	// a member under repair holds its group wherever it sits and is never routed
 	repairingHoldsChangeID = "touchless_repairing_holds"
+	// a live tick registers its pipeline and spec before any other effect,
+	// and every tick's runs carry the spec's name as their tag
+	pipelineRegistrationChangeID = "touchless_pipeline_registration"
 	// a phase's observation records and its receipts each ride one write
 	// across all groups instead of one write per group
 	phaseWideRecordsChangeID = "touchless_phase_wide_records"

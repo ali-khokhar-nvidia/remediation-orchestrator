@@ -287,3 +287,24 @@ func TestRegisterModuleDescriptorKeepsAnExistingConstructor(t *testing.T) {
 		t.Fatalf("descriptor = %+v, %t; want the one just registered", desc, ok)
 	}
 }
+
+func TestRegisteredNamesDoesNotConstructConfigsOrModules(t *testing.T) {
+	name := "documentation_inventory_test"
+	t.Cleanup(func() {
+		delete(moduleRegistry, name)
+		if idx := slices.Index(moduleOrder, name); idx >= 0 {
+			moduleOrder = slices.Delete(moduleOrder, idx, idx+1)
+		}
+	})
+	moduleRegistry[name] = ModuleRegistration{
+		newConfig: func() ModuleConfig { t.Fatal("inventory constructed config"); return nil },
+		construct: func(ModuleConfig, *Loader, Infra, worker.Worker) (scriptrt.Module, error) {
+			t.Fatal("inventory constructed module")
+			return nil, nil
+		},
+	}
+	moduleOrder = append(moduleOrder, name)
+	if !slices.Contains(RegisteredNames(), name) {
+		t.Fatal("inventory omitted registered constructor")
+	}
+}

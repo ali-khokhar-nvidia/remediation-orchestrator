@@ -8,6 +8,7 @@ package touchless
 import (
 	"testing"
 
+	"github.com/google/uuid"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
@@ -20,12 +21,24 @@ type detachedCtx struct{ workflow.Context }
 
 func (detachedCtx) Value(any) any { return nil }
 
+// testScriptID is the script version every test tick runs
+var testScriptID = uuid.MustParse("00000000-0000-0000-0000-0000000000a1")
+
 // runningWorkflowCtx is parent running script/workflowName the way a script
 // workflow records its run
 func runningWorkflowCtx(parent workflow.Context, script, workflowName string) workflow.Context {
 	tls := scriptrt.NewThreadLocalStorage("", "")
-	tls.SetRunningWorkflow(script, workflowName)
+	tls.SetRunningWorkflow(scriptrt.RunningWorkflow{ScriptID: testScriptID, ScriptName: script, Workflow: workflowName})
 	return scriptrt.WithThreadLocalStorageInContext(parent, tls)
+}
+
+// runPipelineDict loads dict the way run_pipeline does and runs one tick of it
+func runPipelineDict(module *Module, ctx workflow.Context, dict map[string]any, scope pipeline.ResolvedScope, dryRun bool) (*PipelineRunResult, error) {
+	spec, err := module.resolveSpec(dict)
+	if err != nil {
+		return nil, err
+	}
+	return module.runPipeline(ctx, spec, scope, dryRun)
 }
 
 // liveScope is the live pipeline's scope, resolved the only way one exists:
@@ -33,7 +46,7 @@ func runningWorkflowCtx(parent workflow.Context, script, workflowName string) wo
 func liveScope(t *testing.T) pipeline.ResolvedScope {
 	t.Helper()
 	ctx := runningWorkflowCtx(detachedCtx{}, pipeline.TouchlessPipelineScriptName, pipeline.TouchlessPipelineEntrypointName)
-	scope, err := pipeline.ResolveRunningScope(ctx)
+	scope, err := pipeline.ResolveRunningScope(ctx, pipeline.E2ETouchlessPipelineTag)
 	if err != nil {
 		t.Fatalf("resolve the live pipeline's scope: %v", err)
 	}

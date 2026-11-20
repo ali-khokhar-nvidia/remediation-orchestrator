@@ -370,7 +370,7 @@ func TestGraphQLDocumentation(t *testing.T) {
 func newGraphQLTestModule(t *testing.T, serverURL string) *Module {
 	t.Helper()
 	w := worker.NewMockWorker()
-	m, err := NewModule(&ModuleConfig{URL: serverURL, Token: testToken}, w, mockstore.NewMockStore(mockstore.MockStoreData{}), nil, w.TaskQueue(), nil, nil)
+	m, err := NewModule(&ModuleConfig{URL: serverURL, Token: testToken}, w, mockstore.NewMockStore(mockstore.MockStoreData{}), nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
