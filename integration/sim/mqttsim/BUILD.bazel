@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_go//go:def.bzl", "go_library")
+load("//rules/go:defs.bzl", "go_test")
+
+go_library(
+    name = "mqttsim",
+    srcs = ["simulator.go"],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/mqttsim",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_github_mochi_mqtt_server_v2//:server",
+        "@com_github_mochi_mqtt_server_v2//hooks/auth",
+        "@com_github_mochi_mqtt_server_v2//listeners",
+        "@com_github_mochi_mqtt_server_v2//packets",
+    ],
+)
+
+go_test(
+    name = "simulator_test",
+    srcs = ["simulator_test.go"],
+    embed = [":mqttsim"],
+    deps = ["@com_github_eclipse_paho_mqtt_golang//:paho_mqtt_golang"],
+)

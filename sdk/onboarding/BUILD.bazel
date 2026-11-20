@@ -23,7 +23,6 @@ go_library(
         "//sdk/auth",
         "//sdk/auth/authz",
         "//sdk/auth/rbac",
-        "//sdk/auth/token",
         "//sdk/core",
         "//sdk/htmlutil",
         "//sdk/identity",

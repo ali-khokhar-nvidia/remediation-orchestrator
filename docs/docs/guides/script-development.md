@@ -278,7 +278,7 @@ scriptnoderegistrypopulator.set_noderegistry_populator(
 
 When a deployed workflow breaks, the owning team works through the steps below in order.
 
-This section covers breaks caused by the workflow script itself. If the root cause is a Remediation Orchestrator module or service bug, fix and redeploy the service through [Contributing](../contributing/index.md) instead. If it is platform health - Postgres, Temporal, the API, or the script indexer - see [Platform SLOs](../ops/platform-slos.md).
+This section covers breaks caused by the workflow script itself. If the root cause is a Remediation Orchestrator module or service bug, fix and redeploy the service through [Contributing](../contributing/index.md) instead. If it is platform health - PostgreSQL, Temporal, the API, or the script indexer - see [Platform SLOs](../ops/platform-slos.md).
 
 - **Diagnose**: find the failing run in the Remediation Orchestrator UI (Automation > Workflow Runs, or the node's monitor page) to see its status, history events, and logs, then open the Temporal UI (proxied at `/temporal/`) to walk the activity timeline - inputs, outputs, retries, and the error - and pinpoint where it broke.
 - **Owner**: resolve the owning team from the script's path in `CODEOWNERS`, or from the "created by" uploader on the script in the Remediation Orchestrator UI. That team owns the fix.

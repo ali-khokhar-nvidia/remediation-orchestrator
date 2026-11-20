@@ -48,7 +48,7 @@ func runPrintTick(t *testing.T, cluster *fakeCluster, dict map[string]any, dry b
 	scope := liveScope(t)
 	inWorkflow(t, func(ctx workflow.Context) error {
 		var err error
-		result, err = New(cluster.deps()).runPipeline(ctx, dict, scope, dry)
+		result, err = runPipelineDict(New(cluster.deps()), ctx, dict, scope, dry)
 		return err
 	})
 	return result
@@ -266,7 +266,7 @@ func runRetestPipeline(t *testing.T, cluster *fakeCluster, dry bool) {
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	wf := func(ctx workflow.Context) error {
 		retestUnit(cluster, workflow.Now(ctx))
-		_, err := module.runPipeline(ctx, engineRetestDict(), liveScope(t), dry)
+		_, err := runPipelineDict(module, ctx, engineRetestDict(), liveScope(t), dry)
 		return err
 	}
 	env.RegisterWorkflow(wf)

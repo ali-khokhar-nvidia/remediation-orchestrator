@@ -17,8 +17,9 @@ func TestRegisteredPipelinesProvideConsumerMetadata(t *testing.T) {
 		if registered.ID == "" || registered.Label == "" || registered.Description == "" || registered.Help == "" {
 			t.Errorf("registered pipeline has incomplete presentation metadata: %+v", registered)
 		}
-		if len(registered.RunSelectionTags) == 0 {
-			t.Errorf("registered pipeline %q has no run-selection tags", registered.ID)
+		// evidence reads select by one tag, so a pipeline holds exactly one
+		if len(registered.RunSelectionTags) != 1 {
+			t.Errorf("registered pipeline %q selects runs by %v, want exactly one tag", registered.ID, registered.RunSelectionTags)
 		}
 		if registered.Scope.ScriptName == "" || registered.Scope.EntrypointName == "" {
 			t.Errorf("registered pipeline %q has incomplete scope: %+v", registered.ID, registered.Scope)

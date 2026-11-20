@@ -23,7 +23,7 @@ import (
 // one shows up as the other's stray
 func twoRoleDict() map[string]any {
 	return map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}},
 		"bindings":    testBindings([]string{"snst_role", "mnst_role"}, []string{"breakfix", "healthy"}),
 		"suites": map[string]any{
@@ -282,7 +282,7 @@ func TestReconcilePlacementWriteOffRecordCarriesDomainAndDestination(t *testing.
 // so a node can sit stray at a role two phases past the one it owes
 func threeRoleDict() map[string]any {
 	return map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"bindings":    testBindings([]string{"snst_role", "mnst_role", "wlst_role"}, []string{"breakfix", "healthy"}),
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}},
 		"suites": map[string]any{
@@ -386,7 +386,7 @@ func TestExecuteTestRoundsRecordsUnsettledNonLaunchableExclusion(t *testing.T) {
 // phase it owes records the exclusion, so the projection stays at that phase
 func TestExecuteTestRoundsExcludesOnlyAtTheOwedPhase(t *testing.T) {
 	dict := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"bindings":    testBindings([]string{"screening"}, []string{"healthy"}),
 		"hold_policy": map[string]any{},
 		"suites": map[string]any{
@@ -442,7 +442,7 @@ func TestExecuteTestRoundsExcludesOnlyAtTheOwedPhase(t *testing.T) {
 // (relocated there by an earlier move) must still defer the group's pass
 func TestStrayPassDeferredCountsPeersOutsideTheRoleCensus(t *testing.T) {
 	root := map[string]any{
-		"name":     "touchless",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": testBindings([]string{"screening", "multirack"}, []string{"healthy"}),
 		"suites": map[string]any{
 			"snst": map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -580,7 +580,7 @@ func groupOwesAt(ctx workflow.Context, module *Module, tick *TickContext, phase 
 // via move to WLST — the shape strayPassDeferred's deferral checks against
 func overdueGroupDict() map[string]any {
 	return map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"bindings":    testBindings([]string{"multinode", "workload"}, []string{"breakfix", "healthy"}),
 		"hold_policy": map[string]any{"breakfix": map[string]any{"wait_seconds": 3600}},
 		"suites": map[string]any{

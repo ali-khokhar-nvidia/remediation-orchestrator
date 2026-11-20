@@ -20,7 +20,7 @@ import (
 // plumbing
 const nvl72FullScript = `
 SPEC = {
-    "name": "touchless",
+    "name": "e2e_touchless_pipeline",
     "bindings": {
         "role_bindings": {"screening": "r-screening", "breakfix": "r-breakfix", "multirack": "r-multirack", "healthy": "r-healthy"},
         "role_intake_policy": {"breakfix": "quiesced", "healthy": "none"},
@@ -391,7 +391,7 @@ func TestEngineScriptNVL72FullProcess(t *testing.T) {
 // prove what a batch failure must not stop
 const batchFailureScript = `
 SPEC = {
-    "name": "touchless",
+    "name": "e2e_touchless_pipeline",
     "bindings": {
         "role_bindings": {"screening": "r-screening", "breakfix": "r-breakfix"},
         "role_intake_policy": {"breakfix": "none"},

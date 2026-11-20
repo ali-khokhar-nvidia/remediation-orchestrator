@@ -41,7 +41,7 @@ Phase types come from a predefined list:
 | `regex` | Groups nodes based on regex pattern matching with capture groups. Useful for grouping by rack, row, or other hostname patterns. | `pattern` (string): Regex pattern to match hostnames<br>`group_index` (int): Which capture group to use for grouping (default: 1) |
 | `individual` | Creates one group per node. Useful for running tests against each node individually. | None |
 | `single` | Creates a single group containing all nodes. Useful for tests that require all nodes together. | None |
-| `slurm_topology` | Groups nodes based on SLURM topology information. Useful for topology-aware testing. | None |
+| `slurm_topology` | Groups nodes based on Slurm topology information. Useful for topology-aware testing. | None |
 
 #### Inputs
 

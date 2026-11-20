@@ -57,6 +57,10 @@ invokes this mode directly, without a shell.
   - Default: `config_files/local_config.toml`
   - Description: Path to the TOML config file
 
+- `site-config` (env: `MAESTRO_SITE_CONFIG_FILE`)
+  - Default: empty (no site mappings)
+  - Description: Path to a separate site-wide RBAC TOML file, loaded once at startup. Requires `MAESTRO_AUTHORIZATION_PROVIDER=rbac`; otherwise, the file is ignored. Site Admin groups are optional and do not control whether site mappings apply. Invalid or unreadable enabled files fail config finalization before database migrations, including for `maestro migrate`. Restart or redeploy to apply edits.
+
 - `temporal-uri` (env: `MAESTRO_TEMPORAL_URI`)
   - Default: "" (empty string for reasonable local dev defaults)
   - Description: URI for temporal server
@@ -299,3 +303,34 @@ tenant TOML does not configure storage.
 
 Credentials use the AWS SDK default credential chain for S3 or Google Application Default Credentials for GCS. See the linked guide for
 read-only rollback, UI authorization and rollout requirements.
+
+## Site-wide RBAC file
+
+Set `MAESTRO_SITE_CONFIG_FILE` to a TOML file of role mappings that apply to
+every tenant. It is loaded at startup when `MAESTRO_AUTHORIZATION_PROVIDER=rbac`
+and uses the same mapping types as tenant RBAC:
+
+```toml
+[[rbac.group_mappings]]
+group = "platform-operators"
+role = "operator"
+
+[[rbac.role_mappings]]
+claim_role = "workflow-maintainer"
+role = "maintainer"
+
+[[rbac.client_mappings]]
+client_id = "reporting-client"
+role = "viewer"
+```
+
+Site Admin grants every scope first. Otherwise, explicit tenant mappings take
+precedence over every site mapping. With no tenant match, check site groups,
+then token-role claims, then authenticated application-client IDs; the first
+match within each type wins. If neither configuration matches, use the tenant
+default, or `no-access` when absent. An explicit `no-access` mapping counts as a
+match and stops resolution at its precedence level.
+
+Site files cannot define `default_role` or Site Admin membership. Unknown
+fields, unknown roles, empty mapping keys, and duplicate keys within a mapping
+type are rejected. Values match authenticated claims exactly.

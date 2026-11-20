@@ -56,7 +56,16 @@ func parsePipelineSpec(raw map[string]any, platform string) (*pipelineSpec, erro
 	if !phaseNamePattern.MatchString(name) {
 		return nil, fmt.Errorf("pipeline spec name %q is not a legal identity; must match %s", name, phaseNamePattern)
 	}
+	// the name is also the tag every run the pipeline launches carries, so a
+	// name longer than a run tag fails at load rather than at a launch
+	if len(name) > specNameMaxLength {
+		return nil, fmt.Errorf("pipeline spec name %q is %d characters; the name is its runs' tag, which holds at most %d", name, len(name), specNameMaxLength)
+	}
 	spec := &pipelineSpec{Name: name}
+	var err error
+	if spec.encoded, err = pipeline.EncodeSpec(raw); err != nil {
+		return nil, err
+	}
 	suitesByName, err := parseSuites(name, raw)
 	if err != nil {
 		return nil, err
@@ -259,6 +268,10 @@ var (
 // phaseNamePattern is deliberately a subset of what run tags accept, so a
 // legal phase name can never compose an illegal tag
 var phaseNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.\-]+$`)
+
+// specNameMaxLength mirrors screentest's run-tag limit (tagMaxLength), which
+// touchless cannot import; the spec name is its runs' tag, so the two must agree
+const specNameMaxLength = 128
 
 // onFailGranularities is the closed set of on_fail levels the parse admits;
 // the sync test ranges it so an admitted level cannot silently read unrouted

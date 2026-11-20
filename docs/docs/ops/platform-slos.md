@@ -12,14 +12,14 @@ These signals cover the health of the Remediation Orchestrator database, Tempora
 
 ## Database (PostgreSQL)
 
-Remediation Orchestrator does not probe its own database health. `/healthz` and `/readyz` are shallow process probes that always return `200 OK` regardless of database state. Monitor Postgres externally via a Postgres exporter scraped by your Prometheus stack.
+`/healthz` and `/readyz` are shallow process probes that return `200 OK` regardless of database state. `/status` checks that write locks can be acquired on key PostgreSQL tables and that the Temporal connection is healthy, and returns `503` when a check fails. Monitor `/status` with an external probe, but do not use it for Kubernetes liveness or readiness probes. Also monitor PostgreSQL with a PostgreSQL exporter scraped by your Prometheus stack.
 
 Key signals to alert on:
 
 - Disk capacity: Remediation Orchestrator's workflow history accumulates over time; alert before the volume fills
 - Replication lag: if using a standby
 - Connection pool saturation: Remediation Orchestrator uses `pgxpool`; watch for pool exhaustion under load
-- Memory pressure: watch for steady heap growth or OOM kills; a crashed Postgres process interrupts all in-flight workflows
+- Memory pressure: watch for steady heap growth or OOM kills; a crashed PostgreSQL process interrupts all in-flight workflows
 - I/O saturation: high iowait or disk throughput can directly bottlenecks query execution db operations especially WAL writes
 - CPU saturation: sustained high CPU can delay query execution and processing
 

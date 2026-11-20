@@ -22,7 +22,7 @@ The most important directories:
 Follow `LOCAL_DEVELOPMENT.md` for the full local setup: required tools, Docker runtime options, and running the local stack. The short version:
 
 1. Install **Bazelisk** (`brew install bazelisk`), a **Docker** runtime, **Go**, and **Node.js** (`nvm install` picks up the version in `.nvmrc`).
-2. Start Remediation Orchestrator's local stack. **Postgres** and **Temporal** are the required backing systems; the compose file also runs **Grafana** (traces/metrics) and **RustFS** (object storage for the optional `objectstore` module):
+2. Start Remediation Orchestrator's local stack. **PostgreSQL** and **Temporal** are the required backing systems; the compose file also runs **Grafana** (traces/metrics) and **RustFS** (object storage for the optional `objectstore` module):
 
 ```bash
 docker compose -f ./docker-compose.yml up

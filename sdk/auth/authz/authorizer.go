@@ -19,6 +19,10 @@ type Authorizer interface {
 	IsEnforced() bool
 }
 
+type roleResolver interface {
+	ResolveRole(context.Context) rbac.Role
+}
+
 // AllowAllAuthorizer permits every request. Used when no auth provider is configured or when running in dev mode.
 type AllowAllAuthorizer struct{}
 
@@ -40,6 +44,7 @@ func (a *AllowAllAuthorizer) IsEnforced() bool {
 // groups from OIDC claims.
 type RBACAuthorizer struct {
 	siteAdminGroups map[string]struct{}
+	siteRoleMapping *rbac.RoleMapping
 }
 
 // NewRBACAuthorizer creates a built-in RBAC authorizer. Each argument is one
@@ -79,14 +84,42 @@ func (a *RBACAuthorizer) Authorize(ctx context.Context, scope string) error {
 		return &ForbiddenError{Scope: scope}
 	}
 
-	mapping := RoleMappingFromContext(ctx)
-	if rbac.HasScope(claims, scope, mapping) {
+	if a.ResolveRole(ctx).Scopes[scope] {
 		return nil
 	}
 
 	return &ForbiddenError{
 		Scope: scope,
 	}
+}
+
+// WithSiteRoleMapping configures inherited roles during initialization,
+// independently of deployment-level Site Admin membership.
+func (a *RBACAuthorizer) WithSiteRoleMapping(mapping *rbac.RoleMapping) *RBACAuthorizer {
+	a.siteRoleMapping = mapping
+	return a
+}
+
+// ResolveRole recomputes the target tenant's role without reusing a role cached
+// for another tenant. Site Admin is checked separately during authorization.
+// Without a loaded tenant, or when its config failed to parse, access is denied:
+// site mappings apply only to a tenant whose own mappings can override them.
+func (a *RBACAuthorizer) ResolveRole(ctx context.Context) rbac.Role {
+	primary := tenant.FromContext(ctx).PrimaryTenant()
+	if primary == nil || primary.ConfigParseError != "" {
+		return rbac.RoleNoAccess
+	}
+	return tenant.RoleMappingFromParsedConfig(primary.ParsedConfig).ResolveRole(token.ClaimsFromContext(ctx), a.siteRoleMapping)
+}
+
+// ResolveRole ignores cached roles so target-tenant checks cannot inherit the
+// currently selected tenant's permissions. Custom authorizers without a role
+// resolver retain tenant-only role resolution.
+func ResolveRole(ctx context.Context, az Authorizer) rbac.Role {
+	if resolver, ok := az.(roleResolver); ok {
+		return resolver.ResolveRole(ctx)
+	}
+	return RoleMappingFromContext(ctx).ResolveRole(token.ClaimsFromContext(ctx))
 }
 
 func (a *RBACAuthorizer) hasSiteAdminGroup(claims *token.Claims) bool {
@@ -132,7 +165,8 @@ func (e *ForbiddenError) Error() string {
 	return fmt.Sprintf("forbidden: %s", e.Scope)
 }
 
-// RoleMappingFromContext returns the role mapping for the primary tenant.
+// RoleMappingFromContext returns only the primary tenant's mappings. Use
+// ResolveRole with the authorizer to include inherited site mappings.
 // It is derived from the request-scoped parsed tenant config instead of cached
 // on TenantInfo, so config edits are reflected as soon as the request context
 // is rebuilt.

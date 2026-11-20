@@ -185,3 +185,15 @@ func describe(name string, reg ModuleRegistration) Registered {
 	}
 	return r
 }
+
+// RegisteredNames reports constructor names without creating configs or modules.
+// Documentation inventory must remain available even when services are offline.
+func RegisteredNames() []string {
+	names := make([]string, 0, len(moduleOrder))
+	for _, name := range moduleOrder {
+		if moduleRegistry[name].construct != nil {
+			names = append(names, name)
+		}
+	}
+	return names
+}

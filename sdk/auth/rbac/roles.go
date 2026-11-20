@@ -434,18 +434,28 @@ func (rm *RoleMapping) SetDefaultRole(defaultRole Role) *RoleMapping {
 	return rm
 }
 
-// ResolveRole determines the role for the given claims by checking group
-// memberships first, followed by role claims and the authenticated application
-// client ID. Returns the configured default role (or RoleViewer if none was
-// set) when no mapping matches.
-func (rm *RoleMapping) ResolveRole(claims *token.Claims) Role {
-	fallback := rm.defaultRole
-	if fallback.Name == "" {
-		fallback = DefaultRole
+// ResolveRole checks explicit mappings before inherited mappings, then applies
+// this mapping's default. Inherited defaults never override the tenant default.
+func (rm *RoleMapping) ResolveRole(claims *token.Claims, inherited ...*RoleMapping) Role {
+	if role, matched := rm.MatchRole(claims); matched {
+		return role
 	}
+	for _, mapping := range inherited {
+		if role, matched := mapping.MatchRole(claims); matched {
+			return role
+		}
+	}
+	if rm.defaultRole.Name != "" {
+		return rm.defaultRole
+	}
+	return DefaultRole
+}
 
-	if claims == nil {
-		return fallback
+// MatchRole distinguishes an explicit denial from no matching identity, so
+// callers can inherit site mappings without overriding tenant denials.
+func (rm *RoleMapping) MatchRole(claims *token.Claims) (Role, bool) {
+	if rm == nil || claims == nil {
+		return Role{}, false
 	}
 	groupSet := make(map[string]struct{}, len(claims.Groups))
 	for _, g := range claims.Groups {
@@ -454,7 +464,7 @@ func (rm *RoleMapping) ResolveRole(claims *token.Claims) Role {
 
 	for _, entry := range rm.groupEntries {
 		if _, ok := groupSet[entry.Group]; ok {
-			return entry.Role
+			return entry.Role, true
 		}
 	}
 	claimRoleSet := make(map[string]struct{}, len(claims.Roles))
@@ -464,18 +474,18 @@ func (rm *RoleMapping) ResolveRole(claims *token.Claims) Role {
 
 	for _, entry := range rm.roleEntries {
 		if _, ok := claimRoleSet[entry.ClaimRole]; ok {
-			return entry.Role
+			return entry.Role, true
 		}
 	}
 	if clientID := claims.ClientID(); clientID != "" {
 		for _, entry := range rm.clientEntries {
 			if clientID == entry.ClientID {
-				return entry.Role
+				return entry.Role, true
 			}
 		}
 	}
 
-	return fallback
+	return Role{}, false
 }
 
 // HasScope returns true if the claims holder has the given scope, as

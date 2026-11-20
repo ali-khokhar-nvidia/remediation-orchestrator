@@ -12,14 +12,14 @@ Remediation Orchestrator assigns every node a determination and subdetermination
 | Determination | Meaning |
 |--------------|---------|
 | `HEALTHY` | Node is available (`UTILIZED` or `UNUTILIZED`) |
-| `BROKEN` | Node is in a break-fix workflow (`AUTOMATION`, `OPERATOR`, `ENGINEER`, `PROVIDER`, `UNASSIGNED`, `QUARANTINE`) |
+| `BROKEN` | Node is in a breakfix workflow (`AUTOMATION`, `OPERATOR`, `ENGINEER`, `PROVIDER`, `UNASSIGNED`, `QUARANTINE`) |
 | `UNATTENDED` | Node is not under Remediation Orchestrator management (`OOS`, `DEV`, `MAINTENANCE`, `EXCLUDED`, etc.) |
 
 ## Operator Ticket Volume
 
 Nodes stuck with a provider (`ASSIGNED_TO_PROVIDER`) are tracked by Remediation Orchestrator's overdue provider logic. The operator dashboard surfaces the overdue list sorted worst-offender-first.
 
-## Break-fix Outcomes and MTTR
+## Breakfix Outcomes and MTTR
 
 Remediation Orchestrator tracks per-cycle effectiveness in `BreakFixEffectiveness`. A cycle is `Success = true` when the node was returned to production with no human involvement at any stage.
 
@@ -29,7 +29,7 @@ Remediation Orchestrator tracks per-cycle effectiveness in `BreakFixEffectivenes
 | `maestro_breakfix_operator_duration_seconds` | Time spent with operator per cycle |
 | `maestro_breakfix_engineer_duration_seconds` | Time spent with engineer per cycle |
 | `maestro_breakfix_provider_duration_seconds` | Time spent with provider per cycle |
-| `maestro_breakfix_drain_to_triage_duration_seconds` | Latency from node drain to entering break-fix |
+| `maestro_breakfix_drain_to_triage_duration_seconds` | Latency from node drain to entering breakfix |
 | `maestro_breakfix_validation_status_count` | Validation pass and fail counts |
 
 ## Recidivism

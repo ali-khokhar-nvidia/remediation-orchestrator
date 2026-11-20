@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_go//go:def.bzl", "go_library")
+load("//rules/go:defs.bzl", "go_test")
+
+go_library(
+    name = "starlark",
+    srcs = ["facts.go"],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge/starlark",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//sdk/knowledge",
+        "//sdk/scriptrt",
+        "//third_party/starlark-go/starlark",
+        "@com_github_google_uuid//:uuid",
+    ],
+)
+
+go_test(
+    name = "starlark_test",
+    srcs = ["facts_test.go"],
+    embed = [":starlark"],
+    deps = [
+        "//sdk/knowledge",
+        "//sdk/scriptrt",
+        "//third_party/starlark-go/starlark",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
+    ],
+)

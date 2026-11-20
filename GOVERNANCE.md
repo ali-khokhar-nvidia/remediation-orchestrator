@@ -214,8 +214,10 @@ their own changes.
 
 ## Deprecation and project retirement
 
-Deprecated public interfaces receive migration guidance and a stated removal
-release. When practical, removal waits for the next major version.
+Deprecated modules explain why they are deprecated and whether removal is
+scheduled. Document any available replacements. Deprecated public interfaces
+receive migration guidance. State the removal release before removing a public
+interface. When practical, removal waits for the next major version.
 
 If the project itself is retired, maintainers announce the intent publicly at
 least 90 days before archival, document the reason and recommended alternatives,

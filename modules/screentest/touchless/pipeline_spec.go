@@ -52,6 +52,8 @@ type pipelineSpec struct {
 	// bindings is the parsed bindings section: role placements and the
 	// knobs the platform wrappers built over them read
 	bindings pipelineBindings
+	// encoded is the raw dict as the pipeline registry records it
+	encoded []byte
 }
 
 // roleFor is the one door to a role's record: judging an undeclared name on

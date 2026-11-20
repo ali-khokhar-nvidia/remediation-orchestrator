@@ -274,7 +274,14 @@ func TestValidatePhasesForScope(t *testing.T) {
 
 func resolvedScopeOf(t *testing.T, scope pipeline.PipelineScope) pipeline.ResolvedScope {
 	t.Helper()
-	resolved, err := pipeline.ResolveRunningScope(runningWorkflowCtx(detachedCtx{}, scope.ScriptName, scope.EntrypointName))
+	// a cataloged pipeline is named as its catalog entry's one tag
+	var name string
+	for _, entry := range pipeline.RegisteredPipelines() {
+		if entry.Scope == scope {
+			name = entry.RunSelectionTags[0]
+		}
+	}
+	resolved, err := pipeline.ResolveRunningScope(runningWorkflowCtx(detachedCtx{}, scope.ScriptName, scope.EntrypointName), name)
 	if err != nil {
 		t.Fatalf("resolve scope %v: %v", scope, err)
 	}
@@ -307,7 +314,7 @@ func TestReusedFoldCarriesTheCallersLabels(t *testing.T) {
 	t.Parallel()
 	module, cluster := runPipelineFixture()
 	cluster.racks["n1"], cluster.racks["n2"] = "r1", "r1"
-	if _, err := module.runPipeline(nil, engineRootDict(), liveScope(t), false); err != nil {
+	if _, err := runPipelineDict(module, nil, engineRootDict(), liveScope(t), false); err != nil {
 		t.Fatalf("runPipeline: %v", err)
 	}
 	started := recordWith(cluster.recorded, pipeline.NodeTransitionPhaseStarted)

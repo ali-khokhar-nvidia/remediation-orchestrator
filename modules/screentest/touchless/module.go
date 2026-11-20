@@ -120,11 +120,7 @@ func (r *PipelineRunResult) Attrs() scriptrt.StarDict {
 
 // runPipeline is touchless.run_pipeline's whole body: a pipeline script
 // calls it whole
-func (m *Module) runPipeline(ctx workflow.Context, raw map[string]any, scope pipeline.ResolvedScope, dryRun bool) (*PipelineRunResult, error) {
-	spec, err := m.resolveSpec(raw)
-	if err != nil {
-		return nil, err
-	}
+func (m *Module) runPipeline(ctx workflow.Context, spec *pipelineSpec, scope pipeline.ResolvedScope, dryRun bool) (*PipelineRunResult, error) {
 	tick, err := m.beginTick(ctx, spec, scope, dryRun)
 	if err != nil {
 		return nil, err
@@ -186,7 +182,10 @@ func (m *Module) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDi
 				{Name: "tick", Doc: "The tick context every later primitive takes."},
 			},
 			func(ctx workflow.Context, spec *pipelineSpec, dryRun bool) (*TickContext, error) {
-				scope, err := pipeline.ResolveRunningScope(ctx)
+				if spec == nil {
+					return nil, fmt.Errorf("begin_tick: spec is required; pass the handle from touchless.resolve_spec")
+				}
+				scope, err := pipeline.ResolveRunningScope(ctx, spec.Name)
 				if err != nil {
 					return nil, fmt.Errorf("begin_tick: %w", err)
 				}
@@ -336,11 +335,15 @@ func (m *Module) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDi
 				{Name: "result", Doc: "This tick's per-phase effect errors and notification flush outcome."},
 			},
 			func(ctx workflow.Context, raw map[string]any, dryRun bool) (*PipelineRunResult, error) {
-				scope, err := pipeline.ResolveRunningScope(ctx)
+				spec, err := m.resolveSpec(raw)
+				if err != nil {
+					return nil, err
+				}
+				scope, err := pipeline.ResolveRunningScope(ctx, spec.Name)
 				if err != nil {
 					return nil, fmt.Errorf("run_pipeline: %w", err)
 				}
-				return m.runPipeline(ctx, raw, scope, dryRun)
+				return m.runPipeline(ctx, spec, scope, dryRun)
 			},
 		),
 	}

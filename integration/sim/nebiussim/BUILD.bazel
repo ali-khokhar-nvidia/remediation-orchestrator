@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "nebiussim",
+    srcs = [
+        "compute_state.go",
+        "iam_service.go",
+        "instance_service.go",
+        "nebius_simulator.go",
+        "node_service.go",
+    ],
+    embedsrcs = [
+        "static/instances.json",
+    ],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/nebiussim",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//modules/nebius",
+        "@com_github_nebius_gosdk//proto/nebius/compute/v1:compute",
+        "@com_github_nebius_gosdk//proto/nebius/iam/v1:iam",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//credentials",
+    ],
+)

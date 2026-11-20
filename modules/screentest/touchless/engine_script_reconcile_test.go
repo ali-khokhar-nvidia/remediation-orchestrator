@@ -20,7 +20,7 @@ import (
 // can walk a failed completion into the next tick's retry
 const interruptedHandoffScript = `
 SPEC = {
-    "name": "touchless",
+    "name": "e2e_touchless_pipeline",
     "bindings": {
         "role_bindings": {"screening": "r-screening", "breakfix": "r-breakfix", "healthy": "r-healthy"},
         "role_intake_policy": {"breakfix": "none", "healthy": "none"},

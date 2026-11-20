@@ -46,5 +46,7 @@ test:ci --remote_download_regex=.*/testlogs/.*/test\.log$
 
 test --test_output=errors
 test --build_tests_only
+# The Gazelle plugin of integration/ reads these timeouts. They are the Bazel defaults.
+test --test_timeout=60,300,900,3600
 test:ci --test_summary=terse
 test:ci --test_env=GO_TEST_WRAP_TESTV=1

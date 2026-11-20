@@ -11,9 +11,30 @@ import { StarlarkMember } from "../../../../components/StarlarkMember";
 import { StarlarkParams } from "../../../../components/StarlarkParams";
 import { StarlarkParam } from "../../../../components/StarlarkParam";
 
-<Warning>
-Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
-</Warning>
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Synchronizes Slurm cluster state and supports node, reservation and topology operations.
+
+### Prerequisites
+
+- Configured [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history) and [command](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#command) modules.
+- Slurm control host with `scontrol` JSON support and management permissions.
+
+### Setup
+
+- Enable Slurm:
+
+```toml
+[modules.slurm]
+cluster_id = "example"
+scontrol_node_tag = "scontrol-host"
+breakfix_batch_size = 5
+sync_enabled = true
+sync_interval = "1m"
+```
+
+- Register the execution host in noderegistry with the matching cluster ID and tag.
+- See [configuration and inventory examples](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/config_files/examples/workflows.toml).
 
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.

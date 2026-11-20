@@ -1809,7 +1809,7 @@ func TestPlanParticipantAccountingGraduateByLocationStrandsNobody(t *testing.T) 
 // here, not a hold: the gate must judge the group, never refuse the tick
 func TestSelectReadyWrittenOffMemberInASharedRoleNeverHolds(t *testing.T) {
 	root := map[string]any{
-		"name":        "touchless",
+		"name":        pipeline.E2ETouchlessPipelineTag,
 		"hold_policy": map[string]any{"quarantine": "never"},
 		"bindings":    testBindings([]string{"screening"}, []string{"quarantine", "healthy"}),
 		"suites": map[string]any{

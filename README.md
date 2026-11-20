@@ -12,6 +12,13 @@ shared NRO code. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for the fork and
 pull-request process. The documentation migration does not change release or
 production-support status.
 
+**Experimental:** NRO is intended for evaluation. Interfaces, configuration,
+and behavior may change incompatibly unless a module documents stronger guarantees.
+Modules inherit Experimental. The [module catalog](MODULES.md) lists their
+lifecycles. Check prerequisites before use.
+`runbooks`, `insights`, and `datainsight` are Deprecated. We retain them as implementation references
+for future replacement modules.
+
 NVIDIA Remediation Orchestrator (NRO) is a repair, remediation, and maintenance engine for GPU
 infrastructure. It runs the automation that starts when a node is marked faulty
 or flagged for maintenance: diagnose the issue, take a remediation step, and
@@ -335,6 +342,10 @@ The current implementation and local setup have the following constraints:
 
 ## Module catalog
 
+The generated [module catalog](MODULES.md) lists every registered module and
+named family with its lifecycle. Registration names can differ from Go package
+names. Follow its Fern links for module summaries, prerequisites and setup.
+
 Modules provide building blocks for repair, remediation, and maintenance.
 The following groups are a navigation aid, with examples from this snapshot:
 
@@ -451,6 +462,8 @@ licensed API module. Review the API module's license again when updating its pin
 NOTICE AND DISCLAIMER: This software automatically retrieves, accesses or interacts with external materials. Those retrieved materials are not distributed with this software and are governed solely by separate terms, conditions and licenses. You are solely responsible for finding, reviewing and complying with all applicable terms, conditions, and licenses, and for verifying the security, integrity and suitability of any retrieved materials for your specific use case. This software is provided "AS IS", without warranty of any kind. The author makes no representations or warranties regarding any retrieved materials, and assumes no liability for any losses, damages, liabilities or legal consequences from your use or inability to use this software or any retrieved materials. Use this software and the retrieved materials at your own risk.
 
 ## Reporting issues
+
+See [SUPPORT.md](SUPPORT.md) for the support scope and request routes.
 
 For general usage or evaluation questions, use
 [GitHub Discussions](https://github.com/dsx-ai-factory/remediation-orchestrator/discussions).

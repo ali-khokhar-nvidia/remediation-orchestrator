@@ -122,7 +122,7 @@ func TestDCGMValidationVersionOneUsesUIFeatureFlag(t *testing.T) {
 			testSuite := &testsuite.WorkflowTestSuite{}
 			testSuite.SetMetricsHandler(dcgmRecordingMetricsHandler{state: metrics})
 			env := testSuite.NewTestWorkflowEnvironment()
-			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 2).Return(workflow.Version(1))
+			env.OnGetVersion("runbooks-dcgm-direct-ssh", workflow.DefaultVersion, 4).Return(workflow.Version(1))
 			env.ExecuteWorkflow(func(ctx workflow.Context) (*DcgmValidationResult, error) {
 				return dcgmValidationImpl(ctx, module, &DcgmValidationArgs{
 					config: &ClusterConfig{DcgmImage: &ImageConfig{

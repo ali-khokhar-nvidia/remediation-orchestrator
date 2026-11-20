@@ -931,6 +931,7 @@ type Module struct {
 
 	// pipeline store activities
 	getOrCreatePipelineRunFn                    temporalutil.ExecuteActivityFunc[pipeline.GetOrCreatePipelineRunActivityArgs, pipeline.GetOrCreatePipelineRunResult]
+	registerPipelineFn                          temporalutil.ExecuteActivityFunc[pipeline.RegisterPipelineArgs, pipeline.RegisterPipelineResult]
 	appendPipelineEligibleNodesFilterFn         temporalutil.ExecuteActivityFunc[pipeline.AppendPipelineEligibleNodesFilterArgs, pipeline.AppendPipelineEligibleNodesFilterResult]
 	setPipelineEligibleNodesFilterFn            temporalutil.ExecuteActivityFunc[pipeline.SetPipelineEligibleNodesFilterArgs, pipeline.SetPipelineEligibleNodesFilterResult]
 	getPipelineEligibleNodesFilterFn            temporalutil.ExecuteActivityFunc[pipeline.GetPipelineEligibleNodesFilterArgs, pipeline.GetPipelineEligibleNodesFilterResult]
@@ -1632,6 +1633,8 @@ func NewModule(
 	// register pipeline store activities
 	hm.getOrCreatePipelineRunFn = temporalutil.RegisterActivity(w, "screentest", "get_or_create_pipeline_run",
 		pipelineActivities.GetOrCreatePipelineRun, temporalutil.DefaultFastTimeout)
+	hm.registerPipelineFn = temporalutil.RegisterActivity(w, "screentest", "register_pipeline",
+		pipelineActivities.RegisterPipeline, temporalutil.DefaultFastTimeout)
 	hm.appendPipelineEligibleNodesFilterFn = temporalutil.RegisterActivity(w, "screentest", "append_pipeline_eligible_nodes_filter",
 		ha.appendPipelineEligibleNodesFilter, temporalutil.DefaultFastTimeout)
 	hm.setPipelineEligibleNodesFilterFn = temporalutil.RegisterActivity(w, "screentest", "set_pipeline_eligible_nodes_filter",
@@ -5233,6 +5236,13 @@ func (m *Module) GetOrCreatePipelineRun(ctx workflow.Context, scope pipeline.Pip
 		return 0, fmt.Errorf("failed to get or create pipeline run: %w", err)
 	}
 	return res.PipelineRun.ID, nil
+}
+
+// RegisterPipeline records a tick's pipeline and spec in the pipeline registry
+func (m *Module) RegisterPipeline(ctx workflow.Context, args pipeline.RegisterPipelineArgs) error {
+	// the store already prefixes its errors
+	_, err := m.registerPipelineFn(ctx, args).Get(ctx)
+	return err
 }
 
 // ResetPipelineTests resets the given screen tests for the given nodes in one transaction

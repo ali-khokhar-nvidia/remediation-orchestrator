@@ -90,8 +90,7 @@ func TestLauncherStampsTags(t *testing.T) {
 		t.Errorf("max parallel = %d, want the default cap %d", started.MaxParallel, defaultMaxParallelTests)
 	}
 	// the pipeline's identity, then the plan-stated tags verbatim
-	want := append(liveScope(t).RunSelectionTags(),
-		string(pipeline.PhaseSNST), "d001", "tick-tag")
+	want := []string{liveScope(t).RunSelectionTag(), string(pipeline.PhaseSNST), "d001", "tick-tag"}
 	if !slices.Equal(started.Tags, want) {
 		t.Errorf("tags = %v, want %v", started.Tags, want)
 	}

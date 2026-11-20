@@ -11,9 +11,17 @@ import { StarlarkMember } from "../../../../components/StarlarkMember";
 import { StarlarkParams } from "../../../../components/StarlarkParams";
 import { StarlarkParam } from "../../../../components/StarlarkParam";
 
-<Warning>
-Remediation Orchestrator is not yet open source. We are still preparing these modules for the public release. The modules are subject to backwards incompatible or breaking changes prior to the public release.
-</Warning>
+**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
+
+Shares values across functions within the current workflow context.
+
+### Prerequisites
+
+- None.
+
+### Setup
+
+- Loads automatically; no configuration required.
 
 Globals module allows setting and getting global variables within a workflow context. This is useful for storing state that is shared across multiple functions in a workflow which includes the failure & cancel handlers.
 

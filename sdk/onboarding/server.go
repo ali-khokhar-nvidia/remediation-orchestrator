@@ -26,7 +26,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/rbac"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/token"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/htmlutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/smoketeststore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
@@ -227,7 +226,7 @@ func (s *Server) targetTenantAuthorizationContextForTenant(ctx context.Context, 
 		targetContext.TenantID = tenantID
 	}
 	ctx = tenant.NewContext(ctx, targetContext)
-	role := tenant.RoleMappingFromParsedConfig(tenantInfo.ParsedConfig).ResolveRole(token.ClaimsFromContext(ctx))
+	role := authz.ResolveRole(ctx, s.authorizer)
 	return rbac.ContextWithRole(ctx, role), nil
 }
 
