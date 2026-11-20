@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
@@ -963,7 +964,7 @@ func TestLaunchScreenTestsTruncatesALongError(t *testing.T) {
 		t.Fatalf("launch call: %v", err)
 	}
 	got := results[0].Error
-	if results[0].Kind != LaunchScreenTestErrored || len(got) != maxLaunchErrorBytes+len(" [truncated]") ||
+	if results[0].Kind != LaunchScreenTestErrored || len(got) != maxLaunchErrorBytes ||
 		!strings.HasSuffix(got, " [truncated]") || !strings.Contains(got, "group long") {
 		t.Errorf("result = %s (%d bytes), want the error cut to %d bytes and marked truncated", results[0].Kind, len(got), maxLaunchErrorBytes)
 	}
@@ -1325,5 +1326,20 @@ func TestLaunchScreenTestsTimeoutCoversEachStepOfEveryRequest(t *testing.T) {
 	}
 	if got.ScheduleToClose != got.StartToClose+launchQueueBudget {
 		t.Fatalf("ScheduleToClose = %v, want StartToClose plus the queue budget %v", got.ScheduleToClose, got.StartToClose+launchQueueBudget)
+	}
+}
+
+// the cap holds on the error's JSON form: characters JSON escapes to six bytes
+// must not let one error, or a chunk of them, outgrow the result
+func TestLaunchScreenTestsCapsAnErrorByItsEncodedSize(t *testing.T) {
+	t.Parallel()
+	for _, text := range []string{strings.Repeat("<&>", 2*maxLaunchErrorBytes), strings.Repeat("é<", maxLaunchErrorBytes)} {
+		got := capEncodedError(text)
+		if encodedLen(got) > maxLaunchErrorBytes || !strings.HasSuffix(got, " [truncated]") || !utf8.ValidString(got) {
+			t.Errorf("capEncodedError = %d encoded bytes, valid UTF-8 %v; want at most %d, marked truncated", encodedLen(got), utf8.ValidString(got), maxLaunchErrorBytes)
+		}
+	}
+	if short := "can_launch refused <node-a>"; capEncodedError(short) != short {
+		t.Errorf("capEncodedError changed an error that fits: %q", capEncodedError(short))
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -227,8 +228,12 @@ func (m *Module) LaunchScreenTests(ctx workflow.Context, call LaunchScreenTestsC
 	return results
 }
 
-// maxLaunchErrorBytes caps one result's error, since a can_launch error can
-// embed arbitrary values and a call's results all land in the caller's history
+// maxLaunchErrorBytes caps one result's error as encoded in the call's result,
+// since a can_launch error can embed arbitrary values and a call's results all
+// land in the caller's history. JSON can grow a character to six bytes, so the
+// cap is on the encoded form: a full chunk of failed requests stays far under
+// Temporal's payload limit, and losing the result would turn every start in
+// the chunk unknown
 const maxLaunchErrorBytes = 1024
 
 func erroredLaunch(err error) LaunchScreenTestResult {
@@ -240,11 +245,37 @@ func unknownLaunch(err error) LaunchScreenTestResult {
 }
 
 func failedLaunch(kind LaunchScreenTestResultKind, err error) LaunchScreenTestResult {
-	text := err.Error()
-	if len(text) > maxLaunchErrorBytes {
-		text = text[:maxLaunchErrorBytes] + " [truncated]"
+	return LaunchScreenTestResult{Kind: kind, Error: capEncodedError(err.Error())}
+}
+
+// capEncodedError keeps text whole when its JSON form fits the cap, and
+// otherwise keeps the longest leading runes that fit with the marker
+func capEncodedError(text string) string {
+	const marker = " [truncated]"
+	if encodedLen(text) <= maxLaunchErrorBytes {
+		return text
 	}
-	return LaunchScreenTestResult{Kind: kind, Error: text}
+	budget := maxLaunchErrorBytes - len(marker)
+	var kept strings.Builder
+	used := 0
+	for _, r := range text {
+		width := encodedLen(string(r))
+		if used+width > budget {
+			break
+		}
+		kept.WriteRune(r)
+		used += width
+	}
+	return kept.String() + marker
+}
+
+// encodedLen is text's length as a JSON string body, without the quotes
+func encodedLen(text string) int {
+	encoded, err := json.Marshal(text)
+	if err != nil {
+		return len(text)
+	}
+	return len(encoded) - 2
 }
 
 type launchChunk struct {
