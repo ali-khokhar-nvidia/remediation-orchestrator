@@ -13,6 +13,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"cloud.google.com/go/iam/credentials/apiv1/credentialspb"
@@ -128,6 +129,7 @@ type mockGCSObject struct {
 	data           []byte
 	generation     int64
 	writerCloseErr error
+	writer         *mockGCSWriter
 }
 
 func (o *mockGCSObject) Attrs(ctx context.Context) (*storage.ObjectAttrs, error) {
@@ -162,12 +164,15 @@ func (o *mockGCSObject) NewRangeReader(ctx context.Context, offset, length int64
 }
 
 func (o *mockGCSObject) NewWriter(ctx context.Context) io.WriteCloser {
-	return &mockGCSWriter{obj: o}
+	o.writer = &mockGCSWriter{obj: o, ctx: ctx}
+	return o.writer
 }
 
 type mockGCSWriter struct {
-	obj  *mockGCSObject
-	data []byte
+	obj    *mockGCSObject
+	ctx    context.Context
+	data   []byte
+	closed bool
 }
 
 func (w *mockGCSWriter) Write(p []byte) (int, error) {
@@ -176,6 +181,10 @@ func (w *mockGCSWriter) Write(p []byte) (int, error) {
 }
 
 func (w *mockGCSWriter) Close() error {
+	w.closed = true
+	if err := w.ctx.Err(); err != nil {
+		return err
+	}
 	if w.obj.writerCloseErr != nil {
 		return w.obj.writerCloseErr
 	}
@@ -327,6 +336,62 @@ func TestGCSUpload(t *testing.T) {
 	}
 	if string(obj.data) != "uploaded content" {
 		t.Errorf("expected 'uploaded content', got %q", string(obj.data))
+	}
+	if !obj.writer.closed {
+		t.Error("successful upload did not finalize the writer")
+	}
+}
+
+func TestGCSUploadAbortsOnSourceError(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		existing bool
+		partial  string
+	}{
+		{name: "before any bytes"},
+		{name: "after partial copy", partial: "incomplete diagnostic"},
+		{name: "preserve existing object", existing: true, partial: "incomplete replacement"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := newMockGCSClient()
+			provider := newGCSObjectStoreProvider(client)
+			obj := client.Bucket("test-bucket").Object("diagnostic.txt").(*mockGCSObject)
+			obj.exists = tc.existing
+			if tc.existing {
+				obj.data = []byte("previous complete diagnostic")
+				obj.generation = 7
+			}
+			original := string(obj.data)
+			generation := obj.generation
+			sourceErr := errors.New("diagnostic stream interrupted")
+			reader := io.NopCloser(io.MultiReader(strings.NewReader(tc.partial), iotest.ErrReader(sourceErr)))
+			parent, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			err := provider.Upload(parent, "test-bucket", "diagnostic.txt", reader)
+			if !errors.Is(err, sourceErr) {
+				t.Errorf("Upload error = %v, want original source error", err)
+			}
+			if obj.writer == nil {
+				t.Fatal("upload did not open a writer")
+			}
+			if string(obj.writer.data) != tc.partial {
+				t.Errorf("copied bytes = %q, want %q", obj.writer.data, tc.partial)
+			}
+			if !errors.Is(obj.writer.ctx.Err(), context.Canceled) {
+				t.Error("failed upload did not cancel the writer context")
+			}
+			if obj.writer.closed {
+				t.Error("failed source copy finalized the writer")
+			}
+			if err := parent.Err(); err != nil {
+				t.Errorf("upload canceled its caller's context: %v", err)
+			}
+			if obj.exists != tc.existing || string(obj.data) != original || obj.generation != generation {
+				t.Errorf("failed upload changed stored object: exists=%v data=%q generation=%d", obj.exists, obj.data, obj.generation)
+			}
+		})
 	}
 }
 
