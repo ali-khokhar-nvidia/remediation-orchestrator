@@ -210,8 +210,8 @@ func (m *Module) syncNodesAndTrigger(wctx workflow.Context, args SyncNodesAndTri
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get idle_blocker_enabled: %w", err)
 	}
-	var syncErrors []string
 	logger := workflow.GetLogger(wctx)
+	syncErrors := logSyncStepErrors(logger, "sync nodes", res.Errors)
 
 	if idleBlockerEnabled {
 		reconcileArgs := reconcileIdleBlockerIntentArgs{

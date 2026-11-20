@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "ocicomputesim",
+    srcs = ["simulator.go"],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/oci/ocicomputesim",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//integration/sim/oci",
+        "//modules/oci/ocicompute",
+        "@com_github_oracle_oci_go_sdk_v65//common",
+        "@com_github_oracle_oci_go_sdk_v65//core",
+    ],
+)

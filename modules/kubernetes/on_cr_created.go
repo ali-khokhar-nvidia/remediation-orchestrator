@@ -98,6 +98,10 @@ func (a *Activities) triggerOnCRCreatedWorkflow(ctx context.Context, args trigge
 		wfID := GetOnCRCreatedWorkflowID(e.ScriptName(), e.Name(), args.ClusterName, cr.Name, cr.UID)
 		wfArgs := e.Args()
 		wfArgs["cr_name"] = cr.Name
+		// Only callbacks that declare cr_uid opt into request identity forwarding.
+		if _, acceptsUID := e.ArgTypes().Args["cr_uid"]; acceptsUID {
+			wfArgs["cr_uid"] = cr.UID
+		}
 		wfArgs["node_name"] = cr.NodeName
 		wfArgs["cluster_name"] = args.ClusterName
 		wfArgs["gvr_group"] = opts.GVR.Group

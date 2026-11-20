@@ -382,6 +382,13 @@ class Paths(unittest.TestCase):
 
 
 class Scope(unittest.TestCase):
+    def test_root_catalog_file_argument(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            catalog = write(Path(temporary), "MODULES.md", "|`unreviewed`|Experimental|")
+            errors, count = SCOPE([catalog], None, {"modules": {}, "catalog_registrations": [], "external_hosts": []})
+            self.assertEqual(count, 1)
+            self.assertTrue(errors)
+
     def test_urls_components_and_module_pages_are_checked_independently_of_metadata(self):
         for name, page, content, rejected in [
             ("absolute URL", "guide.mdx", "[link](https://identity.service.invalid/admin)", True),
@@ -400,6 +407,51 @@ class Scope(unittest.TestCase):
                 '<StarlarkMember signature="unreviewed.fn()">',
                 True,
             ),
+            (
+                "unreviewed linked root catalog row",
+                "MODULES.md",
+                "| [`unreviewed`](#unreviewed) | Experimental |",
+                True,
+            ),
+            (
+                "unreviewed compact linked catalog row",
+                "pages/reference/starlark/catalog.mdx",
+                "|[`unreviewed`](#unreviewed)|Experimental|",
+                True,
+            ),
+            (
+                "reviewed linked catalog row",
+                "pages/reference/starlark/catalog.mdx",
+                "| [`http`](#http) | Experimental |",
+                False,
+            ),
+            (
+                "unreviewed linked catalog family",
+                "pages/reference/starlark/catalog.mdx",
+                "| [`new_<name> (named family)`](#new_-named-instances) | Experimental |",
+                True,
+            ),
+            ("unreviewed root catalog row", "MODULES.md", "| `unreviewed` | Experimental |", True),
+            (
+                "unreviewed compact catalog row",
+                "pages/reference/starlark/catalog.mdx",
+                "|`unreviewed`|Experimental|",
+                True,
+            ),
+            (
+                "unreviewed spaced catalog row",
+                "pages/reference/starlark/catalog.mdx",
+                "\t|\t`unreviewed`\t|\tExperimental\t|  ",
+                True,
+            ),
+            ("unreviewed catalog row", "pages/reference/starlark/catalog.mdx", "| `unreviewed` | Experimental |", True),
+            (
+                "unreviewed catalog family",
+                "pages/reference/starlark/catalog.mdx",
+                "| `new_<name> (named family)` | Experimental |",
+                True,
+            ),
+            ("reviewed catalog row", "pages/reference/starlark/catalog.mdx", "| `http` | Experimental |", False),
             ("core module", "pages/reference/starlark/modules/json.mdx", "# JSON", False),
             ("core type", "pages/reference/starlark/types/result.mdx", "# Result", False),
         ]:
@@ -407,7 +459,11 @@ class Scope(unittest.TestCase):
                 root = Path(temporary)
                 write(root, page, content)
                 reference = write(root, "reference.json", '{"maestroModules":[{"name":"http"}]}')
-                errors, _ = SCOPE([root], reference, {"modules": {"http": "http"}, "external_hosts": ["github.com"]})
+                errors, _ = SCOPE(
+                    [root],
+                    reference,
+                    {"modules": {"http": "http"}, "catalog_registrations": ["http"], "external_hosts": ["github.com"]},
+                )
                 self.assertEqual(bool(errors), rejected, errors)
 
 

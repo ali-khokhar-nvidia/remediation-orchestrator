@@ -106,6 +106,8 @@ go_test(
         "//config",
         "//modules/all",
         "//sdk/auth",
+        "//sdk/auth/rbac",
+        "//sdk/auth/token",
         "//sdk/dbtest",
         "//sdk/scriptrt",
         "//sdk/tenant",

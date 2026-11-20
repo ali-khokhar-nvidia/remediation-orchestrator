@@ -13,11 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/rbac"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/token"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 )
 
 // testJWT builds a well-formed unsigned JWT; the handler parses without verifying.
@@ -33,6 +35,30 @@ func testJWT(t *testing.T, claims map[string]any) string {
 	}
 	header := map[string]string{"alg": "HS256", "typ": "JWT"}
 	return segment(header) + "." + segment(claims) + ".c2ln"
+}
+
+func TestHandlerJSONReportsInheritedSiteRole(t *testing.T) {
+	authorizer := authz.NewRBACAuthorizer("site-admins").WithSiteRoleMapping(
+		rbac.NewRoleMapping().Add("ops", rbac.RoleOperator))
+	tenantUUID := uuid.New()
+	ctx := tenant.NewContext(t.Context(), &tenant.TenantContext{
+		SelectedTenants: []uuid.UUID{tenantUUID},
+		TenantInfos:     map[uuid.UUID]*tenant.TenantInfo{tenantUUID: {}},
+	})
+	ctx = token.ContextWithAuthentication(ctx, &token.Authentication{
+		Claims: &token.Claims{Groups: []string{"ops"}},
+	})
+	req := httptest.NewRequest(http.MethodGet, "/auth/profile", nil).WithContext(ctx)
+	req.Header.Set("Accept", "application/json")
+	rec := httptest.NewRecorder()
+	Handler(slogt.New(t), authorizer)(rec, req)
+	var got profileJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Role != "operator" {
+		t.Fatalf("profile role = %q, want operator", got.Role)
+	}
 }
 
 // TestHandlerJSONReportsAuthenticationState pins the machine-readable view of

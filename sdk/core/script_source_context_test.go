@@ -110,7 +110,7 @@ testmod.register(child)
 			return err
 		}, 3},
 		{"request preparation", func(ctx context.Context, m *Maestro) error {
-			_, err := m.prepareWorkflowExecutionFromScript(ctx, root, "child", "child-id", nil, tenant.ConfigRef{})
+			_, err := m.prepareWorkflowExecutionFromScript(ctx, root, "child", "child-id", nil, tenant.ConfigRef{}, false)
 			return err
 		}, 2},
 	}
@@ -320,6 +320,22 @@ testmod.register(callback, callback_id)
 				Entrypoint: entrypoints[0], Args: args,
 			}, false)
 		}, 0, "node-1-pinned", ""},
+		{"entrypoint callback with authoritative identity", func(ctx context.Context) WorkflowExecutionRequest {
+			req := NewEntrypointWorkflowExecutionRequestFromActivity(ctx, "task-queue", &FilteredEntrypoint{
+				Entrypoint: entrypoints[0], Args: args,
+			}, false)
+			req.WorkflowID = "controller-owned"
+			req.Options = append(req.Options, WithAuthoritativeWorkflowID())
+			return req
+		}, 0, "controller-owned", ""},
+		{"entrypoint callback with empty authoritative identity", func(ctx context.Context) WorkflowExecutionRequest {
+			req := NewEntrypointWorkflowExecutionRequestFromActivity(ctx, "task-queue", &FilteredEntrypoint{
+				Entrypoint: entrypoints[0], Args: args,
+			}, false)
+			req.WorkflowID = ""
+			req.Options = append(req.Options, WithAuthoritativeWorkflowID())
+			return req
+		}, 0, "", "authoritative workflow ID must not be empty"},
 		{"script and workflow name", func(context.Context) WorkflowExecutionRequest {
 			return WorkflowExecutionRequest{TaskQueue: "task-queue", ScriptName: script.Name, WorkflowName: "callback", Args: args}
 		}, 2, "node-1-latest", ""},

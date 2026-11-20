@@ -7,9 +7,12 @@ import (
 	"flag"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/token"
 )
 
 func TestTemporalPayloadCompressionConfig(t *testing.T) {
@@ -732,6 +735,73 @@ func TestTenantReaperIntervalHoursFlagOverridesEnv(t *testing.T) {
 	}
 }
 
+func TestSiteConfigFileConfiguration(t *testing.T) {
+	t.Setenv("MAESTRO_AUTHORIZATION_PROVIDER", "rbac")
+	path := filepath.Join(t.TempDir(), "site.toml")
+	if err := os.WriteFile(path, []byte("[[rbac.group_mappings]]\ngroup = 'ops'\nrole = 'operator'"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MAESTRO_SITE_CONFIG_FILE", "")
+	if got := configFromArgs(t).SiteConfigFile; got != "" {
+		t.Fatalf("default SiteConfigFile = %q, want empty", got)
+	}
+	t.Setenv("MAESTRO_SITE_CONFIG_FILE", path)
+	cfg := configFromArgs(t)
+	if cfg.SiteRoleMapping == nil {
+		t.Fatal("site mapping was not loaded during finalization")
+	}
+	if got := cfg.SiteConfigFile; got != path {
+		t.Fatalf("SiteConfigFile = %q", got)
+	}
+	if got := configFromArgs(t, "-site-config=").SiteConfigFile; got != "" {
+		t.Fatalf("flag SiteConfigFile = %q", got)
+	}
+}
+
+func TestFinalizeSiteConfigEnablement(t *testing.T) {
+	for _, test := range []struct {
+		name, provider string
+		omitFile       bool
+		wantError      bool
+	}{
+		{"enabled missing file fails", "rbac", false, true},
+		{"allow all skips file", "none", false, false},
+		{"omitted site file", "rbac", true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fs := flag.NewFlagSet(t.Name(), flag.ContinueOnError)
+			cfg := NewConfigFromFlagSet(fs)
+			path := filepath.Join(t.TempDir(), "missing.toml")
+			if test.omitFile {
+				path = ""
+			}
+			if err := fs.Parse([]string{"-authorization-provider=" + test.provider, "-site-config=" + path}); err != nil {
+				t.Fatal(err)
+			}
+			err := FinalizeConfigFromFlagsAndEnv(cfg, fs)
+			if (err != nil) != test.wantError {
+				t.Fatalf("error = %v, want error = %v", err, test.wantError)
+			}
+			if cfg.SiteRoleMapping != nil {
+				t.Fatal("unexpected site mapping without a valid enabled file")
+			}
+		})
+	}
+}
+
+func TestFinalizeSiteConfigBazelWorkspacePath(t *testing.T) {
+	workspace := t.TempDir()
+	t.Setenv("BUILD_WORKSPACE_DIRECTORY", workspace)
+	t.Setenv("MAESTRO_AUTHORIZATION_PROVIDER", "rbac")
+	t.Setenv("MAESTRO_SITE_CONFIG_FILE", "site.toml")
+	if err := os.WriteFile(filepath.Join(workspace, "site.toml"), []byte("[rbac]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := configFromArgs(t); cfg.SiteRoleMapping == nil {
+		t.Fatal("relative site file was not loaded from the Bazel workspace")
+	}
+}
+
 func TestSiteAdminGroupsConfiguration(t *testing.T) {
 	t.Setenv("MAESTRO_SITE_ADMIN_GROUPS", "platform-admins, emergency-admins")
 
@@ -759,4 +829,89 @@ func configFromArgs(t *testing.T, args ...string) *Config {
 		t.Fatalf("finalize config: %v", err)
 	}
 	return cfg
+}
+
+func writeSiteConfig(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "site.toml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestLoadSiteRoleMappingFile(t *testing.T) {
+	mapping, err := loadSiteRoleMappingFile(writeSiteConfig(t, `
+[[rbac.group_mappings]]
+group = "operators"
+role = "operator"
+[[rbac.role_mappings]]
+claim_role = "maintainers"
+role = "maintainer"
+[[rbac.client_mappings]]
+client_id = "reporter"
+role = "viewer"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name   string
+		claims *token.Claims
+		want   string
+	}{
+		{"group", &token.Claims{Groups: []string{"operators"}}, "operator"},
+		{"token role", &token.Claims{Roles: []string{"maintainers"}}, "maintainer"},
+		{"client", &token.Claims{AuthorizedParty: "reporter"}, "viewer"},
+		{"no match", &token.Claims{}, "no-access"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := mapping.ResolveRole(test.claims).Name; got != test.want {
+				t.Fatalf("role = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestLoadSiteRoleMappingFileRejectsInvalidConfig(t *testing.T) {
+	for _, test := range []struct {
+		name, content, wantError string
+	}{
+		{"syntax", "[rbac", "read site config"},
+		{"unknown field", "[rbac]\nunknown = true", "unknown field"},
+		{"site admin membership", "[rbac]\nsite_admin_groups = ['admins']", "unknown field"},
+		{"site default", "[rbac]\ndefault_role = 'admin'", "default_role is tenant-owned"},
+		{"case-folded default", "[rbac]\nDefault_Role = 'admin'", "must use lowercase names exactly"},
+		{"case-colliding role", "[[rbac.group_mappings]]\ngroup = 'ops'\nrole = 'viewer'\nRole = 'admin'", "must use lowercase names exactly"},
+		{"case-folded table", "[[RBAC.group_mappings]]\ngroup = 'ops'\nrole = 'viewer'", "must use lowercase names exactly"},
+		{"case-colliding list", "[[rbac.group_mappings]]\ngroup = 'ops'\nrole = 'viewer'\n[[rbac.Group_Mappings]]\ngroup = 'ops'\nrole = 'admin'", "must use lowercase names exactly"},
+		{"empty group", "[[rbac.group_mappings]]\ngroup = ' '\nrole = 'viewer'", "group_mappings: mapping key must not be empty"},
+		{"empty claim role", "[[rbac.role_mappings]]\nrole = 'viewer'", "role_mappings: mapping key must not be empty"},
+		{"empty client", "[[rbac.client_mappings]]\nrole = 'viewer'", "client_mappings: mapping key must not be empty"},
+		{"duplicate group", "[[rbac.group_mappings]]\ngroup = 'ops'\nrole = 'viewer'\n[[rbac.group_mappings]]\ngroup = 'ops'\nrole = 'admin'", "group_mappings: duplicate mapping key"},
+		{"duplicate claim role", "[[rbac.role_mappings]]\nclaim_role = 'ops'\nrole = 'viewer'\n[[rbac.role_mappings]]\nclaim_role = 'ops'\nrole = 'admin'", "role_mappings: duplicate mapping key"},
+		{"duplicate client", "[[rbac.client_mappings]]\nclient_id = 'c'\nrole = 'viewer'\n[[rbac.client_mappings]]\nclient_id = 'c'\nrole = 'admin'", "client_mappings: duplicate mapping key"},
+		{"unknown group role", "[[rbac.group_mappings]]\ngroup = 'ops'\nrole = 'invalid'", "unknown role"},
+		{"site admin role", "[[rbac.role_mappings]]\nclaim_role = 'ops'\nrole = 'site-admin'", "unknown role"},
+		{"unknown client role", "[[rbac.client_mappings]]\nclient_id = 'c'\nrole = 'invalid'", "unknown role"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := loadSiteRoleMappingFile(writeSiteConfig(t, test.content)); err == nil || !strings.Contains(err.Error(), test.wantError) {
+				t.Fatalf("error = %v, want %q", err, test.wantError)
+			}
+		})
+	}
+	if _, err := loadSiteRoleMappingFile(filepath.Join(t.TempDir(), "missing.toml")); err == nil {
+		t.Fatal("missing site config must fail")
+	}
+}
+
+func TestLoadEmptySiteConfig(t *testing.T) {
+	mapping, err := loadSiteRoleMappingFile(writeSiteConfig(t, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, matched := mapping.MatchRole(&token.Claims{}); matched {
+		t.Fatal("empty site policy must not supply a match")
+	}
 }

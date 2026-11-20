@@ -12,7 +12,12 @@ go_library(
     ],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/config",
     visibility = ["//visibility:public"],
-    deps = ["//sdk/temporalstorage"],
+    deps = [
+        "//sdk/auth/rbac",
+        "//sdk/temporalstorage",
+        "//sdk/tenant",
+        "@com_github_burntsushi_toml//:toml",
+    ],
 )
 
 go_test(
@@ -22,5 +27,8 @@ go_test(
         "temporal_storage_test.go",
     ],
     embed = [":config"],
-    deps = ["//sdk/temporalstorage"],
+    deps = [
+        "//sdk/auth/token",
+        "//sdk/temporalstorage",
+    ],
 )

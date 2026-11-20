@@ -172,7 +172,7 @@ func TestEnsureRoleInContextSkipsWithoutTenant(t *testing.T) {
 	claims := &token.Claims{Email: "u@example.com", Groups: []string{"entra-admins"}}
 	ctx := token.ContextWithClaims(context.Background(), claims)
 
-	got := ensureRoleInContext(ctx)
+	got := ensureRoleInContext(ctx, NewRBACAuthorizer())
 	if _, ok := rbac.RoleFromContext(got); ok {
 		t.Fatal("RoleFromContext() = true, want false without tenant context")
 	}

@@ -62,7 +62,10 @@ go_library(
     visibility = ["//visibility:public"],
 )
 
-exports_files(["replay-cache.lock.json"])
+exports_files([
+    "replay-cache.lock.json",
+    "MODULES.md",
+])
 
 exports_files(
     ["logo.svg"],
@@ -124,6 +127,7 @@ exports_files([
     ".bazelversion",
     ".github/scripts/codeql_report.js",
     ".github/scripts/release.py",
+    ".github/workflows/release.yml",
     ".nvmrc",
     "CONTRIBUTING.md",
     "LICENSE",

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/docs/internal/modulecatalog"
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/builtins"
@@ -20,6 +21,7 @@ import (
 )
 
 type Reference struct {
+	Catalog        []modulecatalog.Entry    `json:"moduleCatalog"`
 	SchemaVersion  int                      `json:"schemaVersion"`
 	Language       LanguageReference        `json:"language"`
 	CoreModules    []scriptrt.StarModuleDoc `json:"coreModules"`
@@ -47,6 +49,10 @@ type LanguageType struct {
 }
 
 func Generate(specDocs SpecDocs, moduleConfigTOML ...string) (*Reference, error) {
+	catalog, err := modulecatalog.Load()
+	if err != nil {
+		return nil, err
+	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	rt := scriptrt.NewRuntime(logger)
 
@@ -114,6 +120,7 @@ func Generate(specDocs SpecDocs, moduleConfigTOML ...string) (*Reference, error)
 	sortModuleDoc(maestroGlobals)
 
 	return &Reference{
+		Catalog:        catalog,
 		SchemaVersion:  2,
 		Language:       languageReference(specDocs),
 		CoreModules:    coreModules,

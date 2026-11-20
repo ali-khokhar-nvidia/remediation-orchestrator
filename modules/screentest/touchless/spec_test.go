@@ -425,7 +425,7 @@ func TestParsePhaseSpecLaunchLoadRules(t *testing.T) {
 
 func rootDict() map[string]any {
 	return map[string]any{
-		"name":     "e2e_nvl72",
+		"name":     pipeline.E2ETouchlessPipelineTag,
 		"bindings": rootBindingsDict(),
 		"suites": map[string]any{
 			"snst":          map[string]any{"script_name": "st", "workflow_name": "snst"},
@@ -452,7 +452,7 @@ func TestParsePipelineSpecResolvesTheWhole(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parsePipelineSpec: %v", err)
 	}
-	if spec.Name != "e2e_nvl72" || len(spec.Phases) != 2 {
+	if spec.Name != pipeline.E2ETouchlessPipelineTag || len(spec.Phases) != 2 {
 		t.Fatalf("spec = %+v, want the declared name and both phases", spec)
 	}
 	// the graph is resolved at load, not re-derived per tick

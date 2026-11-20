@@ -196,6 +196,10 @@ func (f *fakeScreentest) ListClaimedNodes(_ workflow.Context, _, _ string) ([]pi
 	return nil, nil
 }
 
+func (f *fakeScreentest) RegisterPipeline(_ workflow.Context, _ pipeline.RegisterPipelineArgs) error {
+	return nil
+}
+
 // NodeLocations answers the seeded placements; a hostname not seeded is absent
 func (f *fakeScreentest) NodeLocations(_ workflow.Context, hostnames []string) (map[string]topology.NodeLocation, error) {
 	f.locationReads = append(f.locationReads, hostnames)
@@ -423,6 +427,11 @@ type fakeCluster struct {
 	placementFreshness []placementFreshness
 	// runScopes records the scope each pipeline-run mint was asked under
 	runScopes []pipeline.PipelineScope
+	// runTags records the run-selection tag of each mint's scope
+	runTags []string
+	// registered records each pipeline registration; registerErr fails it
+	registered  []pipeline.RegisterPipelineArgs
+	registerErr error
 	// overrideReadScopes records the scope each threshold-override read was
 	// asked under
 	overrideReadScopes []pipeline.PipelineScope
@@ -1037,9 +1046,19 @@ func (f *fakeCluster) Launch(ctx workflow.Context, scope pipeline.ResolvedScope,
 	return &LaunchOutcome{WorkflowID: fmt.Sprintf("orchestration-%d", len(f.calls)), Launched: accepted}, nil
 }
 
+func (f *fakeCluster) RegisterPipeline(_ workflow.Context, args pipeline.RegisterPipelineArgs) error {
+	f.log("register_pipeline")
+	if f.registerErr != nil {
+		return f.registerErr
+	}
+	f.registered = append(f.registered, args)
+	return nil
+}
+
 func (f *fakeCluster) GetOrCreatePipelineRun(_ workflow.Context, scope pipeline.ResolvedScope) (int64, error) {
 	f.log("get_or_create_pipeline_run")
 	f.runScopes = append(f.runScopes, scope.Scope())
+	f.runTags = append(f.runTags, scope.RunSelectionTag())
 	return 7, nil
 }
 

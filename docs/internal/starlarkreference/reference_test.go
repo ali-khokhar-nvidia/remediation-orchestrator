@@ -14,6 +14,7 @@ import (
 
 	"github.com/bazelbuild/rules_go/go/runfiles"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/docs/internal/modulecatalog"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
@@ -325,4 +326,50 @@ func assertType(t *testing.T, docs []scriptrt.StarTypeDoc, name string) {
 		}
 	}
 	t.Fatalf("missing type %q", name)
+}
+
+func TestModulePageUsesSharedLifecycleAndPrerequisites(t *testing.T) {
+	catalog, err := modulecatalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"llm", "runbooks", "insights", "datainsight"} {
+		entry, _ := modulecatalog.Lookup(catalog, name)
+		page := modulePage(scriptrt.StarModuleDoc{Name: name}, 2, true, catalog...)
+		if !strings.Contains(page, modulecatalog.Notice(entry)) {
+			t.Errorf("%s page omitted shared guidance", name)
+		}
+		if strings.Contains(page, "not yet open source") {
+			t.Errorf("%s page retains blanket warning", name)
+		}
+	}
+	defaults, err := modulecatalog.Parse([]byte(`[]`), []string{"extension"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	extension := modulePage(scriptrt.StarModuleDoc{Name: "extension"}, 2, true, defaults...)
+	if !strings.Contains(extension, "**Experimental.**") || strings.Contains(extension, "Lifecycle has not been declared") {
+		t.Fatal("registered extension did not inherit the project lifecycle")
+	}
+	unregistered := modulePage(scriptrt.StarModuleDoc{Name: "unregistered"}, 2, true, defaults...)
+	if strings.Contains(unregistered, "Experimental") || !strings.Contains(unregistered, "Lifecycle has not been declared") {
+		t.Fatal("unregistered module inherited a lifecycle")
+	}
+}
+
+func TestCatalogPageDoesNotCollideWithModule(t *testing.T) {
+	ref := &Reference{MaestroModules: []scriptrt.StarModuleDoc{{Name: "catalog"}}}
+	out := t.TempDir()
+	if err := WritePages(out, ref); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"catalog.mdx": "# Module catalog", "modules/catalog.mdx": "# catalog"} {
+		data, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("%s missing %q", name, want)
+		}
+	}
 }

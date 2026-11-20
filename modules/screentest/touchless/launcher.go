@@ -89,6 +89,11 @@ func validateDispatchContractBinding(phase pipeline.PhaseType, test suite, resol
 	)
 }
 
+// RegisterPipeline relays to the screentest module's pipeline registry
+func (l *screentestLauncher) RegisterPipeline(ctx workflow.Context, args pipeline.RegisterPipelineArgs) error {
+	return l.screentest.RegisterPipeline(ctx, args)
+}
+
 // GetOrCreatePipelineRun relays to the screentest module's own upsert
 func (l *screentestLauncher) GetOrCreatePipelineRun(ctx workflow.Context, scope pipeline.ResolvedScope) (int64, error) {
 	return l.screentest.GetOrCreatePipelineRun(ctx, scope.Scope())
@@ -205,10 +210,9 @@ func (l *screentestLauncher) ResetPhaseTest(ctx workflow.Context, scope pipeline
 	})
 }
 
-// runTags joins the pipeline's identity tags with the plan-stated ones.
+// runTags joins the pipeline's identity tag with the plan-stated ones.
 // The join happens here, not in the planner: plans must be portable across
 // pipelines, so only this wrapper stamps whose launch it is
 func (l *screentestLauncher) runTags(scope pipeline.ResolvedScope, req LaunchRequest) []string {
-	tags := scope.RunSelectionTags()
-	return append(tags, req.RunTags...)
+	return append([]string{scope.RunSelectionTag()}, req.RunTags...)
 }

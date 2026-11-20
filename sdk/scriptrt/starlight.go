@@ -851,6 +851,10 @@ func toStarValueWithName(rt *Runtime, val reflect.Value, name string) (starlark.
 
 	switch val.Kind() {
 	case reflect.Ptr:
+		// a nil optional reads as None, not a conversion error
+		if val.IsNil() {
+			return starlark.None, nil
+		}
 		return toStarValue(rt, val.Elem())
 	case reflect.Bool:
 		return starlark.Bool(val.Bool()), nil

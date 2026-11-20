@@ -29,6 +29,16 @@ go_test(
     srcs = [
         "etag_test.go",
         "http_test.go",
+        "pathtenant_test.go",
     ],
     embed = [":tenantapi"],
+    deps = [
+        "//sdk/auth/authz",
+        "//sdk/auth/rbac",
+        "//sdk/auth/token",
+        "//sdk/tenant",
+        "//sdk/tenantstore",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
+    ],
 )

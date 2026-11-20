@@ -13,7 +13,9 @@ Details about a Remediation Orchestrator session pod
 
 ## Members
 
+- [conditions](#conditions)
 - [created_at](#created_at)
+- [deletion_timestamp](#deletion_timestamp)
 - [image](#image)
 - [name](#name)
 - [namespace](#namespace)
@@ -23,10 +25,22 @@ Details about a Remediation Orchestrator session pod
 - [session](#session)
 - [workflow_id](#workflow_id)
 
+## conditions
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.conditions" type="dict[string:string]">
+Pod condition statuses by type, e.g. \{"Ready": "True"\}. A Running pod with a failing readiness probe has Ready "False".
+</StarlarkMember>
+
 ## created_at
 
 <StarlarkMember signature="kubernetes.SessionPodDetail.created_at" type="time">
 Pod creation timestamp.
+</StarlarkMember>
+
+## deletion_timestamp
+
+<StarlarkMember signature="kubernetes.SessionPodDetail.deletion_timestamp" type="time">
+Deletion time when the pod is terminating, None otherwise. A terminating pod keeps phase Running until its containers stop.
 </StarlarkMember>
 
 ## image
