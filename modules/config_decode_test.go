@@ -98,6 +98,8 @@ func TestParseThroughTOMLRejectsBadInputWithoutEchoingIt(t *testing.T) {
 		{name: "trailing data", raw: `{"host": "db1"} "` + secret + `"`, wantErr: "decode JSON module input: unexpected data after the JSON value"},
 		{name: "second object", raw: `{"host": "db1"} {"host": "` + secret + `"}`, wantErr: "decode JSON module input: unexpected data after the JSON value"},
 		{name: "invalid duration", raw: `{"timeout": "` + secret + `"}`, wantErr: `decode JSON module input through toml tags: invalid value for "timeout"`},
+		{name: "number out of range", raw: `{"port": 1234567e9999}`, wantErr: `encode JSON module input as TOML: "port" holds a number out of range`},
+		{name: "nested number out of range", raw: `{"nodes": [{"name": "a"}, {"port": -1234567e9999}]}`, wantErr: `encode JSON module input as TOML: "nodes[1].port" holds a number out of range`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -109,6 +111,17 @@ func TestParseThroughTOMLRejectsBadInputWithoutEchoingIt(t *testing.T) {
 				t.Fatalf("err %q echoes the submitted value", err)
 			}
 		})
+	}
+}
+
+// A number too large for an int64 still fits a float64, so it decodes.
+func TestParseThroughTOMLKeepsANumberAFloatHolds(t *testing.T) {
+	got, err := parseDecodeConfig(json.RawMessage(`{"ratio": 1e300}`))
+	if err != nil {
+		t.Fatalf("parse ratio 1e300: %v", err)
+	}
+	if ratio := got.(*decodeConfig).Ratio; ratio != 1e300 {
+		t.Fatalf("ratio = %v, want 1e300", ratio)
 	}
 }
 
