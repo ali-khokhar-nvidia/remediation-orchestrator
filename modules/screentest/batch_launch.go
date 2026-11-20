@@ -58,11 +58,12 @@ const (
 // twice, and a failed request waits for the next tick instead
 var launchScreenTestsRetryPolicy = temporalutil.WithActivityRetryPolicy(&temporal.RetryPolicy{MaximumAttempts: 1})
 
-// launchScreenTestsTimeout sizes a call for every request taking its whole gate
-// and start budget plus a stagger before each gate. The heartbeat, not this
-// deadline, is what catches a stuck call
+// launchScreenTestsTimeout sizes a call for every request taking its whole load,
+// gate and start budget plus a stagger before each gate. A test loads once per
+// call, so counting a load for every request overstates the need, never
+// understates it. The heartbeat, not this deadline, is what catches a stuck call
 func launchScreenTestsTimeout(requests int, stagger time.Duration) temporalutil.Timeout {
-	startToClose := time.Duration(requests) * (launchGateTimeout + launchStartBudget + stagger)
+	startToClose := time.Duration(requests) * (launchStartBudget + launchGateTimeout + launchStartBudget + stagger)
 	return temporalutil.Timeout{
 		StartToClose:     startToClose,
 		ScheduleToClose:  startToClose + launchQueueBudget,

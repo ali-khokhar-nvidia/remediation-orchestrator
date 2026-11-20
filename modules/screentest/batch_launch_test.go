@@ -1311,3 +1311,19 @@ func TestChunkLaunchRequests(t *testing.T) {
 		}
 	})
 }
+
+// a call's deadline must cover each request's load as well as its gate, start
+// and stagger, or a slow load followed by a slow gate and start could end a
+// call whose every step kept within its own budget
+func TestLaunchScreenTestsTimeoutCoversEachStepOfEveryRequest(t *testing.T) {
+	t.Parallel()
+	stagger := 5 * time.Second
+	got := launchScreenTestsTimeout(2, stagger)
+	perRequest := launchStartBudget + launchGateTimeout + launchStartBudget + stagger
+	if got.StartToClose != 2*perRequest {
+		t.Fatalf("StartToClose = %v, want %v", got.StartToClose, 2*perRequest)
+	}
+	if got.ScheduleToClose != got.StartToClose+launchQueueBudget {
+		t.Fatalf("ScheduleToClose = %v, want StartToClose plus the queue budget %v", got.ScheduleToClose, got.StartToClose+launchQueueBudget)
+	}
+}
