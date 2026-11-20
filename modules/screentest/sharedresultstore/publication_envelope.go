@@ -20,7 +20,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
-// Bound worker allocations while allowing a single document to carry multi-node results.
+// Allow multi-node results in one HTTP request while bounding worker memory use.
 const maxPublicationEnvelopeBytes = 16_000_000
 
 type envelopePublicationAdapter struct{}
