@@ -129,7 +129,7 @@ func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 					}},
 					{Fields: []modules.FormField{
 						{ID: "ssh-client-options-default-port", JSONPath: "client_options.default.port", Label: "Port", Type: "number", Placeholder: "e.g. 2223", HelpText: "SSH port for the default connection profile"},
-						{ID: "ssh-client-options-default-known-hosts", JSONPath: "client_options.default.known_hosts_file", Label: "Known Hosts File", Type: "text", Placeholder: "e.g. /etc/maestro/ssh/known_hosts", HelpText: "known_hosts file for the default connection profile; leave blank to use the top-level known_hosts file"},
+						{ID: "ssh-client-options-default-known-hosts", JSONPath: "client_options.default.known_hosts_file", Label: "Known Hosts File", Type: "text", Placeholder: "e.g. /etc/maestro/ssh/known_hosts", HelpText: "known_hosts file for the default connection profile. It does not inherit the top-level file, and a blank value turns off host key verification for this profile, so set it whenever the profile is used."},
 					}},
 				},
 			},

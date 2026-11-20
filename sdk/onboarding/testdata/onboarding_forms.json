@@ -955,7 +955,7 @@
                 "Label": "Known Hosts File",
                 "Type": "text",
                 "Placeholder": "e.g. /etc/maestro/ssh/known_hosts",
-                "HelpText": "known_hosts file for the default connection profile; leave blank to use the top-level known_hosts file",
+                "HelpText": "known_hosts file for the default connection profile. It does not inherit the top-level file, and a blank value turns off host key verification for this profile, so set it whenever the profile is used.",
                 "Required": false
               }
             ]
