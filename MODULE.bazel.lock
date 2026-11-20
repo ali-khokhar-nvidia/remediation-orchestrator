@@ -977,7 +977,7 @@
     "@@rules_oci+//oci:extensions.bzl%oci": {
       "general": {
         "bzlTransitiveDigest": "pRktkjxuGdTLfnxWwCom7kAxIn6acZ+NigEHdGsV9YE=",
-        "usagesDigest": "lEPnT/COoCwe8jCeVEB/0ngjyUG/5XnH/4Ufnv4Y7LI=",
+        "usagesDigest": "EtxYHxx4lsmFV7AA9sUHj5EWpNQbuTii9yophcdesfI=",
         "recordedInputs": [
           "REPO_MAPPING:aspect_bazel_lib+,bazel_tools bazel_tools",
           "REPO_MAPPING:bazel_features+,bazel_tools bazel_tools",
@@ -1145,92 +1145,6 @@
               "reproducible": true
             }
           },
-          "k3s_linux_arm64": {
-            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_pull",
-            "attributes": {
-              "www_authenticate_challenges": {},
-              "scheme": "https",
-              "registry": "mirror.gcr.io",
-              "repository": "rancher/k3s",
-              "identifier": "sha256:5746b4d5969aa9a48444445641f8f7a81934de07299f0179d147b26fbdbb6d78",
-              "platform": "linux/arm64",
-              "target_name": "k3s_linux_arm64",
-              "bazel_tags": []
-            }
-          },
-          "k3s_linux_amd64": {
-            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_pull",
-            "attributes": {
-              "www_authenticate_challenges": {},
-              "scheme": "https",
-              "registry": "mirror.gcr.io",
-              "repository": "rancher/k3s",
-              "identifier": "sha256:5746b4d5969aa9a48444445641f8f7a81934de07299f0179d147b26fbdbb6d78",
-              "platform": "linux/amd64",
-              "target_name": "k3s_linux_amd64",
-              "bazel_tags": []
-            }
-          },
-          "k3s": {
-            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_alias",
-            "attributes": {
-              "target_name": "k3s",
-              "www_authenticate_challenges": {},
-              "scheme": "https",
-              "registry": "mirror.gcr.io",
-              "repository": "rancher/k3s",
-              "identifier": "sha256:5746b4d5969aa9a48444445641f8f7a81934de07299f0179d147b26fbdbb6d78",
-              "platforms": {
-                "@@platforms//cpu:arm64": "@k3s_linux_arm64",
-                "@@platforms//cpu:x86_64": "@k3s_linux_amd64"
-              },
-              "bzlmod_repository": "k3s",
-              "reproducible": true
-            }
-          },
-          "rustfs_linux_arm64": {
-            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_pull",
-            "attributes": {
-              "www_authenticate_challenges": {},
-              "scheme": "https",
-              "registry": "mirror.gcr.io",
-              "repository": "rustfs/rustfs",
-              "identifier": "sha256:8cc9801755448b71a786705ce76692c77e14936cccd87cf2fc31842e58f4d1ff",
-              "platform": "linux/arm64",
-              "target_name": "rustfs_linux_arm64",
-              "bazel_tags": []
-            }
-          },
-          "rustfs_linux_amd64": {
-            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_pull",
-            "attributes": {
-              "www_authenticate_challenges": {},
-              "scheme": "https",
-              "registry": "mirror.gcr.io",
-              "repository": "rustfs/rustfs",
-              "identifier": "sha256:8cc9801755448b71a786705ce76692c77e14936cccd87cf2fc31842e58f4d1ff",
-              "platform": "linux/amd64",
-              "target_name": "rustfs_linux_amd64",
-              "bazel_tags": []
-            }
-          },
-          "rustfs": {
-            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_alias",
-            "attributes": {
-              "target_name": "rustfs",
-              "www_authenticate_challenges": {},
-              "scheme": "https",
-              "registry": "mirror.gcr.io",
-              "repository": "rustfs/rustfs",
-              "identifier": "sha256:8cc9801755448b71a786705ce76692c77e14936cccd87cf2fc31842e58f4d1ff",
-              "platforms": {
-                "@@platforms//cpu:arm64": "@rustfs_linux_arm64",
-                "@@platforms//cpu:x86_64": "@rustfs_linux_amd64"
-              },
-              "bzlmod_repository": "rustfs",
-              "reproducible": true
-            }
-          },
           "oci_crane_darwin_amd64": {
             "repoRuleId": "@@rules_oci+//oci:repositories.bzl%crane_repositories",
             "attributes": {
@@ -1357,13 +1271,7 @@
             "ubuntu_24_04_arm64_linux_arm64_v8",
             "ubuntu_noble",
             "ubuntu_noble_linux_amd64",
-            "ubuntu_noble_linux_arm64_v8",
-            "k3s",
-            "k3s_linux_arm64",
-            "k3s_linux_amd64",
-            "rustfs",
-            "rustfs_linux_arm64",
-            "rustfs_linux_amd64"
+            "ubuntu_noble_linux_arm64_v8"
           ],
           "explicitRootModuleDirectDevDeps": [],
           "useAllRepos": "NO",
