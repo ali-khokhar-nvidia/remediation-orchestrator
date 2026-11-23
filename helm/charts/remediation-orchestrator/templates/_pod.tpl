@@ -11,9 +11,9 @@ metadata:
   {{- if and (eq .Values.config.mode "managedFile") .Values.config.toml }}
   {{- $_ := set $annotations "checksum/config" (include "remediation-orchestrator.config" . | sha256sum) }}
   {{- end }}
-  {{- /* The service reads the site RBAC file only at startup, so a change must roll the pods. */}}
-  {{- with include "remediation-orchestrator.siteRbac" . }}
-  {{- $_ := set $annotations "checksum/site-rbac" (. | sha256sum) }}
+  {{- /* The service reads the site config file only at startup, so a change must roll the pods. */}}
+  {{- with include "remediation-orchestrator.siteConfig" . }}
+  {{- $_ := set $annotations "checksum/site-config" (. | sha256sum) }}
   {{- end }}
   {{- with $annotations }}
   annotations:
@@ -99,8 +99,8 @@ spec:
           mountPath: /etc/remediation-orchestrator
           readOnly: true
         {{- end }}
-        {{- if include "remediation-orchestrator.siteRbac" . }}
-        - name: site-rbac
+        {{- if include "remediation-orchestrator.siteConfig" . }}
+        - name: site-config
           mountPath: /etc/remediation-orchestrator-site
           readOnly: true
         {{- end }}
@@ -129,10 +129,10 @@ spec:
           - key: config.toml
             path: config.toml
     {{- end }}
-    {{- if include "remediation-orchestrator.siteRbac" . }}
-    - name: site-rbac
+    {{- if include "remediation-orchestrator.siteConfig" . }}
+    - name: site-config
       configMap:
-        name: {{ printf "%s-site-rbac" (include "remediation-orchestrator.fullname" .) | quote }}
+        name: {{ printf "%s-site-config" (include "remediation-orchestrator.fullname" .) | quote }}
         items:
           - key: site.toml
             path: site.toml

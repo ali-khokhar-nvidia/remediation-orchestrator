@@ -271,15 +271,15 @@ and X-Nvproxy-Auth-Token headers and the nvproxyIdToken cookie on every request.
     check.true(s.negatives >= 1, "negative coverage dropped")
 
 
-SITE_RBAC_CONFIGMAP = "custom-remediation-orchestrator-site-rbac"
+SITE_CONFIGMAP = "custom-remediation-orchestrator-site-config"
 SITE_FILE = "/etc/remediation-orchestrator-site/site.toml"
 # The service's built-in roles, every value the schema's rbacRole enum must keep.
 ROLES = ["no-access", "viewer", "operator", "maintainer", "admin", "script-uploader"]
 
 
 def site_toml(text):
-    """Return the site.toml data of the rendered site RBAC ConfigMap."""
-    selector = 'select(.kind == "ConfigMap" and .metadata.name == "' + SITE_RBAC_CONFIGMAP + '")'
+    """Return the site.toml data of the rendered site ConfigMap."""
+    selector = 'select(.kind == "ConfigMap" and .metadata.name == "' + SITE_CONFIGMAP + '")'
     return query(["yq", "-r", selector + ' | .data["site.toml"]'], text).strip()
 
 
@@ -295,12 +295,12 @@ def test_site_role_mappings():
     # extraEnvFrom source can still supply it.
     base = s.render()
     lacks(base, "MAESTRO_SITE_CONFIG_FILE")
-    lacks(base, "checksum/site-rbac")
+    lacks(base, "checksum/site-config")
     s.jq_check(
-        '[.[] | select(.kind == "ConfigMap" and .metadata.name == "' + SITE_RBAC_CONFIGMAP + '")] | length == 0',
-        "no site RBAC ConfigMap without mappings",
+        '[.[] | select(.kind == "ConfigMap" and .metadata.name == "' + SITE_CONFIGMAP + '")] | length == 0',
+        "no site ConfigMap without mappings",
     )
-    s.deploy_jq('[$pod.volumes[].name, $c.volumeMounts[].name] | index("site-rbac") == null', "no site RBAC volume")
+    s.deploy_jq('[$pod.volumes[].name, $c.volumeMounts[].name] | index("site-config") == null', "no site config volume")
 
     # Each list renders as the service's TOML table, in list order. Quotes, backslashes,
     # HTML-sensitive and non-ASCII characters in any key stay one string.
@@ -337,11 +337,11 @@ def test_site_role_mappings():
         "site.toml must hold every mapping with its key unchanged",
     )
     s.deploy_jq(
-        '($pod.volumes[] | select(.name == "site-rbac") | .configMap)'
-        ' == {"name": "' + SITE_RBAC_CONFIGMAP + '", "items": [{"key": "site.toml", "path": "site.toml"}]}'
-        ' and ($c.volumeMounts[] | select(.name == "site-rbac"))'
-        ' == {"name": "site-rbac", "mountPath": "/etc/remediation-orchestrator-site", "readOnly": true}',
-        "site RBAC file mounted read-only at the path MAESTRO_SITE_CONFIG_FILE names",
+        '($pod.volumes[] | select(.name == "site-config") | .configMap)'
+        ' == {"name": "' + SITE_CONFIGMAP + '", "items": [{"key": "site.toml", "path": "site.toml"}]}'
+        ' and ($c.volumeMounts[] | select(.name == "site-config"))'
+        ' == {"name": "site-config", "mountPath": "/etc/remediation-orchestrator-site", "readOnly": true}',
+        "site config file mounted read-only at the path MAESTRO_SITE_CONFIG_FILE names",
     )
 
     # The site ConfigMap carries commonAnnotations like every other chart resource.
@@ -352,9 +352,9 @@ def test_site_role_mappings():
         )
     )
     s.jq_check(
-        '(.[] | select(.kind == "ConfigMap" and .metadata.name == "' + SITE_RBAC_CONFIGMAP + '")'
+        '(.[] | select(.kind == "ConfigMap" and .metadata.name == "' + SITE_CONFIGMAP + '")'
         ' | .metadata.annotations["example.org/owner"]) == "platform"',
-        "site RBAC ConfigMap carries commonAnnotations",
+        "site ConfigMap carries commonAnnotations",
     )
 
     # Every built-in role renders, and the service reads the file only at startup, so each
@@ -369,9 +369,9 @@ def test_site_role_mappings():
                 [
                     "yq",
                     "-r",
-                    'select(.kind == "Deployment") | .spec.template.metadata.annotations["checksum/site-rbac"]',
+                    'select(.kind == "Deployment") | .spec.template.metadata.annotations["checksum/site-config"]',
                 ],
                 s.out,
             )
         )
-    check.eq(len(checksums), len(ROLES), "each site mapping change must change checksum/site-rbac")
+    check.eq(len(checksums), len(ROLES), "each site mapping change must change checksum/site-config")

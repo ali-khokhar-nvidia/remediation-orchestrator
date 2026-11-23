@@ -309,7 +309,7 @@ auth:
   # developmentNone, which also rejects allowEmptySiteAdminGroups: true.
   siteAdminGroups: []
   # Role mappings that apply in every tenant, such as an operations group that works across all
-  # of them. The chart writes them to a site RBAC file and restarts the pods when they change.
+  # of them. The chart writes them to a site config file and restarts the pods when they change.
   # A tenant's own mappings take precedence. With no tenant match the service checks
   # groupMappings, then roleMappings, then clientMappings, and within a list the first match
   # wins. Each role is one of no-access, viewer, operator, maintainer, admin or script-uploader.
@@ -573,7 +573,7 @@ kubernetesAccess:
 extraEnv: []
 # Extra envFrom sources. Explicit chart and extension env values take precedence.
 extraEnvFrom: []
-# Extra pod volumes and container mounts. Names tmp, config, temporal-tls and site-rbac,
+# Extra pod volumes and container mounts. Names tmp, config, temporal-tls and site-config,
 # the chart's own mount paths, and every extension's volume names and mount paths
 # are reserved. Each extraVolumeMounts entry must name an extraVolumes entry.
 extraVolumes: []

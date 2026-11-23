@@ -16,12 +16,12 @@ data:
   config.toml: |
     {{- include "remediation-orchestrator.config" . | nindent 4 }}
 {{- end }}
-{{- with include "remediation-orchestrator.siteRbac" . }}
+{{- with include "remediation-orchestrator.siteConfig" . }}
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "remediation-orchestrator.fullname" $ }}-site-rbac
+  name: {{ include "remediation-orchestrator.fullname" $ }}-site-config
   labels:
     {{- include "remediation-orchestrator.labels" $ | nindent 4 }}
   {{- with $.Values.commonAnnotations }}

@@ -147,11 +147,11 @@ frontend; then auth.teleport.serviceLabels and serviceAnnotations, with teleport
 {{- end -}}
 
 {{/*
-Site RBAC file from auth.siteRoleMappings, in the TOML the service reads from
+Site config file from auth.siteRoleMappings, in the TOML the service reads from
 MAESTRO_SITE_CONFIG_FILE. Renders nothing when no mapping is listed, so the chart
 then mounts no file and the service applies no site-wide roles.
 */}}
-{{- define "remediation-orchestrator.siteRbac" -}}
+{{- define "remediation-orchestrator.siteConfig" -}}
 {{- $m := .Values.auth.siteRoleMappings -}}
 {{- $blocks := list -}}
 {{- range $m.groupMappings -}}

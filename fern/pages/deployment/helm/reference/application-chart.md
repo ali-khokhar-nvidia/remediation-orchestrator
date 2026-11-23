@@ -479,7 +479,7 @@ is disabled or the administrator group list is explicitly allowed to be empty.
 group that works across all of them. The chart writes the mappings to a ConfigMap,
 mounts it read-only at `/etc/remediation-orchestrator-site/site.toml` and points
 `MAESTRO_SITE_CONFIG_FILE` there. The service reads the file only at startup, so a
-`checksum/site-rbac` annotation rolls the pods when the mappings change:
+`checksum/site-config` annotation rolls the pods when the mappings change:
 
 ```yaml
 auth:
@@ -825,7 +825,7 @@ For extra environment variables and volumes:
   configuration.
 - `extraEnv` names must be unique, cannot start with `MAESTRO_` and cannot repeat an
   extension's env name.
-- `extraVolumes` cannot use `tmp`, `config`, `temporal-tls`, `site-rbac` or an extension's
+- `extraVolumes` cannot use `tmp`, `config`, `temporal-tls`, `site-config` or an extension's
   volume names.
 - `extraVolumeMounts` cannot overlap the chart's paths or an extension's mounts.
 

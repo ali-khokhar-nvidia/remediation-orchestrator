@@ -197,7 +197,7 @@ case is an explicit opt-in, and the flag must go once groups are set so it never
 {{- if and (not $v.auth.siteAdminGroups) (not $v.auth.allowEmptySiteAdminGroups) }}{{ fail "auth.siteAdminGroups is empty with auth.authorizationProvider=rbac: every administrator route is unreachable; list at least one group, or set auth.allowEmptySiteAdminGroups: true to deploy that way on purpose" }}{{ end }}
 {{- if and $v.auth.siteAdminGroups $v.auth.allowEmptySiteAdminGroups }}{{ fail "auth.allowEmptySiteAdminGroups: true has no effect when auth.siteAdminGroups is set; remove it" }}{{ end }}
 {{- end }}
-{{- /* The service reads the site RBAC file only with rbac, so mappings anywhere else would be
+{{- /* The service reads the site config file only with rbac, so mappings anywhere else would be
 dropped without a word. Keys match token claims exactly: padding would never match, no claim
 carries a control character, and the service refuses duplicates at startup. */ -}}
 {{- $siteMappings := $v.auth.siteRoleMappings }}
@@ -280,9 +280,9 @@ This also rejects a top-level temporal_ui_base_url in config.toml or config.extr
 {{- /* Env names: chart-set names first, then each extension, then extraEnv. The value is the owner, for messages. */ -}}
 {{- $envOwners := dict }}
 {{- range include "remediation-orchestrator.chartEnv" . | fromYamlArray }}{{ $_ := set $envOwners .name "the chart" }}{{ end }}
-{{- /* Teleport settings and the site RBAC file are chart-owned in every mode, including those that leave them unset. */ -}}
+{{- /* Teleport settings and the site config variable are chart-owned in every mode, including those that leave them unset. */ -}}
 {{- range list "MAESTRO_TELEPORT_ISSUER" "MAESTRO_TELEPORT_AUDIENCE" "MAESTRO_TELEPORT_JWKS_URL" "MAESTRO_SITE_CONFIG_FILE" }}{{ $_ := set $envOwners . "the chart" }}{{ end }}
-{{- $reservedNames := list "tmp" "config" "temporal-tls" "site-rbac" }}
+{{- $reservedNames := list "tmp" "config" "temporal-tls" "site-config" }}
 {{- $reservedPaths := list "/tmp" "/etc/remediation-orchestrator" "/etc/remediation-orchestrator-site" "/var/remediation-orchestrator/temporal-tls" "/bin/maestro" "/var/static" }}
 {{- /* An extension also may not cover the service account token or the system trust store: either
 would let a contribution swap credentials or trusted CAs. Operators keep extraVolumeMounts there. */ -}}

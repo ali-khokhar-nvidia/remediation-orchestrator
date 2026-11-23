@@ -444,13 +444,14 @@ def test_invalid_site_role_mappings():
         "at '/auth/siteRoleMappings': additional properties 'defaultRole' not allowed",
     )
 
-    # The chart owns the site RBAC variable, volume name and mount path, with or without mappings.
+    # The chart owns the site config variable, volume name and mount path, with or without mappings.
     s.neg(
         '{"extensions":{"a":{"env":[{"name":"MAESTRO_SITE_CONFIG_FILE","value":"/etc/site/site.toml"}]}}}',
         "extensions.a.env[0] sets MAESTRO_SITE_CONFIG_FILE, which the chart already sets",
     )
     s.neg(
-        '{"extraVolumes":[{"name":"site-rbac","emptyDir":{}}]}', "extraVolumes name site-rbac is reserved by the chart"
+        '{"extraVolumes":[{"name":"site-config","emptyDir":{}}]}',
+        "extraVolumes name site-config is reserved by the chart",
     )
     s.neg(
         '{"extraVolumes":[{"name":"x","emptyDir":{}}],'
