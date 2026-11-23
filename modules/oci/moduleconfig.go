@@ -11,16 +11,26 @@ import (
 	"github.com/oracle/oci-go-sdk/v65/common"
 )
 
+// BaseModuleConfig holds the OCI API signing key settings every OCI module
+// embeds. Its form tags serve each of those modules' forms.
 type BaseModuleConfig struct {
-	// General
-	UserOCID    string `toml:"user_ocid"`
-	TenancyOCID string `toml:"tenancy_ocid"`
-	Region      string `toml:"region"`
+	// UserOCID is the OCID of the OCI user whose API signing key the module
+	// uses.
+	UserOCID string `toml:"user_ocid" form:"required,label=User OCID"`
+	// TenancyOCID is the OCID of the tenancy that user belongs to.
+	TenancyOCID string `toml:"tenancy_ocid" form:"required,label=Tenancy OCID"`
+	// Region is the OCI region the module calls, such as us-ashburn-1.
+	Region string `toml:"region" form:"required"`
 
-	// Credentials
-	Fingerprint          string `toml:"fingerprint"`
-	PrivateKeyFilePath   string `toml:"private_key_file_path"`
-	PrivateKeyPassphrase string `toml:"private_key_passphrase"`
+	// Fingerprint is the fingerprint of the API signing key. Every request is
+	// signed with a key ID that includes it, so OCI rejects requests without it.
+	Fingerprint string `toml:"fingerprint" form:"required"`
+	// PrivateKeyFilePath is the path, on the Remediation Orchestrator host, of
+	// the PEM file that holds the API signing key. A client cannot start
+	// without it.
+	PrivateKeyFilePath string `toml:"private_key_file_path" form:"required"`
+	// PrivateKeyPassphrase is the passphrase of the private key, if it has one.
+	PrivateKeyPassphrase string `toml:"private_key_passphrase" form:"secret"`
 }
 
 func (mc BaseModuleConfig) Validate() error {
@@ -32,6 +42,12 @@ func (mc BaseModuleConfig) Validate() error {
 	}
 	if mc.Region == "" {
 		return errors.New("region is required")
+	}
+	if mc.Fingerprint == "" {
+		return errors.New("fingerprint is required")
+	}
+	if mc.PrivateKeyFilePath == "" {
+		return errors.New("private_key_file_path is required")
 	}
 
 	return nil

@@ -144,6 +144,7 @@ use_repo(
     "com_github_modelcontextprotocol_go_sdk",
     "com_github_nebius_gosdk",
     "com_github_neilotoole_slogt",
+    "com_github_nexus_rpc_sdk_go",
     "com_github_nvidia_infra_controller_rest_api",
     "com_github_nvidia_nvsentinel_data_models",
     "com_github_oklog_run",

@@ -34,6 +34,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/config"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/rbac"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/token"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
@@ -339,6 +340,78 @@ func TestKubernetesAuthenticationWiring(t *testing.T) {
 		got.KubernetesAudience != maestroConfig.KubernetesAuthAudience ||
 		got.KubernetesReviewTimeout != maestroConfig.KubernetesAuthReviewTimeout {
 		t.Fatal("Kubernetes authentication settings were not passed to the auth system")
+	}
+}
+
+func TestNewAuthorizer(t *testing.T) {
+	const siteAdminGroup = "site-admins"
+
+	tests := []struct {
+		name         string
+		provider     string
+		wantRejected bool
+		wantEnforced bool
+	}{
+		{name: "miscased rbac", provider: "RBAC", wantRejected: true},
+		{name: "unknown provider", provider: "opa", wantRejected: true},
+		{name: "none", provider: "none"},
+		{name: "empty", provider: ""},
+		{name: "rbac", provider: "rbac", wantEnforced: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			authorizer, err := newAuthorizer(&config.Config{AuthorizationProvider: tt.provider, SiteAdminGroups: siteAdminGroup}, slogt.New(t))
+			if tt.wantRejected {
+				providerErr, ok := errors.AsType[*unsupportedAuthorizationProviderError](err)
+				if !ok {
+					t.Fatalf("newAuthorizer() error = %v, want *unsupportedAuthorizationProviderError", err)
+				}
+				if providerErr.Provider != tt.provider {
+					t.Fatalf("rejected provider = %q, want %q", providerErr.Provider, tt.provider)
+				}
+				if authorizer != nil {
+					t.Fatalf("newAuthorizer() authorizer = %T, want nil", authorizer)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("newAuthorizer() error = %v", err)
+			}
+			if authorizer == nil {
+				t.Fatal("newAuthorizer() authorizer = nil, want non-nil")
+			}
+			if got := authz.Enforced(authorizer); got != tt.wantEnforced {
+				t.Fatalf("authz.Enforced() = %v, want %v", got, tt.wantEnforced)
+			}
+			if !tt.wantEnforced {
+				return
+			}
+
+			originalMux := http.NewServeMux()
+			called := false
+			authz.NewAuthorizedMux(originalMux, authorizer).HandleFunc("GET /admin", rbac.ScopeSiteAdmin, func(w http.ResponseWriter, _ *http.Request) {
+				called = true
+				w.WriteHeader(http.StatusOK)
+			})
+
+			rec := httptest.NewRecorder()
+			originalMux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin", nil))
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("request without claims status = %d, want %d", rec.Code, http.StatusUnauthorized)
+			}
+			if called {
+				t.Fatal("handler called for request without claims")
+			}
+
+			req := httptest.NewRequest(http.MethodGet, "/admin", nil)
+			req = req.WithContext(token.ContextWithClaims(req.Context(), &token.Claims{Groups: []string{siteAdminGroup}}))
+			rec = httptest.NewRecorder()
+			originalMux.ServeHTTP(rec, req)
+			if !called || rec.Code != http.StatusOK {
+				t.Fatalf("site admin request: called = %v, status = %d, want handler called with %d", called, rec.Code, http.StatusOK)
+			}
+		})
 	}
 }
 
@@ -798,6 +871,36 @@ func TestMaestroCommand(t *testing.T) {
 	}
 }
 
+// Startup with these arguments fails at migrations, long before the authorizer is built, so the
+// typed error can only come from configuration validation.
+func TestMaestroCommandRejectsUnknownAuthorizationProvider(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     []string
+		env      string
+		rejected string
+	}{
+		{name: "miscased environment", env: "RBAC", rejected: "RBAC"},
+		{name: "unknown flag", args: []string{"-authorization-provider=opa"}, rejected: "opa"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.env != "" {
+				t.Setenv("MAESTRO_AUTHORIZATION_PROVIDER", tt.env)
+			}
+			err := runMaestroCommandForTest(t, append(invalidStartupArgs(t), tt.args...)...)
+			optionErr, ok := errors.AsType[*config.InvalidOptionError](err)
+			if !ok {
+				t.Fatalf("got err %v, want *config.InvalidOptionError", err)
+			}
+			if optionErr.Flag != "authorization-provider" || optionErr.Value != tt.rejected {
+				t.Fatalf("rejected -%s %q, want -authorization-provider %q", optionErr.Flag, optionErr.Value, tt.rejected)
+			}
+		})
+	}
+}
+
 func TestMaestroCommandStartupRejectsPendingMigrations(t *testing.T) {
 	pool := dbtest.NewMaestroTestDBNoMigrate(t)
 	if _, err := pool.Exec(t.Context(), "CREATE TABLE db_version (version integer); INSERT INTO db_version VALUES (0)"); err != nil {
@@ -914,7 +1017,10 @@ func TestNewAuthorizerUsesSiteRoleMapping(t *testing.T) {
 		AuthorizationProvider: "rbac",
 		SiteRoleMapping:       rbac.NewRoleMapping().Add("ops", rbac.RoleOperator),
 	}
-	az := newAuthorizer(cfg, slogt.New(t))
+	az, err := newAuthorizer(cfg, slogt.New(t))
+	if err != nil {
+		t.Fatalf("newAuthorizer() error = %v", err)
+	}
 	tenantUUID := uuid.New()
 	ctx := tenant.NewContext(t.Context(), &tenant.TenantContext{
 		SelectedTenants: []uuid.UUID{tenantUUID},

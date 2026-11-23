@@ -6,20 +6,26 @@ First define the tool functions and `out_dir` in
 
 ## Build the chart artifacts
 
-From the Helm module root, build both chart packages and the chart-only bundle. This also
+From the Helm module root, build all chart packages and the server chart-only bundle. This also
 writes each packaged `Chart.yaml` as JSON and the bundle's unsigned provenance statement:
 
 ```sh
-bazel build //charts:remediation_orchestrator_package \
-  //charts:remediation_orchestrator_bootstrap_package //:charts_bundle --output_groups=+metadata
+bazel build //:chart_packages //:charts_bundle --output_groups=+metadata
 ```
 
 Bazel packages each chart with the pinned Helm. The packages keep the `version` from each
 source `Chart.yaml` and have no `appVersion`. A package holds only these entries from the
-chart: `Chart.yaml`, `values.yaml`, `values.schema.json`, `LICENSE`, `README.md`,
+chart, where present: `Chart.yaml`, `values.yaml`, `values.schema.json`, `LICENSE`, `README.md`,
 `.helmignore`, and `templates/`. The application chart's package also holds `examples/`,
 and the bootstrap chart's package holds `files/`. A package never holds a `*.local.yaml`
 file. After that filter, each chart's `.helmignore` applies.
+
+The relay chart also has `//charts:remediation_orchestrator_relay_agent_oci`.
+It is not part of the server-only `//:charts_bundle`. From the application source
+root, `bazel build //:relay_agent_chart_with_image_bundle` builds the relay chart
+pinned to `//cmd/agent:agent.image.index`. See the
+[Relay Agent chart](../../charts/remediation-orchestrator-relay-agent/README.md)
+for its distinct image and installation contract.
 
 ## Optional: build the bundle with the NRO image
 

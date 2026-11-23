@@ -287,6 +287,10 @@
         "setup": "- Set REDFISH_PASSWORD in the worker environment and enable:\n\n```toml\n[modules.redfish]\nsecrets = { REDFISH_PASSWORD = \"{env:REDFISH_PASSWORD}\" }\n```\n\n- Pass the BMC address and username to calls."
     },
     {
+        "name": "nexus",
+        "prerequisites": "A Temporal cluster with Nexus enabled and registered endpoints, satellite workers exposing the service discovery operation, and NRO credentials permitted to access those endpoints. Lifecycle administration also requires NRO's lifecycle schema migrations and deployment-level Site Admin access."
+    },
+    {
         "name": "runbooks",
         "lifecycle": "Deprecated",
         "guidance": "Deprecated because it bundles infrastructure-specific diagnostics and recovery with their execution dependencies. Retained as an implementation reference for future replacement modules. No removal release is scheduled.",

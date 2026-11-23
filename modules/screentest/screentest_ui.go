@@ -651,6 +651,7 @@ func (m *Module) RegisterAuthorizedRoutes(r *authz.AuthorizedMux) {
 	r.HandleFunc("GET /screen-test/pipeline/touchless/overview", ScopeScreentestView, m.handleTouchlessPipelineOverview)
 	// View detailed test results report (opens in new tab)
 	r.HandleFunc("GET /screen-test/report/{workflowID}", ScopeScreentestView, m.handleScreenTestReport)
+	r.HandleFunc("GET /screen-test/report-v2/{workflowID}", ScopeScreentestView, m.handleScreenTestReportV2)
 	// HTMX endpoint for test details table sorting/filtering/pagination within report
 	r.HandleFunc("GET /screen-test/report/test-details/{summaryID}", ScopeScreentestView, m.handleReportTestDetailsTable)
 	// HTMX endpoint for SNST node health matrix table sorting/filtering/pagination

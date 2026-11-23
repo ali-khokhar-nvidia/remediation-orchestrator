@@ -32,6 +32,27 @@ func TestInitDefaultsAddsNoDeploymentPolicy(t *testing.T) {
 	}
 }
 
+func TestNodeRoutedTimeoutStaysInsideTheQueryWindow(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		window, timeout int
+		want            int
+	}{
+		{name: "default timeout inside the default window", want: 6},
+		{name: "default timeout capped by a short window", window: 2, want: 2},
+		{name: "explicit timeout capped by the window", window: 4, timeout: 9, want: 4},
+		{name: "explicit timeout inside the window", window: 8, timeout: 3, want: 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			nc := NodeRoutedConfig{QueryWindowHours: tc.window, TimeoutHours: tc.timeout}
+			nc.SetDefaults()
+			if nc.TimeoutHours != tc.want {
+				t.Fatalf("TimeoutHours = %d, want %d", nc.TimeoutHours, tc.want)
+			}
+		})
+	}
+}
+
 func TestReasonEligibility(t *testing.T) {
 	for _, tt := range []struct {
 		name         string

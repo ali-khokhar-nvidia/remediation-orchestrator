@@ -567,7 +567,7 @@ type GroupResults struct {
 // replays stable. A tenant ID with no UUID still scopes (tenant.ScopedID uses the ID),
 // so partial propagation cannot silently reintroduce a cross-tenant collision.
 func computePhaseWorkflowId(input *PhaseRunInput, nodeGroup *tracker.NodeGroup, tenantID, tenantUUID string) string {
-	maxIdLen := 255 // the de facto max length for a workflow ID in Remediation Orchestrator's Temporal configuration
+	maxIdLen := MaxWorkflowIDLength
 	scriptIdent := fmt.Sprintf("%s-%s", input.Options.ScriptName, input.Options.EntrypointName)
 	phaseName := strings.ReplaceAll(input.PhaseName, " ", "_")
 
@@ -617,21 +617,17 @@ func computePhaseWorkflowId(input *PhaseRunInput, nodeGroup *tracker.NodeGroup, 
 // tail alone could map two distinct parents to the same phase ID, whereas the
 // full-name digest preserves collision resistance while shortening aggressively. The
 // suffix is always kept, since it distinguishes phases of the same orchestration.
-// Deterministic; the caller version-gates it so in-flight orchestrations keep the
-// pre-change ID on replay.
-func computePhaseRunnerWorkflowID(parentID string, phaseNum int) string {
+// Deterministic; the caller version-gates it and picks maxLen so in-flight
+// orchestrations keep the pre-change ID on replay.
+func computePhaseRunnerWorkflowID(parentID string, phaseNum, maxLen int) string {
 	suffix := fmt.Sprintf("-phase-%d", phaseNum)
-	if len(parentID)+len(suffix) <= MaxWorkflowIDLength {
+	if len(parentID)+len(suffix) <= maxLen {
 		return parentID + suffix
 	}
 	sum := sha256.Sum256([]byte(parentID))
 	digest := fmt.Sprintf("%x", sum[:])[:16] // 64 bits of the full-parent digest
-	prefixBudget := MaxWorkflowIDLength - len(suffix) - len(digest) - 1
-	prefix := parentID
-	if len(prefix) > prefixBudget {
-		prefix = prefix[:prefixBudget]
-	}
-	return prefix + "-" + digest + suffix
+	prefixBudget := maxLen - len(suffix) - len(digest) - 1
+	return runeBoundaryPrefix(parentID, prefixBudget) + "-" + digest + suffix
 }
 
 // computeNodeStatuses returns a map of node -> status based on validator result and phase error.

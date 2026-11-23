@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@rules_go//go:def.bzl", "go_library")
+load("//rules/go:defs.bzl", "go_test")
 
 go_library(
     name = "oci",
@@ -9,4 +10,10 @@ go_library(
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/modules/oci",
     visibility = ["//visibility:public"],
     deps = ["@com_github_oracle_oci_go_sdk_v65//common"],
+)
+
+go_test(
+    name = "oci_test",
+    srcs = ["moduleconfig_test.go"],
+    embed = [":oci"],
 )

@@ -17,6 +17,7 @@ go_library(
         "agent_workflow.go",
         "approval.go",
         "config.go",
+        "form_generated.go",
         "index_store.go",
         "init.go",
         "param_extraction.go",

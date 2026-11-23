@@ -10,6 +10,7 @@ go_library(
         "activities.go",
         "claim.go",
         "dpu_completion.go",
+        "form_generated.go",
         "init.go",
         "store.go",
     ],

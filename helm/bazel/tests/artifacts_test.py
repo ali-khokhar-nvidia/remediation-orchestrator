@@ -57,6 +57,7 @@ OVERRIDE_OCI_TARGET = "//bazel/tests:bootstrap_override_oci"
 LABEL_PREFIX = os.environ.get("LABEL_PREFIX", "")
 APP = "remediation-orchestrator"
 BOOTSTRAP = "remediation-orchestrator-bootstrap"
+RELAY = "remediation-orchestrator-relay-agent"
 
 
 def env_path(var):
@@ -194,6 +195,14 @@ def check_pinned_render(archive, metadata_bytes, source, image):
     rendered = run(HELM, "template", "release", archive, *args)
     rendered_image = re.compile(rf'^\s*image: "?{re.escape(image)}"?$', re.MULTILINE)
     check(rendered_image.search(rendered) is not None, f"{archive} does not render image {image}")
+    rendered_yaml = TMP / (archive.stem + ".rendered.yaml")
+    rendered_yaml.write_text(rendered)
+    label_values = json.loads(
+        run(YQ, "eval-all", "-o=json", '[.. | select(tag == "!!map") | .labels // {} | .[]]', rendered_yaml)
+    )
+    check(label_values, f"{archive} renders no labels")
+    for label in label_values:
+        check(isinstance(label, str) and len(label) <= 63, f"{archive}: invalid label value {label!r}")
     # The chart templates' truncation of <name>-<version> to a Kubernetes label value.
     metadata = json.loads(metadata_bytes)
     want = f"{metadata['name']}-{metadata['version']}".replace("+", "_")[:63].strip("-._")
@@ -433,6 +442,13 @@ def main():
     HOME.mkdir()
     (HOME / "kubeconfig").write_text("")
     app_source, bootstrap_source = source_chart("APP_SOURCE"), source_chart("BOOTSTRAP_SOURCE")
+    relay_source = source_chart("RELAY_SOURCE")
+    relay, relay_meta, _ = check_package("RELAY", RELAY, relay_source, {"ci"})
+    relay_pinned, relay_pinned_meta, _ = check_package(
+        "RELAY_PINNED", RELAY, relay_source, {"ci"}, image=image_root("IMAGE_INDEX")[1]
+    )
+    check_pinned_render(relay_pinned, relay_pinned_meta, relay_source, f"agent@{image_root('IMAGE_INDEX')[1]}")
+    check_chart_oci("RELAY_OCI", relay, relay_meta, json.loads(relay_meta)["version"])
 
     app, app_meta, _ = check_package("APP", APP, app_source, {"ci"})
     bootstrap, bootstrap_meta, _ = check_package("BOOTSTRAP", BOOTSTRAP, bootstrap_source, {"ci", "tests"})

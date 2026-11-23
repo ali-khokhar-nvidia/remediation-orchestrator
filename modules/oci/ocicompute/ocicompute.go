@@ -26,21 +26,33 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
+// ModuleConfig configures the OCI Compute module.
+//
+//moduleforms:title OCI Compute
+//moduleforms:summary Resets and terminates OCI instances and starts workflows for their maintenance events
 type ModuleConfig struct {
 	oci.BaseModuleConfig
 
 	// InstanceCompartmentOCIDs is a list of OCIDs of all compartments that contain instances.
-	InstanceCompartmentOCIDs []string `toml:"instance_compartment_ocids"`
+	InstanceCompartmentOCIDs []string `toml:"instance_compartment_ocids" form:"required,label=Instance Compartment OCIDs"`
 
-	// PollInterval is the interval at which to poll and trigger workflows for events.
-	PollInterval string `toml:"poll_interval"`
+	// PollInterval is how often the module polls for host and maintenance
+	// events and starts workflows for them, as a duration such as 5m.
+	PollInterval string `toml:"poll_interval" form:"required,duration"`
 
-	// API Endpoint Overrides
-	ComputeAPIEndpointOverride string `toml:"compute_api_endpoint_override"`
+	// ComputeAPIEndpointOverride sends compute calls to this URL instead of
+	// the regional OCI endpoint. Tests set it.
+	ComputeAPIEndpointOverride string `toml:"compute_api_endpoint_override" form:"-"`
 
 	// ActivityInitialSleepDurationOverride overrides all activity initial sleep durations.
 	// This is typically used with integration testing.
-	ActivityInitialSleepDurationOverride string `toml:"activity_initial_sleep_duration_override"`
+	ActivityInitialSleepDurationOverride string `toml:"activity_initial_sleep_duration_override" form:"-"`
+}
+
+// Dependencies lets onboarding reject an ocicompute table without
+// signalstore, which holds the signals of the compute host poller.
+func (ModuleConfig) Dependencies() []string {
+	return []string{"signalstore"}
 }
 
 func (mc ModuleConfig) Validate() error {

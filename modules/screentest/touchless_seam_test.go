@@ -196,7 +196,7 @@ func testTouchlessSeamForwardsGateSubsetLaunchArgs(t *testing.T, multitenant boo
 		if multitenant {
 			wantID = tenantPrefix + wantID
 		}
-		wantID = ClampWorkflowID(wantID)
+		wantID = ClampWorkflowID(wantID, MaxWorkflowIDLength)
 		if len(id) > MaxWorkflowIDLength {
 			t.Errorf("attempt %d workflow ID length = %d, want at most %d", i, len(id), MaxWorkflowIDLength)
 		}

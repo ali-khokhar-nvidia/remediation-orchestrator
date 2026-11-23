@@ -1,9 +1,9 @@
 {
     "description": "Edge case: Function errors cascading through workflow, including uncaught failures",
     "workflow_run": {
-        "workflow_id": "on_drain_node_cw_pdx_break_fix_entry.star_break_fix_entry-10.65.255.65-gpu-h100-0084",
+        "workflow_id": "on_drain_node_example_break_fix_entry.star_break_fix_entry-192.0.2.10-node-001",
         "run_id": "01989a2a-8364-7690-8aa4-97325ef8e38a",
-        "script_name": "cw_pdx_break_fix_entry.star",
+        "script_name": "example_break_fix_entry.star",
         "status": "FAILED",
         "started_at": "2025-08-11T17:25:34.180431327Z",
         "completed_at": "2025-08-11T17:25:40.851869122Z"
@@ -16,12 +16,12 @@
                 "functionName": "break_fix_entry",
                 "args": [
                     {
-                        "node_id": "10.65.255.65-gpu-h100-0084",
-                        "cluster_id": "10.65.255.65"
+                        "node_id": "192.0.2.10-node-001",
+                        "cluster_id": "192.0.2.10"
                     }
                 ],
                 "kwargs": { "dry_run": false },
-                "position": "cw_pdx_break_fix_entry.star:1"
+                "position": "example_break_fix_entry.star:1"
             },
             "timing": { "timestamp": "2025-08-11T17:25:34.627308205Z" }
         },
@@ -31,13 +31,13 @@
             "details": {
                 "functionName": "slurm.add_tag_to_drain_reason",
                 "args": [
-                    "10.65.255.65",
-                    "10.65.255.65-gpu-h100-0084",
+                    "192.0.2.10",
+                    "192.0.2.10-node-001",
                     "A",
                     "In DCA Triage"
                 ],
                 "kwargs": {},
-                "position": "cw_pdx_break_fix_entry.star:45"
+                "position": "example_break_fix_entry.star:45"
             },
             "timing": { "timestamp": "2025-08-11T17:25:40.851869122Z" }
         },

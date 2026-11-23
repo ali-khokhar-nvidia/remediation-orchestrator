@@ -116,9 +116,9 @@ All releases except the CloudNativePG operator share one namespace. The NRO char
 the bootstrap chart receive Secret names and service addresses, never credentials. The
 Helmfile derives them from fixed release names, or from state for an external service.
 
-## Two local charts, upstream infrastructure
+## Server charts and upstream infrastructure
 
-The two charts maintained in this Helm module cover the NRO-specific resources. They
+The two charts used by this module's server Helmfile cover the NRO-specific resources. They
 support both local and shared installations directly:
 
 - `remediation-orchestrator` runs the server. It consumes an existing database
@@ -133,6 +133,10 @@ support both local and shared installations directly:
   the schema migration and Temporal namespace and search attributes. Keeping it
   separate gives migrations their own lifecycle and failure surface, apart from
   NRO rollouts.
+
+The separate [Relay Agent chart](charts/remediation-orchestrator-relay-agent/README.md)
+runs the data-hall Agent image. It is packaged and tested here but is not a Helmfile
+stack release and never receives the server image from the server bundle macro.
 
 PostgreSQL, Temporal and the collector come from their upstream charts, so this module
 does not wrap or maintain charts of its own for them. Upstream charts track their

@@ -14,15 +14,14 @@ import (
 )
 
 func init() {
+	// An empty registration offers filetransfer in onboarding.
+	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{})
 	modules.RegisterConstruct(ModuleName, func(cfg *ModuleConfig, l *modules.Loader, _ modules.Infra, _ worker.Worker) (scriptrt.Module, error) {
 		commandModule, err := modules.LoadDependency[*command.Module](l, "command")
 		if err != nil {
 			return nil, fmt.Errorf("filetransfer module requires command: %w", err)
 		}
-		objectstoreModuleName := cfg.ObjectStoreModule
-		if objectstoreModuleName == "" {
-			objectstoreModuleName = "objectstore"
-		}
+		objectstoreModuleName := cfg.objectStoreModuleName()
 		objectstoreModule, err := modules.LoadDependency[*objectstore.Module](l, objectstoreModuleName)
 		if err != nil {
 			return nil, fmt.Errorf("filetransfer module requires %s: %w", objectstoreModuleName, err)

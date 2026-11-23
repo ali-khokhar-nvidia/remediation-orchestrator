@@ -250,12 +250,14 @@ Delete the idle-blocker pod on a node and mark the intent released for the curre
 
 ## delete_maintenance_request
 
-<StarlarkMember signature="kubernetes.delete_maintenance_request(cluster, name)">
-Delete an NVSentinel MaintenanceRequest, signaling that externally initiated maintenance has ended. Can only be called from within a Temporal workflow.
+<StarlarkMember signature="kubernetes.delete_maintenance_request(cluster, name, expected_uid?, expected_resource_version?)">
+Delete the inspected version of an NVSentinel MaintenanceRequest to end externally initiated maintenance. The UID and resource version must match. Can only be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
 <StarlarkParam name="name" type="string">The name of the MaintenanceRequest CR.</StarlarkParam>
+<StarlarkParam name="expected_uid" type="string" optional>The original request UID. Deletion requires this value.</StarlarkParam>
+<StarlarkParam name="expected_resource_version" type="string" optional>The metadata.resourceVersion from the inspected request. Deletion requires this value.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>
@@ -393,13 +395,15 @@ Prepare a lazy JSON PodList File using the tenant's single configured cluster. E
 
 ## get_cr
 
-<StarlarkMember signature="kubernetes.get_cr(cluster, cr_name, gvr)">
+<StarlarkMember signature="kubernetes.get_cr(cluster, cr_name, gvr, namespace?, expected_uid?)">
 Fetch a CR and return it as a dict. Can only be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
 <StarlarkParam name="cr_name" type="string">The name of the CR to read.</StarlarkParam>
 <StarlarkParam name="gvr" type="kubernetes.GVR">The GroupVersionResource of the CR (created via k8s.gvr()).</StarlarkParam>
+<StarlarkParam name="namespace" type="string" optional>The CR namespace. Empty for cluster-scoped CRs.</StarlarkParam>
+<StarlarkParam name="expected_uid" type="string" optional>The request UID from the callback. If supplied, a different UID fails the read.</StarlarkParam>
 </StarlarkParams>
 
 <StarlarkParams label="Returns">
@@ -594,7 +598,7 @@ Trigger a workflow when a node is cordoned. Cannot be called from within a Tempo
 ## on_cr_created
 
 <StarlarkMember signature="kubernetes.on_cr_created(name, workflow, cluster, gvr, args?)">
-Trigger a workflow when a CR is created. Cannot be called from within a Temporal workflow.
+Trigger one workflow per CR. Receives cr\_name, node\_name, cluster\_name, gvr\_group, gvr\_version, and gvr\_resource. Document cr\_namespace and cr\_uid in the callback Args or Kwargs to receive request identity. Document node\_names (list\[string\]) to handle requests with multiple nodes; node\_name is empty for those requests. Cannot be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">A name for this on\_cr\_created entrypoint. This will be used in the workflow ID.</StarlarkParam>
@@ -730,8 +734,8 @@ Run a command in an ephemeral pod on a specific node. Can only be called from wi
 
 ## set_cr_condition
 
-<StarlarkMember signature="kubernetes.set_cr_condition(cluster, cr_name, gvr, type, status, reason, message, expected_uid?)">
-Set a Kubernetes-style status condition on a CR. Upserts by condition type. Can only be called from within a Temporal workflow.
+<StarlarkMember signature="kubernetes.set_cr_condition(cluster, cr_name, gvr, type, status, reason, message, expected_uid?, namespace?, additional_conditions?, status_fields?)">
+Set Kubernetes status conditions and optional status fields in one update. Upserts conditions by type. Can only be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
@@ -741,21 +745,26 @@ Set a Kubernetes-style status condition on a CR. Upserts by condition type. Can 
 <StarlarkParam name="status" type="string">The condition status: 'True', 'False', or 'Unknown'.</StarlarkParam>
 <StarlarkParam name="reason" type="string">Machine-readable reason (e.g. 'ActionFinished').</StarlarkParam>
 <StarlarkParam name="message" type="string">Human-readable message describing the condition.</StarlarkParam>
-<StarlarkParam name="expected_uid" type="string" optional>The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.</StarlarkParam>
+<StarlarkParam name="expected_uid" type="string" optional>The original CR UID captured when selecting the request. Required for namespaced CRs. Cluster-scoped CRs retain legacy name-based behavior when omitted.</StarlarkParam>
+<StarlarkParam name="namespace" type="string" optional>The CR namespace. Empty for cluster-scoped CRs.</StarlarkParam>
+<StarlarkParam name="additional_conditions" type="list[dict[string:any]]" optional>Additional conditions to upsert in the same update. Each dict supplies type, status, reason, and message. Each condition type must be distinct.</StarlarkParam>
+<StarlarkParam name="status_fields" type="dict[string:any]" optional>Top-level status fields and their JSON values. Use the condition arguments for status.conditions.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>
 
 ## set_node_label
 
-<StarlarkMember signature="kubernetes.set_node_label(cluster, node, key, value)">
-Add or update a label on a Kubernetes Node. Can only be called from within a Temporal workflow.
+<StarlarkMember signature="kubernetes.set_node_label(cluster, node, key, value, expected_uid?, expected_value?)">
+Add or update a label on a Kubernetes Node. Pass both expected\_uid and expected\_value to require the same node UID and prior label value in the update. On a retry, the expected node UID and desired label value count as success. Can only be called from within a Temporal workflow.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="cluster" type="string">The name of the cluster.</StarlarkParam>
 <StarlarkParam name="node" type="string">The name of the node.</StarlarkParam>
 <StarlarkParam name="key" type="string">The label key.</StarlarkParam>
 <StarlarkParam name="value" type="string">The label value.</StarlarkParam>
+<StarlarkParam name="expected_uid" type="string" optional>The expected Kubernetes Node UID. Requires expected\_value.</StarlarkParam>
+<StarlarkParam name="expected_value" type="any" optional>The expected value of the existing label. An empty string matches an existing empty value. Requires expected\_uid.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>

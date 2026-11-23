@@ -31,21 +31,43 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
+// ModuleConfig configures the GCP module.
+//
+//moduleforms:title GCP
+//moduleforms:summary Reads Compute Engine instances and reservations and runs their maintenance
 type ModuleConfig struct {
-	Project              string `toml:"project"`
-	Zone                 string `toml:"zone"`
-	Endpoint             string `toml:"endpoint"`               // optional, provided for testing
-	PollInterval         string `toml:"poll_interval"`          // optional, defaults to 5m
-	DomainPollInterval   string `toml:"domain_poll_interval"`   // optional, defaults to 15m
-	BCMModuleName        string `toml:"bcm_module_name"`        // optional; when set, enables list_orphan_instances
-	ReservationProject   string `toml:"reservation_project"`    // optional; the GCP project that owns reservations
-	ReservationProjectID string `toml:"reservation_project_id"` // optional; the ID of the GCP project that owns reservations
+	// Project is the GCP project the tenant's instances run in.
+	Project string `toml:"project" form:"required"`
+	// Zone is the GCP zone the instances run in, such as us-central1-a.
+	Zone string `toml:"zone" form:"required"`
+	// Endpoint sends Compute Engine calls to this base URL instead of the
+	// Google endpoint. Tests set it.
+	Endpoint string `toml:"endpoint" form:"-"`
+	// PollInterval is how often the module looks for instance maintenance to
+	// start the on_gcp_maintenance entrypoints, as a duration such as 5m. The
+	// default is 5m.
+	PollInterval string `toml:"poll_interval" form:"duration"`
+	// DomainPollInterval is how often the module looks for domain maintenance
+	// to start the on_gcp_domain_maintenance entrypoints, as a duration such as
+	// 15m. The default is 15m.
+	DomainPollInterval string `toml:"domain_poll_interval" form:"duration"`
+	// BCMModuleName names the configured bcm module, such as bcm_prod, whose
+	// node cloud settings list_orphan_instances compares against. Leave it
+	// blank to turn list_orphan_instances off.
+	BCMModuleName string `toml:"bcm_module_name"`
+	// ReservationProject is the GCP project that owns the reservations. A
+	// script call that passes no reservation project uses it.
+	ReservationProject string `toml:"reservation_project"`
+	// ReservationProjectID is the ID of the GCP project that owns the
+	// reservations, which matches instances to the reservation sub-blocks
+	// they run on when sub-blocks with maintenance events are listed.
+	ReservationProjectID string `toml:"reservation_project_id"`
 	// EnableReservationSubBlockDiscoverySchedule enables the scheduled workflow that discovers
 	// GCP reservation sub-blocks and persists them to the CSP discovered domains store.
 	EnableReservationSubBlockDiscoverySchedule bool `toml:"enable_reservation_sub_block_discovery_schedule"`
 	// ReservationSubBlockDiscoveryInterval is the interval between discovery runs (e.g. "15m", "1h").
 	// Required when enable_reservation_sub_block_discovery_schedule is set.
-	ReservationSubBlockDiscoveryInterval string `toml:"reservation_sub_block_discovery_interval"`
+	ReservationSubBlockDiscoveryInterval string `toml:"reservation_sub_block_discovery_interval" form:"duration"`
 }
 
 func (config ModuleConfig) Validate() error {

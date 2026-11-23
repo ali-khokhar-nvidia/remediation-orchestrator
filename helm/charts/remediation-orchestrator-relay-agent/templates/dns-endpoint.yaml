@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+{{- if and .Values.enabled .Values.gateway.enabled .Values.gateway.dns.enabled }}
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: {{ required "gateway.name is required when gateway.enabled" .Values.gateway.name | quote }}
+  labels:
+    {{- include "remediation-orchestrator-relay-agent.labels" . | nindent 4 }}
+spec:
+  endpoints:
+    - dnsName: {{ required "gateway.hostname is required when gateway.enabled" .Values.gateway.hostname | quote }}
+      recordTTL: {{ .Values.gateway.dns.ttl }}
+      recordType: A
+      targets:
+        - {{ required "gateway.loadBalancerIP is required when gateway.enabled" .Values.gateway.loadBalancerIP | quote }}
+{{- end }}

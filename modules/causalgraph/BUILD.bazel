@@ -15,6 +15,7 @@ go_library(
         "call_context.go",
         "calltree.go",
         "classifier.go",
+        "form_generated.go",
         "function_call_details.go",
         "graph.go",
         "inferred_outcome.go",

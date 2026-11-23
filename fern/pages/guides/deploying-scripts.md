@@ -1,15 +1,24 @@
 ---
-description: Set up a script repository whose GitLab CI validates, plans, and deploys tenant bundles with maestroctl
+description: Set up a script repository whose CI validates, plans, and deploys tenant bundles with maestroctl, using GitLab CI as the example
 title: Deploying Scripts from CI
 ---
 
 This guide sets up a script repository for one or more Remediation Orchestrator deployments.
-Each tenant's scripts live in their own directory, and GitLab CI turns them
-into bundles and deploys them with `maestroctl`:
+Each tenant's scripts live in their own directory, and CI turns them into
+bundles and deploys them with `maestroctl`, the Remediation Orchestrator
+command-line tool for script repositories:
 
 - A merge request validates every changed bundle and shows a plan of what would
   change on each server.
 - A merge to the default branch deploys the changed bundles.
+
+The example pipeline uses GitLab CI, which the Remediation Orchestrator team
+used for its own script repositories. The `maestroctl` commands don't depend on
+GitLab and run in any CI system. To use another CI system, replace the
+GitLab-specific parts: the environment-scoped CI/CD variables, the `id_tokens`
+that Teleport jobs use to join, the `resource_group` that runs one deploy at a
+time, and the `glab` command in step 8. The example pipeline needs GitLab 17.7
+or later.
 
 Adding a deployment or tenant is a new directory. The pipeline finds it on its
 own.
@@ -127,12 +136,12 @@ select a single deployment.
 
 #### In-cluster ServiceAccount tokens
 
-Kubernetes authentication is disabled by default. Enable it on Maestro with
-`MAESTRO_ENABLE_KUBERNETES_AUTH=true`, set `MAESTRO_KUBERNETES_AUTH_ISSUER`
-to the cluster's ServiceAccount token issuer, and set
+Kubernetes authentication is disabled by default. Enable it on the Remediation
+Orchestrator server with `MAESTRO_ENABLE_KUBERNETES_AUTH=true`, set
+`MAESTRO_KUBERNETES_AUTH_ISSUER` to the cluster's ServiceAccount token issuer, and set
 `MAESTRO_KUBERNETES_AUTH_AUDIENCE` to the audience requested by the caller's
 projected token. `MAESTRO_KUBERNETES_AUTH_REVIEW_TIMEOUT` defaults to `5s`.
-Maestro uses its own in-cluster credentials to call TokenReview and needs
+The server uses its own in-cluster credentials to call TokenReview and needs
 Kubernetes RBAC permission to `create` `authentication.k8s.io/tokenreviews`.
 
 Set `MAESTRO_DISABLE_NVPROXY_AUTH=true` and leave `MAESTRO_ENABLE_OIDC_AUTH`
@@ -140,8 +149,8 @@ disabled. The provider chain rejects Kubernetes authentication combined with
 NVProxy or OIDC bearer authentication. Dex and Teleport authentication remain
 supported.
 
-The provider authenticates identity only. With Maestro RBAC enabled, configure
-the caller's permissions in each tenant, for example:
+The provider authenticates identity only. With Remediation Orchestrator RBAC
+enabled, configure the caller's permissions in each tenant, for example:
 
 ```toml
 [[rbac.client_mappings]]
@@ -162,7 +171,8 @@ Use a `bearer` deployment with an HTTPS URL. `maestro_api_scope` is still
 required by the deployment schema, but is not used when `MAESTRO_TOKEN` supplies
 the credential and client-credentials environment variables are unset. A
 long-running uploader must reread the projected token as Kubernetes rotates it.
-Enabling this provider does not enable HTTPS or Maestro authorization.
+Enabling this provider does not enable HTTPS or Remediation Orchestrator
+authorization.
 
 ### 3.2 teleport
 
@@ -218,8 +228,8 @@ Shared scripts referenced by retained scripts are still included.
 Preparation retains excluded files, and `scripts test` can still discover and run
 them. Validation, planning, deployment, and manifest-based test environments use
 the filtered bundle. Exclusions are local source-selection settings and are not
-sent to Maestro, so existing servers need no update. Scripts already stored in
-Maestro remain governed by `uploads_remove_omitted_scripts`: excluding a local
+sent to the server, so existing servers need no update. Scripts already stored on
+the server remain governed by `uploads_remove_omitted_scripts`: excluding a local
 file does not bypass the tenant's policy for retaining omitted scripts.
 
 Add a first script, such as `scripts/greet.star` from
@@ -259,7 +269,7 @@ List the templates and the tenants each renders for in
 `template_registry.bzl`. A variant names one rendering, and
 `VARIANT_SCRIPT_DIRS` maps it to a tenant's `scripts/` directory:
 
-```python
+```starlark
 TEMPLATE_NAMES = ["health_check"]
 
 # Variants for templates that TEMPLATE_VARIANTS does not list.
@@ -292,20 +302,20 @@ register_workflow(health_check)
 
 `_configs/health_check-default.config.star` holds the defaults:
 
-```python
+```starlark
 SITE_NAME = "unknown"
 FAILURE_THRESHOLD = 3
 ```
 
 Each variant's config overrides them. `_configs/health_check-site-a.config.star`:
 
-```python
+```starlark
 SITE_NAME = "site-a"
 ```
 
 `_configs/health_check-site-b-team-x.config.star`:
 
-```python
+```starlark
 SITE_NAME = "site-b"
 FAILURE_THRESHOLD = 5
 ```

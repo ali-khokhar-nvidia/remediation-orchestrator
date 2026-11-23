@@ -37,10 +37,25 @@ const defaultLogsPromptTemplate = `Analyze the following GPU compute machine fai
 	%s`
 
 // ModuleConfig contains the configuration for the analysis module
+//
+//moduleforms:title Analysis
+//moduleforms:summary LLM summaries of node failure logs and breakfix history
 type ModuleConfig struct {
-	LogsPromptTemplate string `toml:"logs_prompt_template"`
-	DefaultCapability  string `toml:"default_capability"`
-	DefaultModel       string `toml:"default_model"`
+	// LogsPromptTemplate replaces the built-in prompt for log analysis. A
+	// multi-line template has no form field, so it stays in raw TOML.
+	LogsPromptTemplate string `toml:"logs_prompt_template" form:"-"`
+	// DefaultCapability is the llm capability analysis requests use. The
+	// default is standard.
+	DefaultCapability string `toml:"default_capability"`
+	// DefaultModel is the model analysis requests try first. Leave it blank
+	// to use the capability's model ladder.
+	DefaultModel string `toml:"default_model"`
+}
+
+// Dependencies lets onboarding reject an analysis table without llm, which
+// NewModule needs for every analysis.
+func (ModuleConfig) Dependencies() []string {
+	return []string{"llm"}
 }
 
 // Validate ensures the configuration is valid

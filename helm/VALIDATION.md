@@ -32,6 +32,8 @@ resources, so run them only against a cluster you are authorized to change.
 ├── remediation_orchestrator_chart_helm3_test             the same suite with the pinned Helm 3.19.4
 ├── remediation_orchestrator_bootstrap_chart_test         charts/remediation-orchestrator-bootstrap/tests/test_bootstrap.py
 ├── remediation_orchestrator_bootstrap_chart_helm3_test   the same suite with the pinned Helm 3.19.4
+├── remediation_orchestrator_relay_agent_chart_test       charts/remediation-orchestrator-relay-agent/ci/test.py
+├── remediation_orchestrator_relay_agent_chart_helm3_test the same suite with Helm 3.19.4
 ├── readiness_gates_test                                  tests/readiness_gates.py
 └── validate_test                                         tests/validate.py: Helmfile renders, state checks, lock
 
@@ -71,6 +73,7 @@ comment and its cases in order before adding a case
 | --- | --- |
 | NRO chart | Offline renders of `examples/*.yaml` and the `ci/lint-*.yaml` overlays: the environment, authentication modes, exposure, NetworkPolicy peers, extension contributions and collisions, managed TOML, null overrides, deterministic output and the packaged chart |
 | Bootstrap chart | Rendered Job specs, pgx command wiring, Secret and name rules, and the Temporal prerequisite script against a scripted fake CLI |
+| Relay Agent chart | Disabled default, Agent image tag/digest, workload inputs, existing flags/environment keys, namespace and certificate guards, call-home identities, Vault resources and passthrough routing |
 | Readiness gates | [`tests/readiness_gates.py`](tests/readiness_gates.py): Helmfile hook placement and `needs:` ordering through a fake `helm` and helm-diff, the kube context the gates receive, and the gate scripts and their secret-free messages against a fake `kubectl` |
 | Runtime tasks | `scripts/*_test.py`: the bounded process runner and CLI dispatch |
 | `validate.py` | Helmfile `build`, `show-dag` and `template` for `local` and `dev`, and `build` for a declared custom environment, then state and schema rejection, release and environment wiring, backing-service modes including the Temporal schema hook render contract ([`tests/nrotest/validation_services.py`](tests/nrotest/validation_services.py)), passthrough ownership, and locks and repositories. The `check_*` steps and the `tests/nrotest/cases_*.py` fixtures hold the individual cases |
@@ -108,6 +111,7 @@ Each target runs one part of `//...`. Finish with `bazel test //...`.
 | --- | --- |
 | NRO chart templates or values | `bazel test //:remediation_orchestrator_chart_test //:remediation_orchestrator_chart_helm3_test` |
 | The bootstrap chart or its Temporal script | `bazel test //:remediation_orchestrator_bootstrap_chart_test //:remediation_orchestrator_bootstrap_chart_helm3_test` |
+| The Relay Agent chart | `bazel test //:remediation_orchestrator_relay_agent_chart_test //:remediation_orchestrator_relay_agent_chart_helm3_test` |
 | The PostgreSQL readiness probe or its packaging | [Application probe tests](#application-probe-tests), from the application source root |
 | `scripts/nro_helm/gates.py`, or hooks and `needs:` in `helmfile/helmfile.yaml.gotmpl` | `bazel test //:readiness_gates_test` |
 | The Helmfile, its state, values templates or the lock | `bazel test //:validate_test` |
@@ -329,9 +333,9 @@ publication jobs outside the provider. The job needs no secrets. It runs on the
 
 The cluster-free checks lint and render the tested configurations and verify selected
 wiring. They do not prove that a real cluster accepts the manifests. The Python suites
-render with Helm's default capabilities. For Helm 4.3.0 that is Kubernetes 1.37. The two
-`*_helm3_test` targets run the NRO and bootstrap chart suites unchanged with the pinned
-Helm 3.19.4 and that version's own default, so `//...` and CI cover both charts with
+render with Helm's default capabilities. For Helm 4.3.0 that is Kubernetes 1.37. The three
+`*_helm3_test` targets run the NRO, bootstrap and Relay Agent chart suites unchanged with the pinned
+Helm 3.19.4 and that version's own default, so `//...` and CI cover all three charts with
 3.19.4 and 4.3.0 only. In CI, Helmfile renders, `validate_test` and the readiness gate
 tests use Helm 4.3.0 with Helmfile 1.8.1 only. No CI test renders at the Kubernetes floors
 in the [support matrix](docs/reference/tools.md#support-matrix), and there is no live

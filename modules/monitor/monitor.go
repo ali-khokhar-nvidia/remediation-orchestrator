@@ -48,9 +48,12 @@ var templateFS embed.FS
 // Both fields must be set for the feature to activate.
 type TeleportConsoleConfig struct {
 	// ProxyAddress is the Teleport proxy address including port (e.g. "teleport.example.com:443").
+	// Links appear only when identifier_key is set and the noderegistry
+	// module is loaded.
 	ProxyAddress string `toml:"proxy_address"`
 	// IdentifierKey is the key in the node registry identifiers map that holds the Teleport node UUID
-	// (e.g. "teleport"). Must match whatever key your node registry populator uses.
+	// (e.g. "teleport"). Must match whatever key your node registry populator uses. Links appear only
+	// when proxy_address is set and the noderegistry module is loaded.
 	IdentifierKey string `toml:"identifier_key"`
 }
 
@@ -60,15 +63,41 @@ type DashboardLinkConfig struct {
 	URL   string `toml:"url"`
 }
 
+// ModuleConfig configures the monitor pages.
+//
+//moduleforms:title Monitor
+//moduleforms:summary Node overview and node detail pages built from Slurm, node registry and breakfix history
 type ModuleConfig struct {
-	JiraIssueBaseURL     string                `toml:"jira_issue_base_url"`
-	JiraIssueProjects    []string              `toml:"jira_issue_projects"`
-	ProviderIssueBaseURL string                `toml:"provider_issue_base_url"`
-	ProviderIssuePrefix  string                `toml:"provider_issue_prefix"`
-	DashboardLinks       []DashboardLinkConfig `toml:"dashboard_links"`
-	HostnameGroupPattern string                `toml:"hostname_group_pattern"`
-	HostnameGroupLabel   string                `toml:"hostname_group_label"`
-	TeleportConsole      TeleportConsoleConfig `toml:"teleport_console"`
+	// JiraIssueBaseURL is the base URL that Jira issue keys in node history
+	// link to, such as the tracker's browse URL.
+	JiraIssueBaseURL string `toml:"jira_issue_base_url"`
+	// JiraIssueProjects are the Jira project keys whose issue keys in node
+	// history become links.
+	JiraIssueProjects []string `toml:"jira_issue_projects"`
+	// ProviderIssueBaseURL is the base URL that provider ticket IDs in node
+	// history link to.
+	ProviderIssueBaseURL string `toml:"provider_issue_base_url"`
+	// ProviderIssuePrefix is the prefix of provider ticket IDs. Leave it blank
+	// when they are numeric or UUIDs.
+	ProviderIssuePrefix string `toml:"provider_issue_prefix"`
+	// DashboardLinks is a list of tables, which no form field holds, so it
+	// stays in raw TOML.
+	DashboardLinks []DashboardLinkConfig `toml:"dashboard_links" form:"-"`
+	// HostnameGroupPattern lets the overview table group nodes by hostname.
+	// It is a PostgreSQL regular expression whose capture group is the group
+	// key. Leave it blank to turn grouping off.
+	HostnameGroupPattern string `toml:"hostname_group_pattern"`
+	// HostnameGroupLabel is the name the overview table shows for the
+	// hostname groups.
+	HostnameGroupLabel string `toml:"hostname_group_label"`
+	// TeleportConsole adds Teleport web console links to the node page.
+	TeleportConsole TeleportConsoleConfig `toml:"teleport_console"`
+}
+
+// Dependencies lets onboarding reject a monitor table without history, whose
+// breakfix events the node pages show.
+func (ModuleConfig) Dependencies() []string {
+	return []string{"history"}
 }
 
 func (mc ModuleConfig) Validate() error {

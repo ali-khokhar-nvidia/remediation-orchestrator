@@ -8,6 +8,7 @@ load("//rules/go:defs.bzl", "go_test")
 go_library(
     name = "providerrecidivism",
     srcs = [
+        "form_generated.go",
         "init.go",
         "module.go",
         "ui.go",

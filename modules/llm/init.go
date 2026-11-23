@@ -10,6 +10,8 @@ import (
 )
 
 func init() {
+	// An empty registration offers llm in onboarding.
+	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{})
 	// The plain table registers on its own so that every tenant has an llm
 	// spec. A dependent on a tenant without the table then reads llm as not
 	// configured, which LoadAll skips, instead of failing the lookup.

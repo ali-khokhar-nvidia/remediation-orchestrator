@@ -9,3 +9,5 @@ and types, and for provider-specific module APIs.
   module APIs for reading provider evidence and observing instance termination.
 - [Starlark reference](starlark/overview.mdx): the globals, modules, and types that Remediation
   Orchestrator adds to workflow scripts.
+- [REST API](/remediation-orchestrator/reference/rest-api): the HTTP
+  endpoints that Remediation Orchestrator exposes, with their parameters and responses.

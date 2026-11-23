@@ -15,6 +15,7 @@ go_library(
         "breakfix_effectiveness.go",
         "config.go",
         "db_metrics.go",
+        "form_generated.go",
         "helpers.go",
         "host_determination.go",
         "host_determination_summary.go",

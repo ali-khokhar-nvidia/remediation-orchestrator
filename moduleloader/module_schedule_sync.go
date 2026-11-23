@@ -38,6 +38,14 @@ const (
 	suspendedTenantPruneWindow            = 7 * 24 * time.Hour
 )
 
+// defaultTenantScheduleFallback is a temporary opt-in for modules whose schedules
+// are required under default-tenant dynamic loading. Remove this hook when that
+// path honors ordinary ScheduleProvider declarations.
+type defaultTenantScheduleFallback interface {
+	core.ScheduleProvider
+	DefaultTenantScheduleFallback() bool
+}
+
 type moduleScheduleSyncActivities struct {
 	tenantStore             tenantstore.TenantStore
 	dcg                     DynamicConfigGetter
@@ -181,13 +189,23 @@ func (a *moduleScheduleSyncActivities) updateModuleSchedules(ctx context.Context
 		if a.dynamicLoading {
 			loaded, err := a.loadTenantModules(ctx, args)
 			if err != nil {
-				errs = append(errs, fmt.Sprintf("couldn't load materialized view declarations: %v", err))
+				errs = append(errs, fmt.Sprintf("couldn't load dynamic modules: %v", err))
+				// The desired fallback schedules are unknown; preserve existing ones.
+				skipStaleScheduleCleanup = true
 			} else {
 				for _, features := range loaded {
 					materializedViewDeclarationsForTenant = append(
 						materializedViewDeclarationsForTenant,
 						materializedViewDeclarations(features.Name, features.Module, args)...,
 					)
+					// TEMPORARY WORKAROUND: only explicit opt-ins supply dynamic
+					// schedules for the default tenant. Other providers keep their
+					// existing behavior until general schedule support is fixed.
+					if fallback, ok := features.Module.(defaultTenantScheduleFallback); ok && fallback.DefaultTenantScheduleFallback() {
+						if !a.syncModuleSchedules(ctx, tc, taskQueue, features.Name, features.Module, args, &desiredScheduleIDs, &updatedScheduleIDs, &errs, a.tenantWorkflowExecutor.CreateOrUpdateSchedule) {
+							skipStaleScheduleCleanup = true
+						}
+					}
 				}
 			}
 		}

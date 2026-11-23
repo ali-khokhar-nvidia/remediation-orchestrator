@@ -1,0 +1,32 @@
+{{define "titleBadges"}}
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<span id="report-title-badges"></span>
+{{end}} {{define "pageActions"}}
+<span id="report-page-actions"></span>
+{{if and (hasPermission `site:admin`) .Links.TemporalUIBasePath}}<temporal-button
+    workflow-id="{{.WorkflowID}}"
+    run-id="{{.RunID}}"
+    temporal-ui-base-path="{{.Links.TemporalUIBasePath}}"
+    grafana-base-path="{{.Links.GrafanaBasePath}}"
+    not-script-workflow
+    {{with
+    .StartTime}}start-time="{{.}}"
+    {{end}}
+    {{with
+    .EndTime}}end-time="{{.}}"
+    {{end}}
+></temporal-button
+>{{end}} {{end}} {{define "content"}}
+<div id="screen-test-report-root"></div>
+<script
+    id="screen-test-report-bootstrap"
+    type="application/json"
+>
+    {{marshalJS .Bootstrap}}
+</script>
+<script
+    type="module"
+    src="{{staticBundle `screen_test_v2_report.tsx`}}"
+></script>
+{{end}}

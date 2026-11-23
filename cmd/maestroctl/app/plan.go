@@ -98,8 +98,8 @@ type serverConnection struct {
 	auth   requestAuth
 }
 
-// deploymentConnections opens each deployment's connection once, when its
-// first tenant needs it. Without client credentials, a personal MAESTRO_TOKEN
+// deploymentConnections opens each deployment's connection once, on its first
+// API request. Without client credentials, a personal MAESTRO_TOKEN
 // stands in, but only for a single bearer or nvproxy deployment, because a
 // token fits one server's API scope.
 func deploymentConnections(
@@ -285,8 +285,8 @@ func requestBundlePlan(
 	})
 }
 
-// apiRequest is one call to a tenant API. subject names the API in errors,
-// such as bundle or config.
+// apiRequest is one call to an NRO API. subject names the resource in errors,
+// such as bundle, config, or Nexus catalog.
 type apiRequest struct {
 	subject   string
 	operation string
@@ -296,6 +296,9 @@ type apiRequest struct {
 	body      []byte
 	mediaType string
 	headers   http.Header
+
+	// successStatus defaults to 200; asynchronous commands can require 202.
+	successStatus int
 }
 
 func requestJSON[T any](
@@ -335,7 +338,11 @@ func requestJSON[T any](
 	if len(responseBody) > maxAPIResponseBytes {
 		return zero, fmt.Errorf("%s %s response exceeds the supported size", input.subject, input.operation)
 	}
-	if response.StatusCode != http.StatusOK {
+	expectedStatus := input.successStatus
+	if expectedStatus == 0 {
+		expectedStatus = http.StatusOK
+	}
+	if response.StatusCode != expectedStatus {
 		return zero, decodeAPIError(input.subject, input.operation, response.Status, responseBody)
 	}
 
@@ -360,6 +367,14 @@ func tenantEndpoint(server, tenantID string, parts ...string) (string, error) {
 	if tenantID == "" {
 		return "", errors.New("tenant ID is required; use -tenant or MAESTROCTL_TENANT")
 	}
+	return apiEndpoint(server, append([]string{"api", "v1", "tenant", url.PathEscape(tenantID)}, parts...)...)
+}
+
+// apiEndpoint applies the same transport restrictions to tenant and deployment APIs.
+func apiEndpoint(server string, parts ...string) (string, error) {
+	if server == "" {
+		return "", errors.New("Maestro server URL is required; use -server or MAESTROCTL_SERVER")
+	}
 	base, err := url.Parse(server)
 	if err != nil || base.Host == "" || (base.Scheme != "http" && base.Scheme != "https") {
 		return "", errors.New("Maestro server must be an absolute HTTP or HTTPS URL")
@@ -370,7 +385,7 @@ func tenantEndpoint(server, tenantID string, parts ...string) (string, error) {
 	if base.Scheme == "http" && !isLoopbackHost(base.Hostname()) {
 		return "", errors.New("Maestro server must use HTTPS unless it is on loopback")
 	}
-	return base.JoinPath(append([]string{"api", "v1", "tenant", url.PathEscape(tenantID)}, parts...)...).String(), nil
+	return base.JoinPath(parts...).String(), nil
 }
 
 func isLoopbackHost(host string) bool {

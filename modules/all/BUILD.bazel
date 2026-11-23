@@ -44,6 +44,7 @@ go_library(
         "//modules/mqtt",
         "//modules/nautobot",
         "//modules/nebius",
+        "//modules/nexus",
         "//modules/nico",
         "//modules/noderegistry",
         "//modules/noderegistry/scriptnoderegistrypopulator",

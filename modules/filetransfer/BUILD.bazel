@@ -29,6 +29,7 @@ go_library(
     name = "filetransfer",
     srcs = [
         "filetransfer.go",
+        "form_generated.go",
         "init.go",
         "upload_directory.go",
         "upload_verified_gzip.go",

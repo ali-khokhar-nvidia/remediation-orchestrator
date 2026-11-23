@@ -15,7 +15,11 @@ RENDER_TOOLS = ["helm", "helmfile", "jq", "yq"]
 CHART_ROOTS = {
     "remediation_orchestrator": "charts/remediation-orchestrator",
     "remediation_orchestrator_bootstrap": "charts/remediation-orchestrator-bootstrap",
+    "remediation_orchestrator_relay_agent": "charts/remediation-orchestrator-relay-agent",
 }
+
+# Only these charts run the server image. The relay chart runs //cmd/agent instead.
+SERVER_CHARTS = ["remediation_orchestrator", "remediation_orchestrator_bootstrap"]
 
 def repo_relative(file):
     """The file's path relative to the root of the repository that owns it."""

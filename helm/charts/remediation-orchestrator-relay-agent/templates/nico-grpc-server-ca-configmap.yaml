@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+{{- include "remediation-orchestrator-relay-agent.validateNicoGRPC" . }}
+{{- if .Values.nicoGRPC.rootCAConfigMap.create }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ required "nicoGRPC.rootCAConfigMap.name is required when creating the NICo server CA ConfigMap" .Values.nicoGRPC.rootCAConfigMap.name | quote }}
+  labels:
+    {{- include "remediation-orchestrator-relay-agent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nico-grpc-server-ca
+data:
+  ca.crt: |
+{{ required "nicoGRPC.rootCAConfigMap.caCertificate is required when creating the NICo server CA ConfigMap" .Values.nicoGRPC.rootCAConfigMap.caCertificate | trim | indent 4 }}
+{{- end }}
