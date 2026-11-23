@@ -16,8 +16,9 @@ type ModuleConfig struct {
 
 	// ZerobusEndpoint is the Databricks Zerobus REST endpoint that receives the
 	// rows. Snapshots run only when zerobus_endpoint, databricks_http_path and
-	// databricks_pat are all set, and the tables to copy are listed in
-	// snapshot_tables in TOML.
+	// databricks_pat are all set. List the tables to copy in Advanced Config as
+	// [[datainsight.snapshot_tables]] entries, since a [datainsight] table there
+	// clashes with the one this form writes.
 	ZerobusEndpoint string `toml:"zerobus_endpoint"`
 	// DatabricksWorkspace is the Databricks workspace URL. Required with
 	// zerobus_endpoint.
