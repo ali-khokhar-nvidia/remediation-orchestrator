@@ -125,11 +125,11 @@ func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 				Rows: []modules.FormRow{
 					{Fields: []modules.FormField{
 						{ID: "ssh-client-options-default-user", JSONPath: "client_options.default.user", Label: "User", Type: "text", Placeholder: "e.g. root", HelpText: "SSH username for the default connection profile; leave blank to use the top-level SSH user"},
-						{ID: "ssh-client-options-default-identity-file", JSONPath: "client_options.default.identity_file", Label: "Identity File", Type: "text", Placeholder: "e.g. {jsonfile_as_file:/etc/secrets/...:svc-automation.privatekey}", HelpText: "Private key (or secret reference) for the default SSH connection profile. When private_key_path is also set, the two must match."},
+						{ID: "ssh-client-options-default-identity-file", JSONPath: "client_options.default.identity_file", Label: "Identity File", Type: "text", Placeholder: "e.g. {jsonfile_as_file:/etc/secrets/...:svc-automation.privatekey}", HelpText: "Path to the private-key file, or a secret reference that resolves to a file path, for the default SSH connection profile. When private_key_path is also set, the two must match."},
 					}},
 					{Fields: []modules.FormField{
 						{ID: "ssh-client-options-default-port", JSONPath: "client_options.default.port", Label: "Port", Type: "number", Placeholder: "e.g. 2223", HelpText: "SSH port for the default connection profile"},
-						{ID: "ssh-client-options-default-known-hosts", JSONPath: "client_options.default.known_hosts_file", Label: "Known Hosts File", Type: "text", Placeholder: "e.g. /etc/maestro/ssh/known_hosts", HelpText: "known_hosts file for the default connection profile. It does not inherit the top-level file, and a blank value turns off host key verification for this profile, so set it whenever the profile is used."},
+						{ID: "ssh-client-options-default-known-hosts", JSONPath: "client_options.default.known_hosts_file", Label: "Known Hosts File", Type: "text", Placeholder: "e.g. /etc/maestro/ssh/known_hosts", HelpText: "known_hosts file for the default connection profile. It does not inherit the top-level file. A blank value turns off host key verification for this profile and is valid only when the top-level known_hosts_file is also blank. A non-blank value is invalid when Allow Insecure Host Key is checked."},
 					}},
 				},
 			},
