@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+{{- include "remediation-orchestrator-relay-agent.validateNicoGRPC" . }}
+{{- if .Values.nicoGRPC.vaultPKI.enabled }}
+{{- $pki := .Values.nicoGRPC.vaultPKI }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $pki.serviceAccountName | quote }}
+  labels:
+    {{- include "remediation-orchestrator-relay-agent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nico-grpc-client-pki
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: {{ $pki.vaultAuthName | quote }}
+  labels:
+    {{- include "remediation-orchestrator-relay-agent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nico-grpc-client-pki
+spec:
+  method: jwt
+  mount: {{ required "nicoGRPC.vaultPKI.vaultAuthMount is required when Vault PKI is enabled" $pki.vaultAuthMount | quote }}
+  namespace: {{ required "nicoGRPC.vaultPKI.vaultNamespace is required when Vault PKI is enabled" $pki.vaultNamespace | quote }}
+  vaultConnectionRef: {{ $pki.vaultConnectionRef | quote }}
+  jwt:
+    role: {{ $pki.vaultAuthRole }}
+    serviceAccount: {{ $pki.serviceAccountName | quote }}
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultPKISecret
+metadata:
+  name: {{ .Values.nicoGRPC.clientTLSSecretName | quote }}
+  labels:
+    {{- include "remediation-orchestrator-relay-agent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nico-grpc-client-pki
+spec:
+  vaultAuthRef: {{ $pki.vaultAuthName | quote }}
+  mount: {{ $pki.mount }}
+  role: {{ $pki.role }}
+  commonName: {{ $pki.commonName }}
+  ttl: {{ $pki.ttl }}
+  expiryOffset: {{ $pki.expiryOffset }}
+  clear: true
+  destination:
+    name: {{ required "nicoGRPC.clientTLSSecretName is required when Vault PKI is enabled" .Values.nicoGRPC.clientTLSSecretName | quote }}
+    create: true
+    type: kubernetes.io/tls
+{{- end }}

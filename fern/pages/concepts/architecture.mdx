@@ -19,7 +19,7 @@ Every deployment has three required pieces: the Remediation Orchestrator service
 ```mermaid
 flowchart LR
     callers["Callers: operators, HTTP API, schedules, events"] -->|start| api["API and UI: scripts, runs, controls"]
-    subgraph maestro["Remediation Orchestrator service: one Go codebase, deployment-specific configuration"]
+    subgraph maestro["Remediation Orchestrator service"]
         api --> core["Core: arguments, deduplication, circuit breakers"]
         core --> worker["Temporal worker: script-workflow and activities"]
         worker --> runtime["Starlark runtime and observability"]

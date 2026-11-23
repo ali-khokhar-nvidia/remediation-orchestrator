@@ -226,7 +226,7 @@ Top-level names available without loading a module.
 
 ## Modules
 
-Starlark modules available through load().
+Modules that scripts call by name, such as ` + "`slurm.drain_node(...)`" + `. Some modules are available to every script. Others must be enabled in your Remediation Orchestrator config, and their reference pages note this requirement.
 
 `)
 	for _, module := range ref.CoreModules {

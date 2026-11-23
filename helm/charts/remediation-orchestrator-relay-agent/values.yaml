@@ -1,0 +1,243 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# The chart is disabled until an environment supplies the local NICo endpoint
+# and Vault-backed TLS and OAuth material.
+enabled: false
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  # Build //cmd/agent:agent.image.local_load for agent:latest, or supply your own repository.
+  repository: ""
+  # Exactly one of tag or digest is required when enabled.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+replicaCount: 1
+
+service:
+  port: 8443
+  grpcPort: 9443
+
+# The Agent initiates a persistent mTLS gRPC connection to Maestro. Keep off
+# until Maestro's private call-home listener and certificate are deployed.
+callHome:
+  enabled: false
+  address: ""
+  authority: ""
+  siteID: ""
+  # Used for an external Secret. With agentClient issuance enabled, its secretName is used instead.
+  clientTLSSecretName: remediation-orchestrator-relay-agent-call-home-client-tls
+  mountPath: /var/run/secrets/maestro-call-home
+  certFile: tls.crt
+  keyFile: tls.key
+  rootCAFile: ca.crt
+
+# The metrics listener is plain HTTP and remains internal to the cluster.
+# ServiceMonitor labels select the installer's scrape pipeline.
+metrics:
+  port: 9090
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    scrapeTimeout: 25s
+    additionalLabels:
+      opentelemetry.io/gateway-scrape: "true"
+
+# Configurable dedicated private Envoy Gateway for Maestro-to-Agent traffic. TLS
+# passes through unchanged so the Agent, rather than Envoy, authenticates
+# Maestro's client certificate. Reserve loadBalancerIP from the data hall's
+# external MetalLB pool before enabling this block.
+# The installer owns private reachability and source restrictions for this service.
+gateway:
+  enabled: false
+  name: remediation-orchestrator-relay-agent
+  gatewayClassName: eg
+  envoyProxyName: remediation-orchestrator-relay-agent
+  loadBalancerIP: ""
+  hostname: ""
+  restListenerName: remediation-orchestrator-relay-rest
+  grpcListenerName: remediation-orchestrator-relay-grpc
+  dns:
+    enabled: true
+    ttl: 120
+
+# The Agent calls this URL from inside its data hall. Configure it per site.
+nicoRESTBaseURL: ""
+
+# The Agent relays gRPC to the fixed local NICo Forge service. The client
+# Secret contains the Agent-owned NICo identity. An external Secret may also
+# contain NICo server trust; Vault PKI issuance requires the ConfigMap below.
+nicoGRPC:
+  address: ""
+  tlsServerName: ""
+  clientTLSSecretName: ""
+  mountPath: /var/run/secrets/nico-grpc
+  certFile: tls.crt
+  keyFile: tls.key
+  rootCAFile: ca.crt
+  rootCAMountPath: /var/run/secrets/nico-grpc-ca
+  rootCAConfigMap:
+    # Required when vaultPKI.enabled is true, containing NICo server trust in ca.crt.
+    # Otherwise an empty name reads rootCAFile from an external clientTLSSecretName.
+    name: ""
+    create: false
+    caCertificate: ""
+  # Optional Vault Secrets Operator issuance matching Maestro's direct NICo
+  # admin-client flow, but using the Agent's own PKI mount, role, and identity.
+  vaultPKI:
+    enabled: false
+    vaultAuthName: remediation-orchestrator-relay-agent-nico-admin
+    vaultConnectionRef: default
+    vaultAuthMount: ""
+    # Required when Vault PKI is enabled.
+    vaultNamespace: ""
+    vaultAuthRole: remediation-orchestrator-relay-agent-nico-admin-issuer
+    serviceAccountName: remediation-orchestrator-relay-agent-nico-admin-issuer
+    mount: pki_int/remediation-orchestrator-relay-agent-nico-admin
+    role: remediation-orchestrator-relay-agent-nico-admin
+    commonName: remediation-orchestrator-relay-agent
+    ttl: 720h
+    expiryOffset: 360h
+
+# The Agent owns the OAuth credentials used for its local NICo calls. The
+# Secret is supplied by the environment, normally from Vault; do not place
+# credential values in this chart.
+ssa:
+  tokenURL: ""
+  scope: carbide
+  secretName: ""
+  clientIDKey: client_id
+  clientSecretKey: client_secret
+  mountPath: /var/run/secrets/nico-ssa
+  vaultStaticSecret:
+    enabled: false
+    name: ""
+    vaultAuthRef: ""
+    mount: ""
+    path: issue/creds
+
+# TLS terminates in the Agent so it can verify Maestro's client certificate.
+# The server certificate can be supplied by an existing Secret or issued by
+# cert-manager below. An external trusted client CA ConfigMap must contain clientCAFile;
+# a chart-created one stores ca.crt and maps it to that filename.
+tls:
+  # External server Secret. With server issuance enabled, certificates.server.secretName is used.
+  serverSecretName: ""
+  clientCASecretName: ""
+  clientCASecretKey: ca.crt
+  clientCAConfigMap:
+    # Set create to true only when supplying the public CA PEM below. Helm
+    # cannot copy the ca.crt generated in a Certificate Secret into a ConfigMap.
+    create: false
+    name: ""
+    caCertificate: ""
+  mountPath: /var/run/secrets/relay-tls
+  clientCAMountPath: /var/run/secrets/relay-client-ca
+  certFile: tls.crt
+  keyFile: tls.key
+  clientCAFile: ca.crt
+
+# Optional Vault PKI resources for the mTLS connection. Enable exactly one
+# mode per release: server in the Agent namespace, or client in Maestro's
+# namespace. The installer provisions the Vault roles separately.
+certificates:
+  vault:
+    # Required when server or client certificate issuance is enabled.
+    path: ""
+    server: ""
+    namespace: ""
+    audiences:
+      - https://kubernetes.default.svc.cluster.local
+  server:
+    enabled: false
+    # Must match the namespace subjects bound to the existing Vault role.
+    namespace: carbide-rest
+    secretName: remediation-orchestrator-relay-agent-server-tls
+    dnsName: ""
+    issuerName: remediation-orchestrator-relay-agent-server-issuer
+    # Empty uses <namespace>.<release>.server-policy; explicit names must be cluster-unique.
+    approvalPolicyName: ""
+    auth:
+      role: remediation-orchestrator-relay-agent-mtls-issuer
+      # Per-cluster Vault Kubernetes auth mount, for example /v1/auth/jwt/k8s/...
+      mountPath: ""
+      serviceAccountName: remediation-orchestrator-relay-agent-mtls-issuer
+  client:
+    enabled: false
+    # Must match the namespace subjects bound to the existing Vault role.
+    # Mount the resulting Secret into the server separately.
+    namespace: maestro-system
+    secretName: remediation-orchestrator-relay-client-tls
+    commonName: ""
+    issuerName: remediation-orchestrator-relay-client-issuer
+    # Empty uses <namespace>.<release>.client-policy.
+    approvalPolicyName: ""
+    auth:
+      role: remediation-orchestrator-relay-client-mtls-issuer
+      # Per-cluster Vault Kubernetes auth mount, for example /v1/auth/jwt/k8s/...
+      mountPath: ""
+      serviceAccountName: remediation-orchestrator-relay-client-mtls-issuer
+  # Optional certificates for Agent-initiated call-home. These use dedicated
+  # Vault signing roles because the existing roles cannot issue URI SANs.
+  callHome:
+    maestroServer:
+      enabled: false
+      secretName: maestro-call-home-server-tls
+      dnsName: ""
+      # Maestro also presents this certificate to other Maestro replicas.
+      # Use spiffe://<trust-domain>/maestro/replica/<replica-id>.
+      uriSAN: ""
+      # Empty uses <namespace>.<release>.call-home-server-policy.
+      approvalPolicyName: ""
+      issuerName: maestro-call-home-server-issuer
+      vaultPath: ""
+      auth:
+        role: maestro-call-home-server-issuer
+        mountPath: ""
+        serviceAccountName: maestro-call-home-server-issuer
+    agentClient:
+      enabled: false
+      secretName: remediation-orchestrator-relay-agent-call-home-client-tls
+      # Set a Vault-permitted DNS name and the identity parsed by Maestro:
+      # spiffe://<trust-domain>/maestro/agent/<tenant-UUID>/<site-ID>.
+      dnsName: ""
+      uriSAN: ""
+      # Empty uses <namespace>.<release>.call-home-agent-policy.
+      approvalPolicyName: ""
+      issuerName: remediation-orchestrator-relay-agent-call-home-client-issuer
+      vaultPath: ""
+      auth:
+        role: remediation-orchestrator-relay-agent-call-home-client-issuer
+        mountPath: ""
+        serviceAccountName: remediation-orchestrator-relay-agent-call-home-client-issuer
+
+# A TLSRoute is optional because an environment can expose the Agent through
+# another private path. TLS passes through to the Agent for mTLS verification.
+route:
+  enabled: false
+  gatewayName: ""
+  gatewayNamespace: ""
+  gatewayListenerName: ""
+  hostname: ""
+  # gRPC uses a separate Agent and Gateway listener port. It may use the same
+  # hostname as REST when the Gateway exposes distinct listener ports.
+  grpc:
+    enabled: false
+    gatewayName: ""
+    gatewayNamespace: ""
+    gatewayListenerName: ""
+    hostname: ""
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi

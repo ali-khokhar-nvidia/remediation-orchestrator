@@ -13,8 +13,10 @@ pinned upstream charts. It then installs the bootstrap and NRO charts from this
 checkout. Bootstrap Jobs prepare the NRO database schema and Temporal before Helmfile
 installs or upgrades NRO.
 
-You can also install either local chart with plain Helm. The Bazel module `nro_helm`
-runs cluster-free tests of the stack and builds chart packages and OCI bundles.
+You can also install the local charts with plain Helm. The independent
+[Relay Agent chart](charts/remediation-orchestrator-relay-agent/README.md) runs the
+Agent in a data-hall cluster; Helmfile does not install it with the server stack.
+The Bazel module `nro_helm` runs cluster-free tests and builds chart packages and OCI bundles.
 
 The `0.1.0` NRO chart is experimental. The stack has no production profile, and
 [Known limits](DESIGN.md#known-limits) lists what stays your responsibility.
@@ -82,7 +84,8 @@ file, or declare an environment of your own
 - [Design](DESIGN.md): the release graph and design decisions, with known limits.
 - [Application chart](charts/remediation-orchestrator/README.md) and
   [bootstrap chart](charts/remediation-orchestrator-bootstrap/README.md): plain-Helm
-  usage of each chart.
+  usage of each server chart. The [Relay Agent chart](charts/remediation-orchestrator-relay-agent/README.md)
+  describes the separate Agent image and certificate prerequisites.
 - [Bazel integration](BAZEL.md): how to add `nro_helm` to another Bazel module and use its
   targets and pinned tools, with a
   [consumer module example](examples/consumer-module/README.md).

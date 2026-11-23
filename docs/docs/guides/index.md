@@ -23,4 +23,4 @@ deploying, and repairing workflow scripts.
 - [Handling Files](./file-handling.md): pass `File` references through Starlark script workflows, use modules and objectstore APIs to download and upload files.
 - [Managing Secrets](./secrets-management.md): keep credentials out of workflow history with `{env:...}` in config, `{secret:NAME}` in module inputs, and HTTP OAuth auth profiles.
 - [Nexus Service Lifecycle](./nexus-lifecycle.md): configure satellite services, refresh discovery, and retire services with recorded workflow dependencies.
-- [Deploying Scripts from CI](./deploying-scripts.md): set up a script repository whose GitLab CI validates, plans, and deploys tenant bundles with `maestroctl`.
+- [Deploying Scripts from CI](./deploying-scripts.md): set up a script repository whose CI validates, plans, and deploys tenant bundles with `maestroctl`, using GitLab CI as the example.

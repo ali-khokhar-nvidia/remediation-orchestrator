@@ -93,3 +93,4 @@ navigation:
       - api: REST API
         api-name: rest
         slug: rest-api
+        summary: ./pages/reference/rest-api/overview.mdx

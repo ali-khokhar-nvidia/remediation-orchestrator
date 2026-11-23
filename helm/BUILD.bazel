@@ -20,7 +20,7 @@ exports_files([
 ])
 
 # The published manuals: the landing page, the guides under docs/, the root
-# design, Bazel and validation guides, and both chart READMEs. The application's
+# design, Bazel and validation guides, and chart READMEs. The application's
 # documentation site reads the same files through its own docs-only repository;
 # this group serves checks from a module that depends on nro_helm.
 filegroup(
@@ -53,17 +53,18 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
-# Both chart packages, as built by //charts:*_package.
+# Chart packages, as built by //charts:*_package.
 filegroup(
     name = "chart_packages",
     srcs = [
         "//charts:remediation_orchestrator_bootstrap_package",
         "//charts:remediation_orchestrator_package",
+        "//charts:remediation_orchestrator_relay_agent_package",
     ],
     visibility = ["//visibility:public"],
 )
 
-# Both charts without an image; a module with an image uses nro_charts_with_image_bundle.
+# The two server charts without an image. The relay chart has its own Agent image bundle.
 nro_oci_bundle(
     name = "charts_bundle",
     charts = [
@@ -94,6 +95,7 @@ filegroup(
     srcs = [
         "//charts:remediation_orchestrator",
         "//charts:remediation_orchestrator_bootstrap",
+        "//charts:remediation_orchestrator_relay_agent",
         "//scripts:sources",
     ] + glob(
         [
@@ -144,6 +146,7 @@ TEST_ENV = {
 SUITES = {
     "remediation_orchestrator_chart_test": ("charts/remediation-orchestrator/ci/test.py", "large"),
     "remediation_orchestrator_bootstrap_chart_test": ("charts/remediation-orchestrator-bootstrap/tests/test_bootstrap.py", "large"),
+    "remediation_orchestrator_relay_agent_chart_test": ("charts/remediation-orchestrator-relay-agent/ci/test.py", "medium"),
     "readiness_gates_test": ("tests/readiness_gates.py", "large"),
 }
 
@@ -180,6 +183,7 @@ HELM3_TEST_ENV = {
 HELM3_SUITES = {
     "remediation_orchestrator_chart_helm3_test": SUITES["remediation_orchestrator_chart_test"],
     "remediation_orchestrator_bootstrap_chart_helm3_test": SUITES["remediation_orchestrator_bootstrap_chart_test"],
+    "remediation_orchestrator_relay_agent_chart_helm3_test": SUITES["remediation_orchestrator_relay_agent_chart_test"],
 }
 
 [

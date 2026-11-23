@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Render-only examples. Supply real endpoints and existing credentials at installation.
+enabled: true
+image:
+  repository: agent
+  tag: latest
+nicoRESTBaseURL: https://nico.example.com
+nicoGRPC:
+  address: nico.example.com:443
+  tlsServerName: nico.example.com
+  clientTLSSecretName: nico-client-tls
+ssa:
+  tokenURL: https://identity.example.com/token
+  secretName: nico-ssa
+tls:
+  serverSecretName: relay-server-tls
+  clientCAConfigMap:
+    name: relay-client-ca
