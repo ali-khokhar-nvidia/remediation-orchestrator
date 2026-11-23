@@ -53,8 +53,8 @@ func parsePipelineSpec(raw map[string]any, platform string) (*pipelineSpec, erro
 		}
 		return nil, fmt.Errorf("pipeline spec declares no name; the name is the pipeline's identity")
 	}
-	if !phaseNamePattern.MatchString(name) {
-		return nil, fmt.Errorf("pipeline spec name %q is not a legal identity; must match %s", name, phaseNamePattern)
+	if !specNamePattern.MatchString(name) {
+		return nil, fmt.Errorf("pipeline spec name %q is not a legal identity; must match %s", name, specNamePattern)
 	}
 	// the name is also the tag every run the pipeline launches carries, so a
 	// name longer than a run tag fails at load rather than at a launch
@@ -265,9 +265,9 @@ var (
 	onFailEntryKeys   = []string{"to_role", "on_return"}
 )
 
-// phaseNamePattern is deliberately a subset of what run tags accept, so a
-// legal phase name can never compose an illegal tag
-var phaseNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.\-]+$`)
+// specNamePattern is deliberately a subset of what run tags accept, so a
+// legal spec name can never compose an illegal tag
+var specNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.\-]+$`)
 
 // specNameMaxLength mirrors screentest's run-tag limit (tagMaxLength), which
 // touchless cannot import; the spec name is its runs' tag, so the two must agree
@@ -319,10 +319,10 @@ func parsePhaseSpec(raw map[string]any) (phaseSpec, []string, error) {
 	if spec.Name == pipeline.PhaseNone {
 		return spec, nil, fmt.Errorf("phase name %q is reserved as the universal no-phase value", spec.Name)
 	}
-	// phase names are vocabulary tokens: they become DB values, UI labels,
-	// and run tags, so they carry a token charset of their own
-	if !phaseNamePattern.MatchString(string(spec.Name)) {
-		return spec, nil, fmt.Errorf("phase name %q must use only letters, digits, '_' '.' '-'", spec.Name)
+	// the store refuses every transition naming a phase it cannot hold, so a
+	// name it would refuse fails here at load instead of at the first write
+	if !spec.Name.Valid() {
+		return spec, nil, fmt.Errorf("phase name %q must use only letters, digits and '_'", spec.Name)
 	}
 	role, rolePresent, err := optionalString(raw, "role", spec.Name)
 	if err != nil {

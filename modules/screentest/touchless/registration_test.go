@@ -284,8 +284,7 @@ func TestSpecEncodingIsTheRawDict(t *testing.T) {
 // phases no tick runs
 func TestDecodeSpecPhasesAgreesWithTheParser(t *testing.T) {
 	t.Parallel()
-	// phase builds a phase dict on the one test role; grouping "" leaves the
-	// key out, and next "" makes the phase terminal
+	// grouping "" leaves the key out, and next "" makes the phase terminal
 	phase := func(name, grouping, launch, next string, minNodes int) map[string]any {
 		out := map[string]any{
 			"name": name, "role": "screening", "suites": []any{strings.ToLower(strings.TrimSpace(name))},

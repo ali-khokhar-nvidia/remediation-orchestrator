@@ -5,6 +5,7 @@ load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "pipelinetest",
+    testonly = True,
     srcs = ["register.go"],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline/pipelinetest",
     visibility = ["//visibility:public"],

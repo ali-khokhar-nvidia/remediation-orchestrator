@@ -135,6 +135,10 @@ func (m *Module) handleRevokeDomainThresholdOverride(w http.ResponseWriter, r *h
 		InvalidatedReason: fmt.Sprintf("revoked by %s", router.UserFromRequest(r)),
 	})
 	if err != nil {
+		if pipeline.IsPipelineDomainThresholdOverrideValidationError(err) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		slog.ErrorContext(r.Context(), "failed to revoke domain threshold override", "error", err, "override_id", overrideID)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

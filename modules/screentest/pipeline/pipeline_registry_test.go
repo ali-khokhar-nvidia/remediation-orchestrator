@@ -331,6 +331,16 @@ func (f *registryFixture) specPhases(t *testing.T) []SpecPhase {
 	return phases
 }
 
+func (f *registryFixture) specRecordedAt(t *testing.T, scriptID uuid.UUID, at time.Time) {
+	t.Helper()
+	if _, err := f.pool.Exec(f.ctx, `
+		UPDATE screentest_pipeline_specs SET created_at = @created_at
+		WHERE tenant_uuid = @tenant_uuid AND script_id = @script_id`,
+		pgx.NamedArgs{"created_at": at, "tenant_uuid": f.tenant, "script_id": scriptID}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // the active script's spec answers even when an older script ticked since;
 // an active script that has not ticked yet leaves the newest spec answering
 func testSpecPhasesReadsTheActiveScriptsSpec(t *testing.T, f *registryFixture) {
@@ -341,6 +351,11 @@ func testSpecPhasesReadsTheActiveScriptsSpec(t *testing.T, f *registryFixture) {
 	olderPhases := []SpecPhase{{Name: PhaseFastInRack, ScopeLevel: ScopeLevelRack}}
 	f.registerPhases(t, active, activePhases)
 	f.registerPhases(t, older, olderPhases)
+	// the older script's spec is the newer record, so the fallback below
+	// reads it by created_at rather than by insertion order
+	recordedAt := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
+	f.specRecordedAt(t, active, recordedAt)
+	f.specRecordedAt(t, older, recordedAt.Add(time.Hour))
 	if got := f.specPhases(t); !slices.Equal(got, activePhases) {
 		t.Fatalf("phases = %+v, want the active script's %+v", got, activePhases)
 	}
@@ -353,11 +368,12 @@ func testSpecPhasesReadsTheActiveScriptsSpec(t *testing.T, f *registryFixture) {
 // a failed registry read is not the caller's mistake, so it must stay
 // retryable rather than read as a validation refusal
 func testFailedRegistryReadIsNotAValidationError(t *testing.T, f *registryFixture) {
-	ctx, cancel := context.WithCancel(f.ctx)
-	cancel()
-	_, err := GetActivePipelineDomainThresholdOverrides(ctx, f.pool, GetActivePipelineDomainThresholdOverridesArgs{Scope: registryScope})
-	if err == nil || IsPipelineDomainThresholdOverrideValidationError(err) {
-		t.Fatalf("error = %v, want an unclassified read failure", err)
+	f.registerPhases(t, f.script(t, registryScope.ScriptName), []SpecPhase{{Name: PhaseSNST, ScopeLevel: ScopeLevelDomain}})
+	_, err := CreatePipelineDomainThresholdOverride(f.ctx, &specReads{txBeginner: f.pool}, "operator@example.com", CreatePipelineDomainThresholdOverrideArgs{
+		Scope: registryScope, DomainName: "dom1", Phases: []PhaseType{PhaseSNST}, MinNodes: 1, OverrideReason: "approved", CreatedAt: time.Now(),
+	})
+	if err == nil || IsPipelineDomainThresholdOverrideValidationError(err) || !strings.Contains(err.Error(), "simulated spec read failure") {
+		t.Fatalf("error = %v, want the failed spec read unclassified", err)
 	}
 }
 

@@ -171,8 +171,7 @@ type SpecPhase struct {
 // the newest recorded spec answers until it does. A scope no tick has registered
 // has no spec and reads as nil
 func specPhases(ctx context.Context, db pgConn, tenantUUID uuid.UUID, scope PipelineScope) ([]SpecPhase, error) {
-	var raw []byte
-	err := db.QueryRow(ctx, `
+	rows, err := db.Query(ctx, `
 		SELECT spec.spec
 		FROM screentest_pipeline_specs spec
 		LEFT JOIN tenant_visible_scripts active
@@ -182,8 +181,11 @@ func specPhases(ctx context.Context, db pgConn, tenantUUID uuid.UUID, scope Pipe
 		  AND spec.entrypoint_name = @entrypoint_name
 		ORDER BY active.id IS NOT NULL DESC, spec.created_at DESC, spec.spec_digest
 		LIMIT 1`,
-		pgx.NamedArgs{"tenant_uuid": tenantUUID, "script_name": scope.ScriptName, "entrypoint_name": scope.EntrypointName},
-	).Scan(&raw)
+		pgx.NamedArgs{"tenant_uuid": tenantUUID, "script_name": scope.ScriptName, "entrypoint_name": scope.EntrypointName})
+	var raw []byte
+	if err == nil {
+		raw, err = pgx.CollectExactlyOneRow(rows, pgx.RowTo[[]byte])
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

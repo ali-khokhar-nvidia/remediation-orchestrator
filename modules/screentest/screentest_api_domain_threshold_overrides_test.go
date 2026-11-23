@@ -328,6 +328,23 @@ func TestHandleRevokeDomainThresholdOverride(t *testing.T) {
 	}
 }
 
+// an unregistered scope is the caller's mistake, so revoke answers it as the
+// create handler does rather than as a server fault
+func TestHandleRevokeDomainThresholdOverrideRejectsUnregisteredScope(t *testing.T) {
+	t.Parallel()
+	ctx := tenant.NewContext(t.Context(), &tenant.TenantContext{
+		SelectedTenants: []uuid.UUID{tenant.DefaultTenantUUID},
+	})
+	module := &Module{logger: slogt.New(t), pool: dbtest.NewMaestroTestDB(t)}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/screen-test/domain-threshold-overrides/1/revoke", nil).WithContext(ctx)
+	req.SetPathValue("overrideID", "1")
+	rec := httptest.NewRecorder()
+	module.handleRevokeDomainThresholdOverride(rec, req)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unregistered pipeline scope") {
+		t.Errorf("response = %d %q, want 400 naming the unregistered scope", rec.Code, rec.Body.String())
+	}
+}
+
 func TestHandleRevokeDomainThresholdOverrideRejectsInvalidID(t *testing.T) {
 	module := &Module{logger: slogt.New(t), pool: dbtest.NewMaestroTestDB(t)}
 	for _, overrideID := range []string{"not-a-number", "0"} {

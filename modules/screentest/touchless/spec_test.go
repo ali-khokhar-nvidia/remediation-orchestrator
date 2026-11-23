@@ -514,6 +514,11 @@ func TestParsePipelineSpecRefusals(t *testing.T) {
 		{"no phases", edit(func(raw map[string]any) { raw["phases"] = []any{} }), "no phases"},
 		{"wrong-typed phases value", edit(func(raw map[string]any) { raw["phases"] = "SNST" }), "phases must be a list of phase dicts"},
 		{"non-dict phase", edit(func(raw map[string]any) { raw["phases"] = []any{"SNST"} }), "not a dict"},
+		// the spec name may carry '-', but the store refuses a phase name
+		// with one, so the spec must refuse it at load
+		{"phase name the store refuses", edit(func(raw map[string]any) {
+			raw["phases"].([]any)[0].(map[string]any)["name"] = "snst-1"
+		}), `phase name "SNST-1"`},
 		{"phase names an undeclared suite", edit(func(raw map[string]any) {
 			raw["phases"].([]any)[1].(map[string]any)["suites"] = []any{"wlst"}
 		}), "does not declare"},

@@ -1062,6 +1062,12 @@ func BatchApplyNodeTransition(ctx context.Context, db txBeginner, args []ApplyNo
 		return nil, nil, nil, fmt.Errorf("apply node transition batch (pipeline_run_id=%d, node_count=%d): %w",
 			pipelineRunID, len(args), err)
 	}
+	// a blank scope comes only from a malformed run row; refused once here so
+	// no node's transaction writes under it
+	if err = scope.Validate(); err != nil {
+		return nil, nil, nil, fmt.Errorf("apply node transition batch (pipeline_run_id=%d, node_count=%d): %w",
+			pipelineRunID, len(args), err)
+	}
 	return batchApplyNodeTransitionInScope(ctx, db, tenantUUID, scope, args)
 }
 
@@ -2554,8 +2560,6 @@ func pipelineDomainThresholdOverrideValidationError(err error) error {
 	return fmt.Errorf("%w: %w", ErrPipelineDomainThresholdOverrideValidation, err)
 }
 
-// normalizePipelineDomainThresholdOverridePhases admits any phase of the
-// scope's spec, beside the scope level each is filed at
 func normalizePipelineDomainThresholdOverridePhases(scope PipelineScope, registered []SpecPhase, phases []PhaseType) ([]PhaseType, []ScopeLevel, error) {
 	if len(phases) == 0 {
 		return nil, nil, fmt.Errorf("phases are required")

@@ -84,7 +84,6 @@ func livePipelinePhases() []RegisteredPhase {
 	}
 }
 
-// specPipelinePhases is the spec-driven pipeline's catalog
 func specPipelinePhases() []RegisteredPhase {
 	return []RegisteredPhase{
 		{Name: PhaseSNST, Label: "SNST", ColorToken: "blue-cobalt", ScopeLevel: ScopeLevelDomain},
