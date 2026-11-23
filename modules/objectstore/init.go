@@ -18,4 +18,5 @@ func init() {
 	modules.RegisterFamily("objectstore_", func(cfg *ModuleConfig, name string, _ *modules.Loader, _ modules.Infra, w worker.Worker) (scriptrt.Module, error) {
 		return NewModule(name, cfg, w)
 	})
+	modules.OnboardFamily("objectstore_")
 }

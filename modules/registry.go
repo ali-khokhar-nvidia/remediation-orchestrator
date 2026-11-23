@@ -66,8 +66,8 @@ type ModuleRegistration struct {
 	construct Constructor
 	newConfig func() ModuleConfig
 
-	// onboard records a RegisterModuleDescriptor call, the one opt-in to
-	// onboarding, so a constructor alone never puts a module, single-tenant
+	// onboard records a RegisterModuleDescriptor call, a module's one opt-in
+	// to onboarding, so a constructor alone never puts a module, single-tenant
 	// ones included, in the wizard.
 	onboard bool
 }
@@ -143,9 +143,25 @@ func prototypeConfig(name string, reg ModuleRegistration) ModuleConfig {
 	return cfg
 }
 
-// ParseModuleInput dispatches to the registered parser for the named module.
+// parserFor returns the onboarding parser for the named module. A name with
+// no registration of its own, such as bcm_primary, parses through its
+// family's config, the config the loaders build it from, once OnboardFamily
+// offers the family. A registered name never falls back to a family, so a
+// module with only a constructor stays unknown whatever its prefix.
+func parserFor(name string) ModuleInputParser {
+	if reg, ok := moduleRegistry[name]; ok {
+		return parserOf(reg)
+	}
+	if family, ok := FamilyFor(name); ok && family.onboard {
+		return parseThroughTOML(family.newConfig)
+	}
+	return nil
+}
+
+// ParseModuleInput dispatches to the named module's parser, or to its
+// family's config for a named member.
 func ParseModuleInput(name string, raw json.RawMessage) (ModuleConfig, error) {
-	parse := parserOf(moduleRegistry[name])
+	parse := parserFor(name)
 	if parse == nil {
 		return nil, fmt.Errorf("unknown module: %s", name)
 	}
@@ -164,7 +180,7 @@ func HasParseConfig(name string) bool {
 // values such as time.Duration strings typed correctly instead of routing
 // them through JSON, where a value like "5s" cannot unmarshal into an int64.
 func ParseModuleTOMLInput(name, raw string) (ModuleConfig, error) {
-	parse := parserOf(moduleRegistry[name])
+	parse := parserFor(name)
 	if parse == nil {
 		return nil, fmt.Errorf("unknown module: %s", name)
 	}

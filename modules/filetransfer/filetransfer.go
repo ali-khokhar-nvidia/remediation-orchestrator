@@ -41,16 +41,15 @@ type immutableObjectStore interface {
 type ModuleConfig struct {
 	// ObjectStoreModule selects a configured objectstore module, objectstore
 	// or one named objectstore_<name>. The default is objectstore. A named
-	// store works only when editing a tenant, with its [objectstore_<name>]
-	// table in Advanced Config, since tenant creation cannot add that table.
+	// store needs its [objectstore_<name>] table in Advanced Config.
 	ObjectStoreModule string `toml:"objectstore_module" form:"label=Object Store Module"`
 }
 
 // Dependencies lets onboarding reject a filetransfer table without command,
 // ssh or the object store it names. NewModule loads command and the object
 // store, and command cannot load without ssh. A name such as
-// objectstore_reports cannot be met when a tenant is created, since onboarding
-// creates no objectstore_ table; it can be on an edit.
+// objectstore_reports needs its [objectstore_reports] table in the same
+// config.
 func (c ModuleConfig) Dependencies() []string {
 	return []string{"command", "ssh", c.objectStoreModuleName()}
 }

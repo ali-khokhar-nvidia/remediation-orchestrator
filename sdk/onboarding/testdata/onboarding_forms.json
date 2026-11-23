@@ -1735,7 +1735,7 @@
                 "Label": "Object Store Module",
                 "Type": "text",
                 "Placeholder": "",
-                "HelpText": "Selects a configured objectstore module, objectstore or one named objectstore_\u003cname\u003e. The default is objectstore. A named store works only when editing a tenant, with its [objectstore_\u003cname\u003e] table in Advanced Config, since tenant creation cannot add that table.",
+                "HelpText": "Selects a configured objectstore module, objectstore or one named objectstore_\u003cname\u003e. The default is objectstore. A named store needs its [objectstore_\u003cname\u003e] table in Advanced Config.",
                 "Required": false
               }
             ]

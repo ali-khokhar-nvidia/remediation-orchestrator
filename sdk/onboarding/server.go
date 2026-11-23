@@ -430,7 +430,8 @@ func (m *moduleConfigInput) opaqueConverter() (modules.ModuleConfig, error) {
 }
 
 // moduleConfigsFromRequest converts each module_configs entry into a moduleConfigEntry
-// by dispatching to the registered module parser. Unregistered modules are rejected.
+// by dispatching to the registered module parser, or to the family config of a
+// member such as bcm_primary. Other unregistered names are rejected.
 // ModuleConfigsTOML, when set, is parsed in place of ModuleConfigs, and a
 // request that sets both is rejected.
 // Modules that declare dependencies via DependencyDeclarer must have those
@@ -464,9 +465,10 @@ func moduleConfigsFromRequestMode(req *createNewTenantRequest, preserveAdvanced 
 		if name == "" {
 			return nil, errors.New("each module_configs entry must have a non-empty module name")
 		}
+		_, hasForm := modules.GetModuleConfigDescriptor(name)
 		var cfg modules.ModuleConfig
 		var err error
-		if _, hasForm := modules.GetModuleConfigDescriptor(name); preserveAdvanced && !hasForm {
+		if preserveAdvanced && !hasForm {
 			cfg, err = m.opaqueConverter()
 		} else {
 			cfg, err = m.converter()
@@ -481,8 +483,10 @@ func moduleConfigsFromRequestMode(req *createNewTenantRequest, preserveAdvanced 
 		// would otherwise parse cleanly, get marked "Saved", and only fail when
 		// the activated config is loaded at runtime. Skip the empty `{}` the
 		// wizard sends for a default/dependency module so the incremental flow
-		// is not rejected before the user fills it in.
-		if hasConfigContent(m.Config) && len(modules.ListSmokeTestsForModule(name)) == 0 {
+		// is not rejected before the user fills it in. Only a form card gets
+		// that `{}`, so a table without a form, such as bcm_primary from
+		// Advanced Config, is validated even when empty.
+		if (hasConfigContent(m.Config) || !hasForm) && len(modules.ListSmokeTestsForModule(name)) == 0 {
 			if err := cfg.Validate(); err != nil {
 				return nil, fmt.Errorf("module_configs entry %q: %w", name, err)
 			}

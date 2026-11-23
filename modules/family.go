@@ -18,6 +18,11 @@ type Family struct {
 	Prefix    string
 	construct func(name string) Constructor
 	newConfig func() ModuleConfig
+
+	// onboard records an OnboardFamily call, a family's one opt-in to
+	// onboarding, so a family alone never puts its members, single-tenant
+	// ones included, in tenant create.
+	onboard bool
 }
 
 // registeredFamilies lives apart from moduleRegistry because every reader of
@@ -48,6 +53,7 @@ func newFamily[T any, PT interface {
 // module can register its plain table through RegisterConstruct and its named
 // tables as a family. A second registration of a prefix panics, since two
 // constructors for one prefix can only mean a copy-paste in an init.
+// Members stay out of onboarding until OnboardFamily offers them.
 func RegisterFamily[T any, PT interface {
 	*T
 	ModuleConfig
@@ -70,9 +76,37 @@ func RegisterFamily[T any, PT interface {
 	registeredFamilies = append(registeredFamilies, newFamily(prefix, construct))
 }
 
+// OnboardFamily offers the members of the family registered with prefix in
+// tenant onboarding, as RegisterModuleDescriptor offers a module, so tenant
+// create parses a table such as bcm_primary through the family's config. It
+// panics when no family has that prefix, so call it after RegisterFamily in
+// the same init.
+func OnboardFamily(prefix string) {
+	for i := range registeredFamilies {
+		if registeredFamilies[i].Prefix == prefix {
+			registeredFamilies[i].onboard = true
+			return
+		}
+	}
+	panic(fmt.Sprintf("modules: OnboardFamily(%q) has no family registered with that prefix", prefix))
+}
+
 // RegisteredFamilies returns every registered family in registration order.
 func RegisteredFamilies() []Family {
 	return slices.Clone(registeredFamilies)
+}
+
+// FamilyFor returns the registered family whose prefix begins name.
+// RegisterFamily refuses overlapping prefixes, so at most one family matches.
+// It does not check exact registrations, so callers check those first, since
+// a table with one is never a member.
+func FamilyFor(name string) (Family, bool) {
+	for _, family := range registeredFamilies {
+		if strings.HasPrefix(name, family.Prefix) {
+			return family, true
+		}
+	}
+	return Family{}, false
 }
 
 // Instance returns the member named name, for a loader to build like a

@@ -4,6 +4,7 @@
 package modules
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -68,6 +69,93 @@ func TestRegisteredFamiliesKeepRegistrationOrder(t *testing.T) {
 	}
 }
 
+func TestFamilyForMatchesARegisteredPrefix(t *testing.T) {
+	withFamiliesForTest(t)
+	RegisterFamily("fam_", noopMember)
+
+	if family, ok := FamilyFor("fam_a"); !ok || family.Prefix != "fam_" {
+		t.Fatalf("FamilyFor(fam_a) = %q, %t, want fam_ and true", family.Prefix, ok)
+	}
+	// The prefix must begin the name, so a table that only contains it is
+	// not a member.
+	for _, name := range []string{"other_a", "x_fam_a"} {
+		if family, ok := FamilyFor(name); ok {
+			t.Fatalf("FamilyFor(%s) = %q, want no family", name, family.Prefix)
+		}
+	}
+}
+
+// Onboarding create decodes a named table such as bcm_primary through its
+// family's config, from JSON and from TOML.
+func TestParseModuleInputDecodesANamedMemberThroughItsFamily(t *testing.T) {
+	withFamiliesForTest(t)
+	RegisterFamily("fam_", noopMember)
+	OnboardFamily("fam_")
+
+	fromJSON, err := ParseModuleInput("fam_a", json.RawMessage(`{"name":"from-json"}`))
+	if err != nil {
+		t.Fatalf("ParseModuleInput(fam_a): %v", err)
+	}
+	if cfg, ok := fromJSON.(*plainConfig); !ok || cfg.Name != "from-json" {
+		t.Fatalf("ParseModuleInput(fam_a) = %#v, want *plainConfig named from-json", fromJSON)
+	}
+	fromTOML, err := ParseModuleTOMLInput("fam_a", `name = "from-toml"`)
+	if err != nil {
+		t.Fatalf("ParseModuleTOMLInput(fam_a): %v", err)
+	}
+	if cfg, ok := fromTOML.(*plainConfig); !ok || cfg.Name != "from-toml" {
+		t.Fatalf("ParseModuleTOMLInput(fam_a) = %#v, want *plainConfig named from-toml", fromTOML)
+	}
+}
+
+// A family that OnboardFamily never offered, such as a single-tenant one,
+// keeps its members out of tenant create.
+func TestParseModuleInputLeavesAFamilyWithoutOnboardingUnknown(t *testing.T) {
+	withFamiliesForTest(t)
+	RegisterFamily("fam_", noopMember)
+
+	if _, err := ParseModuleInput("fam_a", json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), "unknown module: fam_a") {
+		t.Fatalf("ParseModuleInput(fam_a) err = %v, want unknown module: fam_a", err)
+	}
+	if _, err := ParseModuleTOMLInput("fam_a", ""); err == nil || !strings.Contains(err.Error(), "unknown module: fam_a") {
+		t.Fatalf("ParseModuleTOMLInput(fam_a) err = %v, want unknown module: fam_a", err)
+	}
+}
+
+// A registered name is never a member, so its own parser wins, and a name
+// registered with only a constructor stays out of onboarding.
+func TestParseModuleInputKeepsARegisteredNameOutOfItsFamily(t *testing.T) {
+	withFamiliesForTest(t)
+	RegisterFamily("fam", noopMember)
+	OnboardFamily("fam")
+	registerTestModule(t, "fam_onboarded", ModuleRegistration{
+		ParseConfig: func(raw json.RawMessage) (ModuleConfig, error) {
+			var c stubConfig
+			if err := json.Unmarshal(raw, &c); err != nil {
+				return nil, err
+			}
+			return c, nil
+		},
+	})
+	registerConstructForTest(t, "fam_built", func(_ *plainConfig, _ *Loader, _ Infra, _ worker.Worker) (scriptrt.Module, error) {
+		return stubModule{}, nil
+	})
+
+	got, err := ParseModuleInput("fam_onboarded", json.RawMessage(`{"name":"own"}`))
+	if err != nil {
+		t.Fatalf("ParseModuleInput(fam_onboarded): %v", err)
+	}
+	if cfg, ok := got.(stubConfig); !ok || cfg.Name != "own" {
+		t.Fatalf("ParseModuleInput(fam_onboarded) = %#v, want its own stubConfig named own", got)
+	}
+	if _, err := ParseModuleInput("fam_built", json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), "unknown module: fam_built") {
+		t.Fatalf("ParseModuleInput(fam_built) err = %v, want unknown module: fam_built", err)
+	}
+	if _, err := ParseModuleTOMLInput("fam_built", ""); err == nil || !strings.Contains(err.Error(), "unknown module: fam_built") {
+		t.Fatalf("ParseModuleTOMLInput(fam_built) err = %v, want unknown module: fam_built", err)
+	}
+}
+
 // Each bad prefix panics with a message naming it, whichever of two
 // overlapping prefixes registers first.
 func TestRegisterFamilyPanicsOnABadPrefix(t *testing.T) {
@@ -95,4 +183,17 @@ func TestRegisterFamilyPanicsOnABadPrefix(t *testing.T) {
 			RegisterFamily(tc.prefix, noopMember)
 		})
 	}
+}
+
+// OnboardFamily needs a family with exactly that prefix, so a typo or a call
+// before RegisterFamily fails at init.
+func TestOnboardFamilyPanicsWithoutAFamilyOfThatPrefix(t *testing.T) {
+	withFamiliesForTest(t)
+	RegisterFamily("fam", noopMember)
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), `OnboardFamily("fam_") has no family`) {
+			t.Fatalf("OnboardFamily(fam_) recovered %v, want a panic naming the prefix", r)
+		}
+	}()
+	OnboardFamily("fam_")
 }

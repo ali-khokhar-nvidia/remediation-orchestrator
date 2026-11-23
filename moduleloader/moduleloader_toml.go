@@ -135,7 +135,7 @@ func validateConfiguredModuleConfig(config *ParsedTOMLConfig, name string) error
 	if r, ok := modules.LookupConstruct(name); ok {
 		return validateRegistered(config, r)
 	}
-	if family, isMember := familyFor(name); isMember {
+	if family, isMember := modules.FamilyFor(name); isMember {
 		return validateRegistered(config, family.Instance(name))
 	}
 	return nil

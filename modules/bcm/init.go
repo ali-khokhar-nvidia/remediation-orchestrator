@@ -22,6 +22,7 @@ func init() {
 		return newModuleFromConfig(cfg, "bcm", l, infra, w)
 	})
 	modules.RegisterFamily("bcm_", newModuleFromConfig)
+	modules.OnboardFamily("bcm_")
 }
 
 // newModuleFromConfig is shared by the plain table and the family so a named

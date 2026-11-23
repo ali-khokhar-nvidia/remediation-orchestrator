@@ -20,7 +20,7 @@ func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 							JSONPath: "objectstore_module",
 							Label:    "Object Store Module",
 							Type:     "text",
-							HelpText: "Selects a configured objectstore module, objectstore or one named objectstore_<name>. The default is objectstore. A named store works only when editing a tenant, with its [objectstore_<name>] table in Advanced Config, since tenant creation cannot add that table.",
+							HelpText: "Selects a configured objectstore module, objectstore or one named objectstore_<name>. The default is objectstore. A named store needs its [objectstore_<name>] table in Advanced Config.",
 						},
 					}},
 				},

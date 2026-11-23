@@ -21,6 +21,7 @@ func init() {
 	// The prefix has no separator by history, so it matches the plain table
 	// too. The exact registration above keeps that table out of the family.
 	modules.RegisterFamily("llm", newModuleFromConfig)
+	modules.OnboardFamily("llm")
 }
 
 // newModuleFromConfig is shared by the plain table and the family so a named

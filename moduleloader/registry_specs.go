@@ -6,7 +6,6 @@ package moduleloader
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -94,20 +93,9 @@ func registeredFamilySpecs(parsed *ParsedTOMLConfig, infra ModuleInfra, specInde
 	slices.Sort(names)
 	var specs []modules.ModuleSpec
 	for _, name := range names {
-		if family, ok := familyFor(name); ok {
+		if family, ok := modules.FamilyFor(name); ok {
 			specs = append(specs, registryModuleSpec(family.Instance(name))(parsed, infra))
 		}
 	}
 	return specs
-}
-
-// familyFor returns the registered family whose prefix begins name.
-// RegisterFamily refuses overlapping prefixes, so at most one family matches.
-func familyFor(name string) (modules.Family, bool) {
-	for _, family := range modules.RegisteredFamilies() {
-		if strings.HasPrefix(name, family.Prefix) {
-			return family, true
-		}
-	}
-	return modules.Family{}, false
 }
