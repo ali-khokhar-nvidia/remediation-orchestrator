@@ -97,7 +97,9 @@ add `--sign` to sign first. The table lists each public target and its outputs:
 | `//charts:remediation_orchestrator_bootstrap_package` | `remediation_orchestrator_bootstrap_package.tgz` | `metadata` | `NroChartInfo` |
 | `//charts:remediation_orchestrator_oci` | `remediation_orchestrator_oci/`, `remediation_orchestrator_oci.digest` | `layout`, `digest` | `NroOciInfo`, `NroChartInfo` |
 | `//charts:remediation_orchestrator_bootstrap_oci` | `remediation_orchestrator_bootstrap_oci/`, `remediation_orchestrator_bootstrap_oci.digest` | `layout`, `digest` | `NroOciInfo`, `NroChartInfo` |
-| `//:chart_packages` | Both `.tgz` packages | None | None |
+| `//charts:remediation_orchestrator_relay_agent_package` | `remediation_orchestrator_relay_agent_package.tgz` | `metadata` | `NroChartInfo` |
+| `//charts:remediation_orchestrator_relay_agent_oci` | `remediation_orchestrator_relay_agent_oci/`, `remediation_orchestrator_relay_agent_oci.digest` | `layout`, `digest` | `NroOciInfo`, `NroChartInfo` |
+| `//:chart_packages` | All three `.tgz` packages | None | None |
 | `//:charts_bundle` | `charts_bundle/`, `charts_bundle.digest`, `charts_bundle.provenance.json` | `layout`, `digest`, `provenance` | `NroOciInfo`, `NroProvenanceInfo` |
 | `//:charts_bundle_attest` | The signing launcher | None | None |
 | `//:charts_bundle_publish` | The publish launcher | None | None |
@@ -109,11 +111,13 @@ find the files from the Helm module root, run `bazel info bazel-bin`
 module, print the output paths with
 `bazel cquery --output=files @nro_helm//:charts_bundle`.
 
-The chart sources, `//charts:remediation_orchestrator` and
-`//charts:remediation_orchestrator_bootstrap`, are public filegroups of every file in each
+The chart sources, `//charts:remediation_orchestrator`,
+`//charts:remediation_orchestrator_bootstrap` and
+`//charts:remediation_orchestrator_relay_agent`, are public filegroups of every file in each
 chart directory except Python bytecode and `*.local.yaml` files. Their packageable subsets,
 `//charts:remediation_orchestrator_package_srcs` and
-`//charts:remediation_orchestrator_bootstrap_package_srcs`, hold only the files a package
+`//charts:remediation_orchestrator_bootstrap_package_srcs` and
+`//charts:remediation_orchestrator_relay_agent_package_srcs`, hold only the files a package
 may contain. Use those as `srcs` of
 [nro_helm_package](docs/reference/bazel-rules.md#nro_helm_package) to package a chart with
 your own attributes.
@@ -128,6 +132,7 @@ The application source root depends on `nro_helm` through a `local_path_override
 | `//:charts_with_image_bundle` | The image bundle: both NRO charts with `image.digest` preset to the bundled image |
 | `//:charts_with_image_bundle_attest` | The signing target; `bazel run` signs the bundle's provenance |
 | `//:charts_with_image_bundle_publish` | The publish target; `bazel run` pushes the image and both charts, optionally signing first |
+| `//:relay_agent_chart_with_image_bundle` | The relay chart pinned to the bundled `//cmd/agent:agent.image.index`, separate from the server image |
 
 The bundle uses
 [nro_charts_with_image_bundle](docs/reference/bazel-rules.md#nro_charts_with_image_bundle) with

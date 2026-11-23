@@ -101,7 +101,17 @@ nro_helm_package(
     version = "1.2.3+build.1",
 )
 
+nro_helm_package(
+    name = "relay_pinned_package",
+    srcs = ["//charts:remediation_orchestrator_relay_agent_package_srcs"],
+    chart_root = "charts/remediation-orchestrator-relay-agent",
+    image = ":image_index",
+    stamp = 0,
+)
+
 PACKAGES = {
+    "RELAY": "//charts:remediation_orchestrator_relay_agent_package",
+    "RELAY_PINNED": ":relay_pinned_package",
     "APP": "//charts:remediation_orchestrator_package",
     "BOOTSTRAP": "//charts:remediation_orchestrator_bootstrap_package",
     "BOOTSTRAP_AGAIN": ":bootstrap_package_again",
@@ -121,6 +131,7 @@ PACKAGES = {
 ]
 
 LAYOUTS = {
+    "RELAY_OCI": "//charts:remediation_orchestrator_relay_agent_oci",
     "APP_OCI": "//charts:remediation_orchestrator_oci",
     "BOOTSTRAP_OCI": "//charts:remediation_orchestrator_bootstrap_oci",
     "BOOTSTRAP_OCI_AGAIN": ":bootstrap_oci_again",
@@ -163,9 +174,11 @@ py_test(
         ":image_manifest",
         "//bazel/private:oci",
         "//charts:remediation-orchestrator-bootstrap/LICENSE",
+        "//charts:remediation-orchestrator-relay-agent/Chart.yaml",
         "//charts:remediation-orchestrator/Chart.yaml",
         "//charts:remediation_orchestrator",
         "//charts:remediation_orchestrator_bootstrap",
+        "//charts:remediation_orchestrator_relay_agent",
     ],
     env = {
         name: "$(rlocationpath %s)" % label
@@ -178,6 +191,7 @@ py_test(
         for name, label in LAYOUTS.items()
     } | {
         "APP_SOURCE": "$(rlocationpath //charts:remediation-orchestrator/Chart.yaml)",
+        "RELAY_SOURCE": "$(rlocationpath //charts:remediation-orchestrator-relay-agent/Chart.yaml)",
         "BOOTSTRAP_SOURCE": "$(rlocationpath //charts:remediation-orchestrator-bootstrap/LICENSE)",
         "CHARTS_BUNDLE_PROVENANCE": "$(rlocationpath :charts_bundle_provenance)",
         "IMAGE_INDEX": "$(rlocationpath :image_index)",

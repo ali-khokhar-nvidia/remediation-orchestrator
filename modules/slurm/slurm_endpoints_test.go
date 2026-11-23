@@ -1352,14 +1352,13 @@ func TestSyncToKnowledgeGraph_MultiplePartitions_CreatesDuplicateFactIDs(t *test
 	// causes duplicate fact_ids to be created when partitions are reported
 	// in different orders across syncs.
 	//
-	// Based on production data where node 10.65.255.65:gpu-h100-0464 had
-	// 11 different fact_ids created.
+	// Reproduce duplicate facts caused by partition ordering with synthetic node data.
 
 	// First sync: Node with 8 partitions in alphabetical order
 	sync1 := SlurmDBRowsContent{
 		NodeRows: []NodeRowContent{
 			{
-				NodeID:        "gpu-h100-0464",
+				NodeID:        "example-node-003",
 				ScontrolState: []string{"ALLOCATED"},
 				// Partitions in alphabetical order
 				Partitions: []string{
@@ -1397,7 +1396,7 @@ func TestSyncToKnowledgeGraph_MultiplePartitions_CreatesDuplicateFactIDs(t *test
 	var factIDs1 []int64
 	rows, err := pool.Query(ctx,
 		"SELECT fact_id FROM knowledgegraph_facts WHERE tenant_uuid = $1 AND system_key = $2 ORDER BY fact_id",
-		tenant.DefaultTenantUUID, "gpu-h100-0464")
+		tenant.DefaultTenantUUID, "example-node-003")
 	if err != nil {
 		t.Fatalf("Failed to query fact_ids: %v", err)
 	}
@@ -1413,7 +1412,7 @@ func TestSyncToKnowledgeGraph_MultiplePartitions_CreatesDuplicateFactIDs(t *test
 	sync2 := SlurmDBRowsContent{
 		NodeRows: []NodeRowContent{
 			{
-				NodeID:        "gpu-h100-0464",
+				NodeID:        "example-node-003",
 				ScontrolState: []string{"ALLOCATED"},
 				// Same partitions but in REVERSE alphabetical order
 				Partitions: []string{
@@ -1451,7 +1450,7 @@ func TestSyncToKnowledgeGraph_MultiplePartitions_CreatesDuplicateFactIDs(t *test
 	var factIDs2 []int64
 	rows, err = pool.Query(ctx,
 		"SELECT fact_id FROM knowledgegraph_facts WHERE tenant_uuid = $1 AND system_key = $2 ORDER BY fact_id",
-		tenant.DefaultTenantUUID, "gpu-h100-0464")
+		tenant.DefaultTenantUUID, "example-node-003")
 	if err != nil {
 		t.Fatalf("Failed to query fact_ids after 2nd sync: %v", err)
 	}
@@ -1466,7 +1465,7 @@ func TestSyncToKnowledgeGraph_MultiplePartitions_CreatesDuplicateFactIDs(t *test
 	sync3 := SlurmDBRowsContent{
 		NodeRows: []NodeRowContent{
 			{
-				NodeID:        "gpu-h100-0464",
+				NodeID:        "example-node-003",
 				ScontrolState: []string{"ALLOCATED"},
 				// Random ordering
 				Partitions: []string{
@@ -1504,7 +1503,7 @@ func TestSyncToKnowledgeGraph_MultiplePartitions_CreatesDuplicateFactIDs(t *test
 	var factIDs3 []int64
 	rows, err = pool.Query(ctx,
 		"SELECT fact_id FROM knowledgegraph_facts WHERE tenant_uuid = $1 AND system_key = $2 ORDER BY fact_id",
-		tenant.DefaultTenantUUID, "gpu-h100-0464")
+		tenant.DefaultTenantUUID, "example-node-003")
 	if err != nil {
 		t.Fatalf("Failed to query fact_ids after 3rd sync: %v", err)
 	}
@@ -1530,7 +1529,7 @@ func TestSyncToKnowledgeGraph_MultiplePartitions_CreatesDuplicateFactIDs(t *test
 		t.Logf("in different orders (as they come from Slurm), the comparison fails and")
 		t.Logf("the system thinks the fact changed, creating a new fact_id and closing the old one.")
 		t.Logf("")
-		t.Logf("In production, node 10.65.255.65:gpu-h100-0464 ended up with 11")
+		t.Logf("The original failure produced 11")
 		t.Logf("different fact_ids because partitions were reported in different orders")
 		t.Logf("across multiple syncs.")
 	} else {
@@ -2808,8 +2807,8 @@ func TestResolveNodeWorkflowsEndpoint_CombinedHistoryAndVisibility(t *testing.T)
 func TestValidResolveIdentifierRegex(t *testing.T) {
 	valid := []string{
 		"node01",
-		"gpu-h100-0464",
-		"gpu-h100-0464.example.com",
+		"example-node-003",
+		"example-node-003.example.com",
 		"10.0.0.1",
 		"node_with_underscores",
 		"A",

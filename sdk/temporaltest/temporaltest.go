@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,6 +21,9 @@ import (
 	"github.com/lmittmann/tint"
 	"github.com/neilotoole/slogt"
 	"go.temporal.io/api/enums/v1"
+	nexuspb "go.temporal.io/api/nexus/v1"
+	"go.temporal.io/api/operatorservice/v1"
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/workflow"
@@ -33,6 +37,7 @@ import (
 	servernamespace "go.temporal.io/server/common/namespace"
 	sqliteplugin "go.temporal.io/server/common/persistence/sql/sqlplugin/sqlite"
 	"go.temporal.io/server/common/primitives"
+	"go.temporal.io/server/components/nexusoperations"
 	sqliteschema "go.temporal.io/server/schema/sqlite"
 	"go.temporal.io/server/temporal"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -246,7 +251,10 @@ func StartServer(parent context.Context, logger *slog.Logger, options ...ServerO
 	}()
 	dbPath := filepath.Join(os.TempDir(), fmt.Sprintf("temporal-%s.db", uuid.New().String()))
 	var serverAddr string
-	createErr := freeport.FindN(4, func(ports []int) (retErr error) {
+
+	// Enable the frontend's HTTP listener on the fifth port so the test server
+	// can dispatch real Nexus requests to worker-target endpoints.
+	createErr := freeport.FindN(5, func(ports []int) (retErr error) {
 		defer func() {
 			if r := recover(); r != nil {
 				retErr = fmt.Errorf("temporal server panicked: %v", r)
@@ -257,7 +265,7 @@ func StartServer(parent context.Context, logger *slog.Logger, options ...ServerO
 		}
 		serverAddr = fmt.Sprintf("127.0.0.1:%d", ports[0])
 		var err error
-		instance.server, instance.serverConf, err = getTemporalServer(ctx, dbPath, ports[0], ports[1], ports[2], ports[3], options)
+		instance.server, instance.serverConf, err = getTemporalServer(ctx, dbPath, ports[0], ports[1], ports[2], ports[3], ports[4], options)
 		return err
 	}, freeport.RetryIf(func(error) bool { return ctx.Err() == nil }))
 	if createErr != nil {
@@ -427,6 +435,68 @@ func (s *Server) NewNamespace(ctx context.Context, namespaceLogger *slog.Logger,
 	return &namespaceTemporalInstance{client: c, clientOpts: clientOpts, sharedServer: s, namespace: namespace, logger: logger}, nil
 }
 
+// CreateNexusEndpoint registers a Nexus endpoint that routes to a worker task queue.
+//
+// An endpoint is a cluster-wide record mapping a name to one namespace and one task
+// queue; callers name the endpoint and the server does the routing. Because the
+// record is cluster-wide while each test gets its own namespace, the name must be
+// unique per test - two tests sharing a name would route each other's operations to
+// the wrong namespace. Use NexusEndpointName to derive one.
+//
+// The test server accepts hyphens in endpoint names but rejects underscores;
+// NexusEndpointName normalizes namespace underscores for this reason.
+func CreateNexusEndpoint(t *testing.T, c client.Client, name, namespace, taskQueue string) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	resp, err := c.OperatorService().CreateNexusEndpoint(ctx, &operatorservice.CreateNexusEndpointRequest{
+		Spec: &nexuspb.EndpointSpec{
+			Name: name,
+			Target: &nexuspb.EndpointTarget{
+				Variant: &nexuspb.EndpointTarget_Worker_{
+					Worker: &nexuspb.EndpointTarget_Worker{
+						Namespace: namespace,
+						TaskQueue: taskQueue,
+					},
+				},
+			},
+		},
+	})
+	if _, exists := errors.AsType[*serviceerror.AlreadyExists](err); exists {
+		t.Fatalf("Nexus endpoint %q already exists on the shared cluster; endpoint names must be unique per test", name)
+	}
+	if err != nil {
+		t.Fatalf("create Nexus endpoint %q: %v", name, err)
+	}
+
+	// The server is shared across the whole test binary, so leaving endpoints behind
+	// would leak them into later tests whose namespaces no longer exist.
+	endpoint := resp.GetEndpoint()
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cleanupCancel()
+
+		_, err := c.OperatorService().DeleteNexusEndpoint(cleanupCtx, &operatorservice.DeleteNexusEndpointRequest{
+			Id:      endpoint.GetId(),
+			Version: endpoint.GetVersion(),
+		})
+		if err != nil {
+			t.Logf("Failed to delete Nexus endpoint %q: %v", name, err)
+		}
+	})
+}
+
+// NexusEndpointName derives a per-test endpoint name from a namespace.
+//
+// Test namespaces are UUID-suffixed, which already satisfies the endpoint name
+// rules: hyphens are legal and a UUID ends alphanumeric. Underscores are not, so
+// callers must not pass a prefix containing one.
+func NexusEndpointName(prefix, namespace string) string {
+	return prefix + "-" + strings.ReplaceAll(namespace, "_", "-")
+}
+
 // GetClient returns the Temporal client
 func (s *Server) GetClient() client.Client {
 	return s.client
@@ -527,11 +597,11 @@ func GetAvailableListener() (net.Listener, error) {
 // around a race in the Temporal server where gRPC listeners can end up nil
 // under heavy parallel test execution (e.g. --runs_per_test=100), causing a
 // nil-pointer panic in grpc.(*Server).Serve.
-func getTemporalServer(ctx context.Context, dbPath string, frontendPort, historyPort, matchingPort, workerPort int, options []ServerOption) (temporal.Server, *config.Config, error) {
+func getTemporalServer(ctx context.Context, dbPath string, frontendPort, historyPort, matchingPort, workerPort, frontendHTTPPort int, options []ServerOption) (temporal.Server, *config.Config, error) {
 	const maxRetries = 5
 	var lastErr error
 	for attempt := range maxRetries {
-		server, conf, err := getTemporalServerInternal(ctx, dbPath, frontendPort, historyPort, matchingPort, workerPort, options)
+		server, conf, err := getTemporalServerInternal(ctx, dbPath, frontendPort, historyPort, matchingPort, workerPort, frontendHTTPPort, options)
 		if err == nil {
 			return server, conf, nil
 		}
@@ -548,7 +618,7 @@ func getTemporalServer(ctx context.Context, dbPath string, frontendPort, history
 	return nil, nil, fmt.Errorf("getTemporalServer failed after %d attempts: %w", maxRetries, lastErr)
 }
 
-func getTemporalServerInternal(ctx context.Context, dbPath string, frontendPort, historyPort, matchingPort, workerPort int, options []ServerOption) (temporal.Server, *config.Config, error) {
+func getTemporalServerInternal(ctx context.Context, dbPath string, frontendPort, historyPort, matchingPort, workerPort, frontendHTTPPort int, options []ServerOption) (temporal.Server, *config.Config, error) {
 	host := "127.0.0.1"
 	namespace := "default"
 	clusterName := "active"
@@ -593,7 +663,9 @@ func getTemporalServerInternal(ctx context.Context, dbPath string, frontendPort,
 		Services: map[string]config.Service{
 			"frontend": {
 				RPC: config.RPC{
-					GRPCPort:        frontendPort,
+					GRPCPort: frontendPort,
+					// Nexus dispatches worker-target operations through this listener.
+					HTTPPort:        frontendHTTPPort,
 					BindOnLocalHost: true,
 				},
 			},
@@ -677,6 +749,10 @@ func getTemporalServerInternal(ctx context.Context, dbPath string, frontendPort,
 
 	dynConf := make(dynamicconfig.StaticClient)
 	dynConf[dynamicconfig.ForceSearchAttributesCacheRefreshOnRead.Key()] = true
+	// Shorten the server's Nexus start retry delay so tests can observe retries
+	// without waiting for the production interval.
+	dynConf[nexusoperations.RetryPolicyInitialInterval.Key()] = 100 * time.Millisecond
+	// Applied last so a caller can override any of the defaults above.
 	for _, option := range options {
 		option(dynConf)
 	}

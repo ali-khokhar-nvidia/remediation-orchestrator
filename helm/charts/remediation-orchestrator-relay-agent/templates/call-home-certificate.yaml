@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+{{- include "remediation-orchestrator-relay-agent.validateCertificateModes" . }}
+{{- $callHome := .Values.certificates.callHome }}
+{{- $modes := list (dict "certificate" $callHome.maestroServer "usage" "server auth" "replica" true "component" "call-home-server-tls") (dict "certificate" $callHome.agentClient "usage" "client auth" "replica" false "component" "call-home-client-tls") }}
+{{- range $mode := $modes }}
+{{- $cert := $mode.certificate }}
+{{- if $cert.enabled }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $cert.secretName | quote }}
+  labels:
+    {{- include "remediation-orchestrator-relay-agent.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $mode.component }}
+spec:
+  secretName: {{ $cert.secretName | quote }}
+  issuerRef:
+    name: {{ $cert.issuerName | quote }}
+    kind: Issuer
+    group: cert-manager.io
+  commonName: {{ $cert.dnsName | quote }}
+  dnsNames:
+    - {{ $cert.dnsName | quote }}
+  uris:
+    - {{ $cert.uriSAN | quote }}
+  usages:
+    - digital signature
+    - key encipherment
+    - {{ $mode.usage }}
+    {{- if $mode.replica }}
+    - client auth
+    {{- end }}
+{{- end }}
+{{- end }}

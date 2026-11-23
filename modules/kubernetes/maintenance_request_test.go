@@ -5,9 +5,12 @@ package kubernetes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -198,14 +201,90 @@ func TestMaintenanceRequestCreateDeleteLifecycle(t *testing.T) {
 		})
 	}
 
-	if result, err := deleteMaintenanceRequestWithClient(t.Context(), client, deleteMaintenanceRequestArgs{Name: args.Name}); err != nil || result == nil || !result.Deleted {
+	deleteArgs := deleteMaintenanceRequestArgs{Name: args.Name, ExpectedUID: string(before.GetUID()), ExpectedResourceVersion: before.GetResourceVersion()}
+	if result, err := deleteMaintenanceRequestWithClient(t.Context(), client, deleteArgs); err != nil || result == nil || !result.Deleted {
 		t.Fatalf("deleteMaintenanceRequestWithClient() error = %v", err)
 	}
 	if _, err := client.Resource(gvr).Get(t.Context(), args.Name, metav1.GetOptions{}); !k8serrors.IsNotFound(err) {
 		t.Fatalf("get after delete error = %v, want not found", err)
 	}
-	if result, err := deleteMaintenanceRequestWithClient(t.Context(), client, deleteMaintenanceRequestArgs{Name: args.Name}); err != nil || result == nil || !result.Deleted {
+	if result, err := deleteMaintenanceRequestWithClient(t.Context(), client, deleteArgs); err != nil || result == nil || !result.Deleted {
 		t.Fatalf("idempotent delete error = %v", err)
+	}
+}
+
+func TestDeleteMaintenanceRequestPreconditions(t *testing.T) {
+	const originalUID, inspectedVersion = "original-uid", "7"
+	gvr := DefaultMaintenanceRequestGVR().GroupVersionResource
+	for _, tt := range []struct {
+		name, currentUID, currentVersion string
+	}{
+		{name: "matching request", currentUID: originalUID, currentVersion: inspectedVersion},
+		{name: "replacement request", currentUID: "replacement-uid", currentVersion: "8"},
+		{name: "updated request", currentUID: originalUID, currentVersion: "8"},
+		{name: "already absent"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodDelete || r.URL.Path != "/apis/nvsentinel.dgxc.nvidia.com/v1/maintenancerequests/request" {
+					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+					http.NotFound(w, r)
+					return
+				}
+				var opts metav1.DeleteOptions
+				if err := json.NewDecoder(r.Body).Decode(&opts); err != nil {
+					t.Errorf("decode delete options: %v", err)
+					http.Error(w, "invalid delete options", http.StatusBadRequest)
+					return
+				}
+				p := opts.Preconditions
+				if p == nil || p.UID == nil || string(*p.UID) != originalUID || p.ResourceVersion == nil || *p.ResourceVersion != inspectedVersion {
+					t.Errorf("delete preconditions = %+v, want original UID and inspected resource version", p)
+					http.Error(w, "missing delete preconditions", http.StatusBadRequest)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case tt.currentUID == "":
+					w.WriteHeader(http.StatusNotFound)
+					_ = json.NewEncoder(w).Encode(k8serrors.NewNotFound(gvr.GroupResource(), "request").ErrStatus)
+				case string(*p.UID) != tt.currentUID || *p.ResourceVersion != tt.currentVersion:
+					w.WriteHeader(http.StatusConflict)
+					_ = json.NewEncoder(w).Encode(k8serrors.NewConflict(gvr.GroupResource(), "request", errors.New("precondition failed")).ErrStatus)
+				default:
+					_ = json.NewEncoder(w).Encode(metav1.Status{Status: metav1.StatusSuccess})
+				}
+			}))
+			t.Cleanup(server.Close)
+			a := NewActivities(writeTestKubeconfig(t, server.URL))
+			result, err := a.deleteMaintenanceRequest(t.Context(), deleteMaintenanceRequestArgs{
+				ClusterName: "test", Name: "request", ExpectedUID: originalUID, ExpectedResourceVersion: inspectedVersion,
+			})
+			if tt.currentUID == "" || (tt.currentUID == originalUID && tt.currentVersion == inspectedVersion) {
+				if err != nil || result == nil || !result.Deleted {
+					t.Fatalf("delete result = %+v, error = %v, want success", result, err)
+				}
+				return
+			}
+			var appErr *temporal.ApplicationError
+			if result != nil || !errors.As(err, &appErr) || !appErr.NonRetryable() || appErr.Type() != nonRetryableErrorTypeCRIdentity {
+				t.Fatalf("delete result = %+v, error = %v, want non-retryable identity error", result, err)
+			}
+		})
+	}
+}
+
+func TestDeleteMaintenanceRequestRejectsMissingPreconditions(t *testing.T) {
+	for _, args := range []deleteMaintenanceRequestArgs{
+		{Name: "request"},
+		{Name: "request", ExpectedUID: "original-uid"},
+		{Name: "request", ExpectedResourceVersion: "7"},
+	} {
+		result, err := (&Activities{}).deleteMaintenanceRequest(t.Context(), args)
+		var appErr *temporal.ApplicationError
+		if result != nil || !errors.As(err, &appErr) || !appErr.NonRetryable() || appErr.Type() != nonRetryableErrorTypeInvalidArgs {
+			t.Fatalf("delete with args %+v = %+v, %v, want non-retryable input error before client setup", args, result, err)
+		}
 	}
 }
 
@@ -237,7 +316,9 @@ func TestMaintenanceRequestAPIErrorsPreserveState(t *testing.T) {
 				client := dynamicfake.NewSimpleDynamicClient(runtime.NewScheme(), objects...)
 				client.PrependReactor(tt.verb, "maintenancerequests", func(k8stesting.Action) (bool, runtime.Object, error) { return true, nil, apiErr })
 				if tt.verb == "delete" {
-					result, deleteErr := deleteMaintenanceRequestWithClient(t.Context(), client, deleteMaintenanceRequestArgs{Name: args.Name})
+					result, deleteErr := deleteMaintenanceRequestWithClient(t.Context(), client, deleteMaintenanceRequestArgs{
+						Name: args.Name, ExpectedUID: string(existing.GetUID()), ExpectedResourceVersion: existing.GetResourceVersion(),
+					})
 					if result != nil || !errors.Is(deleteErr, apiErr) {
 						t.Fatalf("delete result = %+v, error = %v, want nil result and %v", result, deleteErr, apiErr)
 					}

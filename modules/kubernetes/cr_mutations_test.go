@@ -19,10 +19,118 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
+	metaV1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 )
+
+func TestSetCRConditionUpdatesJobStatusAtomically(t *testing.T) {
+	const (
+		jobPath      = "/alpha/apis/batch/v1/namespaces/team-a/jobs/validation"
+		startTime    = "2026-10-02T03:00:00Z"
+		completeTime = "2026-10-02T03:05:00Z"
+	)
+	original := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "batch/v1",
+		"kind":       "Job",
+		"metadata":   map[string]any{"name": "validation", "namespace": "team-a", "uid": "job-uid", "resourceVersion": "7"},
+		"status": map[string]any{
+			"startTime":  startTime,
+			"failed":     int64(0),
+			"conditions": []any{map[string]any{"type": "Suspended", "status": "False", "lastTransitionTime": startTime}},
+		},
+	}}
+	var mu sync.Mutex
+	gets, puts := 0, 0
+	a := externalRemediationTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == jobPath:
+			gets++
+			if err := json.NewEncoder(w).Encode(original); err != nil {
+				t.Error(err)
+			}
+		case r.Method == http.MethodPut && r.URL.Path == jobPath+"/status":
+			puts++
+			var submitted unstructured.Unstructured
+			if err := json.NewDecoder(r.Body).Decode(&submitted); err != nil {
+				t.Error(err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if submitted.GetUID() != original.GetUID() || submitted.GetResourceVersion() != original.GetResourceVersion() {
+				t.Errorf("submitted Job UID/version = %q/%q, want %q/%q", submitted.GetUID(), submitted.GetResourceVersion(), original.GetUID(), original.GetResourceVersion())
+			}
+			status, _, err := unstructured.NestedMap(submitted.Object, "status")
+			if err != nil || status["startTime"] != startTime || status["completionTime"] != completeTime || status["succeeded"] != int64(1) || status["failed"] != int64(0) {
+				t.Errorf("submitted Job status = %#v, error = %v", status, err)
+			}
+			conditions, _, err := unstructured.NestedSlice(submitted.Object, "status", "conditions")
+			conditionStatuses := make(map[string]string, len(conditions))
+			for _, condition := range conditions {
+				fields := condition.(map[string]any)
+				conditionStatuses[fields["type"].(string)] = fields["status"].(string)
+			}
+			want := map[string]string{"Suspended": "False", "SuccessCriteriaMet": "True", "Complete": "True"}
+			if err != nil || len(conditions) != len(want) || !reflect.DeepEqual(conditionStatuses, want) {
+				t.Errorf("submitted Job conditions = %#v, error = %v, want statuses %v", conditions, err, want)
+			}
+			if err := json.NewEncoder(w).Encode(&submitted); err != nil {
+				t.Error(err)
+			}
+		default:
+			t.Errorf("unexpected Kubernetes request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	})
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterActivityWithOptions(a.setCRStatusCondition, activity.RegisterOptions{Name: ModuleName + "/set_cr_status_condition"})
+	module := &Module{
+		setCRStatusConditionFn: temporalutil.NewExecuteActivityFunc[setCRStatusConditionArgs, setCRStatusConditionResult](ModuleName, "set_cr_status_condition", nil, temporalutil.DefaultFastTimeout),
+	}
+	runtime, session := nodeMutationScript(t, module, fmt.Sprintf(`
+    kubernetes.set_cr_condition(
+        "alpha", "validation", kubernetes.gvr("batch", "v1", "jobs"),
+        "Complete", "True", "WorkloadCompleted", "Workload completed",
+        namespace="team-a", expected_uid="job-uid",
+        additional_conditions=[{"type": "SuccessCriteriaMet", "status": "True", "reason": "WorkloadSucceeded", "message": "Workload met its criteria"}],
+        status_fields={"startTime": %q, "completionTime": %q, "succeeded": 1},
+    )
+`, startTime, completeTime))
+	env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, runtime, session) })
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if gets != 1 || puts != 1 {
+		t.Errorf("Kubernetes GET/PUT = %d/%d, want 1/1", gets, puts)
+	}
+}
+
+func TestSetCRConditionRejectsConflictingUpdates(t *testing.T) {
+	complete := metaV1.Condition{Type: "Complete", Status: metaV1.ConditionTrue}
+	for _, tc := range []struct {
+		name string
+		args setCRStatusConditionArgs
+		want string
+	}{
+		{name: "duplicate condition type", args: setCRStatusConditionArgs{Condition: complete, AdditionalConditions: []map[string]any{{"type": "Complete", "status": "True"}}}, want: "specified more than once"},
+		{name: "reserved conditions field", args: setCRStatusConditionArgs{Condition: complete, StatusFields: json.RawMessage(`{"conditions":[]}`)}, want: "use the condition arguments"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := (&Activities{}).setCRStatusCondition(t.Context(), tc.args)
+			var appErr *temporal.ApplicationError
+			if !errors.As(err, &appErr) || !appErr.NonRetryable() || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("condition write error = %v, want non-retryable error containing %q", err, tc.want)
+			}
+		})
+	}
+}
 
 func TestCRMutationsUIDCompatibility(t *testing.T) {
 	const originalUID = "11111111-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
@@ -244,32 +352,36 @@ func TestCRMutationBindingsCarryUID(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
 			calls := map[string]map[string]any{}
-			for _, name := range []string{"mark_cr_complete", "update_cr_status", "set_cr_status_condition", "update_cr_metadata"} {
+			for _, name := range []string{"mark_cr_complete", "update_cr_status", "set_cr_status_condition", "update_cr_metadata", "delete_maintenance_request"} {
 				env.RegisterActivityWithOptions(func(_ context.Context, args map[string]any) (map[string]any, error) {
 					if _, exists := calls[name]; exists {
 						t.Errorf("duplicate activity %s", name)
 					}
 					calls[name] = args
-					return map[string]any{"success": true}, nil
+					return map[string]any{"success": true, "deleted": true}, nil
 				}, activity.RegisterOptions{Name: ModuleName + "/" + name})
 			}
 			module := &Module{
-				markCRCompleteFn:       temporalutil.NewExecuteActivityFunc[markCRCompleteArgs, markCRCompleteResult](ModuleName, "mark_cr_complete", nil, temporalutil.DefaultFastTimeout),
-				updateCRStatusFn:       temporalutil.NewExecuteActivityFunc[updateCRStatusArgs, updateCRStatusResult](ModuleName, "update_cr_status", nil, temporalutil.DefaultFastTimeout),
-				setCRStatusConditionFn: temporalutil.NewExecuteActivityFunc[setCRStatusConditionArgs, setCRStatusConditionResult](ModuleName, "set_cr_status_condition", nil, temporalutil.DefaultFastTimeout),
-				updateCRMetadataFn:     temporalutil.NewExecuteActivityFunc[updateCRMetadataArgs, updateCRMetadataResult](ModuleName, "update_cr_metadata", nil, temporalutil.DefaultFastTimeout),
+				markCRCompleteFn:           temporalutil.NewExecuteActivityFunc[markCRCompleteArgs, markCRCompleteResult](ModuleName, "mark_cr_complete", nil, temporalutil.DefaultFastTimeout),
+				updateCRStatusFn:           temporalutil.NewExecuteActivityFunc[updateCRStatusArgs, updateCRStatusResult](ModuleName, "update_cr_status", nil, temporalutil.DefaultFastTimeout),
+				setCRStatusConditionFn:     temporalutil.NewExecuteActivityFunc[setCRStatusConditionArgs, setCRStatusConditionResult](ModuleName, "set_cr_status_condition", nil, temporalutil.DefaultFastTimeout),
+				updateCRMetadataFn:         temporalutil.NewExecuteActivityFunc[updateCRMetadataArgs, updateCRMetadataResult](ModuleName, "update_cr_metadata", nil, temporalutil.DefaultFastTimeout),
+				deleteMaintenanceRequestFn: temporalutil.NewExecuteActivityFunc[deleteMaintenanceRequestArgs, deleteMaintenanceRequestResult](ModuleName, "delete_maintenance_request", nil, temporalutil.DefaultFastTimeout),
 			}
 			uidArg := ""
+			versionArg := ""
 			if expectedUID != "" {
 				uidArg = fmt.Sprintf(", expected_uid=%q", expectedUID)
+				versionArg = `, expected_resource_version="7"`
 			}
-			runtime, session := nodeMutationScript(t, module, strings.ReplaceAll(`
+			runtime, session := nodeMutationScript(t, module, strings.NewReplacer("UID_ARG", uidArg, "VERSION_ARG", versionArg).Replace(`
     gvr = kubernetes.external_remediation_gvr
     kubernetes.mark_cr_complete("alpha", "request", gvrUID_ARG)
     kubernetes.update_cr_status("alpha", "request", gvr, "phase", "Done"UID_ARG)
     kubernetes.set_cr_condition("alpha", "request", gvr, "Complete", "True", "Done", "finished"UID_ARG)
     kubernetes.update_cr_metadata("alpha", "request", gvr, add_finalizers=["keep.example/finalizer"], remove_finalizers=[], labels={"keep": "value"}, annotations={"keep": "note"}UID_ARG)
-`, "UID_ARG", uidArg))
+    kubernetes.delete_maintenance_request("alpha", "request"UID_ARG VERSION_ARG)
+`))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, runtime, session) })
 			if err := env.GetWorkflowError(); err != nil {
 				t.Fatal(err)
@@ -286,6 +398,11 @@ func TestCRMutationBindingsCarryUID(t *testing.T) {
 				if expectedUID != "" {
 					args["expected_uid"] = expectedUID
 				}
+			}
+			want["delete_maintenance_request"] = map[string]any{"cluster_name": "alpha", "name": "request"}
+			if expectedUID != "" {
+				want["delete_maintenance_request"]["expected_uid"] = expectedUID
+				want["delete_maintenance_request"]["expected_resource_version"] = "7"
 			}
 			if !reflect.DeepEqual(calls, want) {
 				t.Errorf("activity payloads = %#v, want %#v", calls, want)

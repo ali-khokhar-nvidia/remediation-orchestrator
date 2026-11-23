@@ -4,7 +4,7 @@
 """nro_charts_with_image_bundle. Private; load it from //bazel:defs.bzl."""
 
 load(":chart.bzl", "nro_helm_package")
-load(":common.bzl", "CHART_ROOTS")
+load(":common.bzl", "CHART_ROOTS", "SERVER_CHARTS")
 load(":oci.bzl", "nro_helm_oci", "nro_oci_bundle")
 
 visibility("//...")
@@ -18,7 +18,8 @@ def nro_charts_with_image_bundle(name, image, image_acquisition = "supplied", st
     """
     common = {key: kwargs[key] for key in ("tags", "testonly", "visibility") if key in kwargs}
     charts = []
-    for chart, root in CHART_ROOTS.items():
+    for chart in SERVER_CHARTS:
+        root = CHART_ROOTS[chart]
         package = "{}_{}_package".format(name, chart)
         nro_helm_package(
             name = package,

@@ -40,6 +40,26 @@ func TestConvertPreservesCodeAndRewritesLinks(t *testing.T) {
 	}
 }
 
+func TestConvertRewritesAPILinksToFernRESTAPI(t *testing.T) {
+	source := "---\ntitle: Reference\n---\n\n" +
+		"[Overview](/docs/reference/api/nvidia-remediation-orchestration-server-api).\n\n" +
+		"[Root](/docs/reference/api).\n\n" +
+		"[Relative](./api/add-new-script).\n"
+	got, err := Convert([]byte(source), "reference/index.md", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"[Overview](/remediation-orchestrator/reference/rest-api)",
+		"[Root](/remediation-orchestrator/reference/rest-api)",
+		"[Relative](/remediation-orchestrator/reference/rest-api)",
+	} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("converted page lacks %q:\n%s", want, got)
+		}
+	}
+}
+
 func TestConvertRejectsUnresolvedRoutes(t *testing.T) {
 	_, err := Convert([]byte("---\ntitle: Guide\n---\n[Missing](/docs/no-such-page)"), "guide.md", nil)
 	if err == nil || !strings.Contains(err.Error(), "no Fern page") {

@@ -598,7 +598,10 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 	mux := router.WithRouteTags(originalMux)
 	publicMux := http.NewServeMux()
 	publicRoutes := router.WithRouteTags(publicMux)
-	authorizer := newAuthorizer(maestroConfig, logger)
+	authorizer, err := newAuthorizer(maestroConfig, logger)
+	if err != nil {
+		return fmt.Errorf("failed to create authorizer: %w", err)
+	}
 	authMux := authz.NewAuthorizedMux(mux, authorizer)
 
 	// Smoke-test scripts ship embedded in the binary and resolve from there
@@ -1290,20 +1293,28 @@ func loadLatestScripts(ctx context.Context, rt *scriptrt.Runtime, l *slog.Logger
 	}
 }
 
-func newAuthorizer(cfg *config.Config, logger *slog.Logger) authz.Authorizer {
+// unsupportedAuthorizationProviderError reports a provider that newAuthorizer cannot build.
+type unsupportedAuthorizationProviderError struct {
+	Provider string
+}
+
+func (e *unsupportedAuthorizationProviderError) Error() string {
+	return fmt.Sprintf("unsupported authorization provider %q", e.Provider)
+}
+
+func newAuthorizer(cfg *config.Config, logger *slog.Logger) (authz.Authorizer, error) {
 	switch cfg.AuthorizationProvider {
-	case "rbac":
+	case config.AuthorizationProviderRBAC:
 		logger.Info("using RBAC authorization provider")
 		authorizer := authz.NewRBACAuthorizer(strings.Split(cfg.SiteAdminGroups, ",")...)
 		if strings.TrimSpace(strings.ReplaceAll(cfg.SiteAdminGroups, ",", "")) == "" {
 			logger.Warn("MAESTRO_SITE_ADMIN_GROUPS is empty while MAESTRO_AUTHORIZATION_PROVIDER=rbac; site:admin routes will deny all users")
 		}
-		return authorizer.WithSiteRoleMapping(cfg.SiteRoleMapping)
-	case "", "none":
+		return authorizer.WithSiteRoleMapping(cfg.SiteRoleMapping), nil
+	case "", config.AuthorizationProviderNone:
 		logger.Info("authorization disabled (allow-all)")
-		return authz.NewAllowAllAuthorizer()
+		return authz.NewAllowAllAuthorizer(), nil
 	default:
-		logger.Warn("unknown authorization provider, using allow-all", slog.String("provider", cfg.AuthorizationProvider))
-		return authz.NewAllowAllAuthorizer()
+		return nil, &unsupportedAuthorizationProviderError{Provider: cfg.AuthorizationProvider}
 	}
 }

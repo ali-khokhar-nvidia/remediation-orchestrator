@@ -396,7 +396,7 @@ func ScreenTestOrchestrationWorkflow_v3(ctx workflow.Context, module *Module, op
 			// orchestration cannot collide; UnixNano is not a cross-tenant uniqueness
 			// guarantee. Deterministic, and version-gated so in-flight orchestrations
 			// keep producing the pre-change ID on replay.
-			phaseWorkflowID = computePhaseRunnerWorkflowID(workflow.GetInfo(ctx).WorkflowExecution.ID, phaseNum)
+			phaseWorkflowID = computePhaseRunnerWorkflowID(workflow.GetInfo(ctx).WorkflowExecution.ID, phaseNum, workflowIDLengthLimit(postgresWorkflowIDBoundInWorkflow(ctx)))
 		}
 		childOpts := workflow.ChildWorkflowOptions{
 			TaskQueue: module.Worker.TaskQueue(),

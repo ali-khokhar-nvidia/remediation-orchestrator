@@ -65,7 +65,7 @@ recidivist_status = recidivism.is_recidivist(
 
 recidivist_status = recidivism.is_recidivist(
     "gpu-h100-001"
-    cluster_id="10.65.255.65",
+    cluster_id="192.0.2.10",
     triage_class="gpu",
 )
 ```

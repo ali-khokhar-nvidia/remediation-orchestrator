@@ -212,7 +212,7 @@ and registers itself with `scriptnoderegistrypopulator`.
 
 Here is a starting template:
 
-```python
+```starlark
 # script_noderegistry_populator.star
 #
 # Populate the node registry from your environment's source of truth.

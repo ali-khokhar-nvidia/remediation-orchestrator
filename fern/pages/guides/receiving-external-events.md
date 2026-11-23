@@ -24,7 +24,8 @@ sequenceDiagram
     participant WF as Starlark workflow
     participant Down as Downstream handoff
 
-    Ext->>API: POST /api/v1/script/{name}/{function}<br/>Access token + JSON body
+    Ext->>API: POST /api/v1/script/{name}/{function}
+    Note over Ext,API: Access token + JSON body
     API->>API: Authenticate, parse args by docstring type
     API->>WF: Start or reuse workflow by workflow_id
     API-->>Ext: 202 Accepted { workflow_id }

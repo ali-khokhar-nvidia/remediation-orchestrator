@@ -501,7 +501,7 @@ func TestGetPendingCRsUsesExplicitTenantContext(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			st := &recordingEntrypointStore{}
-			crs, err := (&Activities{
+			crs, pollErrors, err := (&Activities{
 				kubeConfigPath: writeTestKubeConfig(t),
 				store:          st,
 			}).getPendingCRs(tc.ctx, "alpha")
@@ -510,6 +510,9 @@ func TestGetPendingCRsUsesExplicitTenantContext(t *testing.T) {
 			}
 			if len(crs) != 0 {
 				t.Fatalf("pending CRs = %d, want 0", len(crs))
+			}
+			if len(pollErrors) != 0 {
+				t.Fatalf("poll errors = %v, want none", pollErrors)
 			}
 			if st.calls != 1 {
 				t.Fatalf("GetLatestEntrypoints calls = %d, want 1", st.calls)

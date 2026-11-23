@@ -454,7 +454,7 @@ func TestAllAPIEndpointsWithEdgeCases(t *testing.T) {
 		}
 
 		for _, wf := range breakfixWorkflows {
-			if wf.ScriptName != "break_fix.star" && wf.ScriptName != "cw_pdx_break_fix_entry.star" {
+			if wf.ScriptName != "break_fix.star" && wf.ScriptName != "example_break_fix_entry.star" {
 				t.Errorf("Script name filter failed: expected breakfix script, got %s", wf.ScriptName)
 			}
 		}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,26 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalstorage"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 )
+
+// Accepted values for Config.AuthorizationProvider. The empty string behaves like AuthorizationProviderNone.
+// The option's allowed list in newConfigOptions decides what is accepted.
+const (
+	AuthorizationProviderNone = "none"
+	AuthorizationProviderRBAC = "rbac"
+)
+
+// InvalidOptionError reports a configuration value outside the option's accepted set. The value can
+// come from the flag, the environment variable or the default, so the error names both inputs.
+type InvalidOptionError struct {
+	Flag    string
+	Env     string
+	Value   string
+	Allowed []string
+}
+
+func (e *InvalidOptionError) Error() string {
+	return fmt.Sprintf("invalid value %q for -%s (%s): must be one of %q", e.Value, e.Flag, e.Env, e.Allowed)
+}
 
 type Config struct {
 	ConfigFile                      string
@@ -97,7 +118,7 @@ type Config struct {
 	EnableOnboardingUI              bool          // Flag to enable the tenant onboarding UI at /onboarding
 	EnableDynamicModules            bool          // Enable dynamic module loading via TOML config
 	AmplitudeAPIKey                 string        // Amplitude analytics API key; empty disables tracking
-	AuthorizationProvider           string        // Authorization provider to use; default is "none" (no authorization), other option is "rbac"
+	AuthorizationProvider           string        // Authorization provider: "none" (default) or "" disables authorization, "rbac" enables built-in RBAC
 	SiteAdminGroups                 string        // Comma-separated OIDC groups allowed to administer tenants across the deployment
 	TenantReaperStaleAfterDays      int           // Days a tenant may sit in configuring with no updates before the reaper soft-deletes it
 	TenantReaperIntervalHours       int           // How often, in hours, the onboarding reaper runs
@@ -108,13 +129,14 @@ type Config struct {
 }
 
 // configOption represents a generic configuration option that can be set via flag or environment variable
-type configOption[T any] struct {
+type configOption[T comparable] struct {
 	destination   *T
 	defaultValue  T
 	description   string
 	flagName      string
 	envName       string
 	parseEnvValue func(string) (T, error) // Optional override for the legacy environment parser.
+	allowed       []T                     // Optional closed set; the resolved value must be one of these.
 }
 
 type configOptions struct {
@@ -165,7 +187,18 @@ func (options configOptions) processEnvVars(fs *flag.FlagSet) error {
 	if err := processEnvVars(options.float64Options, explicitFlags); err != nil {
 		return err
 	}
-	return processEnvVars(options.durationOptions, explicitFlags)
+	if err := processEnvVars(options.durationOptions, explicitFlags); err != nil {
+		return err
+	}
+	// Validated only after every override is applied, so a rejected value still leaves the rest
+	// of the config, such as the log settings, loaded.
+	return errors.Join(
+		validateAllowed(options.stringOptions),
+		validateAllowed(options.boolOptions),
+		validateAllowed(options.intOptions),
+		validateAllowed(options.float64Options),
+		validateAllowed(options.durationOptions),
+	)
 }
 
 // NewConfigFromFlagSet creates a config and registers all config flags on fs.
@@ -175,13 +208,14 @@ func NewConfigFromFlagSet(fs *flag.FlagSet) *Config {
 	return &c
 }
 
-// FinalizeConfigFromFlagsAndEnv applies environment variables after command-line
-// flags are parsed and loads site policy before commands can change the database.
+// FinalizeConfigFromFlagsAndEnv applies environment variables after command-line flags are parsed,
+// rejects values outside an option's allowed set and loads site policy before commands can change
+// the database.
 func FinalizeConfigFromFlagsAndEnv(c *Config, fs *flag.FlagSet) error {
 	if err := newConfigOptions(c).processEnvVars(fs); err != nil {
 		return err
 	}
-	if c.AuthorizationProvider == "rbac" && c.SiteConfigFile != "" {
+	if c.AuthorizationProvider == AuthorizationProviderRBAC && c.SiteConfigFile != "" {
 		path := c.SiteConfigFile
 		// Serving startup changes to the workspace directory under bazel run.
 		if workspaceDir := os.Getenv("BUILD_WORKSPACE_DIRECTORY"); workspaceDir != "" && !filepath.IsAbs(path) {
@@ -438,10 +472,11 @@ func newConfigOptions(c *Config) configOptions {
 		},
 		{
 			destination:  &c.AuthorizationProvider,
-			defaultValue: "none",
-			description:  "authorization provider: \"none\" (allow all) or \"rbac\" (built-in RBAC)",
+			defaultValue: AuthorizationProviderNone,
+			description:  fmt.Sprintf("authorization provider: %q (allow all) or %q (built-in RBAC)", AuthorizationProviderNone, AuthorizationProviderRBAC),
 			flagName:     "authorization-provider",
 			envName:      "MAESTRO_AUTHORIZATION_PROVIDER",
+			allowed:      []string{AuthorizationProviderNone, AuthorizationProviderRBAC, ""},
 		},
 		{
 			destination:  &c.SiteAdminGroups,
@@ -790,7 +825,7 @@ func newConfigOptions(c *Config) configOptions {
 }
 
 // processEnvVars handles environment variable overrides for configuration options
-func processEnvVars[T any](options []configOption[T], explicitFlags map[string]bool) error {
+func processEnvVars[T comparable](options []configOption[T], explicitFlags map[string]bool) error {
 	for _, opt := range options {
 		if explicitFlags[opt.flagName] {
 			continue
@@ -899,6 +934,26 @@ func validateKeys[T any](entries []T, key func(T) string, field string) error {
 			return fmt.Errorf("rbac.%s: duplicate mapping key %q", field, value)
 		}
 		seen[value] = true
+	}
+	return nil
+}
+
+// validateAllowed rejects the first option whose resolved value is outside its allowed set.
+func validateAllowed[T comparable](options []configOption[T]) error {
+	for _, opt := range options {
+		if opt.allowed == nil || slices.Contains(opt.allowed, *opt.destination) {
+			continue
+		}
+		allowed := make([]string, len(opt.allowed))
+		for i, value := range opt.allowed {
+			allowed[i] = fmt.Sprint(value)
+		}
+		return &InvalidOptionError{
+			Flag:    opt.flagName,
+			Env:     opt.envName,
+			Value:   fmt.Sprint(*opt.destination),
+			Allowed: allowed,
+		}
 	}
 	return nil
 }

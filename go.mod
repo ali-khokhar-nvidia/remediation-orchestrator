@@ -59,6 +59,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.4.1
 	github.com/nebius/gosdk v0.2.45
 	github.com/neilotoole/slogt v1.1.0
+	github.com/nexus-rpc/sdk-go v0.7.0
 	github.com/nvidia/nvsentinel/data-models v0.0.0-20261001110045-8af8a1b42bb7
 	github.com/oklog/run v1.2.0
 	github.com/oracle/oci-go-sdk/v65 v65.108.3
@@ -323,7 +324,6 @@ require (
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
 	github.com/nexus-rpc/nexus-proto-annotations v0.1.0 // indirect
-	github.com/nexus-rpc/sdk-go v0.7.0 // indirect
 	github.com/olekukonko/cat v0.0.0-20250911104152-50322a0618f6 // indirect
 	github.com/olekukonko/errors v1.1.0 // indirect
 	github.com/olekukonko/ll v0.1.4-0.20260115111900-9e59c2286df0 // indirect

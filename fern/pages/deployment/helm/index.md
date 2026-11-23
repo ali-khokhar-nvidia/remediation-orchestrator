@@ -15,8 +15,10 @@ pinned upstream charts. It then installs the bootstrap and NRO charts from this
 checkout. Bootstrap Jobs prepare the NRO database schema and Temporal before Helmfile
 installs or upgrades NRO.
 
-You can also install either local chart with plain Helm. The Bazel module `nro_helm`
-runs cluster-free tests of the stack and builds chart packages and OCI bundles.
+You can also install the local charts with plain Helm. The independent
+[Relay Agent chart](reference/relay-agent-chart.md) runs the
+Agent in a data-hall cluster; Helmfile does not install it with the server stack.
+The Bazel module `nro_helm` runs cluster-free tests and builds chart packages and OCI bundles.
 
 The `0.1.0` NRO chart is experimental. The stack has no production profile, and
 [Known limits](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/helm/DESIGN.md#known-limits) lists what stays your responsibility.
@@ -84,7 +86,8 @@ file, or declare an environment of your own
 - [Design](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/helm/DESIGN.md): the release graph and design decisions, with known limits.
 - [Application chart](reference/application-chart.md) and
   [bootstrap chart](reference/bootstrap-chart.md): plain-Helm
-  usage of each chart.
+  usage of each server chart. The [Relay Agent chart](reference/relay-agent-chart.md)
+  describes the separate Agent image and certificate prerequisites.
 - [Bazel integration](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/helm/BAZEL.md): how to add `nro_helm` to another Bazel module and use its
   targets and pinned tools, with a
   [consumer module example](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/helm/examples/consumer-module/README.md).

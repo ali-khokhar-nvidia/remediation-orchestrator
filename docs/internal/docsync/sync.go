@@ -25,6 +25,9 @@ import (
 
 const githubSource = "https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/"
 
+// fernRESTAPIPath matches the REST API slug in fern/index.yml.
+const fernRESTAPIPath = "/remediation-orchestrator/reference/rest-api"
+
 // ModuleRoot supports both Bazel workspace layouts without writing into the
 // private monorepo's root docs directory.
 func ModuleRoot(workspace string) (string, error) {
@@ -141,6 +144,9 @@ func Sync(root, referenceFile, helmDir, apiFile string) error {
 		if operationErr := write(filepath.Join(pages, filepath.FromSlash(name)), converted); operationErr != nil {
 			return operationErr
 		}
+	}
+	if operationErr := write(filepath.Join(pages, filepath.FromSlash(restAPIOverviewPage)), []byte(restAPIOverview)); operationErr != nil {
+		return operationErr
 	}
 	index, err := os.ReadFile(filepath.Join(root, "fern", "index.template.yml"))
 	if err != nil {
@@ -298,9 +304,9 @@ func Convert(data []byte, name string, routes map[string]string) ([]byte, error)
 		if parseErr != nil || u.IsAbs() || u.Host != "" || u.Path == "" {
 			return raw, parseErr
 		}
-		if strings.HasPrefix(u.Path, "/docs/reference/api") {
-			u.Path = "/remediation-orchestrator/reference/api" + strings.TrimPrefix(u.Path, "/docs/reference/api")
-			return u.String(), nil
+		if u.Path == "/docs/reference/api" || strings.HasPrefix(u.Path, "/docs/reference/api/") {
+			// Fern and Docusaurus name endpoint pages differently, so API links land on the REST API root.
+			return fernRESTAPIPath, nil
 		}
 		if strings.HasPrefix(u.Path, "/docs/") {
 			route := strings.TrimSuffix(strings.TrimPrefix(u.Path, "/docs/"), "/")
@@ -331,9 +337,8 @@ func Convert(data []byte, name string, routes map[string]string) ([]byte, error)
 				u.Path = filepath.ToSlash(rel)
 				return u.String(), nil
 			}
-			if route == "reference/api" {
-				u.Path = "/remediation-orchestrator/reference/api"
-				return u.String(), nil
+			if route == "reference/api" || strings.HasPrefix(route, "reference/api/") {
+				return fernRESTAPIPath, nil
 			}
 			target := path.Clean(path.Join("docs/docs", path.Dir(name), u.Path))
 			if strings.HasPrefix(target, "docs/docs/contributing/") {

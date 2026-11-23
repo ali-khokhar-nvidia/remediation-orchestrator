@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+{{- if and .Values.enabled .Values.route.enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: {{ include "remediation-orchestrator-relay-agent.fullname" . | quote }}
+  labels:
+    {{- include "remediation-orchestrator-relay-agent.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ required "route.gatewayName is required when route.enabled" .Values.route.gatewayName | quote }}
+      namespace: {{ required "route.gatewayNamespace is required when route.enabled" .Values.route.gatewayNamespace | quote }}
+      sectionName: {{ required "route.gatewayListenerName is required when route.enabled" .Values.route.gatewayListenerName | quote }}
+  hostnames:
+    - {{ required "route.hostname is required when route.enabled" .Values.route.hostname | quote }}
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: {{ include "remediation-orchestrator-relay-agent.fullname" . | quote }}
+          port: {{ .Values.service.port }}
+{{- end }}

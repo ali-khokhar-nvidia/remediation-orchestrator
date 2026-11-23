@@ -52,6 +52,9 @@ navigation:
       - page: Deploying Scripts from CI
         slug: deploying-scripts
         path: ./pages/guides/deploying-scripts.md
+      - page: Nexus Service Lifecycle
+        slug: nexus-lifecycle
+        path: ./pages/guides/nexus-lifecycle.md
 
   - section: Deployment
     slug: deployment
@@ -103,6 +106,9 @@ navigation:
               - page: "Bootstrap chart"
                 slug: "bootstrap-chart"
                 path: ./pages/deployment/helm/reference/bootstrap-chart.md
+              - page: "Relay Agent chart"
+                slug: "relay-agent-chart"
+                path: ./pages/deployment/helm/reference/relay-agent-chart.md
       # END generated: deployment/helm
       - page: Build and Publish Images
         slug: images
@@ -209,6 +215,9 @@ navigation:
               - page: "monitor"
                 slug: "monitor"
                 path: ./pages/reference/starlark/modules/monitor.mdx
+              - page: "nexus"
+                slug: "nexus"
+                path: ./pages/reference/starlark/modules/nexus.mdx
               - page: "noderegistry"
                 slug: "noderegistry"
                 path: ./pages/reference/starlark/modules/noderegistry.mdx
@@ -658,3 +667,4 @@ navigation:
       - api: REST API
         api-name: rest
         slug: rest-api
+        summary: ./pages/reference/rest-api/overview.mdx

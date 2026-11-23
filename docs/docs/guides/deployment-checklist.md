@@ -297,8 +297,10 @@ Authorization-related variables:
 | `MAESTRO_AUTHORIZATION_PROVIDER` | `none` (default, allow-all) or `rbac` (built-in RBAC) |
 | `MAESTRO_SITE_ADMIN_GROUPS` | Comma-separated OIDC groups that receive `site:admin` when RBAC is enabled |
 
-`MAESTRO_AUTHORIZATION_PROVIDER` defaults to `none` (allow-all). Set it to
-`rbac` to enable built-in authorization. When `rbac` is enabled, set
+`MAESTRO_AUTHORIZATION_PROVIDER` defaults to `none` (allow-all); an empty
+value is treated like `none`. Set it to `rbac` to enable built-in
+authorization. Any other value, including a different case such as `RBAC`,
+stops startup with an error. When `rbac` is enabled, set
 `MAESTRO_SITE_ADMIN_GROUPS`: an empty list leaves every `site:admin` route
 (tenant onboarding and lifecycle) behind a permanently empty allow-list, and
 Remediation Orchestrator logs a warning at startup. Access is granted only where a tenant

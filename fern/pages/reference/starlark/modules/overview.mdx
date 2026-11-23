@@ -35,6 +35,7 @@ Modules available to Remediation Orchestrator workflow scripts.
 - [messaging](./messaging.mdx): messaging module
 - [metrics](./metrics.mdx): This module provides utilities for recording workflow metrics.
 - [monitor](./monitor.mdx): Monitor provides an on-call interface for cluster and node health. It does not expose Starlark functions.
+- [nexus](./nexus.mdx): Call Temporal Nexus operations served by a process outside Remediation Orchestrator. Tenant configuration enables services; the runtime discovers their operations in the background. Each call records its observed interface; a discovery flush invalidates metadata for subsequent lookups. A run can have at most 30 calls in flight, the Temporal server's default limit; a call beyond that fails, so a script fanning out wider must bound its own concurrency. Canceled calls keep their slot until the operation closes. Cancellation allows up to one second for the operation to close before returning.
 - [noderegistry](./noderegistry.mdx): This module provides functionality for interacting with the node registry.
 - [objectstore](./objectstore.mdx): This module provides utilities for interacting with object storage.
 - [patterns](./patterns.mdx): Provides common patterns for flow control and data types.

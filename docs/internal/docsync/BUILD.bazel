@@ -10,6 +10,7 @@ go_library(
         "mdx.go",
         "navigation.go",
         "openapi.go",
+        "restapi.go",
         "splice.go",
         "sync.go",
     ],

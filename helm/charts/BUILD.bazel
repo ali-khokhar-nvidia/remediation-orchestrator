@@ -15,6 +15,7 @@ package(default_visibility = ["//:__pkg__"])
 exports_files([
     "remediation-orchestrator/LICENSE",
     "remediation-orchestrator-bootstrap/LICENSE",
+    "remediation-orchestrator-relay-agent/Chart.yaml",
     "remediation-orchestrator/Chart.yaml",
     "remediation-orchestrator/ci/lint-values.yaml",
     "remediation-orchestrator/values.schema.json",
@@ -26,6 +27,7 @@ filegroup(
     name = "docs",
     srcs = [
         "remediation-orchestrator-bootstrap/README.md",
+        "remediation-orchestrator-relay-agent/README.md",
         "remediation-orchestrator/README.md",
     ],
 )
@@ -66,6 +68,15 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+filegroup(
+    name = "remediation_orchestrator_relay_agent",
+    srcs = glob(
+        ["remediation-orchestrator-relay-agent/**"],
+        exclude = SOURCE_EXCLUDES,
+    ),
+    visibility = ["//visibility:public"],
+)
+
 # The files a chart package may hold, relative to each chart root. Any other file in a
 # chart directory, such as a stray values file, stays out of the package; .helmignore
 # then applies to these. //bazel/tests:artifacts_test compares each package with the
@@ -75,14 +86,20 @@ PACKAGE_FILES = [
     "Chart.yaml",
     "LICENSE",
     "README.md",
-    "values.schema.json",
     "values.yaml",
     "templates/**",
 ]
 
 PACKAGE_EXTRA_FILES = {
-    "remediation_orchestrator": ["examples/**"],
-    "remediation_orchestrator_bootstrap": ["files/**"],
+    "remediation_orchestrator": [
+        "examples/**",
+        "values.schema.json",
+    ],
+    "remediation_orchestrator_bootstrap": [
+        "files/**",
+        "values.schema.json",
+    ],
+    "remediation_orchestrator_relay_agent": [],
 }
 
 # Each chart's packageable files, the srcs of its packages.

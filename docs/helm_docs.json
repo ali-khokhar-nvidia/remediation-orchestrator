@@ -114,6 +114,12 @@
         "audience": "operator"
     },
     {
+        "source": "charts/remediation-orchestrator-relay-agent/README.md",
+        "page": "reference/relay-agent-chart",
+        "title": "Relay Agent chart",
+        "audience": "operator"
+    },
+    {
         "source": "BAZEL.md",
         "page": "reference/bazel",
         "title": "Bazel integration",

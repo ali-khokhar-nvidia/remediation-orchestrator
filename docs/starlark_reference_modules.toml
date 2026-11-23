@@ -44,6 +44,8 @@ default_model = "gpt-4.1"
 
 [modules.monitor]
 
+[modules.nexus]
+
 [modules.noderegistry]
 
 [modules.objectstore]
