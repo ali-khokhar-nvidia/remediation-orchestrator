@@ -224,7 +224,7 @@ func TestPipelineResetDomainTestBindingScopesTheResetToTheSuite(t *testing.T) {
 
 func TestResetToPhaseBinding(t *testing.T) {
 	call := func(nodes string) resetBindingRun {
-		return runResetStarlark(t, fmt.Sprintf("def main():\n    result = screentest.pipeline_reset_domain_to_phase('test', %q, phase='MNST')\n    if result['phases'] != ['MNST', 'MRST']:\n        fail('unexpected reset result')\n", nodes))
+		return runResetStarlark(t, fmt.Sprintf("def main():\n    result = screentest.pipeline_reset_to_phase('test', %q, phase='MNST')\n    if result['phases'] != ['MNST', 'MRST']:\n        fail('unexpected reset result')\n", nodes))
 	}
 	run := call("h[1-2],h1")
 	if run.err != nil || len(run.phasesReset) != 1 {
@@ -270,7 +270,7 @@ func TestResetToPhaseFromActiveRegistration(t *testing.T) {
 		}
 	}
 	register(spec)
-	script := "def main():\n    return screentest.pipeline_reset_domain_to_phase('test', 'h[1-2]', phase='MNST')\n"
+	script := "def main():\n    return screentest.pipeline_reset_to_phase('test', 'h[1-2]', phase='MNST')\n"
 	if run := runResetWithStore(t, script, pool, tenant); run.err != nil {
 		t.Fatal(run.err)
 	}

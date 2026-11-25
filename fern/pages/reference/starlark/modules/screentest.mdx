@@ -81,7 +81,7 @@ The screentest module provides multi-rack screen testing orchestration capabilit
 - [pipeline_notification_args](#pipeline_notification_args)
 - [pipeline_reset_domain](#pipeline_reset_domain)
 - [pipeline_reset_domain_test](#pipeline_reset_domain_test)
-- [pipeline_reset_domain_to_phase](#pipeline_reset_domain_to_phase)
+- [pipeline_reset_to_phase](#pipeline_reset_to_phase)
 - [record_group_event](#record_group_event)
 - [record_orchestration_event](#record_orchestration_event)
 - [record_phase_event](#record_phase_event)
@@ -771,9 +771,9 @@ Resets a single screen test workflow for the domain containing hostname (optiona
 
 </StarlarkMember>
 
-## pipeline_reset_domain_to_phase
+## pipeline_reset_to_phase
 
-<StarlarkMember signature="screentest.pipeline_reset_domain_to_phase(pipeline_name, nodes, phase)">
+<StarlarkMember signature="screentest.pipeline_reset_to_phase(pipeline_name, nodes, phase)">
 Restarts selected hosts at a phase of the active pipeline, clearing earlier evidence for that phase and every successor in one transaction.
 
 <StarlarkParams label="Parameters">

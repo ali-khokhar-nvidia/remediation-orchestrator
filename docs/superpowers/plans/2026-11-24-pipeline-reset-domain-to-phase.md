@@ -60,7 +60,7 @@
 
 **Files:** `modules/screentest/screentest.go`, `modules/screentest/screentest_reset_binding_test.go`, and `modules/screentest/touchless/README.md`.
 
-- [ ] Extend the binding fixture with `pipeline_reset_domain_to_phase("my_pipeline", "d1r1T-[01-10],d1r1T-[16-18]", phase="MNST")`. Assert 13 unique hosts in the write activity. Verify overlapping ranges select each host once. Empty or malformed input, missing node IDs, absent topology locations, and a second domain must each produce zero calls to the write activity.
+- [ ] Extend the binding fixture with `pipeline_reset_to_phase("my_pipeline", "d1r1T-[01-10],d1r1T-[16-18]", phase="MNST")`. Assert 13 unique hosts in the write activity. Verify overlapping ranges select each host once. Empty or malformed input, missing node IDs, absent topology locations, and a second domain must each produce zero calls to the write activity.
 - [ ] Run `bazel test //modules/screentest:screentest_test` and confirm the binding cases fail.
 - [ ] Register the binding and activities alongside existing resets. Validate provider availability, expand with the existing Slurm parser, deduplicate and sort hosts, check their batched topology locations, and use `resolveResetTargets` for stable IDs. Record the active definition as a read activity result. Pass it to the writer with the actor and one `workflow.Now(ctx)` timestamp. On success return `pipeline_name`, `domain_name`, `phases`, `reset_hostnames`, and `reset_at`.
 - [ ] Add an operator example explaining the inclusive restart phase and event-time boundary. Exercise the normal binding-to-store path with a subsequent tick, including a host earlier than the target and one with no prior runs. Verify a database failure never returns success.

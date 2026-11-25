@@ -3,7 +3,7 @@
 Operators can restart part of a registered screen-test pipeline for an exact set of hosts within one topology domain.
 
 ```python
-screentest.pipeline_reset_domain_to_phase(
+screentest.pipeline_reset_to_phase(
     "my_pipeline",
     "d1r1T-[01-10],d1r1T-[16-18]",
     phase="MNST",

@@ -520,7 +520,7 @@ route) when they judge.
 
 ## Restarting a phase
 
-`screentest.pipeline_reset_domain_to_phase("my_pipeline", "node[01-04],node09", phase="MNST")`
+`screentest.pipeline_reset_to_phase("my_pipeline", "node[01-04],node09", phase="MNST")`
 restarts those five hosts at MNST and clears progress for all successor phases
 in the active definition. All hosts must belong to one topology domain. A host
 still working on a prerequisite finishes it first. Test events timestamped at

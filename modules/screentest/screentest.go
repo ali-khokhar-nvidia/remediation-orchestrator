@@ -2385,7 +2385,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				}
 			},
 		),
-		"pipeline_reset_domain_to_phase": scriptrt.MakeStarFn(
+		"pipeline_reset_to_phase": scriptrt.MakeStarFn(
 			"Restarts selected hosts at a phase of the active pipeline, clearing earlier evidence for that phase and every successor in one transaction.",
 			[]scriptrt.Param{
 				{Name: "pipeline_name", Doc: "Name of the registered pipeline."},
