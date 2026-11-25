@@ -64,6 +64,7 @@ go_library(
         "screentest_notifications.go",
         "screentest_orchestrator.go",
         "screentest_override.go",
+        "screentest_phase_reset.go",
         "screentest_pipeline_notification_store.go",
         "screentest_queries.go",
         "screentest_shared_result_store.go",

@@ -141,3 +141,46 @@ func registerPipelineTx(ctx context.Context, db txBeginner, tenantUUID uuid.UUID
 	}
 	return nil
 }
+
+// RegisteredSpec pairs a tenant-visible definition with the scope used by evidence reads.
+type RegisteredSpec struct {
+	ScriptName     string
+	EntrypointName string
+	Spec           map[string]any
+}
+
+// ActivePipelineSpecs reads every matching definition of the tenant's active script version.
+func ActivePipelineSpecs(ctx context.Context, db pgConn, name string) ([]RegisteredSpec, error) {
+	tenant, err := resolveTenantFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.Query(ctx, `
+		SELECT p.script_name, p.entrypoint_name, s.spec
+		FROM screentest_pipelines p
+		JOIN tenant_visible_scripts v ON v.tenant_uuid = p.tenant_uuid AND v.name = p.script_name
+		JOIN screentest_pipeline_specs s ON s.tenant_uuid = p.tenant_uuid AND s.script_id = v.id
+			AND s.script_name = p.script_name AND s.entrypoint_name = p.entrypoint_name
+		WHERE p.tenant_uuid = @tenant_uuid AND p.name = @name AND s.spec->>'name' = p.name
+		ORDER BY s.spec_digest`, pgx.NamedArgs{"tenant_uuid": tenant, "name": name})
+	if err != nil {
+		return nil, err
+	}
+	specs, err := pgx.CollectRows(rows, pgx.RowToStructByPos[RegisteredSpec])
+	if err == nil && len(specs) == 0 {
+		return nil, fmt.Errorf("%w: no active registered spec for pipeline %q", ErrResetValidation, name)
+	}
+	return specs, err
+}
+
+// PhaseResetTests identifies the evidence for one phase of an operator restart.
+type PhaseResetTests struct {
+	Phase PhaseType
+	Tests []ResetTest
+}
+
+// PhaseResetDefinition pins the ordered affected phases for an activity retry.
+type PhaseResetDefinition struct {
+	Scope  PipelineScope
+	Phases []PhaseResetTests
+}

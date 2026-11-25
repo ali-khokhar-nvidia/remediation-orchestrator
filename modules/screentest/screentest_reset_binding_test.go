@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
@@ -19,8 +21,11 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/topology"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
@@ -28,6 +33,7 @@ type resetBindingRun struct {
 	domainReads []getHostnamesInDomainArgs
 	domainReset []pipeline.ResetPipelineDomainArgs
 	testsReset  []pipeline.ResetPipelineTestsArgs
+	phasesReset []pipeline.ResetDomainToPhaseArgs
 	err         error
 }
 
@@ -36,12 +42,24 @@ type resetBindingRun struct {
 // names racks only when asked
 func runResetStarlark(t *testing.T, starBody string) resetBindingRun {
 	t.Helper()
+	return runResetWithStore(t, starBody, nil, "")
+}
+
+func runResetWithStore(t *testing.T, starBody string, pool *pgxpool.Pool, tenant string) resetBindingRun {
+	t.Helper()
 	var run resetBindingRun
 
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+	registry := newMockNodeRegistryProvider().AddNode("", "h1", "dcn-1").AddNode("", "h2", "dcn-2")
+	members := []string{"h1", "h2", "overlap", "unregistered"}
+	for i := 1; i <= 18; i++ {
+		host := fmt.Sprintf("d1r1T-%02d", i)
+		members = append(members, host)
+		registry.AddNode("", host, "id-"+host)
+	}
 	readFn := func(_ context.Context, args getHostnamesInDomainArgs) (*getHostnamesInDomainResult, error) {
 		run.domainReads = append(run.domainReads, args)
-		result := &getHostnamesInDomainResult{Hostnames: []string{"h1", "h2"}, DomainName: "d1"}
+		result := &getHostnamesInDomainResult{Hostnames: members, DomainName: "d1"}
 		if args.ResolveRacks {
 			result.RackNames = []string{"r1"}
 		}
@@ -56,8 +74,45 @@ func runResetStarlark(t *testing.T, starBody string) resetBindingRun {
 		return &pipeline.ResetPipelineTestsResult{}, nil
 	}
 
-	registry := newMockNodeRegistryProvider().AddNode("", "h1", "dcn-1").AddNode("", "h2", "dcn-2")
 	m := &Module{config: &ModuleConfig{}, nodeRegistryProvider: registry}
+	lookup := func(_ context.Context, args phaseResetLookup) (*pipeline.PhaseResetDefinition, error) {
+		if args.PipelineName != "test" || args.Phase != "MNST" {
+			return nil, fmt.Errorf("unexpected lookup: %+v", args)
+		}
+		return &pipeline.PhaseResetDefinition{Scope: pipeline.PipelineScope{ScriptName: "test.star", EntrypointName: "main"}, Phases: []pipeline.PhaseResetTests{{Phase: "MNST"}, {Phase: "MRST"}}}, nil
+	}
+	write := func(_ context.Context, args pipeline.ResetDomainToPhaseArgs) (*pipeline.ResetPipelineDomainResult, error) {
+		run.phasesReset = append(run.phasesReset, args)
+		return &pipeline.ResetPipelineDomainResult{}, nil
+	}
+	if pool != nil {
+		m.pool = pool
+		activities := &screentestActivities{module: m}
+		writer := pipeline.NewActivities(pool, nil, nil)
+		lookup = func(ctx context.Context, args phaseResetLookup) (*pipeline.PhaseResetDefinition, error) {
+			return activities.resolvePhaseReset(tenantcontext.WithTenantUUIDInContext(ctx, tenant), args)
+		}
+		write = func(ctx context.Context, args pipeline.ResetDomainToPhaseArgs) (*pipeline.ResetPipelineDomainResult, error) {
+			return writer.ResetDomainToPhase(tenantcontext.WithTenantUUIDInContext(ctx, tenant), args)
+		}
+	}
+	locations := func(_ context.Context, args getNodeLocationsArgs) (*getNodeLocationsResult, error) {
+		res := &getNodeLocationsResult{Locations: map[string]topology.NodeLocation{}}
+		for _, h := range args.Hostnames {
+			domain := "d1"
+			if h == "overlap" {
+				domain = "d2"
+			}
+			res.Locations[h] = topology.NodeLocation{DomainName: domain}
+		}
+		return res, nil
+	}
+	m.getNodeLocationsFn = temporalutil.NewExecuteActivityFunc("screentest", "locations", locations, temporalutil.DefaultFastTimeout)
+	env.RegisterActivityWithOptions(locations, activity.RegisterOptions{Name: "screentest/locations"})
+	m.resolvePhaseResetFn = temporalutil.NewExecuteActivityFunc("screentest", "lookup", lookup, temporalutil.DefaultFastTimeout)
+	m.resetDomainToPhaseFn = temporalutil.NewExecuteActivityFunc("screentest", "restart", write, temporalutil.DefaultFastTimeout)
+	env.RegisterActivityWithOptions(lookup, activity.RegisterOptions{Name: "screentest/lookup"})
+	env.RegisterActivityWithOptions(write, activity.RegisterOptions{Name: "screentest/restart"})
 	m.getHostnamesInDomainFn = temporalutil.NewExecuteActivityFunc("screentest", "get_hostnames_in_domain", readFn, temporalutil.DefaultFastTimeout)
 	m.resetPipelineDomainFn = temporalutil.NewExecuteActivityFunc("screentest", "reset_pipeline_domain", resetDomainFn, temporalutil.DefaultFastTimeout)
 	m.resetPipelineTestsFn = temporalutil.NewExecuteActivityFunc("screentest", "reset_pipeline_domain_test", resetTestsFn, temporalutil.DefaultFastTimeout)
@@ -164,5 +219,67 @@ func TestPipelineResetDomainTestBindingScopesTheResetToTheSuite(t *testing.T) {
 	}
 	if len(run.testsReset) != 1 || len(run.testsReset[0].Tests) != 1 || run.testsReset[0].Tests[0].SuiteName != "gpu_burn" {
 		t.Errorf("reset = %+v, want one test scoped to suite gpu_burn", run.testsReset)
+	}
+}
+
+func TestResetToPhaseBinding(t *testing.T) {
+	call := func(nodes string) resetBindingRun {
+		return runResetStarlark(t, fmt.Sprintf("def main():\n    result = screentest.pipeline_reset_domain_to_phase('test', %q, phase='MNST')\n    if result['phases'] != ['MNST', 'MRST']:\n        fail('unexpected reset result')\n", nodes))
+	}
+	run := call("h[1-2],h1")
+	if run.err != nil || len(run.phasesReset) != 1 {
+		t.Fatalf("reset: %+v", run)
+	}
+	got := run.phasesReset[0]
+	if !slices.Equal(got.DatacenterNodeIDs, []string{"dcn-1", "dcn-2"}) || got.DomainName != "d1" || got.ResetAt.IsZero() {
+		t.Fatalf("write: %+v", got)
+	}
+	run = call("d1r1T-[01-10],d1r1T-[16-18]")
+	if run.err != nil || len(run.phasesReset) != 1 || len(run.phasesReset[0].DatacenterNodeIDs) != 13 {
+		t.Fatalf("disjoint ranges: %+v", run)
+	}
+	run = call("h1")
+	if run.err != nil || len(run.phasesReset) != 1 || len(run.phasesReset[0].DatacenterNodeIDs) != 1 {
+		t.Fatalf("subset: %+v", run)
+	}
+	for _, nodes := range []string{"h1,overlap", "h1,unregistered", "h1,elsewhere", "h[1-x]", "h1,,h2", ""} {
+		run := call(nodes)
+		if run.err == nil || len(run.phasesReset) != 0 {
+			t.Errorf("%q: %+v", nodes, run)
+		}
+	}
+}
+
+func TestResetToPhaseFromActiveRegistration(t *testing.T) {
+	pool := dbtest.NewMaestroTestDB(t)
+	tenant := uuid.NewString()
+	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), tenant)
+	if _, err := pool.Exec(ctx, `INSERT INTO tenants (uuid,id,status) VALUES ($1,$2,'active')`, tenant, "restart-"+tenant); err != nil {
+		t.Fatal(err)
+	}
+	scope := pipeline.PipelineScope{ScriptName: "test.star", EntrypointName: "main"}
+	var version uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO scripts (tenant_uuid,name,contents) VALUES ($1,$2,'# example') RETURNING id`, tenant, scope.ScriptName).Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	spec := []byte(`{"name":"test","suites":{"a":{"script_name":"screens.star","workflow_name":"first"},"b":{"script_name":"screens.star","workflow_name":"second"}},"phases":[{"name":"SNST","role":"screening","suites":["a"],"min_nodes":1,"launch":{"unit":"domain"},"on_pass":{"to":"MNST","via":"history"}},{"name":"MNST","role":"screening","suites":["b"],"min_nodes":1,"launch":{"unit":"domain"},"on_pass":{"to_role":"screening"}}]}`)
+	register := func(spec []byte) {
+		t.Helper()
+		if err := pipeline.RegisterPipeline(ctx, pool, pipeline.RegisterPipelineArgs{Scope: scope, ScriptID: version, Name: "test", Spec: spec}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	register(spec)
+	script := "def main():\n    return screentest.pipeline_reset_domain_to_phase('test', 'h[1-2]', phase='MNST')\n"
+	if run := runResetWithStore(t, script, pool, tenant); run.err != nil {
+		t.Fatal(run.err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM screentest_pipeline_resets WHERE tenant_uuid=$1 AND restart_phase='MNST' AND test_workflow_name='screen_test_second'`, tenant).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("expected two active-version cutoffs, got %d: %v", n, err)
+	}
+	register([]byte(strings.Replace(string(spec), `"second"`, `"different"`, 1)))
+	if run := runResetWithStore(t, script, pool, tenant); run.err == nil || !strings.Contains(run.err.Error(), "disagree") {
+		t.Fatalf("conflicting active specs: %v", run.err)
 	}
 }

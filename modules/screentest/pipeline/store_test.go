@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
@@ -5155,5 +5156,116 @@ func TestBatchApplyNodeTransitionAppliesDifferentFactsForOneNodeInOrder(t *testi
 	}
 	if state.CurrentPhaseStatus != PhaseStatusPassed || state.LastTransitionID == nil || *state.LastTransitionID != transitions[1].ID {
 		t.Errorf("state = %s anchored at %v, want PASSED anchored at the later transition %d", state.CurrentPhaseStatus, state.LastTransitionID, transitions[1].ID)
+	}
+}
+
+func TestResetDomainToPhaseAtomic(t *testing.T) {
+	pool := dbtest.NewMaestroTestDB(t)
+	tenant := uuid.New()
+	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), tenant.String())
+	scope := PipelineScope{ScriptName: "restart.star", EntrypointName: "main"}
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	for id, phase := range map[string]string{"early": "SNST", "target": "MNST", "later": "MRST", "peer": "MRST"} {
+		seedNodeState(t, ctx, pool, tenant, scope, id, phase, "PASSED", "NONE", at.Add(-time.Minute))
+	}
+	args := ResetDomainToPhaseArgs{
+		Definition: PhaseResetDefinition{Scope: scope, Phases: []PhaseResetTests{
+			{Phase: "MNST", Tests: []ResetTest{{ScriptName: "test.star", WorkflowName: "mnst"}}},
+			{Phase: "MRST", Tests: []ResetTest{{ScriptName: "test.star", WorkflowName: "mrst", SuiteName: "late"}}},
+		}}, DomainName: "domain", DatacenterNodeIDs: []string{"early", "target", "later", "missing"},
+		DatacenterNodeHostnames: map[string]string{"early": "h1", "target": "h2", "later": "h3", "missing": "h4"},
+		CreatedBy:               "operator", ResetAt: at,
+	}
+	for _, node := range []string{"later", "peer"} {
+		seedTestHistory(t, ctx, pool, tenant, node, "test.star", "screen_test_mnst", at.Add(-time.Second))
+		seedTestHistory(t, ctx, pool, tenant, node, "test.star", "screen_test_mnst", at)
+	}
+	seedTestHistory(t, ctx, pool, tenant, "later", "test.star", "screen_test_snst", at.Add(-time.Second))
+	// A malformed second phase aborts after the first phase's inserts.
+	bad := args
+	bad.Definition.Phases = slices.Clone(args.Definition.Phases)
+	bad.Definition.Phases[1].Tests = nil
+	if err := ResetDomainToPhase(ctx, pool, bad); !errors.Is(err, ErrResetValidation) {
+		t.Fatalf("invalid phase: %v", err)
+	}
+	var partial int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM screentest_pipeline_resets WHERE tenant_uuid=$1`, tenant).Scan(&partial); err != nil || partial != 0 {
+		t.Fatalf("partial write = %d, %v", partial, err)
+	}
+	reset := func() {
+		t.Helper()
+		if err := ResetDomainToPhase(ctx, pool, args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reset()
+	for _, test := range []struct {
+		workflow string
+		node     string
+		want     int
+	}{
+		{"screen_test_mnst", "later", 1}, {"screen_test_mnst", "peer", 2}, {"screen_test_snst", "later", 1},
+	} {
+		statuses, err := history.GetScreenTestStatusesByDatacenterNodeIDs(ctx, pool, "test.star", test.workflow, []string{test.node}, nil, 0, true, scope.ScriptName, scope.EntrypointName, nil, "")
+		if err != nil || statuses[test.node] == nil || statuses[test.node].NumberOfRuns != test.want {
+			t.Fatalf("effective runs for %s/%s = %+v, want %d, err %v", test.node, test.workflow, statuses, test.want, err)
+		}
+	}
+	for id, want := range map[string]PhaseType{"early": "SNST", "target": "MNST", "later": "MNST", "peer": "MRST"} {
+		state, err := GetNodeState(ctx, pool, id, scope)
+		if err != nil || state.CurrentPhase != want {
+			t.Fatalf("%s state = %+v: %v", id, state, err)
+		}
+		if want == "MNST" && (state.CurrentPhaseStatus != PhaseStatusDiscovered || state.NextStep != want || state.LastTransitionID == nil) {
+			t.Fatalf("rewound state = %+v", state)
+		}
+	}
+	_, err := pool.Exec(ctx, `UPDATE screentest_pipeline_node_state SET current_phase='MRST',last_transition_at=$2 WHERE tenant_uuid=$1 AND datacenter_node_id='later'`, tenant, at.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reset()
+	state, err := GetNodeState(ctx, pool, "later", scope)
+	if err != nil || state.CurrentPhase != "MRST" {
+		t.Fatalf("retry rewound newer state: %+v, %v", state, err)
+	}
+	var rows int
+	err = pool.QueryRow(ctx, `SELECT count(*) FROM screentest_pipeline_resets WHERE tenant_uuid=$1 AND restart_phase IS NOT NULL`, tenant).Scan(&rows)
+	if err != nil || rows != 8 {
+		t.Fatalf("cutoffs = %d, %v", rows, err)
+	}
+}
+
+func TestPhaseRestartPreservesEarlierPass(t *testing.T) {
+	pool := dbtest.NewMaestroTestDB(t)
+	tenant := uuid.New()
+	ctx := ctxWithTenant(t, tenant)
+	run := createPipelineRun(t, ctx, pool, tenant, "restart-pass")
+	for _, phase := range []PhaseType{PhaseSNST, PhaseMNST, PhaseMRST} {
+		applyTransitionForTest(t, ctx, pool, baseTransitionArgs(run.ID, "node", NodeTransitionPhasePassed, phase), baseStateArgs("node", phase, PhaseStatusPassed, PhaseNone))
+	}
+	// A newer handoff superseded the old SNST route. Clearing that handoff
+	// must not revive a nomination for breakfix.
+	applyTransitionForTest(t, ctx, pool, baseTransitionArgs(run.ID, "node", NodeTransitionRoutedToBreakfix, PhaseSNST), baseStateArgs("node", PhaseSNST, PhaseStatusFailed, PhaseNone))
+	applyTransitionForTest(t, ctx, pool, baseTransitionArgs(run.ID, "node", NodeTransitionMovedToNextPhaseReservation, PhaseMRST), baseStateArgs("node", PhaseMRST, PhaseStatusPassed, PhaseNone))
+	scope := testPipelineScope()
+	args := ResetDomainToPhaseArgs{Definition: PhaseResetDefinition{Scope: scope, Phases: []PhaseResetTests{
+		{Phase: PhaseMNST, Tests: []ResetTest{{ScriptName: "test.star", WorkflowName: "mnst"}}},
+		{Phase: PhaseMRST, Tests: []ResetTest{{ScriptName: "test.star", WorkflowName: "mrst"}}},
+	}}, CreatedBy: "operator", DomainName: "domain", ResetAt: time.Now().Add(time.Minute), DatacenterNodeIDs: []string{"node"}, DatacenterNodeHostnames: map[string]string{"node": "host"}}
+	if err := ResetDomainToPhase(ctx, pool, args); err != nil {
+		t.Fatal(err)
+	}
+	stories, err := GetNodeLastTransitions(ctx, pool, GetNodeLastTransitionsArgs{Scope: scope, DatacenterNodeIDs: args.DatacenterNodeIDs, ApplyResets: true, IncludePassedPhases: true})
+	if err != nil || len(stories) != 1 || !slices.Equal(stories[0].PassedPhases, []PhaseType{PhaseSNST}) || stories[0].CurrentPhase != PhaseMNST {
+		t.Fatalf("stories after reset = %+v: %v", stories, err)
+	}
+	routes, err := GetNodeLastTransitions(ctx, pool, GetNodeLastTransitionsArgs{Scope: scope, DatacenterNodeIDs: args.DatacenterNodeIDs, ApplyResets: true, TransitionTypes: []NodeTransitionType{NodeTransitionRoutedToBreakfix, NodeTransitionMovedToNextPhaseReservation}})
+	if err != nil || len(routes) != 0 {
+		t.Fatalf("superseded route revived: %+v, %v", routes, err)
+	}
+	marks, err := GetPipelineRetestMarks(ctx, pool, GetPipelineRetestMarksArgs{Scope: scope, Phase: PhaseMNST, DatacenterNodeIDs: args.DatacenterNodeIDs})
+	if err != nil || len(marks) != 0 {
+		t.Fatalf("manual restart counted as remediation retest: %+v: %v", marks, err)
 	}
 }

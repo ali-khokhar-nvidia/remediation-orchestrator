@@ -9,7 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
 
 // vocabulary tripwire, scan side: the occupant split meets every role class
@@ -228,5 +233,65 @@ func TestOwedPhaseCreditedSettlement(t *testing.T) {
 				t.Errorf("owed = %s/%s, want %s/%s", owed.Phase.Name, owed.Snapshot.Disposition, tt.wantPhase, tt.wantDisposition)
 			}
 		})
+	}
+}
+
+// The tick re-derives owed work from effective evidence. Drive the same compact
+// status read over real pre-reset passes so a stale downstream pass would
+// visibly carry the host past the requested phase.
+func TestNextTickAfterPhaseRestart(t *testing.T) {
+	pool := dbtest.NewMaestroTestDB(t)
+	tenant := uuid.New()
+	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), tenant.String())
+	scope := liveScope(t).Scope()
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	raw := engineThreePhaseDict()
+	for i, test := range []string{"screen_test_snst", "screen_test_mnst", "screen_test_wlst"} {
+		_, err := pool.Exec(ctx, `INSERT INTO screentest_runs
+			(tenant_uuid,workflow_id,run_id,script_name,entrypoint_name,node_selection,max_parallel_tests,requested_by,created_at,updated_at)
+			VALUES ($1,$2,$2,'st',$2,'{}',1,'tester',$3,$3)`, tenant, test, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = pool.Exec(ctx, `INSERT INTO screentest_history
+			(tenant_uuid,occurred_at,orchestration_id,phase_number,group_id,datacenter_node_id,entity_type,test_kind,event_type,workflow_id,run_id)
+			VALUES ($1,$2,$3,1,'g','d1','group',$4,'PASSED',$4,$4)`, tenant, at, i+1, test)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	owed := func() owedWork {
+		t.Helper()
+		cluster := newFakeCluster()
+		cluster.nodeIDs["h1"] = "d1"
+		for _, name := range []string{"snst", "mnst", "wlst"} {
+			statuses, err := history.GetScreenTestStatusesByDatacenterNodeIDs(ctx, pool, "st", "screen_test_"+name, []string{"d1"}, nil, 0, true, scope.ScriptName, scope.EntrypointName, nil, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if status := statuses["d1"]; status != nil {
+				cluster.withTestStatus("st/"+name, "d1", nodeTestStatus{LatestEvent: status.EventType, NumberOfRuns: status.NumberOfRuns})
+			}
+		}
+		module := New(cluster.deps())
+		spec, err := module.resolveSpec(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return walkedOne(t, module, mustTick(t, module, spec), NodeRef{Hostname: "h1", DatacenterNodeID: "d1"})
+	}
+	if !owed().Graduated {
+		t.Fatal("expected host with all passes to have graduated")
+	}
+	phases, err := ResetPhasesFromSpec(raw, "MNST")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = pipeline.ResetDomainToPhase(ctx, pool, pipeline.ResetDomainToPhaseArgs{Definition: pipeline.PhaseResetDefinition{Scope: scope, Phases: phases}, DomainName: "d", CreatedBy: "operator", ResetAt: at.Add(time.Second), DatacenterNodeIDs: []string{"d1"}, DatacenterNodeHostnames: map[string]string{"d1": "h1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := owed(); got.Graduated || got.Phase.Name != "MNST" || got.Snapshot.Disposition != dispositionFirstLaunch {
+		t.Fatalf("after reset: graduated=%v, owed=%s, disposition=%v", got.Graduated, got.Phase.Name, got.Snapshot.Disposition)
 	}
 }

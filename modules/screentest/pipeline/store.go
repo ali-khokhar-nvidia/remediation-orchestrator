@@ -57,7 +57,8 @@ type insertScreentestResetsArgs struct {
 	TestScriptName   string
 	TestWorkflowName string
 	// SuiteName scopes a test cutoff to one suite; empty applies it in every suite
-	SuiteName string
+	SuiteName    string
+	RestartPhase PhaseType
 }
 
 // insertScreentestResets bulk-inserts a reset record for each datacenter_node_id with the
@@ -78,8 +79,8 @@ func insertScreentestResets(ctx context.Context, db pgConn, createdBy string, ar
 	// uq_screentest_pipeline_resets rather than accumulating duplicates. Distinct resets carry a
 	// different reset_at and still insert.
 	_, err := db.Exec(ctx, `
-		INSERT INTO screentest_pipeline_resets (tenant_uuid, script_name, entrypoint_name, datacenter_node_id, created_by, reset_at, test_script_name, test_workflow_name, suite_name)
-		SELECT @tenant_uuid, @script_name, @entrypoint_name, unnest(@datacenter_node_ids::text[]), @created_by, @reset_at, @test_script_name, @test_workflow_name, @suite_name
+		INSERT INTO screentest_pipeline_resets (tenant_uuid, script_name, entrypoint_name, datacenter_node_id, created_by, reset_at, test_script_name, test_workflow_name, suite_name, restart_phase)
+		SELECT @tenant_uuid, @script_name, @entrypoint_name, unnest(@datacenter_node_ids::text[]), @created_by, @reset_at, @test_script_name, @test_workflow_name, @suite_name, @restart_phase
 		ON CONFLICT (tenant_uuid, script_name, entrypoint_name, datacenter_node_id, reset_at, test_script_name, test_workflow_name, suite_name) DO NOTHING`,
 		pgx.NamedArgs{
 			"tenant_uuid":         tenantUUID,
@@ -91,6 +92,7 @@ func insertScreentestResets(ctx context.Context, db pgConn, createdBy string, ar
 			"test_script_name":    nilIfEmpty(args.TestScriptName),
 			"test_workflow_name":  nilIfEmpty(args.TestWorkflowName),
 			"suite_name":          nilIfEmpty(args.SuiteName),
+			"restart_phase":       nilIfEmpty(string(args.RestartPhase)),
 		})
 	if err != nil {
 		return fmt.Errorf("failed to insert screentest touchless resets: %w", err)
@@ -437,7 +439,7 @@ func GetPipelineRetestMarks(ctx context.Context, db pgConn, args GetPipelineRete
 				AND script_name = @script_name
 				AND entrypoint_name = @entrypoint_name
 				AND datacenter_node_id = ANY(@datacenter_node_ids::text[])
-				AND test_script_name IS NULL
+				AND (test_script_name IS NULL OR restart_phase = @phase)
 			GROUP BY datacenter_node_id
 		)
 		SELECT t.datacenter_node_id,
@@ -1839,6 +1841,18 @@ func GetNodeLastTransitions(ctx context.Context, db pgConn, args GetNodeLastTran
 	for i, transitionType := range args.TransitionTypes {
 		transitionTypes[i] = string(transitionType)
 	}
+	// Legacy resets invalidate the whole recorded story. A phase restart
+	// disowns only transitions in the phases whose tests it cleared.
+	visibleAfterRestart := func(alias string) string {
+		if !args.ApplyResets {
+			return ""
+		}
+		return fmt.Sprintf(` AND NOT EXISTS (
+			SELECT 1 FROM screentest_pipeline_resets pr
+			WHERE pr.tenant_uuid = ns.tenant_uuid AND pr.script_name = ns.script_name
+				AND pr.entrypoint_name = ns.entrypoint_name AND pr.datacenter_node_id = ns.datacenter_node_id
+				AND pr.restart_phase = %[1]s.phase AND pr.reset_at > %[1]s.created_at)`, alias)
+	}
 	if len(transitionTypes) > 0 {
 		query += `
 		JOIN LATERAL (
@@ -1868,6 +1882,7 @@ func GetNodeLastTransitions(ctx context.Context, db pgConn, args GetNodeLastTran
 				AND script_name = @script_name
 				AND entrypoint_name = @entrypoint_name
 				AND datacenter_node_id = ANY(@datacenter_node_ids::text[])
+				AND restart_phase IS NULL
 			GROUP BY datacenter_node_id
 		) r ON r.datacenter_node_id = ns.datacenter_node_id
 		`
@@ -1889,7 +1904,7 @@ func GetNodeLastTransitions(ctx context.Context, db pgConn, args GetNodeLastTran
 				  AND pv_t.script_name = @script_name
 				  AND pv_t.entrypoint_name = @entrypoint_name
 				  AND pv_t.datacenter_node_id = ns.datacenter_node_id
-				  AND pv_t.transition_type = 'PHASE_PASSED'` + passedCutoffs + `
+				  AND pv_t.transition_type = 'PHASE_PASSED'` + passedCutoffs + visibleAfterRestart("pv_t") + `
 			) AS pv ON true
 		`
 	}
@@ -1902,7 +1917,7 @@ func GetNodeLastTransitions(ctx context.Context, db pgConn, args GetNodeLastTran
 	if args.ApplyResets {
 		query += `
 			AND t.created_at >= COALESCE(r.last_reset_at, '-infinity'::timestamptz)
-		`
+		` + visibleAfterRestart("t")
 	}
 	rows, err := db.Query(ctx, query, pgx.NamedArgs{
 		"tenant_uuid":         tenantUUID,

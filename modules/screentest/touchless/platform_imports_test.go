@@ -115,6 +115,7 @@ var plannerImports = map[string][]string{
 	},
 	"roles.go": {"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"},
 	"spec.go": {
+		"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/testnames",
 		"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline",
 		"github.com/dsx-ai-factory/remediation-orchestrator/validation/schemas/3.0.0",
 	},

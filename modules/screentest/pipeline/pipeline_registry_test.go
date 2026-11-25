@@ -299,3 +299,29 @@ func testRegisterPipelineTwoTenantsRegisterOneNameIndependently(t *testing.T, f 
 		t.Errorf("specs = %v and %v, want each tenant's own", mine, theirs)
 	}
 }
+
+func TestActivePipelineSpecs(t *testing.T) {
+	pool := dbtest.NewMaestroTestDB(t)
+	tenant := uuid.NewString()
+	if _, err := pool.Exec(t.Context(), `INSERT INTO tenants (uuid,id,status) VALUES ($1,$2,'active')`, tenant, "restart-"+tenant); err != nil {
+		t.Fatal(err)
+	}
+	f := registryFixture{pool: pool, tenant: tenant, ctx: tenantcontext.WithTenantUUIDInContext(t.Context(), tenant)}
+	scope := PipelineScope{ScriptName: "versioned.star", EntrypointName: "main"}
+	register := func(id uuid.UUID, knob string) {
+		t.Helper()
+		if err := RegisterPipeline(f.ctx, pool, tick(t, id, scope, "versioned", knob)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	register(f.script(t, scope.ScriptName), "old")
+	active := f.script(t, scope.ScriptName)
+	if _, err := ActivePipelineSpecs(f.ctx, pool, "versioned"); !errors.Is(err, ErrResetValidation) {
+		t.Fatalf("unregistered active version: %v", err)
+	}
+	register(active, "new")
+	got, err := ActivePipelineSpecs(f.ctx, pool, "versioned")
+	if err != nil || len(got) != 1 || got[0].Spec["knob"] != "new" {
+		t.Fatalf("active specs = %+v: %v", got, err)
+	}
+}

@@ -1038,3 +1038,36 @@ func TestParseSuiteInvocationCriterionThresholdValues(t *testing.T) {
 		})
 	}
 }
+
+func TestResetPhasesFromSpec(t *testing.T) {
+	raw := rootDict()
+	phases := raw["phases"].([]any)
+	phases[0], phases[1] = phases[1], phases[0]
+	got, err := ResetPhasesFromSpec(raw, "SNST")
+	if err != nil || len(got) != 2 || got[0].Phase != "SNST" || got[1].Phase != "MNST" || len(got[0].Tests) == 0 {
+		t.Fatalf("reset chain = %+v, err = %v", got, err)
+	}
+	if _, err := ResetPhasesFromSpec(raw, "MISSING"); err == nil {
+		t.Fatal("accepted missing phase")
+	}
+}
+
+func TestPhaseRestartSharedValidator(t *testing.T) {
+	raw := rootDict()
+	suites := raw["suites"].(map[string]any)
+	for _, name := range []string{"snst", "mnst"} {
+		wf := "dispatch"
+		if name == "mnst" {
+			wf = "screen_test_dispatch"
+		}
+		suites[name] = map[string]any{"script_name": "test.star", "workflow_name": wf, "invocations": []any{map[string]any{"test_entry_point": map[string]any{"reference": "diag:smoke", "test_type": "SNST"}}}}
+	}
+	got, err := ResetPhasesFromSpec(raw, "MNST")
+	if err != nil || len(got) != 1 || len(got[0].Tests) != 1 || got[0].Tests[0] != (pipeline.ResetTest{ScriptName: "test.star", WorkflowName: "screen_test_dispatch", SuiteName: "mnst"}) {
+		t.Fatalf("shared dispatch cutoff: %+v, %v", got, err)
+	}
+	delete(suites["snst"].(map[string]any), "invocations")
+	if _, err := ResetPhasesFromSpec(raw, "MNST"); err == nil {
+		t.Fatal("accepted ambiguous unscoped validator")
+	}
+}
