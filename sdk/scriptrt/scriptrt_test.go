@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
-	"log/slog"
 	"reflect"
 	"strings"
 	"testing"
@@ -43,7 +42,7 @@ func TestRuntime_NestedTypeNamespaces(t *testing.T) {
 			if test.declaredName != "" {
 				want = MakeStarTypeWithName("Example type.", prototype, test.declaredName)
 			}
-			module := ModuleFunc("Example module.", func(*Session, *slog.Logger) StarDict {
+			module := ModuleFunc("Example module.", func() StarDict {
 				return StarDict{}
 			}, want)
 			option := WithBuiltin(module)
@@ -101,7 +100,7 @@ func TestRuntime_NestedTypesDoNotOverwriteEachOther(t *testing.T) {
 	nestedRequest := MakeStarTypeWithName("Nested request.", &File{}, "scriptrt.grpc.Request")
 	nestedResponse := MakeStarTypeWithName("Nested response.", &someNestedStructType{}, "scriptrt.grpc.Response")
 	runtime := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithModule("abc", ModuleFunc("Example module.", func(*Session, *slog.Logger) StarDict {
+		WithModule("abc", ModuleFunc("Example module.", func() StarDict {
 			return StarDict{}
 		}, topLevel, nestedRequest, nestedResponse)),
 	))
@@ -130,7 +129,7 @@ func TestRuntime_ExecuteSimpleScriptWithModule(t *testing.T) {
 	script := "example.coolfunc()"
 	called := false
 	_, err := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithModule("example", ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("example", ModuleFunc("some module", func() StarDict {
 			return StarDict{
 				"coolfunc": MakeStarFn(
 					"Some cool function.",
@@ -157,7 +156,7 @@ func TestRuntime_ExecuteSimpleScriptWithModule(t *testing.T) {
 func TestRuntime_ExecuteSimpleScriptWithModuleWithoutWorkflowContext(t *testing.T) {
 	script := "example.coolfunc()"
 	_, err := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithModule("example", ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("example", ModuleFunc("some module", func() StarDict {
 			return StarDict{
 				"coolfunc": MakeStarFn(
 					"Some cool function.",
@@ -184,7 +183,7 @@ def main():
 	example.coolfunc()
 `
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithModule("example", ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("example", ModuleFunc("some module", func() StarDict {
 			return StarDict{
 				"coolfunc": MakeStarFn(
 					"Some cool function.",
@@ -236,7 +235,7 @@ def main():
 `
 	called := false
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithModule("example", ModuleFunc("some module", func(*Session, *slog.Logger) StarDict {
+		WithModule("example", ModuleFunc("some module", func() StarDict {
 			return StarDict{
 				"coolfunc": MakeStarFn(
 					"Some cool function.",
@@ -293,7 +292,7 @@ def entrypoint():
 func TestRuntime_ExecuteFunctionCall(t *testing.T) {
 	var recordedF *starlark.Function
 	var printVal string
-	modules := NewModules(WithBuiltin(ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+	modules := NewModules(WithBuiltin(ModuleFunc("some module", func() StarDict {
 		dict := make(StarDict)
 		dict["register"] = MakeStarFn(
 			"This registers a function.",
@@ -374,7 +373,7 @@ register(test_things)
 
 	var recordedF *starlark.Function
 
-	modules := NewModules(WithBuiltin(ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+	modules := NewModules(WithBuiltin(ModuleFunc("some module", func() StarDict {
 		return StarDict{
 			"register": MakeStarFn(
 				"This registers a function.",
@@ -450,7 +449,7 @@ register(test_things)
 func TestRuntime_FailedListCallReturnsItsError(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	rt.registerStarType("scriptrt", MakeStarType("This is a thing.", &Thing{}))
-	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("some module", func() StarDict {
 		return StarDict{
 			"get_things": MakeStarFn(
 				"This fails to list things.",
@@ -489,7 +488,7 @@ def main_fn(int_list, float_list, string_list, bool_list, test_dict):
 thing = register(main_fn, ["s1", "s2", 3], {"s1": 1, "s2": "s2", "s3": True, "s4": 4.5}, args={"h": "i", "a": 1})
 do_thing(thing)`
 
-	modules := NewModules(WithBuiltin(ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+	modules := NewModules(WithBuiltin(ModuleFunc("some module", func() StarDict {
 		return StarDict{
 			"do_thing": MakeStarFn(
 				"This does a thing.",
@@ -632,7 +631,7 @@ func (t *testModule) Doc() string {
 	return "This is a test module."
 }
 
-func (t *testModule) ToStarDict(s *Session, l *slog.Logger) StarDict {
+func (t *testModule) ToStarDict() StarDict {
 	return StarDict{
 		"get_thing": MakeStarFn(
 			"This returns a thing.",
@@ -733,7 +732,7 @@ func TestRuntime_ThreadLocalHook(t *testing.T) {
 
 	rt := NewRuntime(slogt.New(t))
 	modules := NewModules(
-		WithModule("hooktest3", ModuleFunc("hook test module 3", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("hooktest3", ModuleFunc("hook test module 3", func() StarDict {
 			return StarDict{
 				"register": MakeStarFn(
 					"Registers the main func",
@@ -812,7 +811,7 @@ func (fn sessionCleanerModuleFunc) Doc() string {
 	return "doc"
 }
 
-func (fn sessionCleanerModuleFunc) ToStarDict(s *Session, l *slog.Logger) StarDict {
+func (fn sessionCleanerModuleFunc) ToStarDict() StarDict {
 	return make(StarDict)
 }
 
@@ -1120,7 +1119,7 @@ def main():
     return result
 `
 
-	modules := NewModules(WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+	modules := NewModules(WithBuiltin(ModuleFunc("test module", func() StarDict {
 		return StarDict{
 			"test_execution": MakeStarFn(
 				"This tests execution with optional arguments.",
@@ -1132,6 +1131,10 @@ def main():
 					{Name: "result", Doc: "The result of execution."},
 				},
 				func(t *starlark.Thread, mainFn *starlark.Function, args map[string]any) (string, error) {
+					s, err := SessionFromThread(t)
+					if err != nil {
+						return "", err
+					}
 					// Create args from map - this is where the bug would occur
 					fnArgs, err := NewArgsFromMap(
 						s.rt,
@@ -1380,7 +1383,7 @@ test()`
 
 	var callCount int
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithModule("example", ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("example", ModuleFunc("test module", func() StarDict {
 			return StarDict{
 				"returns_string": MakeStarFn(
 					"Returns a string value",
@@ -1437,7 +1440,7 @@ assert(normal_result == "hello")
 `
 
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+		WithBuiltin(ModuleFunc("test module", func() StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
 					"Assert a condition",
@@ -1454,7 +1457,7 @@ assert(normal_result == "hello")
 				),
 			}
 		})),
-		WithModule("example", ModuleFunc("example module", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("example", ModuleFunc("example module", func() StarDict {
 			return StarDict{
 				"returns_string": MakeStarFn(
 					"Returns a string value",
@@ -1509,7 +1512,7 @@ assert(default_result.error == None)
 `
 
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+		WithBuiltin(ModuleFunc("test module", func() StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
 					"Assert a condition",
@@ -1560,7 +1563,7 @@ assert(result_err.error == "division by zero")
 `
 
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+		WithBuiltin(ModuleFunc("test module", func() StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
 					"Assert a condition",
@@ -1638,7 +1641,7 @@ assert(result5 == "processed: required with positional")
 `
 
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+		WithBuiltin(ModuleFunc("test module", func() StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
 					"Assert a condition",
@@ -1655,7 +1658,7 @@ assert(result5 == "processed: required with positional")
 				),
 			}
 		})),
-		WithModule("example", ModuleFunc("example module", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("example", ModuleFunc("example module", func() StarDict {
 			return StarDict{
 				"process": MakeStarFn(
 					"Process a value with optional parameter",
@@ -1699,7 +1702,7 @@ assert(normal[1] == 42)
 `
 
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+		WithBuiltin(ModuleFunc("test module", func() StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
 					"Assert a condition",
@@ -1716,7 +1719,7 @@ assert(normal[1] == 42)
 				),
 			}
 		})),
-		WithModule("example", ModuleFunc("example module", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("example", ModuleFunc("example module", func() StarDict {
 			return StarDict{
 				"get_pair": MakeStarFn(
 					"Returns a pair of values",
@@ -1749,7 +1752,7 @@ assert(c - a == set(["baz"]))
 `
 
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithBuiltin(ModuleFunc("assert", func(s *Session, l *slog.Logger) StarDict {
+		WithBuiltin(ModuleFunc("assert", func() StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
 					"Assert a condition",
@@ -1836,7 +1839,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 	run := func(t *testing.T, script string) (capture, error) {
 		var c capture
 		_, err := NewRuntimeWithModules(slogt.New(t), NewModules(
-			WithBuiltin(ModuleFunc("deprecated_param_test_module", func(s *Session, l *slog.Logger) StarDict {
+			WithBuiltin(ModuleFunc("deprecated_param_test_module", func() StarDict {
 				return StarDict{
 					"drain_node": MakeStarFn(
 						"Drain a node.",

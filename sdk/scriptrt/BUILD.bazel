@@ -76,6 +76,7 @@ go_test(
         "returnvalue_test.go",
         "scriptrt_test.go",
         "scriptrt_testing_module_test.go",
+        "shared_builtins_test.go",
         "starlark_test.go",
         "starlight_test.go",
         "type_lookup_test.go",
