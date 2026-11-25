@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,7 +24,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
@@ -143,34 +143,57 @@ func TestGetNvlinkDomains(t *testing.T) {
 	}
 }
 
-func TestProcessDeviceCallbacks(t *testing.T) {
-	activities, cleanup := setupTestActivities(t)
-	defer cleanup()
-
-	ctx := context.Background()
-
-	// Create a mock store and add test data
-	mockStore := mockstore.NewMockStore(mockstore.MockStoreData{})
-
-	// Add a test script
-	_, err := mockStore.AddNewScript(ctx, "test_script", "test content", store.DefaultUser)
-	if err != nil {
-		t.Fatalf("failed to add test script: %v", err)
+// The callback poll reads Nautobot only when a script registered an on_target callback.
+func TestProcessCallbacksReadsNautobotOnlyWithCallbacks(t *testing.T) {
+	tests := []struct {
+		name         string
+		withCallback bool
+	}{
+		{"no callbacks", false},
+		{"callback registered", true},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mock := NewNautobotMockServer(t)
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				mock.GetHandler().ServeHTTP(w, r)
+			}))
+			defer server.Close()
 
-	m := core.New(mockStore, nil, worker.NewMockWorker(), temporaltest.SetupInProcessTestTemporal(t).GetClient(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
-	activities.store = m.Store
-	activities.executeWorkflow = m.ExecuteWorkflow
-	activities.executeFn = m.ExecuteFn
+			scripts := mockstore.NewMockStore(mockstore.MockStoreData{})
+			if tt.withCallback {
+				script, err := scripts.AddNewScript(t.Context(), "callbacks.star", "", store.DefaultUser)
+				if err != nil {
+					t.Fatalf("AddNewScript() error = %v", err)
+				}
+				// The callback has no filter, so this case checks only that Nautobot is read.
+				callback := scriptrt.NewTestEntrypoint("on_device", targetCallbackEntrypointType, script.ID, script.Name)
+				if err := scripts.AddOrUpdateEntrypoint(t.Context(), callback); err != nil {
+					t.Fatalf("AddOrUpdateEntrypoint() error = %v", err)
+				}
+			}
 
-	// Test processing callbacks
-	result, err := activities.processCallbacks(ctx, processCallbacksArgs{})
-	if err != nil {
-		t.Fatalf("processCallbacks failed: %v", err)
-	}
-
-	if len(result.Errors) > 0 {
-		t.Errorf("expected no errors, got %d errors: %v", len(result.Errors), result.Errors)
+			activities := &nautobotActivities{
+				url: server.URL,
+				client: &http.Client{
+					Transport: authRoundTripper{rt: http.DefaultTransport, token: testToken},
+					Timeout:   5 * time.Second,
+				},
+				store: scripts,
+			}
+			result, err := activities.processCallbacks(t.Context(), processCallbacksArgs{})
+			if err != nil {
+				t.Fatalf("processCallbacks() error = %v", err)
+			}
+			if read := requests.Load() > 0; read != tt.withCallback {
+				t.Fatalf("Nautobot read = %v, want %v", read, tt.withCallback)
+			}
+			if !tt.withCallback && (result.NumWorkflowsLaunched != 0 || len(result.Errors) != 0) {
+				t.Fatalf("processCallbacks() = %+v, want an empty result", result)
+			}
+		})
 	}
 }
 

@@ -579,6 +579,10 @@ func (a *nautobotActivities) processCallbacks(ctx context.Context, args processC
 	if err != nil {
 		return nil, fmt.Errorf("failed to get target callbacks: %w", err)
 	}
+	// Nothing can match without a callback, so skip reading Nautobot.
+	if len(targetCallbacks) == 0 {
+		return &processCallbacksResult{}, nil
+	}
 
 	// This returns ALL devices, not just ones associated with an NVLink domains
 	const query = `query { devices { ` + deviceFields + ` } }`
