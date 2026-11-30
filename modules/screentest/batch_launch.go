@@ -571,7 +571,7 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 	if err = completeScreenTestOptions(&options, l.defaultMaxParallelTests); err != nil {
 		return fail("%w", err)
 	}
-	workflowID, err := l.workflowID(ctx, req, entrypointName, accepted)
+	workflowID, err := l.workflowID(ctx, req, entrypointName)
 	if err != nil {
 		return fail("resolve workflow ID: %w", err)
 	}
@@ -630,7 +630,7 @@ func dispatchContract(args launchScreenTestsArgs, req LaunchScreenTestRequest, a
 // which LaunchScreenTests holds to at least a second, between the previous
 // start and this clock read; that wait is what keeps two starts of one test
 // apart. A collision still fails at start
-func (l *screenTestBatchLauncher) workflowID(ctx context.Context, req LaunchScreenTestRequest, entrypointName string, accepted []string) (string, error) {
+func (l *screenTestBatchLauncher) workflowID(ctx context.Context, req LaunchScreenTestRequest, entrypointName string) (string, error) {
 	naming := screenTestWorkflowNaming{PipelineName: req.WorkflowIDPipelineName, PhaseName: req.PhaseName}
 	logical := generateScreenTestWorkflowIDWithTimestamp(naming, req.ScriptName, entrypointName, func() int64 { return l.now().Unix() })
 	workflowID, err := l.executor.ResolveID(ctx, workflowexec.LogicalID(logical))
@@ -638,7 +638,7 @@ func (l *screenTestBatchLauncher) workflowID(ctx context.Context, req LaunchScre
 		return "", err
 	}
 	if req.WorkflowIDPipelineName != "" {
-		workflowID = ClampWorkflowID(workflowID)
+		workflowID = ClampWorkflowID(workflowID, MaxWorkflowIDLength)
 	}
 	return workflowID, nil
 }

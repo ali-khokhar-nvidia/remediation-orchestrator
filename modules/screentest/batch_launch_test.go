@@ -622,6 +622,11 @@ func TestLaunchScreenTestsNamesStartsLikeTheSerialPath(t *testing.T) {
 			Tags: []string{E2ETouchlessPipelineTag}, PhaseName: longPhase, WorkflowIDPipelineName: "pipeline",
 		},
 		{
+			// differs from long-suite only past the clamp's cut
+			Group: "long-suite-twin", ScriptName: "screen.star", WorkflowName: "check", Hostnames: []string{"long-b"}, MinLaunchable: 1,
+			Tags: []string{E2ETouchlessPipelineTag}, PhaseName: longPhase[:len(longPhase)-1] + "q", WorkflowIDPipelineName: "pipeline",
+		},
+		{
 			Group: "plain", ScriptName: "other.star", WorkflowName: "check", Hostnames: []string{"plain-a"}, MinLaunchable: 1,
 			Tags: []string{"pipeline-test"},
 		},
@@ -663,6 +668,9 @@ func TestLaunchScreenTestsNamesStartsLikeTheSerialPath(t *testing.T) {
 				if len(result.WorkflowID) > MaxWorkflowIDLength {
 					t.Errorf("request %s ID is %d long, want at most %d", requests[i].Group, len(result.WorkflowID), MaxWorkflowIDLength)
 				}
+			}
+			if results[1].WorkflowID == results[2].WorkflowID {
+				t.Errorf("phases differing past the cut share ID %q, want distinct hash suffixes", results[1].WorkflowID)
 			}
 			for i, start := range h.starts {
 				if !start.WorkflowExecutionErrorWhenAlreadyStarted {
