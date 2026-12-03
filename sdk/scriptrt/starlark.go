@@ -353,6 +353,8 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 }
 
 // MakeStarFn creates a builtin Starlark function from a Go function.
+// It keeps the parameter and return slices. Use a separate slice for a
+// function that needs different names or defaults.
 //
 //   - The first parameter of the Go function must be a *starlark.Thread or workflow.Context.
 //   - A callback whose first parameter is workflow.Context may optionally receive

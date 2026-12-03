@@ -23,6 +23,162 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
+func TestLoadedFunctionKeepsItsPredeclaredBindings(t *testing.T) {
+	rt := NewRuntimeWithModules(slog.Default(), NewModules(WithModule("probe", ModuleFunc("Session probe.", func(s *Session, _ *slog.Logger) StarDict {
+		return StarDict{
+			"origin": MakeStarFn("Return the name of the defining script.", nil, []Return{{Name: "script", Doc: "Script name."}},
+				func(*starlark.Thread) (string, error) { return s.Script().Name, nil }),
+		}
+	}))))
+	session, err := rt.LoadScript(&Script{Name: "main.star", Contents: `
+load("dep.star", "helper", "origin")
+
+def run():
+    return probe.origin() + " " + helper("origin") + " " + origin()
+`}, WithDependencyScripts(map[string]*Script{
+		"dep.star": {Name: "dep.star", Contents: `
+origin = probe.origin
+
+def helper(member):
+    return getattr(probe, member)()
+`},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := session.GetGlobal("run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := starlark.Call(&starlark.Thread{}, run, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := starlark.String("main.star dep.star dep.star"); got != want {
+		t.Fatalf("run() = %v, want %v", got, want)
+	}
+}
+
+type valueWithConversion struct {
+	StarValue
+	convert func(string) (starlark.Value, error)
+}
+
+func (v valueWithConversion) ToStarValue(_ *Runtime, name string) (starlark.Value, error) {
+	return v.convert(name)
+}
+
+func TestLoadScriptRunsCustomConversionsBeforeCompilation(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
+		WithModule("setup", ModuleFunc("Setup.", func(s *Session, _ *slog.Logger) StarDict {
+			return StarDict{"effect": valueWithConversion{
+				StarValue: MakeStarValue("Setup value.", starlark.None),
+				convert: func(name string) (starlark.Value, error) {
+					if name != "setup.effect" {
+						return nil, fmt.Errorf("unexpected binding name %q", name)
+					}
+					s.Script().Contents = `answer = "converted"`
+					return starlark.None, nil
+				},
+			}}
+		})),
+	))
+
+	session, err := rt.LoadScript(&Script{Name: "main.star", Contents: "answer = None"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := session.GetGlobal("answer")
+	if err != nil || got != starlark.String("converted") {
+		t.Fatalf("answer = %v, %v, want converted", got, err)
+	}
+}
+
+func TestLoadScriptValidatesReferencedModule(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
+		WithModule("example", ModuleFunc("Example.", func(*Session, *slog.Logger) StarDict {
+			return StarDict{"invalid": MakeStarFn("Invalid signature.", nil, nil, func() error { return nil })}
+		})),
+	))
+	if _, err := rt.LoadScript(&Script{Name: "main.star", Contents: "answer = None"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := rt.LoadScript(&Script{Name: "main.star", Contents: "answer = example"})
+	if err == nil || !strings.Contains(err.Error(), "expected a starlark thread or workflow.Context") {
+		t.Fatalf("LoadScript() error = %v, want invalid signature", err)
+	}
+}
+
+func TestLoadScriptPreservesBindingPrecedence(t *testing.T) {
+	valueModule := func(name, value string) Module {
+		return ModuleFunc("Test value.", func(*Session, *slog.Logger) StarDict {
+			return StarDict{name: MakeStarValue("Test value.", value)}
+		})
+	}
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
+		WithBuiltin(valueModule("example", "builtin")),
+		WithModule("example", valueModule("version", "runtime")),
+		WithModule("math", valueModule("version", "runtime")),
+		WithModule("empty", ModuleFunc("Empty module.", func(*Session, *slog.Logger) StarDict { return nil })),
+	))
+	session, err := rt.LoadScript(&Script{Name: "main.star", Contents: `
+answer = example.version
+empty_type = type(empty)
+root = math.sqrt(4)
+`}, WithAdditionalNamedModules(map[string]Module{"example": valueModule("version", "session")}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := session.GetGlobal("answer")
+	if want := starlark.String("session"); err != nil || got != want {
+		t.Fatalf("answer = %v, %v, want %q", got, err, want)
+	}
+	got, err = session.GetGlobal("empty_type")
+	if want := starlark.String("struct"); err != nil || got != want {
+		t.Fatalf("type(empty) = %v, %v, want %q", got, err, want)
+	}
+}
+
+func TestEscapedBindingsKeepSessionDefaults(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
+		WithModule("example", ModuleFunc("Example.", func(s *Session, _ *slog.Logger) StarDict {
+			return StarDict{"echo": MakeStarFn("Echo a filename.",
+				[]Param{{Name: "name", Doc: "Filename.", Optional: true, Default: s.Script().Name}},
+				[]Return{{Name: "result", Doc: "Echoed filename."}},
+				func(_ *starlark.Thread, name string) (string, error) { return name, nil })}
+		})),
+	))
+	const loads = 24
+	var callables [loads]starlark.Value
+	t.Run("concurrent loads", func(t *testing.T) {
+		for i := range callables {
+			i := i
+			name := fmt.Sprintf("script-%d.star", i)
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				session, err := rt.LoadScript(&Script{Name: name, Contents: "echo = example.echo"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				callables[i], err = session.GetGlobal("echo")
+				if err != nil || callables[i] == nil {
+					t.Fatalf("GetGlobal(echo) = %v, %v", callables[i], err)
+				}
+			})
+		}
+	})
+	for i, fn := range callables {
+		if fn == nil {
+			continue
+		}
+		got, err := starlark.Call(&starlark.Thread{}, fn, nil, nil)
+		want := starlark.String(fmt.Sprintf("script-%d.star", i))
+		if err != nil || got != want {
+			t.Errorf("echo for %s = %v, %v", want, got, err)
+		}
+	}
+}
+
 func TestRuntime_NestedTypeNamespaces(t *testing.T) {
 	tests := []struct {
 		name           string

@@ -80,20 +80,12 @@ var DefaultIdentRefs = determinism.DefaultIdentRefs.Clone().SetAll(determinism.I
 	"go.temporal.io/sdk/internal.DeterministicKeysFunc": false,
 	// Non-deterministic because it calls Thread.endProfSpan which sends to a channel
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark.Call": false,
-	// Non-deterministic because it iterates over maps in StringDict.Freeze
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark.EvalExprOptions": false,
-	// Non-deterministic because it iterates over maps in StringDict.Freeze
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark.ExecREPLChunk": false,
 	// Non-deterministic because it iterates over maps to create the struct
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlarkstruct.FromStringDict": false,
-	// Non-deterministic because it calls StringDict.Freeze which iterates over maps
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark.ExecFileOptions": false,
-	// Non-deterministic because it calls FileProgram which uses resolve.File
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark.SourceProgramOptions": false,
-	// Non-deterministic because it calls resolve.File
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark.FileProgram": false,
-	// Non-deterministic because it iterates over maps during resolution
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/resolve.File": false,
+	// Freezing makes the same reachable values immutable in any map order.
+	"(github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark.StringDict).Freeze": false,
+	// Spellcheck sorts names collected from the binding maps before choosing a suggestion.
+	"(*github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/resolve.resolver).spellcheck": false,
 	// Non-deterministic because it generates random UUIDs
 	"github.com/google/uuid.New": true,
 	// Safe because message IDs are not used in workflow decisions

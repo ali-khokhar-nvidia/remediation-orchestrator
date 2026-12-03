@@ -25,6 +25,7 @@ go_library(
         "result.go",
         "returnvalue.go",
         "script.go",
+        "script_bindings.go",
         "scriptrt.go",
         "scriptrt_testing_module.go",
         "starlark.go",
@@ -61,6 +62,7 @@ go_test(
     size = "small",
     srcs = [
         "args_test.go",
+        "binding_retention_test.go",
         "dependency_script_loader_test.go",
         "durable_value_test.go",
         "execution_limit_test.go",

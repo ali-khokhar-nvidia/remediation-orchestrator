@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -533,19 +532,7 @@ func (s *Session) executeGlobal() error {
 	}()
 
 	recovered := panics.Try(func() {
-		var builtIns starlark.StringDict
-		builtIns, err = s.constructBuiltIns()
-		if err != nil {
-			err = fmt.Errorf("error loading builtins: %w", err)
-			return
-		}
-
-		thread := s.getThread()
-		globals, err = starlark.ExecFileOptions(fileOptions, thread, s.script.Name, s.script.Contents, builtIns)
-		if err != nil {
-			err = fmt.Errorf("couldn't exec file: %w", err)
-			return
-		}
+		globals, err = s.execFile()
 	})
 	if recovered.AsError() != nil {
 		return s.cleanupAndError(fmt.Errorf("panic in scriptrt ExecuteGlobal: %w", recovered.AsError()))
@@ -559,69 +546,6 @@ func (s *Session) executeGlobal() error {
 	s.globals = globals
 
 	return nil
-}
-
-func (s *Session) constructBuiltIns() (starlark.StringDict, error) {
-	builtIns := make(starlark.StringDict)
-
-	s.rt.moduleMu.RLock()
-	defer s.rt.moduleMu.RUnlock()
-
-	for _, m := range append(s.rt.builtinModules, s.additionalBuiltinModules...) {
-		constructed := m.ToStarDict(s, s.logger)
-		for name, val := range wfutil.Iterate(constructed) {
-			starVal, err := val.ToStarValue(s.rt, name)
-			if err != nil {
-				return nil, fmt.Errorf("error in %s: %w", name, err)
-			}
-			builtIns[name] = starVal
-		}
-	}
-
-	// Combine runtime and session-level modules (session-level can override runtime)
-	allNamedModules := maps.Clone(s.rt.namedModules)
-	maps.Copy(allNamedModules, s.additionalNamedModules)
-
-	// Register star types for session-level modules so their custom types
-	// can be converted to/from Starlark values.
-	for moduleName, module := range wfutil.Iterate(s.additionalNamedModules) {
-		if hasStarTypes, ok := module.(HasStarTypes); ok {
-			for _, starType := range hasStarTypes.StarTypes() {
-				s.rt.registerStarType(moduleName, starType)
-			}
-		}
-	}
-
-	for moduleName, module := range wfutil.Iterate(allNamedModules) {
-		constructed := module.ToStarDict(s, s.logger)
-		starDict := starlark.StringDict{}
-
-		for name, val := range wfutil.Iterate(constructed) {
-			qualifiedName := moduleName + "." + name
-			starVal, err := val.ToStarValue(s.rt, qualifiedName)
-			if err != nil {
-				return nil, fmt.Errorf("error in %s: %w", name, err)
-			}
-			starDict[name] = starVal
-		}
-
-		builtIns[moduleName] = starlarkstruct.FromStringDict(starlarkstruct.Default, starDict)
-	}
-
-	// Load core Starlark builtins using deterministic iteration
-	for name, module := range wfutil.Iterate(CoreStarlarkBuiltins()) {
-		builtIns[name] = module
-	}
-
-	// Add Result type constructors
-	builtIns["result"] = starlark.NewBuiltin("result", makeResult)
-	builtIns["ok"] = starlark.NewBuiltin("ok", makeOk)
-	builtIns["err"] = starlark.NewBuiltin("err", makeErr)
-
-	// Add param builtin for passing parameters to functions used in agent workflows
-	builtIns["param"] = MakeParamBuiltin()
-
-	return builtIns, nil
 }
 
 func (s *Session) Execute(fn starlark.Value, args *Args, threadModifiers ...ThreadModifier) (*ExecuteHandle, error) {
