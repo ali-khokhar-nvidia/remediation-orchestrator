@@ -163,72 +163,92 @@ func implicitStarFnParamCount(fnType reflect.Type) int {
 }
 
 func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
-	if s.gofn.Type().NumIn() == 0 || (s.gofn.Type().In(0) != reflect.TypeFor[*starlark.Thread]() && s.gofn.Type().In(0) != reflect.TypeFor[workflow.Context]()) {
-		return nil, fmt.Errorf("expected a starlark thread or workflow.Context as the first param in go function")
+	params := make([]ArgType, 0, len(s.params))
+	err := s.visitParams(rt, func(param Param, starType string, goType reflect.Type) {
+		params = append(params, ArgType{
+			Name:        param.Name,
+			Type:        starType,
+			Doc:         param.Doc,
+			Optional:    param.Optional,
+			Deprecated:  param.Deprecated,
+			ReflectType: goType,
+			Default:     param.Default,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return params, nil
+}
+
+func (s *starFn) visitParams(rt *Runtime, visit func(Param, string, reflect.Type)) error {
+	fnType := s.gofn.Type()
+	if fnType.NumIn() == 0 || (fnType.In(0) != reflect.TypeFor[*starlark.Thread]() && fnType.In(0) != reflect.TypeFor[workflow.Context]()) {
+		return fmt.Errorf("expected a starlark thread or workflow.Context as the first param in go function")
 	}
 
-	implicitParams := implicitStarFnParamCount(s.gofn.Type())
+	implicitParams := implicitStarFnParamCount(fnType)
 
 	nDeprecated := 0
-	for _, p := range s.params {
+	deprecatedPos := len(s.params)
+	for i, p := range s.params {
 		if p.Deprecated {
 			nDeprecated++
+			deprecatedPos = i
 		}
 	}
 
 	// Keep one compatibility parameter so callers only need to distinguish the
 	// original signature from one shortened signature.
 	if nDeprecated > 1 {
-		return nil, fmt.Errorf("at most one Deprecated param is allowed, got %d", nDeprecated)
+		return fmt.Errorf("at most one Deprecated param is allowed, got %d", nDeprecated)
 	}
 
-	if len(s.params)-nDeprecated != s.gofn.Type().NumIn()-implicitParams {
-		return nil, fmt.Errorf("expected %d non-deprecated params, got %d", s.gofn.Type().NumIn()-implicitParams, len(s.params)-nDeprecated)
+	if len(s.params)-nDeprecated != fnType.NumIn()-implicitParams {
+		return fmt.Errorf("expected %d non-deprecated params, got %d", fnType.NumIn()-implicitParams, len(s.params)-nDeprecated)
 	}
 
 	optionalPosStart := len(s.params)
 	for i, param := range s.params {
 		if param.Name == "" {
-			return nil, fmt.Errorf("param %d must have a name", i)
+			return fmt.Errorf("param %d must have a name", i)
 		}
 
 		if param.Doc == "" {
-			return nil, fmt.Errorf("param %s must have a doc string", param.Name)
+			return fmt.Errorf("param %s must have a doc string", param.Name)
 		}
 
 		if param.Deprecated && param.Optional {
-			return nil, fmt.Errorf("param %s: Deprecated and Optional are mutually exclusive", param.Name)
+			return fmt.Errorf("param %s: Deprecated and Optional are mutually exclusive", param.Name)
 		}
 
 		if param.Deprecated && param.Name != "cluster_id" {
-			return nil, fmt.Errorf("param %s: Deprecated is only supported for cluster_id", param.Name)
+			return fmt.Errorf("param %s: Deprecated is only supported for cluster_id", param.Name)
 		}
 
 		if param.Optional && optionalPosStart == len(s.params) {
 			optionalPosStart = i
 		} else if optionalPosStart != len(s.params) && !param.Optional && !param.Deprecated {
-			return nil, fmt.Errorf("optional params must come after required params")
+			return fmt.Errorf("optional params must come after required params")
 		}
 	}
 
-	goArgIndex := make([]int, len(s.params))
-	goArgIdx := 0
-	for i, p := range s.params {
-		goArgIndex[i] = goArgIdx
-		if !p.Deprecated {
-			goArgIdx++
+	goParamType := func(i int) reflect.Type {
+		if i > deprecatedPos {
+			i--
 		}
+		return fnType.In(i + implicitParams)
 	}
 
 	for i := optionalPosStart; i < len(s.params); i++ {
-		paramType := s.gofn.Type().In(goArgIndex[i] + implicitParams)
+		paramType := goParamType(i)
 
 		if s.params[i].Default == nil {
 			isFunction := paramType == reflect.TypeFor[*starlark.Function]()
 			isCallable := paramType == reflect.TypeOf((*starlark.Callable)(nil)).Elem()
 
 			if !isFunction && !isCallable {
-				return nil, fmt.Errorf("optional param %s must have a default value", s.params[i].Name)
+				return fmt.Errorf("optional param %s must have a default value", s.params[i].Name)
 			}
 
 			if isFunction {
@@ -237,40 +257,27 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 		} else {
 			defaultType := reflect.TypeOf(s.params[i].Default)
 			if !defaultType.AssignableTo(paramType) {
-				return nil, fmt.Errorf("default value for param %s with type %s is not assignable to function param type %s", s.params[i].Name, defaultType, paramType)
+				return fmt.Errorf("default value for param %s with type %s is not assignable to function param type %s", s.params[i].Name, defaultType, paramType)
 			}
 		}
 	}
 
-	paramTypes := make([]ArgType, 0)
 	for i, param := range s.params {
 		if param.Deprecated {
-			paramTypes = append(paramTypes, ArgType{
-				Name:       param.Name,
-				Type:       "any",
-				Doc:        param.Doc,
-				Deprecated: true,
-			})
+			param.Optional = false
+			param.Default = nil
+			visit(param, "any", nil)
 			continue
 		}
-		t := s.gofn.Type().In(goArgIndex[i] + implicitParams)
-
+		t := goParamType(i)
 		starType, err := toStarType(rt, t.String())
 		if err != nil {
-			return nil, fmt.Errorf("couldn't convert param %s with type %s to starlark type: %w", param.Name, t.String(), err)
+			return fmt.Errorf("couldn't convert param %s with type %s to starlark type: %w", param.Name, t.String(), err)
 		}
-
-		paramTypes = append(paramTypes, ArgType{
-			Name:        param.Name,
-			Type:        starType,
-			Doc:         param.Doc,
-			Optional:    param.Optional,
-			ReflectType: t,
-			Default:     param.Default,
-		})
+		visit(param, starType, t)
 	}
 
-	return paramTypes, nil
+	return nil
 }
 
 func (s *starFn) Returns(rt *Runtime) ([]ArgType, error) {
@@ -321,20 +328,25 @@ func (s *starFn) MarshalJSON() ([]byte, error) {
 }
 
 func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
-	paramTypes, err := s.Params(rt)
+	requiredCount := 0
+	for _, param := range s.params {
+		if !param.Optional {
+			requiredCount++
+		}
+	}
+	params := make([]callParam, len(s.params))
+	requiredParams := params[:0:requiredCount]
+	optionalParams := params[requiredCount:requiredCount]
+
+	err := s.visitParams(rt, func(param Param, _ string, _ reflect.Type) {
+		if param.Optional {
+			optionalParams = append(optionalParams, callParam{name: param.Name, defaultValue: param.Default})
+		} else {
+			requiredParams = append(requiredParams, callParam{name: param.Name, deprecated: param.Deprecated})
+		}
+	})
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get param types: %w", err)
-	}
-
-	requiredParams := make([]ArgType, 0)
-	optionalParams := make([]ArgType, 0)
-
-	for _, param := range paramTypes {
-		if param.Optional {
-			optionalParams = append(optionalParams, param)
-		} else {
-			requiredParams = append(requiredParams, param)
-		}
 	}
 
 	return makeStarFnWithKwargs(rt, name, s.gofn, requiredParams, optionalParams, s.allowedDuringValidation), nil

@@ -32,15 +32,23 @@ var (
 	_ starlark.Iterable = (*wrappedListIterator)(nil)
 )
 
+// callParam keeps Go function wrappers small because each script load creates
+// its own. starFn.Params builds full parameter records for API documentation.
+type callParam struct {
+	name         string
+	defaultValue any
+	deprecated   bool
+}
+
 // starFnSignature keeps the binding rules for one accepted form independent of
 // the caller's values, including deprecated parameters accepted by name but ignored.
 type starFnSignature struct {
-	requiredParams   []ArgType
+	requiredParams   []callParam
 	requiredNames    []string
 	requiredIndex    map[string]int
-	optionalParams   []ArgType
+	optionalParams   []callParam
 	optionalIndex    map[string]int
-	deprecatedParams []ArgType
+	deprecatedParams []callParam
 }
 
 // starFnArgs retains ignored values for telemetry without forwarding
@@ -278,7 +286,7 @@ func (rt *Runtime) logDeprecatedClusterIDArg(thread *starlark.Thread, function, 
 
 // makeStarFnWithKwargs keeps execution separate from binding so accepted
 // signatures share conversion, execution context, and result handling.
-func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, requiredParams []ArgType, optionalParams []ArgType, allowedDuringValidation bool) *starlark.Builtin {
+func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, requiredParams []callParam, optionalParams []callParam, allowedDuringValidation bool) *starlark.Builtin {
 	return starlark.NewBuiltin(name, func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 		if isMetadataValidationThread(thread) && !allowedDuringValidation {
 			return starlark.None, fmt.Errorf("%s is not allowed while collecting script metadata", name)
@@ -310,7 +318,7 @@ func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, required
 
 // newStarFnSignature gives each binding attempt complete lookup rules without
 // relying on its position in the compatibility sequence.
-func newStarFnSignature(requiredParams, optionalParams, deprecatedParams []ArgType) starFnSignature {
+func newStarFnSignature(requiredParams, optionalParams, deprecatedParams []callParam) starFnSignature {
 	signature := starFnSignature{
 		requiredParams:   requiredParams,
 		requiredNames:    make([]string, len(requiredParams)),
@@ -320,18 +328,18 @@ func newStarFnSignature(requiredParams, optionalParams, deprecatedParams []ArgTy
 		deprecatedParams: deprecatedParams,
 	}
 	for index, param := range requiredParams {
-		signature.requiredNames[index] = param.Name
-		signature.requiredIndex[param.Name] = index
+		signature.requiredNames[index] = param.name
+		signature.requiredIndex[param.name] = index
 	}
 	for index, param := range optionalParams {
-		signature.optionalIndex[param.Name] = index
+		signature.optionalIndex[param.name] = index
 	}
 	return signature
 }
 
 // enumerateStarFnSignatures keeps original calls valid and only prepares the
 // shortened signature when binding against the original has failed.
-func enumerateStarFnSignatures(requiredParams, optionalParams []ArgType) iter.Seq[starFnSignature] {
+func enumerateStarFnSignatures(requiredParams, optionalParams []callParam) iter.Seq[starFnSignature] {
 	return func(yield func(starFnSignature) bool) {
 		if !yield(newStarFnSignature(requiredParams, optionalParams, nil)) {
 			return
@@ -339,7 +347,7 @@ func enumerateStarFnSignatures(requiredParams, optionalParams []ArgType) iter.Se
 
 		deprecatedParams, nonDeprecatedParams := partitionStarFnParams(
 			requiredParams,
-			func(param ArgType) bool { return param.Deprecated },
+			func(param callParam) bool { return param.deprecated },
 		)
 		if len(deprecatedParams) == 0 {
 			return
@@ -350,7 +358,7 @@ func enumerateStarFnSignatures(requiredParams, optionalParams []ArgType) iter.Se
 
 // partitionStarFnParams keeps signature enumeration independent of parameter
 // classification while preserving the order needed for positional binding.
-func partitionStarFnParams(params []ArgType, partitionFn func(ArgType) bool) (matchingParams, remainingParams []ArgType) {
+func partitionStarFnParams(params []callParam, partitionFn func(callParam) bool) (matchingParams, remainingParams []callParam) {
 	for _, param := range params {
 		if partitionFn(param) {
 			matchingParams = append(matchingParams, param)
@@ -364,7 +372,7 @@ func partitionStarFnParams(params []ArgType, partitionFn func(ArgType) bool) (ma
 // bindStarFnArgs prefers the original signature so deprecating a parameter
 // does not invalidate mixed calls. Only binding failures try the shortened signature;
 // conversion and side effects happen after selection and cannot trigger a retry.
-func bindStarFnArgs(name string, requiredParams, optionalParams []ArgType, args starlark.Tuple, kwargs []starlark.Tuple) (starFnSignature, starFnArgs, error) {
+func bindStarFnArgs(name string, requiredParams, optionalParams []callParam, args starlark.Tuple, kwargs []starlark.Tuple) (starFnSignature, starFnArgs, error) {
 	var failures []starFnBindingFailure
 	for signature := range enumerateStarFnSignatures(requiredParams, optionalParams) {
 		bound, err := bindArguments(name, signature, args, kwargs)
@@ -443,7 +451,7 @@ func bindArguments(functionName string, signature starFnSignature, args starlark
 	for index, value := range args {
 		requiredValues[index] = value
 		providedArgs[index] = true
-		if signature.requiredParams[index].Deprecated {
+		if signature.requiredParams[index].deprecated {
 			bound.deprecatedValues = append(bound.deprecatedValues, value)
 		}
 	}
@@ -452,7 +460,7 @@ func bindArguments(functionName string, signature starFnSignature, args starlark
 	providedOptionalArgs := make([]bool, len(signature.optionalParams))
 	for _, kwarg := range kwargs {
 		kwargName := string(kwarg[0].(starlark.String))
-		if slices.ContainsFunc(signature.deprecatedParams, func(param ArgType) bool { return param.Name == kwargName }) {
+		if slices.ContainsFunc(signature.deprecatedParams, func(param callParam) bool { return param.name == kwargName }) {
 			bound.deprecatedValues = append(bound.deprecatedValues, kwarg[1])
 			continue
 		}
@@ -474,7 +482,7 @@ func bindArguments(functionName string, signature starFnSignature, args starlark
 		}
 		requiredValues[index] = kwarg[1]
 		providedArgs[index] = true
-		if signature.requiredParams[index].Deprecated {
+		if signature.requiredParams[index].deprecated {
 			bound.deprecatedValues = append(bound.deprecatedValues, kwarg[1])
 		}
 	}
@@ -484,7 +492,7 @@ func bindArguments(functionName string, signature starFnSignature, args starlark
 	}
 	bound.requiredValues = make(starlark.Tuple, 0, len(requiredValues))
 	for index, value := range requiredValues {
-		if !signature.requiredParams[index].Deprecated {
+		if !signature.requiredParams[index].deprecated {
 			bound.requiredValues = append(bound.requiredValues, value)
 		}
 	}
@@ -591,9 +599,9 @@ func toGoFnArguments(functionName string, gofn reflect.Value, signature starFnSi
 	// Fill in absent optional parameters with their default values.
 	for i := range kwargRvs {
 		if _, ok := hasKwargMap[i]; !ok {
-			val := reflect.ValueOf(optionalParams[i].Default)
+			val := reflect.ValueOf(optionalParams[i].defaultValue)
 			if !val.IsValid() {
-				kwargRvs[i] = reflect.Zero(optionalParams[i].ReflectType)
+				kwargRvs[i] = reflect.Zero(gofn.Type().In(offset + i + implicitParams))
 			} else {
 				kwargRvs[i] = val
 			}

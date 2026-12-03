@@ -582,10 +582,10 @@ func TestRuntime_FromStarValue(t *testing.T) {
 func TestBindArguments_IndependentAttempts(t *testing.T) {
 	args := starlark.Tuple{starlark.MakeInt(1)}
 	kwargs := []starlark.Tuple{{starlark.String("c"), starlark.MakeInt(3)}}
-	originalSignature := newStarFnSignature([]ArgType{
-		{Name: "old", Deprecated: true},
-		{Name: "b"},
-		{Name: "c"},
+	originalSignature := newStarFnSignature([]callParam{
+		{name: "old", deprecated: true},
+		{name: "b"},
+		{name: "c"},
 	}, nil, nil)
 	shortenedSignature := newStarFnSignature(originalSignature.requiredParams[1:], nil, originalSignature.requiredParams[:1])
 
@@ -617,7 +617,7 @@ func TestBindStarFnArgs_DeprecatedPositions(t *testing.T) {
 	for deprecatedIndex := range 3 {
 		for _, original := range []bool{true, false} {
 			t.Run(fmt.Sprintf("position_%d/original_%t", deprecatedIndex, original), func(t *testing.T) {
-				params := slices.Insert([]ArgType{{Name: "a"}, {Name: "b"}}, deprecatedIndex, ArgType{Name: "old", Deprecated: true})
+				params := slices.Insert([]callParam{{name: "a"}, {name: "b"}}, deprecatedIndex, callParam{name: "old", deprecated: true})
 				args := starlark.Tuple{starlark.MakeInt(1), starlark.MakeInt(2)}
 				var wantDeprecated []starlark.Value
 				wantSignatureSize := 2
@@ -646,12 +646,12 @@ func TestBindStarFnArgs_DeprecatedPositions(t *testing.T) {
 }
 
 func TestBindStarFnArgs_DeprecatedWithOptionalArgument(t *testing.T) {
-	requiredParams := []ArgType{
-		{Name: "deprecated_arg", Deprecated: true},
-		{Name: "current_arg"},
+	requiredParams := []callParam{
+		{name: "deprecated_arg", deprecated: true},
+		{name: "current_arg"},
 	}
-	optionalParams := []ArgType{
-		{Name: "optional_arg", Optional: true, Default: "default", ReflectType: reflect.TypeFor[string]()},
+	optionalParams := []callParam{
+		{name: "optional_arg", defaultValue: "default"},
 	}
 	goFunction := reflect.ValueOf(func(_ *starlark.Thread, currentArg, optionalArg string) {})
 
@@ -723,8 +723,8 @@ func TestBindStarFnArgs_DeprecatedWithOptionalArgument(t *testing.T) {
 }
 
 func TestFormatStarFnBindingError(t *testing.T) {
-	deprecatedParams := []ArgType{{Name: "old", Deprecated: true}}
-	currentParams := []ArgType{{Name: "current"}}
+	deprecatedParams := []callParam{{name: "old", deprecated: true}}
+	currentParams := []callParam{{name: "current"}}
 	originalSignature := newStarFnSignature(append(slices.Clone(deprecatedParams), currentParams...), nil, nil)
 	shortenedSignature := newStarFnSignature(currentParams, nil, deprecatedParams)
 	unknownError := fmt.Errorf("error in %s: unknown kwarg %q", "example", "other")
@@ -771,7 +771,7 @@ func TestFormatStarFnBindingError(t *testing.T) {
 }
 
 func TestBindArguments_TooManyPositionalArguments(t *testing.T) {
-	signature := newStarFnSignature([]ArgType{{Name: "x"}}, nil, nil)
+	signature := newStarFnSignature([]callParam{{name: "x"}}, nil, nil)
 	args := starlark.Tuple{starlark.MakeInt(1), starlark.MakeInt(2)}
 	_, err := bindArguments("fn", signature, args, nil)
 	want := "error in fn: expected at most 1 positional argument, got 2"
@@ -781,7 +781,7 @@ func TestBindArguments_TooManyPositionalArguments(t *testing.T) {
 }
 
 func TestBindArguments_DuplicateOptionalKeyword(t *testing.T) {
-	signature := newStarFnSignature(nil, []ArgType{{Name: "suffix", Optional: true}}, nil)
+	signature := newStarFnSignature(nil, []callParam{{name: "suffix"}}, nil)
 	kwargs := []starlark.Tuple{
 		{starlark.String("suffix"), starlark.String("first")},
 		{starlark.String("suffix"), starlark.String("second")},
@@ -789,6 +789,35 @@ func TestBindArguments_DuplicateOptionalKeyword(t *testing.T) {
 	_, err := bindArguments("example", signature, nil, kwargs)
 	if err == nil || !strings.Contains(err.Error(), `multiple values for argument "suffix"`) {
 		t.Fatalf("bindArguments() error = %v, want duplicate suffix", err)
+	}
+}
+
+func TestBoundFunctionKeepsOptionalDefaults(t *testing.T) {
+	params := []Param{
+		{Name: "cluster_id", Doc: "Ignored.", Deprecated: true},
+		{Name: "name", Doc: "Name to echo."},
+		{Name: "suffix", Doc: "Optional suffix.", Optional: true, Default: "!"},
+		{Name: "callback", Doc: "Optional callback.", Optional: true},
+	}
+	fn := MakeStarFn("Echo a name.", params, []Return{{Name: "result", Doc: "Echoed name."}},
+		func(_ *starlark.Thread, name, suffix string, callback starlark.Callable) (string, error) {
+			if callback != nil {
+				return "", fmt.Errorf("unexpected callback %v", callback)
+			}
+			return name + suffix, nil
+		})
+	value, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "echo")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	params[2].Default = "?"
+	result, err := starlark.Call(&starlark.Thread{}, value, starlark.Tuple{starlark.String("hello")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := starlark.String("hello!"); result != want {
+		t.Fatalf("echo() = %v, want %q", result, want)
 	}
 }
 
