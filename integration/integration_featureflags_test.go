@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"testing"
@@ -269,7 +268,7 @@ func TestAmbientFeatureFlagGating_BlocksUntilDisableCleared(t *testing.T) {
 	// Example module with a gated function. The gate is enforced by the Starlark
 	// builtin wrapper in scriptrt: it awaits while the ambient flag
 	// "disable_example.gatedfn" is true, and proceeds when false.
-	env.AddModule("example", scriptrt.ModuleFunc("example module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	env.AddModule("example", scriptrt.ModuleFunc("example module", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"gatedfn": scriptrt.MakeStarFn(
 				"A function gated by disable flag.",
@@ -405,7 +404,7 @@ func TestAmbientFeatureFlagGating_ModuleLevelDisable(t *testing.T) {
 	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
 
 	// Test module with multiple functions that can be disabled at module level
-	env.AddModule("testmod", scriptrt.ModuleFunc("test module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	env.AddModule("testmod", scriptrt.ModuleFunc("test module", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"func_a": scriptrt.MakeStarFn(
 				"Function A in testmod",
@@ -520,7 +519,7 @@ func TestSetFlagOutsideWorkflow_HTTPAPIUpdatesSendsBatchSignal(t *testing.T) {
 	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
 
 	// Create a gated module - functions block while their disable flag is true
-	env.AddModule("gatedmod", scriptrt.ModuleFunc("gated module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	env.AddModule("gatedmod", scriptrt.ModuleFunc("gated module", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"do_work": scriptrt.MakeStarFn(
 				"A function gated by disable_gatedmod.do_work flag",

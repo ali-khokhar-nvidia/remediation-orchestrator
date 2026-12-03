@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -334,7 +333,7 @@ func (m *testSelectionModule) StarTypes() []scriptrt.StarType {
 	}
 }
 
-func (m *testSelectionModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *testSelectionModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"when": scriptrt.MakeStarFn("add a signal",
 			[]scriptrt.Param{
@@ -343,6 +342,10 @@ func (m *testSelectionModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) sc
 			[]scriptrt.Return{
 				{Name: "event_source", Doc: "the event source that populates an event sink."},
 			}, func(t *starlark.Thread, name string) (*testSelectionEventSource, error) {
+				s, err := scriptrt.SessionFromThread(t)
+				if err != nil {
+					return nil, err
+				}
 				return &testSelectionEventSource{name: name, rt: s.Runtime()}, nil
 			}),
 		"when_no_discard": scriptrt.MakeStarFn("add a signal without discarding buffered values",
@@ -352,6 +355,10 @@ func (m *testSelectionModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) sc
 			[]scriptrt.Return{
 				{Name: "event_source", Doc: "the event source that populates an event sink."},
 			}, func(t *starlark.Thread, name string) (*testSelectionEventSource, error) {
+				s, err := scriptrt.SessionFromThread(t)
+				if err != nil {
+					return nil, err
+				}
 				return &testSelectionEventSource{name: name, rt: s.Runtime(), noDiscard: true}, nil
 			}),
 		"scenario": scriptrt.MakeStarFn("uses a select pattern to expose functionality without having to use select directly.",
@@ -364,6 +371,10 @@ func (m *testSelectionModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) sc
 				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
 				if !ok {
 					return nil, errors.New("cannot call scenario from outside temporal workflow")
+				}
+				s, err := scriptrt.SessionFromThread(t)
+				if err != nil {
+					return nil, err
 				}
 
 				return patterns.Select(ctx, []*patterns.Conditional{

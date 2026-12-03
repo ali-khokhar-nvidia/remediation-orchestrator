@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -1046,7 +1045,7 @@ func (m *receiverTestModule) StarTypes() []scriptrt.StarType {
 	}
 }
 
-func (m *receiverTestModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *receiverTestModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"create_object": scriptrt.MakeStarFn(
 			"Create a test object",
@@ -1631,7 +1630,7 @@ func (m *testStatsModule) StarTypes() []scriptrt.StarType {
 	return []scriptrt.StarType{}
 }
 
-func (m *testStatsModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *testStatsModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"always_succeed": scriptrt.MakeStarFn(
 			"Always succeeds",
@@ -1678,7 +1677,7 @@ func (m *resultTestModule) StarTypes() []scriptrt.StarType {
 	return []scriptrt.StarType{}
 }
 
-func (m *resultTestModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *resultTestModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"success_operation": scriptrt.MakeStarFn(
 			"Performs a successful operation",

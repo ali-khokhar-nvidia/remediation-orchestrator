@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log/slog"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -50,7 +49,7 @@ type echoResult struct {
 }
 
 func (m *echoModule) Doc() string { return "echo test module" }
-func (m *echoModule) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *echoModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"echo": scriptrt.MakeStarFn(
 			"Echo a message with prefix.",
@@ -120,7 +119,7 @@ func (m *tenantFileModule) FileSourceSpecs() []scriptrt.FileSourceSpec {
 	return []scriptrt.FileSourceSpec{{Name: m.sourceName, Source: m.source}}
 }
 
-func (m *tenantFileModule) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *tenantFileModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"read_file": scriptrt.MakeStarFn(
 			"Read the tenant file.",
@@ -173,7 +172,7 @@ type tenantSecretArgs struct {
 type tenantSecretResult struct{}
 
 func (m *tenantSecretModule) Doc() string { return "tenant secrets test module" }
-func (m *tenantSecretModule) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *tenantSecretModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"get": scriptrt.MakeStarFn(
 			"Get a tenant secret.",

@@ -10,7 +10,6 @@ package integration
 
 import (
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -1606,7 +1605,7 @@ func (h *specLateRunHold) holds(hostnames []string) bool {
 // module is the spec_late_hold Starlark module the held suite waits on; each
 // poll is a side effect so a replayed run reads the answer it already got
 func (h *specLateRunHold) module() TestOption {
-	return WithModule("spec_late_hold", scriptrt.ModuleFunc("Holds scenario runs open", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+	return WithModule("spec_late_hold", scriptrt.ModuleFunc("Holds scenario runs open", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"wait_released": scriptrt.MakeStarFn(
 				"Wait until the test releases every named node's run.",

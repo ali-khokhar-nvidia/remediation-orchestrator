@@ -5,7 +5,6 @@ package integration
 
 import (
 	"fmt"
-	"log/slog"
 	"sync/atomic"
 	"testing"
 
@@ -21,7 +20,7 @@ type dynamicWorkflowTestModuleBase struct{}
 
 func (dynamicWorkflowTestModuleBase) Doc() string { return "dynamic workflow test module" }
 
-func (dynamicWorkflowTestModuleBase) ToStarDict(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+func (dynamicWorkflowTestModuleBase) ToStarDict() scriptrt.StarDict {
 	return nil
 }
 

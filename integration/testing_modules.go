@@ -6,7 +6,6 @@ package integration
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"go.temporal.io/sdk/workflow"
@@ -34,7 +33,7 @@ type tenantNameModule struct {
 }
 
 func (m *tenantNameModule) Doc() string { return "test module exposing the tenant name" }
-func (m *tenantNameModule) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *tenantNameModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"who": scriptrt.MakeStarFn(
 			"Returns the configured tenant name.",
@@ -75,7 +74,7 @@ func NewChannelModule(w worker.Worker, ch chan string, timeout time.Duration) sc
 		}
 	}, temporalutil.DefaultFastTimeout)
 
-	return scriptrt.ModuleFunc("channel", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	return scriptrt.ModuleFunc("channel", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"send": scriptrt.MakeStarFn(
 				"Send a message to the channel.",

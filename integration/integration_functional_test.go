@@ -104,7 +104,7 @@ func (s *SomeStruct) Attrs() scriptrt.StarDict {
 }
 
 func testPrint(t *testing.T) testArgs {
-	structsModule := scriptrt.ModuleFunc("some module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	structsModule := scriptrt.ModuleFunc("some module", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"get_struct": scriptrt.MakeStarFn(
 				"Get a struct.",
@@ -277,7 +277,7 @@ func (s *SignalWatcher) Attrs() scriptrt.StarDict {
 var errDone = errors.New("done")
 
 func signalTestModuleConstructor(t *testing.T) scriptrt.Module {
-	return scriptrt.ModuleFunc("some module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	return scriptrt.ModuleFunc("some module", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"watch_signals": scriptrt.MakeStarFn(
 				"Watch signals.",
@@ -290,6 +290,10 @@ func signalTestModuleConstructor(t *testing.T) scriptrt.Module {
 					if !ok {
 						return nil, errors.New("cannot call create_issue from outside temporal workflow")
 					}
+					s, err := scriptrt.SessionFromThread(t)
+					if err != nil {
+						return nil, err
+					}
 
 					doneCh := workflow.NewChannel(ctx)
 					return &SignalWatcher{
@@ -301,7 +305,7 @@ func signalTestModuleConstructor(t *testing.T) scriptrt.Module {
 									var signalValue string
 									signalSelectorChan.Receive(ctx, &signalValue)
 
-									l.Info("selected a signal within wait_for_signals", slog.String("signal_value", signalValue))
+									s.Logger().Info("selected a signal within wait_for_signals", slog.String("signal_value", signalValue))
 
 									args, err := scriptrt.MakeTuple(s.Runtime(), []any{signalValue})
 									if err != nil {
@@ -1070,6 +1074,6 @@ func (fn *testSessionCleaner) Doc() string {
 	return "doc"
 }
 
-func (fn *testSessionCleaner) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (fn *testSessionCleaner) ToStarDict() scriptrt.StarDict {
 	return make(scriptrt.StarDict)
 }

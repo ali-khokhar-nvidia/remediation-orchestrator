@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"maps"
 	"mime/multipart"
 	"net/http"
@@ -305,7 +304,7 @@ type testSignal struct{}
 
 func (testSignal) Doc() string { return "Wait for test signals." }
 
-func (testSignal) ToStarDict(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+func (testSignal) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"notify_parent": scriptrt.MakeStarFn(
 			"Notify the parent that the child has started its script.",

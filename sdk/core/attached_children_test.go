@@ -6,7 +6,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -114,14 +113,18 @@ func newLaunchTest(t *testing.T) (*Maestro, *testsuite.TestWorkflowEnvironment, 
 		t.Fatal(err)
 	}
 	m := NewWorkflowMinimal(scripts, scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func() scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"register_workflow": scriptrt.MakeStarFn(
 					"Register a workflow.",
 					[]scriptrt.Param{{Name: "workflow_function", Doc: "The workflow function."}},
 					[]scriptrt.Return{},
-					func(_ *starlark.Thread, fn *starlark.Function) error {
-						_, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
+					func(t *starlark.Thread, fn *starlark.Function) error {
+						s, err := scriptrt.SessionFromThread(t)
+						if err != nil {
+							return err
+						}
+						_, err = s.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
 						return err
 					},
 				),

@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"log/slog"
 	"maps"
 	"mime/multipart"
 	"net/http"
@@ -362,7 +361,7 @@ type fileReaderResult struct {
 }
 
 func (m *fileReaderModule) Doc() string { return "file reader test module" }
-func (m *fileReaderModule) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *fileReaderModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"read": scriptrt.MakeStarFn(
 			"Read a file's contents.",

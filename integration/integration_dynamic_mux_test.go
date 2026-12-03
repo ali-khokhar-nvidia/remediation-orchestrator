@@ -6,7 +6,6 @@ package integration
 import (
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"testing"
@@ -41,7 +40,7 @@ func (m dynamicMuxRouteModule) Doc() string {
 	return "dynamic mux route test module"
 }
 
-func (m dynamicMuxRouteModule) ToStarDict(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+func (m dynamicMuxRouteModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{}
 }
 

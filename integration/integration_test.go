@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"reflect"
@@ -1009,7 +1008,7 @@ register_workflow(keep_workflow, max_concurrency=3)
 type callableTestModule struct{}
 
 func (m *callableTestModule) Doc() string { return "Module for testing callable passing" }
-func (m *callableTestModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *callableTestModule) ToStarDict() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"take_callable": scriptrt.MakeStarFn(
 			"Calls a callable if provided.",
@@ -1088,7 +1087,7 @@ func TestMaestroKwargResultType(t *testing.T) {
 		WithModuleConfig("testing", ``),
 		WithModuleConfig("risky_operations", ``),
 		WithModule("risky_operations", scriptrt.ModuleFunc("Module with operations that can fail",
-			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+			func() scriptrt.StarDict {
 				return scriptrt.StarDict{
 					"divide": scriptrt.MakeStarFn(
 						"Divides two numbers, fails on division by zero",
@@ -1479,7 +1478,7 @@ func (fn *testSessionCleaner) Doc() string {
 	return "doc"
 }
 
-func (fn *testSessionCleaner) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (fn *testSessionCleaner) ToStarDict() scriptrt.StarDict {
 	return make(scriptrt.StarDict)
 }
 
