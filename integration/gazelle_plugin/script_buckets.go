@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	integrationBuildPath = "integration/BUILD.bazel"
 	manualTag            = "manual"
 	maxBucketSourceFiles = 10
 	scriptBucketedTag    = "script-integration-bucketed"
@@ -39,10 +38,6 @@ type testBucket struct {
 	srcs    map[string]bool
 	symbols map[string]bool
 	argsKey string
-}
-
-func isIntegrationBuildFile(f *rule.File) bool {
-	return f.Pkg == "integration"
 }
 
 func isIndividualScriptTest(r *rule.Rule) bool {

@@ -9,13 +9,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/bazelbuild/bazel-gazelle/config"
 	"github.com/bazelbuild/bazel-gazelle/rule"
 )
 
 func TestUpdateStableIntegrationBucketRules(t *testing.T) {
 	dir := t.TempDir()
 	writeTestBazelrc(t, dir)
-	buildPath := filepath.Join(dir, integrationBuildPath)
+	buildPath := filepath.Join(dir, "integration", "BUILD.bazel")
 	if err := os.MkdirAll(filepath.Dir(buildPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -88,10 +89,49 @@ func TestUpdateStableIntegrationBucketRules(t *testing.T) {
 	}
 }
 
+func TestFixBucketsOnlyThePackageWithTheDirective(t *testing.T) {
+	tests := []struct {
+		name       string
+		directive  string
+		pkg        string
+		wantBucket bool
+	}{
+		{name: "package with the directive", directive: "tests/integration", pkg: "tests/integration", wantBucket: true},
+		{name: "package without the directive", pkg: "integration"},
+		{name: "subpackage of the directive", directive: "tests/integration", pkg: "tests/integration/sim"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeTestBazelrc(t, dir)
+			lang := &integrationScriptDepsLang{}
+			c := config.New()
+			if tc.directive != "" {
+				lang.Configure(c, tc.directive, loadTestBuildFile(t, dir, tc.directive, "# gazelle:"+bucketsDirective+"\n"))
+				c = c.Clone()
+			}
+			f := loadTestBuildFile(t, dir, tc.pkg, "")
+			if tc.pkg == tc.directive {
+				f = loadTestBuildFile(t, dir, tc.pkg, "# gazelle:"+bucketsDirective+"\n")
+			}
+			lang.Configure(c, tc.pkg, f)
+			for i, name := range collidingStableTestNames(t, 2) {
+				addTestRule(t, f, name, fmt.Sprintf("candidate_%d_test.go", i), fmt.Sprintf("Candidate%d", i))
+			}
+
+			lang.Fix(c, f)
+
+			if got := len(stableIntegrationBucketRules(f)) > 0; got != tc.wantBucket {
+				t.Fatalf("bucket generated = %t, want %t", got, tc.wantBucket)
+			}
+		})
+	}
+}
+
 func TestBuildStableIntegrationBucketsLeavesConflictingSingletonActive(t *testing.T) {
 	dir := t.TempDir()
 	writeTestBazelrc(t, dir)
-	buildPath := filepath.Join(dir, integrationBuildPath)
+	buildPath := filepath.Join(dir, "integration", "BUILD.bazel")
 	if err := os.MkdirAll(filepath.Dir(buildPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +252,7 @@ func TestScriptBucketArgsUseHigherParallelism(t *testing.T) {
 func TestUpdateK3sIntegrationTestTimeouts(t *testing.T) {
 	dir := t.TempDir()
 	writeTestBazelrc(t, dir)
-	buildPath := filepath.Join(dir, integrationBuildPath)
+	buildPath := filepath.Join(dir, "integration", "BUILD.bazel")
 	if err := os.MkdirAll(filepath.Dir(buildPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -260,6 +300,19 @@ func addTestRule(t *testing.T, f *rule.File, name, src, symbol string) *rule.Rul
 	r.SetAttr("embed", []string{":integration"})
 	r.Insert(f)
 	return r
+}
+
+func loadTestBuildFile(t *testing.T, dir, pkg, content string) *rule.File {
+	t.Helper()
+	buildPath := filepath.Join(dir, pkg, "BUILD.bazel")
+	if err := os.MkdirAll(filepath.Dir(buildPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := rule.LoadData(buildPath, pkg, []byte(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
 }
 
 func writeTestBazelrc(t *testing.T, dir string) {
