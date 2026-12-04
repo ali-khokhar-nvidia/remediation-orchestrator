@@ -3031,6 +3031,8 @@ func TestNodeValuePatterns(t *testing.T) {
 		{"hostname", "a|b", false},
 		{"hostname", "a/b", false},
 		{"hostname", "a:b", false},
+		{"hostname", ".a", false},
+		{"hostname", "_a", false},
 		{"datacenter_node_id", "S889914X3830445", true},
 		{"datacenter_node_id", "0b9d1c5e-1d2c-4e3f-9a8b-7c6d5e4f3a2b", true},
 		{"datacenter_node_id", "", false},
@@ -3048,10 +3050,30 @@ func TestNodeValuePatterns(t *testing.T) {
 		{"system_node_id", "$(id)", false},
 		{"system_node_id", "*", false},
 		{"system_node_id", "~root", false},
+		{"system_node_id", ".a", false},
+		{"system_node_id", "_a", false},
+		{"system_node_id", ":a", false},
 	}
 	for _, tt := range tests {
 		if got := valid(tt.field, tt.value); got != tt.want {
 			t.Errorf("%s %q valid = %v, want %v", tt.field, tt.value, got, tt.want)
+		}
+	}
+}
+
+func TestInvalidNodeNameMessage(t *testing.T) {
+	tests := []struct {
+		datacenterNodeID, hostname string
+		wantField, wantMessage     string
+	}{
+		{"a b", "h1", "datacenter_node_id", `datacenter_node_id "a b"`},
+		{"n1", "h;x", "hostname", `hostname "h;x" of node "n1"`},
+		{"n1", "", "", ""},
+	}
+	for _, tt := range tests {
+		field, message := invalidNodeName(tt.datacenterNodeID, tt.hostname)
+		if field != tt.wantField || message != tt.wantMessage {
+			t.Errorf("invalidNodeName(%q, %q) = %q, %q, want %q, %q", tt.datacenterNodeID, tt.hostname, field, message, tt.wantField, tt.wantMessage)
 		}
 	}
 }
@@ -3107,6 +3129,22 @@ func TestSetNodeIdentifiersSkipsInvalidValues(t *testing.T) {
 			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: "h1"}},
 			wantIdentifiers: []identifierRow{
 				{ID: "a", SystemName: "bcm", SystemNodeID: "b1"},
+			},
+			wantSkips: map[string]int64{"system_node_id": 1},
+		},
+		{
+			name:      "NUL in a datacenter node ID and a hostname",
+			call:      []*DatacenterNode{node("a", "h1", nil), node("b\x00", "h2", nil), node("c", "h3\x00", nil)},
+			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: "h1"}},
+			wantSkips: map[string]int64{"datacenter_node_id": 1, "hostname": 1},
+		},
+		{
+			name:      "stored identifier stays latest when the new one fails",
+			seed:      []*DatacenterNode{node("a", "h1", map[string]string{"slurm": "s1"})},
+			call:      []*DatacenterNode{node("a", "h1", map[string]string{"slurm": "s 2"})},
+			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: "h1"}},
+			wantIdentifiers: []identifierRow{
+				{ID: "a", SystemName: "slurm", SystemNodeID: "s1"},
 			},
 			wantSkips: map[string]int64{"system_node_id": 1},
 		},
@@ -3191,7 +3229,11 @@ func TestSetNodeIdentifiersSkipsInvalidValues(t *testing.T) {
 					if m.Name != MetricNodeRegistryInvalidValueTotal {
 						continue
 					}
-					for _, point := range m.Data.(metricdata.Sum[int64]).DataPoints {
+					sum, ok := m.Data.(metricdata.Sum[int64])
+					if !ok {
+						t.Fatalf("expected Sum[int64] for %s, got %T", m.Name, m.Data)
+					}
+					for _, point := range sum.DataPoints {
 						field, _ := point.Attributes.Value("field")
 						gotSkips[field.AsString()] += point.Value
 					}
@@ -3201,5 +3243,39 @@ func TestSetNodeIdentifiersSkipsInvalidValues(t *testing.T) {
 				t.Errorf("skips = %v, want %v", gotSkips, tt.wantSkips)
 			}
 		})
+	}
+}
+
+func TestCommitBufferedNodesLeavesSkippedNodeStale(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.NewMaestroTestDB(t)
+	store := NewNodeRegistryStore(pool, nil)
+
+	node := func(id, hostname string) *DatacenterNode {
+		return &DatacenterNode{DatacenterNodeID: id, ClusterID: "c1", Hostname: hostname, Identifiers: map[string]*SystemNodeIdentifier{}}
+	}
+	if _, err := store.SetNodeIdentifiers(ctx, SetNodeIdentifiersArgs{Nodes: []*DatacenterNode{node("a", "h1"), node("b", "h2")}}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	const runID = "run-skip"
+	if _, err := store.BufferNodes(ctx, BufferNodesArgs{SyncRunID: runID, Nodes: []*DatacenterNode{node("a", "h1"), node("b", "h2;reboot")}}); err != nil {
+		t.Fatalf("BufferNodes: %v", err)
+	}
+	if _, err := store.CommitBufferedNodes(ctx, CommitBufferedNodesArgs{SyncRunID: runID, SyncSource: SyncSourceNodeRegistry}); err != nil {
+		t.Fatalf("CommitBufferedNodes: %v", err)
+	}
+
+	for id, want := range map[string]SyncStatus{"a": SyncStatusCurrent, "b": SyncStatusStale} {
+		result, err := store.getNodeByID(ctx, getNodeByIDArgs{DatacenterNodeID: id})
+		if err != nil {
+			t.Fatalf("getNodeByID(%s): %v", id, err)
+		}
+		if got := result.DatacenterNode.Sync.Status; got != want {
+			t.Errorf("node %s sync status = %v, want %v", id, got, want)
+		}
+		if id == "b" && result.DatacenterNode.Hostname != "h2" {
+			t.Errorf("node b hostname = %q, want the stored h2", result.DatacenterNode.Hostname)
+		}
 	}
 }

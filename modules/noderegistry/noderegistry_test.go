@@ -4,14 +4,19 @@
 package noderegistry
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/netip"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 )
 
 // mustParseAddr is a test helper that parses an IP address string to netip.Addr
@@ -657,6 +662,67 @@ func TestDatacenterNodeEqual(t *testing.T) {
 			assert.Equal(t, tc.expected, result,
 				"Expected Equal(%v, %v) = %v, got %v",
 				tc.node1, tc.node2, tc.expected, result)
+		})
+	}
+}
+
+func TestSetNodeIdentifiersRefusesWhenEveryNodeIsInvalid(t *testing.T) {
+	tests := []struct {
+		name           string
+		nodes          []*DatacenterNode
+		wantErr        string
+		wantStaleCalls int
+	}{
+		{
+			name:           "every node invalid",
+			nodes:          []*DatacenterNode{{DatacenterNodeID: "a b", Hostname: "h1"}, {DatacenterNodeID: "b", Hostname: "h;2"}},
+			wantErr:        `all 2 nodes have a datacenter node ID or hostname outside the allowed characters, so nothing would be written; the first is datacenter_node_id "a b"`,
+			wantStaleCalls: 0,
+		},
+		{
+			name:           "one node valid",
+			nodes:          []*DatacenterNode{{DatacenterNodeID: "a b", Hostname: "h1"}, {DatacenterNodeID: "b", Hostname: "h2"}},
+			wantStaleCalls: 1,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := &Module{
+				markAllCurrentNodesStale: temporalutil.NewExecuteActivityFunc[markAllCurrentNodesStaleArgs, markAllCurrentNodesStaleResult](
+					"noderegistry", "mark_all_current_nodes_stale", nil, temporalutil.DefaultFastTimeout),
+				setNodeIdentifiersFn: temporalutil.NewExecuteActivityFunc[SetNodeIdentifiersArgs, SetNodeIdentifiersResult](
+					"noderegistry", "set_node_identifiers", nil, temporalutil.DefaultFastTimeout),
+			}
+			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+			staleCalls := 0
+			env.RegisterActivityWithOptions(
+				func(context.Context, markAllCurrentNodesStaleArgs) (*markAllCurrentNodesStaleResult, error) {
+					staleCalls++
+					return &markAllCurrentNodesStaleResult{}, nil
+				},
+				activity.RegisterOptions{Name: "noderegistry/mark_all_current_nodes_stale"},
+			)
+			env.RegisterActivityWithOptions(
+				func(context.Context, SetNodeIdentifiersArgs) (*SetNodeIdentifiersResult, error) {
+					return &SetNodeIdentifiersResult{}, nil
+				},
+				activity.RegisterOptions{Name: "noderegistry/set_node_identifiers"},
+			)
+
+			env.ExecuteWorkflow(func(ctx workflow.Context) error {
+				return m.SetNodeIdentifiers(ctx, SetNodeIdentifiersModuleArgs{Nodes: tt.nodes, SyncSource: SyncSourceNodeRegistry})
+			})
+
+			err := env.GetWorkflowError()
+			if tt.wantErr == "" && err != nil {
+				t.Fatalf("SetNodeIdentifiers error = %v, want nil", err)
+			}
+			if tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
+				t.Fatalf("SetNodeIdentifiers error = %v, want it to contain %q", err, tt.wantErr)
+			}
+			if staleCalls != tt.wantStaleCalls {
+				t.Errorf("mark_all_current_nodes_stale calls = %d, want %d", staleCalls, tt.wantStaleCalls)
+			}
 		})
 	}
 }

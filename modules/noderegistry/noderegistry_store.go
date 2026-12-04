@@ -174,6 +174,20 @@ func (nrs *NodeRegistryStore) SetNodeIdentifiers(ctx context.Context, args SetNo
 func (nrs *NodeRegistryStore) processNodesInTx(ctx context.Context, tx pgx.Tx, nodes []*DatacenterNode, syncSource string) error {
 	tenantUUID := tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID)
 
+	// A node whose ID or hostname has a character outside its pattern is left out before any query,
+	// so one bad inventory entry does not stop the rest of the sync. A skipped node keeps its rows.
+	var skipped []string
+	kept := make([]*DatacenterNode, 0, len(nodes))
+	for _, node := range nodes {
+		if field, message := invalidNodeName(node.DatacenterNodeID, node.Hostname); field != "" {
+			nrs.countInvalidValue(ctx, field)
+			skipped = append(skipped, message)
+			continue
+		}
+		kept = append(kept, node)
+	}
+	nodes = kept
+
 	for _, node := range nodes {
 		node.Sync.Status = SyncStatusCurrent
 		node.Sync.SyncedBy = syncSource
@@ -186,15 +200,7 @@ func (nrs *NodeRegistryStore) processNodesInTx(ctx context.Context, tx pgx.Tx, n
 
 	var unchangedNodes, newNodes []*DatacenterNode
 	var newIdentifiers []*SystemNodeIdentifier
-	var skipped []string
 	for _, node := range nodes {
-		// A node or identifier with a value outside its allowed characters is left out, so one
-		// bad inventory entry does not stop the rest of the sync. A skipped node keeps its rows.
-		if field, value := invalidNodeName(node.DatacenterNodeID, node.Hostname); field != "" {
-			nrs.countInvalidValue(ctx, field)
-			skipped = append(skipped, invalidValueText(node.DatacenterNodeID, field, value))
-			continue
-		}
 		if validateErr := validateTags(node.Tags); validateErr != nil {
 			return fmt.Errorf("invalid tags for node %s: %w", node.DatacenterNodeID, validateErr)
 		}
@@ -248,7 +254,7 @@ func (nrs *NodeRegistryStore) processNodesInTx(ctx context.Context, tx pgx.Tx, n
 			}
 			if !systemNodeIDPattern.MatchString(identifier.SystemNodeID) {
 				nrs.countInvalidValue(ctx, "system_node_id")
-				skipped = append(skipped, invalidValueText(node.DatacenterNodeID, systemName+" system_node_id", identifier.SystemNodeID))
+				skipped = append(skipped, fmt.Sprintf("system_node_id %q of system %q on node %q", identifier.SystemNodeID, systemName, node.DatacenterNodeID))
 				continue
 			}
 
@@ -672,29 +678,25 @@ func (nrs *NodeRegistryStore) markAllCurrentNodesStale(ctx context.Context, args
 
 var (
 	// nodeNamePattern is the allowed form of a datacenter node ID or hostname: letters, digits,
-	// '.', '_' and '-', not starting with '-'. Scripts and runbooks put these values into shell
-	// commands, so a value with shell syntax, or one that reads as a command option, is not stored.
+	// '.', '_' and '-', starting with a letter or digit. Scripts and runbooks put these values into
+	// shell commands, so a value with shell syntax, or one that reads as a command option, is not stored.
 	nodeNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-	// systemNodeIDPattern also allows ':' and '/', and a leading '/', which system node IDs such
-	// as "linode://123" and "/a/b/c" use.
+	// systemNodeIDPattern also allows ':' and '/', and may start with '/', which system node IDs
+	// such as "linode://123" and "/a/b/c" use.
 	systemNodeIDPattern = regexp.MustCompile(`^[A-Za-z0-9/][A-Za-z0-9._:/-]*$`)
 )
 
-// invalidNodeName returns the field and value of a datacenter node ID or hostname that does not
-// match nodeNamePattern, or empty strings when both match. An empty hostname is allowed.
-func invalidNodeName(datacenterNodeID, hostname string) (field, value string) {
+// invalidNodeName returns the field of a datacenter node ID or hostname that does not match
+// nodeNamePattern and a message naming it, or empty strings when both match. An empty hostname
+// is allowed.
+func invalidNodeName(datacenterNodeID, hostname string) (field, message string) {
 	if !nodeNamePattern.MatchString(datacenterNodeID) {
-		return "datacenter_node_id", datacenterNodeID
+		return "datacenter_node_id", fmt.Sprintf("datacenter_node_id %q", datacenterNodeID)
 	}
 	if hostname != "" && !nodeNamePattern.MatchString(hostname) {
-		return "hostname", hostname
+		return "hostname", fmt.Sprintf("hostname %q of node %q", hostname, datacenterNodeID)
 	}
 	return "", ""
-}
-
-// invalidValueText describes a value outside its allowed characters for logs and errors.
-func invalidValueText(datacenterNodeID, field, value string) string {
-	return fmt.Sprintf("%s %q of node %q", field, value, datacenterNodeID)
 }
 
 // countInvalidValue counts a value that processNodesInTx skips for characters outside its pattern.

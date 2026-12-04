@@ -513,14 +513,8 @@ func (n *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			},
 			[]scriptrt.Return{},
 			func(ctx workflow.Context, datacenterNodeID, hostname string, identifiers map[string]string) error {
-				if field, value := invalidNodeName(datacenterNodeID, hostname); field != "" {
-					return fmt.Errorf("invalid %s", invalidValueText(datacenterNodeID, field, value))
-				}
 				systemIdentifiers := make(map[string]*SystemNodeIdentifier)
 				for _, systemName := range workflow.DeterministicKeys(identifiers) {
-					if systemNodeID := identifiers[systemName]; systemNodeID != "" && !systemNodeIDPattern.MatchString(systemNodeID) {
-						return fmt.Errorf("invalid %s", invalidValueText(datacenterNodeID, systemName+" system_node_id", systemNodeID))
-					}
 					systemIdentifiers[systemName] = &SystemNodeIdentifier{
 						DatacenterNodeID: datacenterNodeID,
 						SystemName:       systemName,
@@ -768,6 +762,24 @@ type SetNodeIdentifiersModuleArgs struct {
 func (n *Module) SetNodeIdentifiers(ctx workflow.Context, args SetNodeIdentifiersModuleArgs) error {
 	if len(args.Nodes) == 0 {
 		return nil
+	}
+
+	// The store skips a node whose ID or hostname fails the name check, after a sync has marked
+	// every node stale. When every node fails, refuse the write, as the Nautobot collector refuses
+	// an empty fleet, instead of leaving the whole registry stale.
+	firstInvalid := ""
+	for _, node := range args.Nodes {
+		_, message := invalidNodeName(node.DatacenterNodeID, node.Hostname)
+		if message == "" {
+			firstInvalid = ""
+			break
+		}
+		if firstInvalid == "" {
+			firstInvalid = message
+		}
+	}
+	if firstInvalid != "" {
+		return fmt.Errorf("all %d nodes have a datacenter node ID or hostname outside the allowed characters, so nothing would be written; the first is %s", len(args.Nodes), firstInvalid)
 	}
 
 	batchSize := args.BatchSize
