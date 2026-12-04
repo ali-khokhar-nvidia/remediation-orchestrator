@@ -238,6 +238,11 @@ def populate_noderegistry():
                                 node comes from teleport.get_nodes(); Monitor console
                                 links need the Teleport node name
 
+    datacenter_node_id and hostname use letters, digits, ".", "_" and "-",
+    starting with a letter or digit. system_node_id also allows ":" and "/",
+    and may start with "/". A node or identifier with other characters is
+    skipped and counted in maestro_noderegistry_invalid_value_total.
+
     Returning an empty list clears inventory for this cluster.
     """
 

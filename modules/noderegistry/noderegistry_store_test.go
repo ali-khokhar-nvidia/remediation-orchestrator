@@ -6,7 +6,6 @@ package noderegistry
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/netip"
 	"reflect"
 	"slices"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/neilotoole/slogt"
 	"github.com/stretchr/testify/require"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -3001,13 +3001,13 @@ func TestNodeValuePatterns(t *testing.T) {
 	valid := func(field, value string) bool {
 		switch field {
 		case "hostname":
-			invalidField, _ := invalidNodeName("node-1", value)
+			invalidField, _ := InvalidNodeName("node-1", value)
 			return invalidField == ""
 		case "datacenter_node_id":
-			invalidField, _ := invalidNodeName(value, "host-1")
+			invalidField, _ := InvalidNodeName(value, "host-1")
 			return invalidField == ""
 		default:
-			return systemNodeIDPattern.MatchString(value)
+			return ValidSystemNodeID(value)
 		}
 	}
 
@@ -3057,23 +3057,6 @@ func TestNodeValuePatterns(t *testing.T) {
 	for _, tt := range tests {
 		if got := valid(tt.field, tt.value); got != tt.want {
 			t.Errorf("%s %q valid = %v, want %v", tt.field, tt.value, got, tt.want)
-		}
-	}
-}
-
-func TestInvalidNodeNameMessage(t *testing.T) {
-	tests := []struct {
-		datacenterNodeID, hostname string
-		wantField, wantMessage     string
-	}{
-		{"a b", "h1", "datacenter_node_id", `datacenter_node_id "a b"`},
-		{"n1", "h;x", "hostname", `hostname "h;x" of node "n1"`},
-		{"n1", "", "", ""},
-	}
-	for _, tt := range tests {
-		field, message := invalidNodeName(tt.datacenterNodeID, tt.hostname)
-		if field != tt.wantField || message != tt.wantMessage {
-			t.Errorf("invalidNodeName(%q, %q) = %q, %q, want %q, %q", tt.datacenterNodeID, tt.hostname, field, message, tt.wantField, tt.wantMessage)
 		}
 	}
 }
@@ -3178,7 +3161,7 @@ func TestSetNodeIdentifiersSkipsInvalidValues(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			metricsModule := metrics.NewModule(worker.NewMockWorker(), provider, "test", slog.Default())
+			metricsModule := metrics.NewModule(worker.NewMockWorker(), provider, "test", slogt.New(t))
 			if err := metricsModule.DefineIntCounter(MetricNodeRegistryInvalidValueTotal, "test"); err != nil {
 				t.Fatal(err)
 			}

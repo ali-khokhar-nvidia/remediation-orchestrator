@@ -769,7 +769,7 @@ func (n *Module) SetNodeIdentifiers(ctx workflow.Context, args SetNodeIdentifier
 	// an empty fleet, instead of leaving the whole registry stale.
 	firstInvalid := ""
 	for _, node := range args.Nodes {
-		_, message := invalidNodeName(node.DatacenterNodeID, node.Hostname)
+		_, message := InvalidNodeName(node.DatacenterNodeID, node.Hostname)
 		if message == "" {
 			firstInvalid = ""
 			break

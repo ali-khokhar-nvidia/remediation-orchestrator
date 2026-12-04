@@ -4,16 +4,23 @@
 package syncnoderegistry
 
 import (
+	"context"
+	"maps"
 	"regexp"
 	"slices"
 	"testing"
 
+	"github.com/neilotoole/slogt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
 func TestModuleConfigValidate(t *testing.T) {
@@ -106,6 +113,57 @@ func TestModuleConfigValidate(t *testing.T) {
 			errorMsg:    "hardcoded node at index 0 is invalid",
 		},
 		{
+			name: "invalid hardcoded node - datacenter node id outside the allowed characters",
+			config: ModuleConfig{
+				SyncInterval: "5m",
+				Populator:    "script",
+				HardcodedNodes: []*noderegistry.DatacenterNode{
+					{
+						DatacenterNodeID: "node 1",
+						ClusterID:        "cluster1",
+						Hostname:         "host1.example.com",
+					},
+				},
+			},
+			expectError: true,
+			errorMsg:    `hardcoded node at index 0 is invalid: datacenter_node_id "node 1" has characters outside the allowed set`,
+		},
+		{
+			name: "invalid hardcoded node - hostname outside the allowed characters",
+			config: ModuleConfig{
+				SyncInterval: "5m",
+				Populator:    "script",
+				HardcodedNodes: []*noderegistry.DatacenterNode{
+					{
+						DatacenterNodeID: "node1",
+						ClusterID:        "cluster1",
+						Hostname:         "host1;reboot",
+					},
+				},
+			},
+			expectError: true,
+			errorMsg:    `hardcoded node at index 0 is invalid: hostname "host1;reboot" of node "node1" has characters outside the allowed set`,
+		},
+		{
+			name: "invalid hardcoded node - system node id outside the allowed characters",
+			config: ModuleConfig{
+				SyncInterval: "5m",
+				Populator:    "script",
+				HardcodedNodes: []*noderegistry.DatacenterNode{
+					{
+						DatacenterNodeID: "node1",
+						ClusterID:        "cluster1",
+						Hostname:         "host1.example.com",
+						Identifiers: map[string]*noderegistry.SystemNodeIdentifier{
+							"bmc.serial": {SystemNodeID: "$(id)"},
+						},
+					},
+				},
+			},
+			expectError: true,
+			errorMsg:    `hardcoded node at index 0 is invalid: system_node_id "$(id)" of system "bmc.serial" has characters outside the allowed set`,
+		},
+		{
 			name: "valid config with hostname tag patterns",
 			config: ModuleConfig{
 				SyncInterval: "5m",
@@ -165,6 +223,57 @@ func TestModuleConfigValidate(t *testing.T) {
 				require.NoError(t, err)
 			}
 		})
+	}
+}
+
+func TestRecordSyncMetricsCountsOnlyWrittenNodes(t *testing.T) {
+	reader := sdkmetric.NewManualReader()
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	t.Cleanup(func() {
+		if err := provider.Shutdown(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
+	m := &Module{metrics: metrics.NewModule(worker.NewMockWorker(), provider, "test", slogt.New(t))}
+	if err := m.defineMetrics(); err != nil {
+		t.Fatal(err)
+	}
+
+	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		return m.recordSyncMetrics(ctx, []*noderegistry.DatacenterNode{
+			{DatacenterNodeID: "n1", Hostname: "h1", Tags: []string{"gpu"}},
+			{DatacenterNodeID: "n2", Hostname: "h;2", Tags: []string{"gpu", "login"}},
+		}, PopulatorScript)
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatalf("workflow error = %v", err)
+	}
+
+	var collected metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &collected); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int64{}
+	for _, scope := range collected.ScopeMetrics {
+		for _, m := range scope.Metrics {
+			if m.Name != MetricNodesSyncedTotal {
+				continue
+			}
+			gauge, ok := m.Data.(metricdata.Gauge[int64])
+			if !ok {
+				t.Fatalf("expected Gauge[int64] for %s, got %T", m.Name, m.Data)
+			}
+			for _, point := range gauge.DataPoints {
+				tag, _ := point.Attributes.Value("tag")
+				got[tag.AsString()] = point.Value
+			}
+		}
+	}
+	// The node with hostname "h;2" is skipped by the store, so neither the total nor its tags count it.
+	want := map[string]int64{"": 1, "gpu": 1}
+	if !maps.Equal(got, want) {
+		t.Errorf("nodes synced by tag = %v, want %v", got, want)
 	}
 }
 

@@ -5,6 +5,7 @@ package syncnoderegistry
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"time"
@@ -59,6 +60,16 @@ func (c ModuleConfig) Validate() error {
 	for i, node := range c.HardcodedNodes {
 		if err := node.Validate(); err != nil {
 			return fmt.Errorf("hardcoded node at index %d is invalid: %w", i, err)
+		}
+		// The store would skip these values on every sync, so reject them here.
+		if _, message := noderegistry.InvalidNodeName(node.DatacenterNodeID, node.Hostname); message != "" {
+			return fmt.Errorf("hardcoded node at index %d is invalid: %s has characters outside the allowed set", i, message)
+		}
+		for _, systemName := range slices.Sorted(maps.Keys(node.Identifiers)) {
+			systemNodeID := node.Identifiers[systemName].SystemNodeID
+			if systemNodeID != "" && !noderegistry.ValidSystemNodeID(systemNodeID) {
+				return fmt.Errorf("hardcoded node at index %d is invalid: system_node_id %q of system %q has characters outside the allowed set", i, systemNodeID, systemName)
+			}
 		}
 	}
 

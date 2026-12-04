@@ -179,7 +179,7 @@ func (nrs *NodeRegistryStore) processNodesInTx(ctx context.Context, tx pgx.Tx, n
 	var skipped []string
 	kept := make([]*DatacenterNode, 0, len(nodes))
 	for _, node := range nodes {
-		if field, message := invalidNodeName(node.DatacenterNodeID, node.Hostname); field != "" {
+		if field, message := InvalidNodeName(node.DatacenterNodeID, node.Hostname); field != "" {
 			nrs.countInvalidValue(ctx, field)
 			skipped = append(skipped, message)
 			continue
@@ -252,7 +252,7 @@ func (nrs *NodeRegistryStore) processNodesInTx(ctx context.Context, tx pgx.Tx, n
 				})
 				continue
 			}
-			if !systemNodeIDPattern.MatchString(identifier.SystemNodeID) {
+			if !ValidSystemNodeID(identifier.SystemNodeID) {
 				nrs.countInvalidValue(ctx, "system_node_id")
 				skipped = append(skipped, fmt.Sprintf("system_node_id %q of system %q on node %q", identifier.SystemNodeID, systemName, node.DatacenterNodeID))
 				continue
@@ -686,10 +686,10 @@ var (
 	systemNodeIDPattern = regexp.MustCompile(`^[A-Za-z0-9/][A-Za-z0-9._:/-]*$`)
 )
 
-// invalidNodeName returns the field of a datacenter node ID or hostname that does not match
+// InvalidNodeName returns the field of a datacenter node ID or hostname that does not match
 // nodeNamePattern and a message naming it, or empty strings when both match. An empty hostname
-// is allowed.
-func invalidNodeName(datacenterNodeID, hostname string) (field, message string) {
+// is allowed. The store skips a node for which it returns a field.
+func InvalidNodeName(datacenterNodeID, hostname string) (field, message string) {
 	if !nodeNamePattern.MatchString(datacenterNodeID) {
 		return "datacenter_node_id", fmt.Sprintf("datacenter_node_id %q", datacenterNodeID)
 	}
@@ -697,6 +697,12 @@ func invalidNodeName(datacenterNodeID, hostname string) (field, message string) 
 		return "hostname", fmt.Sprintf("hostname %q of node %q", hostname, datacenterNodeID)
 	}
 	return "", ""
+}
+
+// ValidSystemNodeID reports whether a system node ID matches systemNodeIDPattern. The store
+// drops an identifier whose non-empty system node ID does not.
+func ValidSystemNodeID(systemNodeID string) bool {
+	return systemNodeIDPattern.MatchString(systemNodeID)
 }
 
 // countInvalidValue counts a value that processNodesInTx skips for characters outside its pattern.

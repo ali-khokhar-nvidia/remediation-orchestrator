@@ -680,6 +680,12 @@ func TestSetNodeIdentifiersRefusesWhenEveryNodeIsInvalid(t *testing.T) {
 			wantStaleCalls: 0,
 		},
 		{
+			name:           "every node invalid, the first by its hostname",
+			nodes:          []*DatacenterNode{{DatacenterNodeID: "n1", Hostname: "h;x"}},
+			wantErr:        `all 1 nodes have a datacenter node ID or hostname outside the allowed characters, so nothing would be written; the first is hostname "h;x" of node "n1"`,
+			wantStaleCalls: 0,
+		},
+		{
 			name:           "one node valid",
 			nodes:          []*DatacenterNode{{DatacenterNodeID: "a b", Hostname: "h1"}, {DatacenterNodeID: "b", Hostname: "h2"}},
 			wantStaleCalls: 1,

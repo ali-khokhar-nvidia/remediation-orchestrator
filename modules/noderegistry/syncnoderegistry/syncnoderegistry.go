@@ -181,9 +181,14 @@ func (m *Module) recordSyncMetrics(ctx workflow.Context, nodes []*noderegistry.D
 	}
 
 	tagCounts := make(map[string]int64)
-	totalNodes := int64(len(nodes))
+	var totalNodes int64
 
 	for _, node := range nodes {
+		// The store skips a node whose ID or hostname fails the name check, so it is not synced.
+		if field, _ := noderegistry.InvalidNodeName(node.DatacenterNodeID, node.Hostname); field != "" {
+			continue
+		}
+		totalNodes++
 		for _, tag := range node.Tags {
 			tagCounts[tag]++
 		}
