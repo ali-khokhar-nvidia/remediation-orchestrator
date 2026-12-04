@@ -6,6 +6,7 @@ package noderegistry
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"reflect"
 	"slices"
@@ -17,9 +18,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
 func TestGetNodesInEmptyStore(t *testing.T) {
@@ -2987,6 +2992,213 @@ func TestSetNodeIdentifiersSeesEarlierNodesInTheSameCall(t *testing.T) {
 			}
 			if !slices.Equal(gotIdentifiers, tt.wantIdentifiers) {
 				t.Fatalf("identifiers = %+v, want %+v", gotIdentifiers, tt.wantIdentifiers)
+			}
+		})
+	}
+}
+
+func TestNodeValuePatterns(t *testing.T) {
+	valid := func(field, value string) bool {
+		switch field {
+		case "hostname":
+			invalidField, _ := invalidNodeName("node-1", value)
+			return invalidField == ""
+		case "datacenter_node_id":
+			invalidField, _ := invalidNodeName(value, "host-1")
+			return invalidField == ""
+		default:
+			return systemNodeIDPattern.MatchString(value)
+		}
+	}
+
+	tests := []struct {
+		field string
+		value string
+		want  bool
+	}{
+		{"hostname", "gpu-001.example.com", true},
+		{"hostname", "nvl72043-T17", true},
+		{"hostname", "a_b", true},
+		{"hostname", "", true},
+		{"hostname", "-rf", false},
+		{"hostname", "a b", false},
+		{"hostname", "a;reboot", false},
+		{"hostname", "$(id)", false},
+		{"hostname", "a`id`", false},
+		{"hostname", "a'b", false},
+		{"hostname", `a"b`, false},
+		{"hostname", "a\nb", false},
+		{"hostname", "a|b", false},
+		{"hostname", "a/b", false},
+		{"hostname", "a:b", false},
+		{"datacenter_node_id", "S889914X3830445", true},
+		{"datacenter_node_id", "0b9d1c5e-1d2c-4e3f-9a8b-7c6d5e4f3a2b", true},
+		{"datacenter_node_id", "", false},
+		{"datacenter_node_id", " ", false},
+		{"datacenter_node_id", "Default string", false},
+		{"datacenter_node_id", "-x", false},
+		{"datacenter_node_id", "a&b", false},
+		{"system_node_id", "slurm-node-1", true},
+		{"system_node_id", "linode://123", true},
+		{"system_node_id", "/abc/def/ghi", true},
+		{"system_node_id", "0b9d1c5e-1d2c-4e3f-9a8b-7c6d5e4f3a2b/0b9d1c5e-1d2c-4e3f-9a8b-7c6d5e4f3a2b-000001", true},
+		{"system_node_id", "-x", false},
+		{"system_node_id", "a b", false},
+		{"system_node_id", "a>b", false},
+		{"system_node_id", "$(id)", false},
+		{"system_node_id", "*", false},
+		{"system_node_id", "~root", false},
+	}
+	for _, tt := range tests {
+		if got := valid(tt.field, tt.value); got != tt.want {
+			t.Errorf("%s %q valid = %v, want %v", tt.field, tt.value, got, tt.want)
+		}
+	}
+}
+
+func TestSetNodeIdentifiersSkipsInvalidValues(t *testing.T) {
+	type nodeRow struct {
+		ID       string
+		Version  int
+		Hostname string
+	}
+	type identifierRow struct {
+		ID           string
+		SystemName   string
+		SystemNodeID string
+	}
+	node := func(id, hostname string, identifiers map[string]string) *DatacenterNode {
+		n := &DatacenterNode{DatacenterNodeID: id, ClusterID: "c1", Hostname: hostname, Identifiers: map[string]*SystemNodeIdentifier{}}
+		for systemName, systemNodeID := range identifiers {
+			n.Identifiers[systemName] = &SystemNodeIdentifier{DatacenterNodeID: id, SystemName: systemName, SystemNodeID: systemNodeID}
+		}
+		return n
+	}
+
+	tests := []struct {
+		name            string
+		seed            []*DatacenterNode
+		call            []*DatacenterNode
+		wantNodes       []nodeRow
+		wantIdentifiers []identifierRow
+		wantSkips       map[string]int64
+	}{
+		{
+			name:      "hostname with shell syntax",
+			call:      []*DatacenterNode{node("a", "h1", nil), node("b", "h2;reboot", map[string]string{"slurm": "s2"})},
+			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: "h1"}},
+			wantSkips: map[string]int64{"hostname": 1},
+		},
+		{
+			name:      "datacenter node ID with shell syntax",
+			call:      []*DatacenterNode{node("a", "h1", nil), node("b$(id)", "h2", nil)},
+			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: "h1"}},
+			wantSkips: map[string]int64{"datacenter_node_id": 1},
+		},
+		{
+			name:      "empty datacenter node ID",
+			call:      []*DatacenterNode{node("a", "h1", nil), node("", "h2", nil)},
+			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: "h1"}},
+			wantSkips: map[string]int64{"datacenter_node_id": 1},
+		},
+		{
+			name:      "system node ID with shell syntax",
+			call:      []*DatacenterNode{node("a", "h1", map[string]string{"bcm": "b1", "slurm": "s`id`"})},
+			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: "h1"}},
+			wantIdentifiers: []identifierRow{
+				{ID: "a", SystemName: "bcm", SystemNodeID: "b1"},
+			},
+			wantSkips: map[string]int64{"system_node_id": 1},
+		},
+		{
+			name:      "skipped node keeps its existing row",
+			seed:      []*DatacenterNode{node("a", "h1", nil)},
+			call:      []*DatacenterNode{node("a", "h1 h2", nil)},
+			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: "h1"}},
+			wantSkips: map[string]int64{"hostname": 1},
+		},
+		{
+			name:      "empty hostname and live system node ID shapes",
+			call:      []*DatacenterNode{node("a", "", map[string]string{"kubernetes_provider_id": "linode://123", "gcp-physical-host": "/x/y/z"})},
+			wantNodes: []nodeRow{{ID: "a", Version: 0, Hostname: ""}},
+			wantIdentifiers: []identifierRow{
+				{ID: "a", SystemName: "gcp-physical-host", SystemNodeID: "/x/y/z"},
+				{ID: "a", SystemName: "kubernetes_provider_id", SystemNodeID: "linode://123"},
+			},
+			wantSkips: map[string]int64{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			pool := dbtest.NewMaestroTestDB(t)
+			reader := sdkmetric.NewManualReader()
+			provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+			t.Cleanup(func() {
+				if err := provider.Shutdown(context.Background()); err != nil {
+					t.Error(err)
+				}
+			})
+			metricsModule := metrics.NewModule(worker.NewMockWorker(), provider, "test", slog.Default())
+			if err := metricsModule.DefineIntCounter(MetricNodeRegistryInvalidValueTotal, "test"); err != nil {
+				t.Fatal(err)
+			}
+			store := NewNodeRegistryStore(pool, metricsModule)
+
+			if _, err := store.SetNodeIdentifiers(ctx, SetNodeIdentifiersArgs{Nodes: tt.seed, SyncSource: "seed"}); err != nil {
+				t.Fatalf("seed: %v", err)
+			}
+			if _, err := store.SetNodeIdentifiers(ctx, SetNodeIdentifiersArgs{Nodes: tt.call}); err != nil {
+				t.Fatalf("SetNodeIdentifiers: %v", err)
+			}
+
+			rows, err := pool.Query(ctx, `
+				SELECT datacenter_node_id, version, hostname
+				FROM datacenter_nodes ORDER BY datacenter_node_id, version`)
+			if err != nil {
+				t.Fatalf("query nodes: %v", err)
+			}
+			gotNodes, err := pgx.CollectRows(rows, pgx.RowToStructByPos[nodeRow])
+			if err != nil {
+				t.Fatalf("collect nodes: %v", err)
+			}
+			if !slices.Equal(gotNodes, tt.wantNodes) {
+				t.Errorf("nodes = %+v, want %+v", gotNodes, tt.wantNodes)
+			}
+
+			rows, err = pool.Query(ctx, `
+				SELECT datacenter_node_id, system_name, system_node_id
+				FROM datacenter_node_identifiers ORDER BY datacenter_node_id, system_name, version`)
+			if err != nil {
+				t.Fatalf("query identifiers: %v", err)
+			}
+			gotIdentifiers, err := pgx.CollectRows(rows, pgx.RowToStructByPos[identifierRow])
+			if err != nil {
+				t.Fatalf("collect identifiers: %v", err)
+			}
+			if !slices.Equal(gotIdentifiers, tt.wantIdentifiers) {
+				t.Errorf("identifiers = %+v, want %+v", gotIdentifiers, tt.wantIdentifiers)
+			}
+
+			var collected metricdata.ResourceMetrics
+			if err := reader.Collect(ctx, &collected); err != nil {
+				t.Fatal(err)
+			}
+			gotSkips := map[string]int64{}
+			for _, scope := range collected.ScopeMetrics {
+				for _, m := range scope.Metrics {
+					if m.Name != MetricNodeRegistryInvalidValueTotal {
+						continue
+					}
+					for _, point := range m.Data.(metricdata.Sum[int64]).DataPoints {
+						field, _ := point.Attributes.Value("field")
+						gotSkips[field.AsString()] += point.Value
+					}
+				}
+			}
+			if !reflect.DeepEqual(gotSkips, tt.wantSkips) {
+				t.Errorf("skips = %v, want %v", gotSkips, tt.wantSkips)
 			}
 		})
 	}

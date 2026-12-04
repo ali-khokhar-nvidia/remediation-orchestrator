@@ -7,8 +7,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/netip"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -183,7 +186,15 @@ func (nrs *NodeRegistryStore) processNodesInTx(ctx context.Context, tx pgx.Tx, n
 
 	var unchangedNodes, newNodes []*DatacenterNode
 	var newIdentifiers []*SystemNodeIdentifier
+	var skipped []string
 	for _, node := range nodes {
+		// A node or identifier with a value outside its allowed characters is left out, so one
+		// bad inventory entry does not stop the rest of the sync. A skipped node keeps its rows.
+		if field, value := invalidNodeName(node.DatacenterNodeID, node.Hostname); field != "" {
+			nrs.countInvalidValue(ctx, field)
+			skipped = append(skipped, invalidValueText(node.DatacenterNodeID, field, value))
+			continue
+		}
 		if validateErr := validateTags(node.Tags); validateErr != nil {
 			return fmt.Errorf("invalid tags for node %s: %w", node.DatacenterNodeID, validateErr)
 		}
@@ -235,6 +246,11 @@ func (nrs *NodeRegistryStore) processNodesInTx(ctx context.Context, tx pgx.Tx, n
 				})
 				continue
 			}
+			if !systemNodeIDPattern.MatchString(identifier.SystemNodeID) {
+				nrs.countInvalidValue(ctx, "system_node_id")
+				skipped = append(skipped, invalidValueText(node.DatacenterNodeID, systemName+" system_node_id", identifier.SystemNodeID))
+				continue
+			}
 
 			key := nodeSystem{datacenterNodeID: node.DatacenterNodeID, systemName: systemName}
 			latestIdentifier, ok := matching.latestIdentifiers[key]
@@ -252,6 +268,12 @@ func (nrs *NodeRegistryStore) processNodesInTx(ctx context.Context, tx pgx.Tx, n
 			newIdentifiers = append(newIdentifiers, row)
 			matching.latestIdentifiers[key] = row
 		}
+	}
+
+	if len(skipped) > 0 {
+		slices.Sort(skipped)
+		slog.WarnContext(ctx, "node registry skipped values with characters outside the allowed set",
+			"count", len(skipped), "values", skipped)
 	}
 
 	if len(unchangedNodes) > 0 {
@@ -646,6 +668,42 @@ func (nrs *NodeRegistryStore) markAllCurrentNodesStale(ctx context.Context, args
 	}
 
 	return &markAllCurrentNodesStaleResult{}, nil
+}
+
+var (
+	// nodeNamePattern is the allowed form of a datacenter node ID or hostname: letters, digits,
+	// '.', '_' and '-', not starting with '-'. Scripts and runbooks put these values into shell
+	// commands, so a value with shell syntax, or one that reads as a command option, is not stored.
+	nodeNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+	// systemNodeIDPattern also allows ':' and '/', and a leading '/', which system node IDs such
+	// as "linode://123" and "/a/b/c" use.
+	systemNodeIDPattern = regexp.MustCompile(`^[A-Za-z0-9/][A-Za-z0-9._:/-]*$`)
+)
+
+// invalidNodeName returns the field and value of a datacenter node ID or hostname that does not
+// match nodeNamePattern, or empty strings when both match. An empty hostname is allowed.
+func invalidNodeName(datacenterNodeID, hostname string) (field, value string) {
+	if !nodeNamePattern.MatchString(datacenterNodeID) {
+		return "datacenter_node_id", datacenterNodeID
+	}
+	if hostname != "" && !nodeNamePattern.MatchString(hostname) {
+		return "hostname", hostname
+	}
+	return "", ""
+}
+
+// invalidValueText describes a value outside its allowed characters for logs and errors.
+func invalidValueText(datacenterNodeID, field, value string) string {
+	return fmt.Sprintf("%s %q of node %q", field, value, datacenterNodeID)
+}
+
+// countInvalidValue counts a value that processNodesInTx skips for characters outside its pattern.
+func (nrs *NodeRegistryStore) countInvalidValue(ctx context.Context, field string) {
+	nrs.metrics.IncrementIntCounter(ctx, metrics.IncrementIntCounterArgs{
+		CounterName:     MetricNodeRegistryInvalidValueTotal,
+		IncrementValue:  1,
+		AttributeValues: map[string]string{"field": field},
+	})
 }
 
 // validateTags checks for duplicate tags

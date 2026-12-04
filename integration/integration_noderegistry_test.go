@@ -323,6 +323,38 @@ wf = register_workflow(test_not_found_scenarios)
 	}
 }
 
+func TestNodeRegistryDangerouslyInsertNodeRejectsInvalidHostname(t *testing.T) {
+	t.Parallel()
+
+	testScript := `
+def test_insert_invalid_hostname():
+	noderegistry.dangerously_insert_node("test-node-1", "host1;reboot", {})
+
+wf = register_workflow(test_insert_invalid_hostname)
+`
+
+	env := NewTestEnvironment(t,
+		WithModuleConfig("testing", ``),
+		WithModuleConfig("history", ``),
+		WithModuleConfig("noderegistry", ``),
+		WithScript("test_insert_invalid_hostname.star", testScript),
+	)
+
+	wfRun := env.RunWorkflow("test_insert_invalid_hostname.star", "test_insert_invalid_hostname", nil)
+	wfErr := wfRun.Get(context.Background(), nil)
+	if wfErr == nil || !strings.Contains(wfErr.Error(), `hostname "host1;reboot"`) {
+		t.Fatalf("workflow error = %v, want the invalid hostname", wfErr)
+	}
+
+	var count int
+	if err := env.Pool.QueryRow(context.Background(), `SELECT count(*) FROM datacenter_nodes`).Scan(&count); err != nil {
+		t.Fatalf("count nodes: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("datacenter_nodes has %d rows, want 0", count)
+	}
+}
+
 // TestWaitForNodeRegistryUpdate verifies that wait_for_noderegistry_update completes after a new populate_node_registry run finishes.
 func TestWaitForNodeRegistryUpdate(t *testing.T) {
 	t.Parallel()

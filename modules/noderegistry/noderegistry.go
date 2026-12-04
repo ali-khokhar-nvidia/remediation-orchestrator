@@ -260,6 +260,7 @@ type Module struct {
 
 const (
 	MetricNodeRegistryEmptySystemNodeIDTotal = "maestro_noderegistry_empty_system_node_id_total"
+	MetricNodeRegistryInvalidValueTotal      = "maestro_noderegistry_invalid_value_total"
 )
 
 func NewModule(w worker.Worker, pool *pgxpool.Pool, metrics *metrics.Module, entrypoints store.Store, kg knowledge.Graph, config *ModuleConfig, clusterID string, syncRunBuffers *SyncRunBuffers, tenantWorkflowExecutor *workflowexec.TenantExecutor) (*Module, error) {
@@ -301,6 +302,7 @@ func NewModule(w worker.Worker, pool *pgxpool.Pool, metrics *metrics.Module, ent
 	}, temporalutil.WithQuickPollingRetryPolicy())
 
 	ns.metrics.DefineIntCounter(MetricNodeRegistryEmptySystemNodeIDTotal, "The total number of times a systemNodeID is empty in setNodeIdentifiers")
+	ns.metrics.DefineIntCounter(MetricNodeRegistryInvalidValueTotal, "The total number of values skipped in setNodeIdentifiers for characters outside the allowed set")
 
 	if kg != nil && config.EnableKnowledgeGraphSync {
 		nm.syncKnowledgeGraphFactsFn = temporalutil.RegisterActivity(
@@ -511,8 +513,14 @@ func (n *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			},
 			[]scriptrt.Return{},
 			func(ctx workflow.Context, datacenterNodeID, hostname string, identifiers map[string]string) error {
+				if field, value := invalidNodeName(datacenterNodeID, hostname); field != "" {
+					return fmt.Errorf("invalid %s", invalidValueText(datacenterNodeID, field, value))
+				}
 				systemIdentifiers := make(map[string]*SystemNodeIdentifier)
 				for _, systemName := range workflow.DeterministicKeys(identifiers) {
+					if systemNodeID := identifiers[systemName]; systemNodeID != "" && !systemNodeIDPattern.MatchString(systemNodeID) {
+						return fmt.Errorf("invalid %s", invalidValueText(datacenterNodeID, systemName+" system_node_id", systemNodeID))
+					}
 					systemIdentifiers[systemName] = &SystemNodeIdentifier{
 						DatacenterNodeID: datacenterNodeID,
 						SystemName:       systemName,
