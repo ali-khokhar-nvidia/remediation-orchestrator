@@ -481,6 +481,70 @@ func TestMNSTDeployImageCommandOrder(t *testing.T) {
 	}
 }
 
+func TestMNSTRegistryCredentials(t *testing.T) {
+	const credentials = `run() { mkdir -p /tmp/breakfix-image-sqfs &&install --mode=600 <(printf 'machine %s login %s password %s\n' "$1" "$2" "$TOKEN_VARIABLE") /tmp/breakfix-image-sqfs/.credentials; }; run`
+	for _, tc := range []struct {
+		name    string
+		module  Module
+		want    *command.ExecuteCommandArgs
+		wantErr string
+	}{
+		{
+			name:   "artifactory only",
+			module: Module{artifactoryRegistryHost: "artifactory.example.test", artifactoryRegistryLogin: "operator"},
+			want: &command.ExecuteCommandArgs{NodeID: "node-a", Command: strings.Replace(credentials, "TOKEN_VARIABLE", "ARTIFACTORY_TOKEN", 1), Args: []string{"artifactory.example.test", "operator"},
+				Environment: map[string]string{"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}"}, Timeout: time.Minute},
+		},
+		{
+			name:   "nvcr only",
+			module: Module{nvcrRegistryHost: "nvcr.example.test", nvcrRegistryLogin: "$oauthtoken"},
+			want: &command.ExecuteCommandArgs{NodeID: "node-a", Command: strings.Replace(credentials, "TOKEN_VARIABLE", "NVCR_TOKEN", 1), Args: []string{"nvcr.example.test", "$oauthtoken"},
+				Environment: map[string]string{"NVCR_TOKEN": "{secret:RUNBOOKS_NVCR_TOKEN}"}, Timeout: time.Minute},
+		},
+		{
+			name:    "none configured",
+			wantErr: "registry credentials are not configured",
+		},
+		{
+			name:    "artifactory host without a login",
+			module:  Module{artifactoryRegistryHost: "artifactory.example.test", nvcrRegistryHost: "nvcr.example.test", nvcrRegistryLogin: "$oauthtoken"},
+			wantErr: "artifactory_registry_host and artifactory_registry_login must be set together",
+		},
+		{
+			name:    "nvcr login without a host",
+			module:  Module{artifactoryRegistryHost: "artifactory.example.test", artifactoryRegistryLogin: "operator", nvcrRegistryLogin: "$oauthtoken"},
+			wantErr: "nvcr_registry_host and nvcr_registry_login must be set together",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []command.ExecuteCommandArgs
+			m := tc.module
+			m.command = &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
+				calls = append(calls, a)
+				return &command.ExecuteCommandResult{}, nil
+			}}
+			var gotErr error
+			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+			env.ExecuteWorkflow(func(ctx workflow.Context) error {
+				_, gotErr = deployImageSqfs(ctx, &m, []*noderegistry.DatacenterNode{{DatacenterNodeID: "node-a"}}, "docker://registry.example.test/sample/image:tag")
+				return nil
+			})
+			if err := env.GetWorkflowError(); err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantErr != "" {
+				if gotErr == nil || gotErr.Error() != tc.wantErr || len(calls) != 0 {
+					t.Errorf("err = %v, commands = %+v; want %q before any command", gotErr, calls, tc.wantErr)
+				}
+				return
+			}
+			if gotErr != nil || len(calls) != 2 || !reflect.DeepEqual(calls[0], *tc.want) {
+				t.Errorf("err = %v, commands = %+v; want first %+v", gotErr, calls, *tc.want)
+			}
+		})
+	}
+}
+
 func TestMNSTScheduledOrdering(t *testing.T) {
 	for _, suiteName := range []string{"NVLink", "Megatron"} {
 		for _, mode := range []string{"success", "invalid timeout", "invalid hostname", "config failure", "workload failure", "workload cancellation", "logging failure"} {

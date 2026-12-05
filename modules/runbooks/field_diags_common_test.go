@@ -293,71 +293,73 @@ func TestSetupDiagnosticEnv(t *testing.T) {
 }
 
 func TestRunFieldDiagnostics(t *testing.T) {
-	tests := []struct {
-		name        string
-		runExitCode int
-		runError    error
-		runStderr   string
-		wantErr     bool
-		errContains string
+	branches := []struct {
+		name  string
+		flags string
+		want  func(te *testEnv) command.ExecuteCommandArgs
 	}{
 		{
-			name:        "successful field diagnostics run",
-			runExitCode: 0,
-			wantErr:     false,
+			name:  "level1",
+			flags: "--level1 --no_bmc",
+			want: func(te *testEnv) command.ExecuteCommandArgs {
+				return command.ExecuteCommandArgs{
+					NodeID: te.nodeID,
+					Command: fmt.Sprintf(`sudo bash -c '(cd %s && exec %s/fieldiag.sh --level1 --no_bmc --skip_os_check --fail_on_first_error --log "$1" | tee "$2")' bash`,
+						defaultFieldiagPath, defaultFieldiagPath),
+					Args:    []string{te.logPath, te.outputPath},
+					Timeout: 3 * time.Hour,
+				}
+			},
 		},
 		{
-			name:        "field diagnostics run fails",
-			runExitCode: 1,
-			runError:    nil,
-			runStderr:   "field diagnostics failed",
-			wantErr:     false,
+			name:  "ist",
+			flags: "--ist",
+			want: func(te *testEnv) command.ExecuteCommandArgs {
+				return command.ExecuteCommandArgs{
+					NodeID: te.nodeID,
+					Command: fmt.Sprintf(`sudo bash -c '(cd %s && tar -xzf "$1" && exec %s/fieldiag.sh --ist --skip_os_check --fail_on_first_error --log "$2" | tee "$3")' bash`,
+						defaultFieldiagPath, defaultFieldiagPath),
+					Args:    []string{te.args.config.IstTar, te.logPath, te.outputPath},
+					Timeout: 3 * time.Hour,
+				}
+			},
 		},
 	}
+	outcomes := []struct {
+		name        string
+		response    *commandtest.MockCommandResponse
+		errContains string
+	}{
+		{name: "passes", response: &commandtest.MockCommandResponse{Result: &command.ExecuteCommandResult{}}},
+		{name: "fails", response: &commandtest.MockCommandResponse{Result: &command.ExecuteCommandResult{ExitCode: 1, Stderr: "field diagnostics failed"}}},
+		// only the mapped command times out, so these fail if the command differs
+		{name: "times out", response: &commandtest.MockCommandResponse{Result: &command.ExecuteCommandResult{ExitCode: 124}}, errContains: "timed out"},
+		{name: "errors", response: &commandtest.MockCommandResponse{Error: errors.New("ssh down")}, errContains: "ssh down"},
+	}
+	for _, branch := range branches {
+		for _, outcome := range outcomes {
+			t.Run(branch.name+" "+outcome.name, func(t *testing.T) {
+				te := setupTestEnv(t)
+				te.args.config.IstTar = "ist-1.2.tar.gz"
+				want := branch.want(te)
+				executor := commandtest.NewMockCommandExecutor(map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
+					commandtest.NewMockExecuteCommandArgs(want): outcome.response,
+				})
+				te.module = &Module{command: executor}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			te := setupTestEnv(t)
+				var err error
+				te.env.ExecuteWorkflow(func(ctx workflow.Context) error {
+					err = runFieldDiagnostics(ctx, te.module, te.args, te.logPath, te.outputPath, branch.flags)
+					return nil
+				})
 
-			// Create mock command
-			runCmdArgs := command.ExecuteCommandArgs{
-				NodeID:  te.nodeID,
-				Command: "sudo",
-				Args: []string{
-					"bash", "-c",
-					fmt.Sprintf("'(cd %s && exec %s/fieldiag.sh --level1 --no_bmc --skip_os_check --fail_on_first_error --log %s | tee %s)'",
-						defaultFieldiagPath, defaultFieldiagPath, te.logPath, te.outputPath),
-				},
-				Timeout: 3 * time.Hour,
-			}
-			runArgs := commandtest.NewMockExecuteCommandArgs(runCmdArgs)
-			runResp := &commandtest.MockCommandResponse{
-				Result: &command.ExecuteCommandResult{
-					ExitCode: tt.runExitCode,
-					Stderr:   tt.runStderr,
-				},
-				Error: tt.runError,
-			}
-
-			// Set up mock responses
-			mapping := map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
-				runArgs: runResp,
-			}
-
-			te.module = &Module{
-				command: commandtest.NewMockCommandExecutor(mapping),
-			}
-
-			// Execute the workflow
-			var err error
-			te.env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				err = runFieldDiagnostics(ctx, te.module, te.args, te.logPath, te.outputPath)
-				return err
+				verifyWorkflowError(t, err, outcome.errContains != "", outcome.errContains)
+				executor.AssertExecuteCommandCalledWithArgs(t, want)
+				if calls := executor.GetExecuteCommandCallCount(); calls != 1 {
+					t.Errorf("ExecuteCommand calls = %d, want 1", calls)
+				}
 			})
-
-			// Verify results
-			verifyWorkflowError(t, err, tt.wantErr, tt.errContains)
-		})
+		}
 	}
 }
 
@@ -552,7 +554,7 @@ func TestExtractionFieldReadsAcrossSetupAndUnload(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	args := &fieldDiagsArgs{config: &ClusterConfig{FieldiagSrc: "before", IstTar: "before.tar.gz", GpuDriverUnloadWait: "1h"}, nodeID: "before"}
-	creates, unloads := 0, 0
+	creates, unloads, pipelines := 0, 0, 0
 	exec := &mockCommandModule{waitForResponseFunc: func(workflow.Context, command.WaitForResponseArgs) (*command.WaitForResponseResult, error) {
 		return nil, errors.New("unexpected wait")
 	}, executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
@@ -573,8 +575,11 @@ func TestExtractionFieldReadsAcrossSetupAndUnload(t *testing.T) {
 			}
 			args.config.IstTar = "after-unload.tar.gz"
 		}
-		if len(a.Args) > 0 && a.Args[0] == "bash" && !strings.Contains(strings.Join(a.Args, " "), "tar -xzf after-unload.tar.gz") {
-			t.Fatalf("pipeline=%+v", a)
+		if strings.Contains(a.Command, "/fieldiag.sh ") {
+			pipelines++
+			if len(a.Args) == 0 || a.Args[0] != "after-unload.tar.gz" {
+				t.Fatalf("pipeline=%+v", a)
+			}
 		}
 		return &command.ExecuteCommandResult{}, nil
 	}}
@@ -594,7 +599,7 @@ func TestExtractionFieldReadsAcrossSetupAndUnload(t *testing.T) {
 	if env.GetWorkflowError() != nil {
 		t.Fatal(env.GetWorkflowError())
 	}
-	if creates != 2 || unloads != 3 || elapsed != 3*time.Second {
-		t.Fatalf("creates=%d unloads=%d elapsed=%v", creates, unloads, elapsed)
+	if creates != 2 || unloads != 3 || pipelines != 1 || elapsed != 3*time.Second {
+		t.Fatalf("creates=%d unloads=%d pipelines=%d elapsed=%v", creates, unloads, pipelines, elapsed)
 	}
 }

@@ -6,8 +6,11 @@ package runbooks
 import (
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
@@ -420,6 +423,62 @@ func TestFieldDiagsGpuHostnameCheck(t *testing.T) {
 				t.Errorf("directories created = %d, want %d", directories, wantDirectories)
 			}
 		})
+	}
+}
+
+func TestFieldDiagsGpuSendsPathsAsArgs(t *testing.T) {
+	t.Parallel()
+
+	executor := &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
+		if strings.Contains(a.Command, "grep -qi") {
+			return &command.ExecuteCommandResult{Stdout: "0"}, nil
+		}
+		return &command.ExecuteCommandResult{}, nil
+	}}
+	m := &Module{
+		gpuFieldDiagSource: "diagnostics.example.invalid::bundle/synthetic",
+		nodeRegistry:       &mockRegistry{node: &noderegistry.DatacenterNode{Hostname: "host1"}},
+		command:            executor,
+		filetransfer:       &recordingFiletransfer{},
+		createDirectoryImpl: func(_ workflow.Context, _ *Module, _ *CreateDirectoryArgs) (*CreateDirectoryResult, error) {
+			return &CreateDirectoryResult{}, nil
+		},
+	}
+	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+	env.SetStartTime(time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC))
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		ctx, _ = withTestID(ctx, "field-diagnostics-test")
+		_, err := fieldDiagsGpuProdRunbook(ctx, m, &fieldDiagsGpuArgs{config: &ClusterConfig{}, nodeID: NodeID("node-1")})
+		return err
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatalf("fieldDiagsGpuProdRunbook() error = %v", err)
+	}
+
+	const logPath = "/tmp/logs/host1-240102-030405"
+	const outputPath = "/tmp/logs/host1-240102-030405-fieldiag.out"
+	for _, want := range []command.ExecuteCommandArgs{
+		{
+			Command: "sudo rsync -av --delete --exclude 'logs'",
+			Args:    []string{"diagnostics.example.invalid::bundle/synthetic/", "/raid/scratch/FD/"},
+			NodeID:  "node-1",
+			Timeout: time.Hour,
+		},
+		{
+			Command: `sudo bash -c '(cd /raid/scratch/FD && exec /raid/scratch/FD/fieldiag.sh --gpufielddiag --skip_os_check --fail_on_first_error --log "$1" | tee "$2")' bash`,
+			Args:    []string{logPath, outputPath},
+			NodeID:  "node-1",
+			Timeout: 11 * time.Hour,
+		},
+		{
+			Command: `run() { grep -qi 'Final Result: PASS' "$1" && echo 0 || echo 1; }; run`,
+			Args:    []string{outputPath},
+			NodeID:  "node-1",
+		},
+	} {
+		if !slices.ContainsFunc(executor.calls, func(got command.ExecuteCommandArgs) bool { return reflect.DeepEqual(got, want) }) {
+			t.Errorf("no ExecuteCommand call %#v in %#v", want, executor.calls)
+		}
 	}
 }
 

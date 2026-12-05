@@ -67,7 +67,7 @@ func syslog_slice(ctx workflow.Context, m *Module, nodes []*noderegistry.Datacen
 
 func deployImageSqfs(ctx workflow.Context, m *Module, hosts []*noderegistry.DatacenterNode, imageUrl string) (string, error) {
 	tmpDir := "/tmp/breakfix-image-sqfs"
-	credentialsCommand, credentialsArgs, err := registryCredentialsCommand(m, tmpDir)
+	credentialsCommand, credentialsArgs, credentialsEnvironment, err := registryCredentialsCommand(m, tmpDir)
 	if err != nil {
 		return "", err
 	}
@@ -76,14 +76,11 @@ func deployImageSqfs(ctx workflow.Context, m *Module, hosts []*noderegistry.Data
 
 	for _, host := range hosts {
 		_, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
-			NodeID:  host.DatacenterNodeID,
-			Command: credentialsCommand,
-			Args:    credentialsArgs,
-			Environment: map[string]string{
-				"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}",
-				"NVCR_TOKEN":        "{secret:RUNBOOKS_NVCR_TOKEN}",
-			},
-			Timeout: 1 * time.Minute,
+			NodeID:      host.DatacenterNodeID,
+			Command:     credentialsCommand,
+			Args:        credentialsArgs,
+			Environment: credentialsEnvironment,
+			Timeout:     1 * time.Minute,
 		})
 		if err != nil {
 			return "", fmt.Errorf("failed to execute command: %w", err)
@@ -107,27 +104,33 @@ func deployImageSqfs(ctx workflow.Context, m *Module, hosts []*noderegistry.Data
 }
 
 // registryCredentialsCommand writes the enroot credentials file in tmpDir with
-// one netrc line per registry that has a host configured. Hosts and logins go
-// in Args; each password is the token from the command's Environment.
-func registryCredentialsCommand(m *Module, tmpDir string) (string, []string, error) {
-	registries := []struct{ host, login, tokenVariable string }{
-		{m.artifactoryRegistryHost, m.artifactoryRegistryLogin, "ARTIFACTORY_TOKEN"},
-		{m.nvcrRegistryHost, m.nvcrRegistryLogin, "NVCR_TOKEN"},
+// one netrc line per registry that has a host and login configured. Hosts and
+// logins go in Args; each password is the token the returned Environment
+// carries, which holds only the configured registries' secrets.
+func registryCredentialsCommand(m *Module, tmpDir string) (string, []string, map[string]string, error) {
+	registries := []struct{ name, host, login, tokenVariable, secret string }{
+		{"artifactory_registry", m.artifactoryRegistryHost, m.artifactoryRegistryLogin, "ARTIFACTORY_TOKEN", "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}"},
+		{"nvcr_registry", m.nvcrRegistryHost, m.nvcrRegistryLogin, "NVCR_TOKEN", "{secret:RUNBOOKS_NVCR_TOKEN}"},
 	}
 	var lines []string
 	var args []string
+	environment := map[string]string{}
 	for _, registry := range registries {
+		if (registry.host == "") != (registry.login == "") {
+			return "", nil, nil, fmt.Errorf("%s_host and %s_login must be set together", registry.name, registry.name)
+		}
 		if registry.host == "" {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf(`printf 'machine %%s login %%s password %%s\n' "$%d" "$%d" "$%s"`, len(args)+1, len(args)+2, registry.tokenVariable))
 		args = append(args, registry.host, registry.login)
+		environment[registry.tokenVariable] = registry.secret
 	}
 	if len(lines) == 0 {
-		return "", nil, fmt.Errorf("registry credentials are not configured")
+		return "", nil, nil, fmt.Errorf("registry credentials are not configured")
 	}
 	script := fmt.Sprintf(`run() { mkdir -p %s &&install --mode=600 <(%s) %s/.credentials; }; run`, tmpDir, strings.Join(lines, "; "), tmpDir)
-	return script, args, nil
+	return script, args, environment, nil
 }
 
 func getSlurmConfigPath(ctx workflow.Context, m *Module, node noderegistry.DatacenterNode) (string, error) {
