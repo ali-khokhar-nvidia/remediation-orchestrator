@@ -45,6 +45,7 @@ func (h *ClusterCommandHandler) HandleCommand(nodeID, command string) *CommandRe
 // renderers see completed effects; declining one never repeats them. Grouped
 // scripts preserve shell control flow and select only primitives they execute.
 func (h *ClusterCommandHandler) HandleCommandWithRendererSelector(nodeID, command string, selector RendererSelector) *CommandResult {
+	command = CanonicalCommand(command)
 	if isGroupScript(command) {
 		return h.runScript(nodeID, command, selector)
 	}

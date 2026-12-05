@@ -227,8 +227,8 @@ func assertGPUResetCommand(t *testing.T, got command.ExecuteCommandArgs, nodeID 
 	if err != nil {
 		t.Fatalf("gpuResetServiceCandidates() error: %v", err)
 	}
-	if got.Args[2] != command.ShellQuote(gpuResetScript(expectedGPUCount, serviceCandidates)) {
-		t.Error("command does not contain the expected shell-quoted reset script")
+	if got.Args[2] != gpuResetScript(expectedGPUCount, serviceCandidates) {
+		t.Error("command does not contain the expected reset script")
 	}
 	if got.Timeout != 0 {
 		t.Errorf("Timeout = %v, want no user timeout", got.Timeout)

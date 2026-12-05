@@ -43,7 +43,7 @@ func createModuleAndClusterConfigForBmcResetTest(
 			stdout: `[{"dst":"198.18.0.0/16","gateway":"192.0.2.10","dev":"eth0","flags":[]}]`,
 		})
 		// ipmitool mc reset cold handler
-		controlNode.AddCommandHandler("sudo ipmitool -H 'node-hostname.bmc.example.test' -U operator -P $REDFISH_PASSWORD -L OPERATOR mc reset cold",
+		controlNode.AddCommandHandler(ipmitoolCommand+" node-hostname.bmc.example.test operator mc reset cold",
 			func(n *mockNode, env map[string]string, stdout io.StringWriter, stderr io.StringWriter) (exitCode int, err error) {
 				if env["REDFISH_PASSWORD"] != "{secret:RUNBOOKS_REDFISH_PASSWORD}" {
 					return 1, fmt.Errorf("wrong BMC password")

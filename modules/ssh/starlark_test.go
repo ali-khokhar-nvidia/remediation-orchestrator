@@ -697,3 +697,35 @@ def main():
 		t.Errorf("ssh.bash() with the script's MAESTRO_TARGET_NODE = %q, want the script's node2", got)
 	}
 }
+
+func TestBashStarlarkBindingPassesArgsAsPositionalParameters(t *testing.T) {
+	module := newStarlarkBindingTestModule(t)
+	runtime, session := loadStarlarkBindingTestScript(t, module, `
+def main():
+    ssh.bash("legacy.example", 'grep -vx -- "$1" file')
+    return ssh.bash("legacy.example", 'grep -vx -- "$1" file', args = ["node-a; rm -rf /", "it's $(id)"])
+`)
+
+	var captured []bashActivityArgs
+	environment := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+	environment.RegisterActivityWithOptions(
+		func(_ context.Context, args bashActivityArgs) (*bashActivityResult, error) {
+			captured = append(captured, args)
+			return &bashActivityResult{}, nil
+		},
+		activity.RegisterOptions{Name: "ssh/bash"},
+	)
+	executeStarlarkBindingTestScript(environment, runtime, session)
+	if err := environment.GetWorkflowError(); err != nil {
+		t.Fatalf("ssh.bash() error = %v", err)
+	}
+	if len(captured) != 2 {
+		t.Fatalf("ssh.bash() activity calls = %d, want 2", len(captured))
+	}
+	if got, want := captured[0].Script, `grep -vx -- "$1" file`; got != want {
+		t.Errorf("script without args = %q, want it unchanged %q", got, want)
+	}
+	if got, want := captured[1].Script, "set -- 'node-a; rm -rf /' 'it'\\''s $(id)'\n"+`grep -vx -- "$1" file`; got != want {
+		t.Errorf("script with args = %q, want %q", got, want)
+	}
+}

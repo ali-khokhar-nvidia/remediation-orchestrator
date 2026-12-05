@@ -33,7 +33,7 @@ func TestBMCPowerProbeAndStateMatrix(t *testing.T) {
 					if op == "offline" || op == "online" {
 						suffix = []string{"bmc", "info"}
 					}
-					want := command.ExecuteCommandArgs{NodeID: "control-1", Command: "sudo", Args: append([]string{"ipmitool", "-H", "'node.example.test.example.test'", "-U", "operator", "-P", "$REDFISH_PASSWORD", "-L", "OPERATOR"}, suffix...), Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"}}
+					want := command.ExecuteCommandArgs{NodeID: "control-1", Command: ipmitoolCommand, Args: append([]string{"node.example.test.example.test", "operator"}, suffix...), Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"}}
 					if !reflect.DeepEqual(a, want) {
 						t.Errorf("invocation=%+v want=%+v", a, want)
 					}

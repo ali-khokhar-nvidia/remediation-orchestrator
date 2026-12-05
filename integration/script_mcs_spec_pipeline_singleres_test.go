@@ -279,7 +279,7 @@ func (p *specSingleResPlatform) BulkSetSlurmState(_ workflow.Context, nodeIDs []
 	return nil, fmt.Errorf("single-reservation pipeline attempted a state write %q on %v", state, nodeIDs)
 }
 
-func (p *specSingleResPlatform) RunScontrolUpdates(_ workflow.Context, nodeIDs []string, script string, _ time.Duration) (*command.ExecuteCommandResult, error) {
+func (p *specSingleResPlatform) RunScontrolUpdates(_ workflow.Context, nodeIDs []string, script string, _ []string, _ time.Duration) (*command.ExecuteCommandResult, error) {
 	p.writes.Add(1)
 	return nil, fmt.Errorf("single-reservation pipeline attempted scontrol updates on %v (%q)", nodeIDs, script)
 }

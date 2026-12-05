@@ -385,8 +385,7 @@ func TestCallScontrol(t *testing.T) {
 			commandName := "$(which scontrol)"
 			args := append([]string{tt.scontrolCmd}, tt.scontrolArgs...)
 			if tt.useSudo {
-				commandName = "sudo"
-				args = append([]string{"$(which scontrol)", tt.scontrolCmd}, tt.scontrolArgs...)
+				commandName = "sudo $(which scontrol)"
 			}
 
 			// Create sequence of responses for this command
@@ -654,9 +653,9 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 			t.Fatalf("ExactNodeIDsFilter = %v, want %v", c.getNodesArgs[0].ExactNodeIDsFilter, nodeIDs)
 		}
 		for _, args := range [][]string{
-			{"update", "reservation=old-a", "'nodes-=node-[01-02]'"},
+			{"update", "reservation=old-a", "nodes-=node-[01-02]"},
 			{"update", "reservation=old-c", "nodes-=node-01"},
-			{"update", "reservation=new-reservation", "'nodes+=node-[01-03]'"},
+			{"update", "reservation=new-reservation", "nodes+=node-[01-03]"},
 		} {
 			mockExecutor.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
@@ -699,7 +698,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
 				Command: "$(which scontrol)",
-				Args:    []string{"update", "reservation=old-a", "'nodes-=node-[01-02]'"},
+				Args:    []string{"update", "reservation=old-a", "nodes-=node-[01-02]"},
 			}): invalidReservationResponse,
 		})
 
@@ -720,7 +719,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
 				Command: "$(which scontrol)",
-				Args:    []string{"update", "reservation=new-reservation", "'nodes+=node-[01-03]'"},
+				Args:    []string{"update", "reservation=new-reservation", "nodes+=node-[01-03]"},
 			}): targetAddFailure,
 		})
 
@@ -736,7 +735,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 			t.Fatalf("RemoveAllAndAddNewReservationBatch error = %q, want add failure", err.Error())
 		}
 		for _, args := range [][]string{
-			{"update", "reservation=old-a", "'nodes+=node-[01-02]'"},
+			{"update", "reservation=old-a", "nodes+=node-[01-02]"},
 			{"update", "reservation=old-c", "nodes+=node-01"},
 		} {
 			mockExecutor.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{
@@ -761,7 +760,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
 				Command: "$(which scontrol)",
-				Args:    []string{"update", "reservation=new-reservation", "'nodes+=node-[01-03]'"},
+				Args:    []string{"update", "reservation=new-reservation", "nodes+=node-[01-03]"},
 			}): targetAddFailure,
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
@@ -789,7 +788,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 		mockExecutor.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{
 			NodeID:  "scontrol-node-id",
 			Command: "$(which scontrol)",
-			Args:    []string{"update", "reservation=old-a", "'nodes+=node-[01-02]'"},
+			Args:    []string{"update", "reservation=old-a", "nodes+=node-[01-02]"},
 		})
 		if got := mockExecutor.GetExecuteCommandCallCount(); got != 6 {
 			t.Fatalf("command call count = %d, want 6 (which, two removals, failed add, failed restore, successful restore)", got)
@@ -822,7 +821,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 		mockExecutor.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{
 			NodeID:  "scontrol-node-id",
 			Command: "$(which scontrol)",
-			Args:    []string{"update", "reservation=old-a", "'nodes+=node-[01-02]'"},
+			Args:    []string{"update", "reservation=old-a", "nodes+=node-[01-02]"},
 		})
 		if got := mockExecutor.GetExecuteCommandCallCount(); got != 4 {
 			t.Fatalf("command call count = %d, want 4 (which, successful remove, failed remove, restore)", got)
@@ -853,7 +852,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 		mockExecutor.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{
 			NodeID:  "scontrol-node-id",
 			Command: "$(which scontrol)",
-			Args:    []string{"update", "reservation=old-a", "'nodes+=node-[01-02]'"},
+			Args:    []string{"update", "reservation=old-a", "nodes+=node-[01-02]"},
 		})
 		if got := mockExecutor.GetExecuteCommandCallCount(); got != 3 {
 			t.Fatalf("command call count = %d, want 3 (which, landed remove, restore)", got)
@@ -871,7 +870,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 			t.Fatalf("RemoveNodesFromAllReservationsBatch returned error: %v", err)
 		}
 		for _, args := range [][]string{
-			{"update", "reservation=old-a", "'nodes-=node-[01-02]'"},
+			{"update", "reservation=old-a", "nodes-=node-[01-02]"},
 			{"update", "reservation=old-c", "nodes-=node-01"},
 		} {
 			mockExecutor.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{
@@ -911,7 +910,7 @@ func TestRemoveAllAndAddNewReservationBatch(t *testing.T) {
 		mockExecutor.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{
 			NodeID:  "scontrol-node-id",
 			Command: "$(which scontrol)",
-			Args:    []string{"update", "reservation=old-a", "'nodes+=node-[01-02]'"},
+			Args:    []string{"update", "reservation=old-a", "nodes+=node-[01-02]"},
 		})
 		if got := mockExecutor.GetExecuteCommandCallCount(); got != 4 {
 			t.Fatalf("command call count = %d, want 4 (which, successful remove, failed remove, restore)", got)
@@ -1146,7 +1145,7 @@ func TestBulkSetSlurmState(t *testing.T) {
 		mockExecutor.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{
 			NodeID:  "scontrol-node-id",
 			Command: "$(which scontrol)",
-			Args:    []string{"update", "state=RESUME", "'nodename=nvl72d001-T[01-03]'"},
+			Args:    []string{"update", "state=RESUME", "nodename=nvl72d001-T[01-03]"},
 		})
 		// which + one update: the cohort must not fan out per node; readbacks are a separate
 		// activity, not command-executor calls.
@@ -1160,7 +1159,7 @@ func TestBulkSetSlurmState(t *testing.T) {
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
 				Command: "$(which scontrol)",
-				Args:    []string{"update", "state=RESUME", "'nodename=nvl72d001-T[01-03]'"},
+				Args:    []string{"update", "state=RESUME", "nodename=nvl72d001-T[01-03]"},
 			}): {
 				Result: &command.ExecuteCommandResult{ExitCode: 1, Stderr: "Invalid node state specified"},
 			},
@@ -1209,7 +1208,7 @@ func TestBulkSetSlurmState(t *testing.T) {
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
 				Command: "$(which scontrol)",
-				Args:    []string{"update", "state=RESUME", "'nodename=nvl72d001-T[01-03]'"},
+				Args:    []string{"update", "state=RESUME", "nodename=nvl72d001-T[01-03]"},
 			}): {
 				Result: &command.ExecuteCommandResult{ExitCode: 1, Stderr: "Invalid node state specified"},
 			},
@@ -1251,7 +1250,7 @@ func TestBulkSetSlurmState(t *testing.T) {
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
 				Command: "$(which scontrol)",
-				Args:    []string{"update", "state=RESUME", "'nodename=nvl72d001-T[01-03]'"},
+				Args:    []string{"update", "state=RESUME", "nodename=nvl72d001-T[01-03]"},
 			}): {
 				Result: &command.ExecuteCommandResult{ExitCode: 1, Stderr: "Invalid node state specified"},
 			},
@@ -1293,7 +1292,7 @@ func TestBulkSetSlurmState(t *testing.T) {
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
 				Command: "$(which scontrol)",
-				Args:    []string{"update", "state=RESUME", "'nodename=nvl72d001-T[01-03]'"},
+				Args:    []string{"update", "state=RESUME", "nodename=nvl72d001-T[01-03]"},
 			}): {
 				Result: &command.ExecuteCommandResult{ExitCode: 1, Stderr: "Invalid node state specified"},
 			},
@@ -1340,7 +1339,7 @@ func TestBulkSetSlurmState(t *testing.T) {
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 				NodeID:  "scontrol-node-id",
 				Command: "$(which scontrol)",
-				Args:    []string{"update", "state=RESUME", "'nodename=nvl72d001-T[01-03]'"},
+				Args:    []string{"update", "state=RESUME", "nodename=nvl72d001-T[01-03]"},
 			}): {
 				Result: &command.ExecuteCommandResult{ExitCode: 1, Stderr: "Invalid node state specified"},
 			},
@@ -1581,7 +1580,7 @@ func TestScontrolUpdatesMarkNodesStaleAfterWriting(t *testing.T) {
 				return sm.AddTagToDrainReason(ctx, "nvl72d001-T01", "tag", "message", false)
 			},
 			wantMarks:  [][]string{{"nvl72d001-T01"}},
-			wantUpdate: scontrol + ` update nodename=nvl72d001-T01 reason="[tag] message; old"`,
+			wantUpdate: scontrol + " update nodename=nvl72d001-T01 reason=[tag] message; old",
 		},
 		{
 			name: "SetSlurmState",
@@ -1600,7 +1599,7 @@ func TestScontrolUpdatesMarkNodesStaleAfterWriting(t *testing.T) {
 		{
 			name: "DrainNode whose command fails to run",
 			responses: map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
-				cmd("update", "state=DRAIN", "nodename=nvl72d001-T01", `reason="reason"`): {Error: errors.New("connection lost")},
+				cmd("update", "state=DRAIN", "nodename=nvl72d001-T01", "reason=reason"): {Error: errors.New("connection lost")},
 			},
 			run: func(ctx workflow.Context, sm *Module) error {
 				return sm.DrainNode(ctx, "nvl72d001-T01", "reason", false)
@@ -1640,7 +1639,7 @@ func TestScontrolUpdatesMarkNodesStaleAfterWriting(t *testing.T) {
 		{
 			name: "RemoveAllAndAddNewReservationBatch removal, failed add and restore",
 			responses: map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
-				cmd("update", "reservation=new-reservation", "'nodes+=nvl72d001-T[01-02]'"): {Result: &command.ExecuteCommandResult{ExitCode: 1, Stderr: "add failed"}},
+				cmd("update", "reservation=new-reservation", "nodes+=nvl72d001-T[01-02]"): {Result: &command.ExecuteCommandResult{ExitCode: 1, Stderr: "add failed"}},
 			},
 			run: func(ctx workflow.Context, sm *Module) error {
 				return sm.RemoveAllAndAddNewReservationBatch(ctx, pair, "new-reservation", nil, false)
@@ -1744,103 +1743,6 @@ func TestScontrolUpdatesMarkNodesStaleAfterWriting(t *testing.T) {
 	}
 }
 
-// TestEscapeForShellDoubleQuotes tests the escapeForShellDoubleQuotes function with various special characters
-func TestEscapeForShellDoubleQuotes(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{
-			name:     "simple text without special characters",
-			input:    "simple text",
-			expected: "simple text",
-		},
-		{
-			name:     "text with double quotes",
-			input:    `Python error: File "test.py" not found`,
-			expected: `Python error: File \"test.py\" not found`,
-		},
-		{
-			name:     "text with dollar sign",
-			input:    "Error: $HOME directory not accessible",
-			expected: `Error: \$HOME directory not accessible`,
-		},
-		{
-			name:     "text with backticks",
-			input:    "Error: `command` failed",
-			expected: "Error: \\`command\\` failed",
-		},
-		{
-			name:     "text with backslashes",
-			input:    `Path: C:\Users\test`,
-			expected: `Path: C:\\Users\\test`,
-		},
-		{
-			name:     "text with newlines and tabs",
-			input:    "Line 1\nLine 2\tTabbed",
-			expected: "Line 1\nLine 2\tTabbed", // Actual newline and tab pass through unchanged
-		},
-		{
-			name:     "complex Python error with multiple special characters",
-			input:    `Python error: File "config.json" not found at "$HOME/project"`,
-			expected: `Python error: File \"config.json\" not found at \"\$HOME/project\"`,
-		},
-		{
-			name:     "text with command substitution attempt",
-			input:    "Error: $(rm -rf /) command injection",
-			expected: `Error: \$(rm -rf /) command injection`,
-		},
-		{
-			name:     "text with all special characters",
-			input:    `Test: "$HOME" and ` + "`pwd`" + ` with \ and "quotes"`,
-			expected: "Test: \\\"\\$HOME\\\" and \\`pwd\\` with \\\\ and \\\"quotes\\\"",
-		},
-		{
-			name:     "empty string",
-			input:    "",
-			expected: "",
-		},
-		{
-			name:     "single quote in double quotes context",
-			input:    "Error: can't process file",
-			expected: "Error: can't process file", // Single quotes don't need escaping in double quotes
-		},
-		{
-			name:     "literal backslash-n sequence (not a newline)",
-			input:    `Line 1\nLine 2`,  // Two characters: backslash and 'n'
-			expected: `Line 1\\nLine 2`, // Backslash gets escaped
-		},
-		{
-			name:     "literal backslash-t sequence (not a tab)",
-			input:    `Column1\tColumn2`,  // Two characters: backslash and 't'
-			expected: `Column1\\tColumn2`, // Backslash gets escaped
-		},
-		{
-			name:     "backslash at end of string",
-			input:    `End with backslash\`,
-			expected: `End with backslash\\`,
-		},
-		{
-			name:     "actual tab character",
-			input:    "Column1	Column2", // Actual tab character between columns
-			expected: "Column1	Column2", // Tab passes through unchanged
-		},
-		{
-			name:     "mixed actual newline and literal \\n",
-			input:    "Line 1\nLine 2\\nLine 3",   // First is actual newline, second is literal \n
-			expected: "Line 1\nLine 2\\\\nLine 3", // Actual newline unchanged, backslash escaped
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := escapeForShellDoubleQuotes(tt.input)
-			assert.Equal(t, tt.expected, result)
-		})
-	}
-}
-
 func TestGetRecentDrainEvents(t *testing.T) {
 	testSuite := &testsuite.WorkflowTestSuite{}
 
@@ -1870,7 +1772,7 @@ example-cluster-v1|nvl72D008-T03|2025-11-14T14:52:43|Unknown|DRAIN|[HC] GPU_RESE
 				"--parsable2",
 				"--noheader",
 				"format=Cluster,NodeName,TimeStart,TimeEnd,State,Reason,User",
-				"'Node=nvl72D008-T03'",
+				"Node=nvl72D008-T03",
 				"State=DRAIN",
 				"Start=2025-11-14T12:00:00",
 			},
@@ -1902,7 +1804,7 @@ example-cluster-v1|nvl72D008-T03|2025-11-14T14:52:43|Unknown|DRAIN|[HC] GPU_RESE
 				"--parsable2",
 				"--noheader",
 				"format=Cluster,NodeName,TimeStart,TimeEnd,State,Reason,User",
-				"'Node=nvl72D008-T03'",
+				"Node=nvl72D008-T03",
 				"State=DRAIN",
 				"Start=2025-11-14T12:00:00",
 			},
@@ -3764,7 +3666,8 @@ func (e *carriedError) Is(target error) bool {
 }
 
 func TestRunScontrolUpdates(t *testing.T) {
-	const script = "(\n  timeout 30 $(which scontrol) update 'a=b' || exit 1\n)\n"
+	const script = "(\n  timeout 30 $(which scontrol) update a=\"${1}\" || exit 1\n)\n"
+	args := []string{"b"}
 	tagged := func(id string) *noderegistry.DatacenterNode {
 		return &noderegistry.DatacenterNode{
 			ClusterID: "test-cluster", DatacenterNodeID: id, Hostname: id, Tags: []string{"scontrol-host"},
@@ -3793,7 +3696,7 @@ func TestRunScontrolUpdates(t *testing.T) {
 			activity.RegisterOptions{Name: "slurm/mark_nodes_as_stale"},
 		)
 		mock := commandtest.NewMockCommandExecutor(map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
-			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{NodeID: "scontrol-1", Command: script, Timeout: 90 * time.Second}): response,
+			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{NodeID: "scontrol-1", Command: "run() {\n" + script + "\n}; run", Args: args, Timeout: 90 * time.Second}): response,
 		})
 		sm := &Module{
 			clusterID:       "test-cluster",
@@ -3810,7 +3713,7 @@ func TestRunScontrolUpdates(t *testing.T) {
 			NotStarted bool
 		}
 		env.ExecuteWorkflow(func(ctx workflow.Context) (outcome, error) {
-			result, err := sm.RunScontrolUpdates(ctx, []string{"n1", "n2"}, script, 90*time.Second)
+			result, err := sm.RunScontrolUpdates(ctx, []string{"n1", "n2"}, script, args, 90*time.Second)
 			if err != nil {
 				return outcome{Result: result, Err: err.Error(), NotStarted: errors.Is(err, ErrScontrolNotStarted)}, nil
 			}
@@ -3848,7 +3751,7 @@ func TestRunScontrolUpdates(t *testing.T) {
 		if got := mock.GetExecuteCommandCallCount(); got != 1 {
 			t.Errorf("commands = %d, want 1: a probe would be a second command", got)
 		}
-		mock.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{NodeID: "scontrol-1", Command: script, Timeout: 90 * time.Second})
+		mock.AssertExecuteCommandCalledWithArgs(t, command.ExecuteCommandArgs{NodeID: "scontrol-1", Command: "run() {\n" + script + "\n}; run", Args: args, Timeout: 90 * time.Second})
 	})
 
 	t.Run("a non-zero exit is a result and still marks stale after", func(t *testing.T) {

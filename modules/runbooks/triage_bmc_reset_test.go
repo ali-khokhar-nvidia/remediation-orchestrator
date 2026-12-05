@@ -59,17 +59,9 @@ func TestTriageBmcReset(t *testing.T) {
 			commandResults: map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H",
-						"'test-node.mgmt'",
-						"-U",
-						"admin",
-						"-P",
-						"redfish-password",
-						"-L",
-						"OPERATOR",
+						"test-node.mgmt", "admin",
 						"mc",
 						"reset",
 						"cold",
@@ -106,17 +98,9 @@ func TestTriageBmcReset(t *testing.T) {
 			commandResults: map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H",
-						"'test-node.mgmt'",
-						"-U",
-						"admin",
-						"-P",
-						"redfish-password",
-						"-L",
-						"OPERATOR",
+						"test-node.mgmt", "admin",
 						"mc",
 						"reset",
 						"cold",
@@ -202,17 +186,9 @@ func TestTriageBmcReset(t *testing.T) {
 			commandResults: map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H",
-						"'test-node.mgmt'",
-						"-U",
-						"admin",
-						"-P",
-						"redfish-password",
-						"-L",
-						"OPERATOR",
+						"test-node.mgmt", "admin",
 						"mc",
 						"reset",
 						"cold",
@@ -233,17 +209,9 @@ func TestTriageBmcReset(t *testing.T) {
 			commandResults: map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H",
-						"'test-node.mgmt'",
-						"-U",
-						"admin",
-						"-P",
-						"redfish-password",
-						"-L",
-						"OPERATOR",
+						"test-node.mgmt", "admin",
 						"mc",
 						"reset",
 						"cold",

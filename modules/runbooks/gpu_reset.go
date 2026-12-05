@@ -158,7 +158,7 @@ func gpuResetScriptImpl(ctx workflow.Context, m *Module, args *GPUResetArgs) (*G
 		Args: []string{
 			"bash",
 			"-c",
-			command.ShellQuote(gpuResetScript(expectedGPUCount, serviceCandidates)),
+			gpuResetScript(expectedGPUCount, serviceCandidates),
 		},
 	})
 	if err != nil {
@@ -191,8 +191,7 @@ func gpuResetLegacyImpl(ctx workflow.Context, m *Module, args *GPUResetArgs) (*G
 
 	result, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  string(args.nodeID),
-		Command: "nvidia-smi",
-		Args:    []string{"-L", "2>/dev/null", "|", "wc", "-l"},
+		Command: "nvidia-smi -L 2>/dev/null | wc -l",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get GPU count on node %s: %w", args.nodeID, err)
@@ -217,8 +216,7 @@ func gpuResetLegacyImpl(ctx workflow.Context, m *Module, args *GPUResetArgs) (*G
 
 	_, err = m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  string(args.nodeID),
-		Command: "sudo",
-		Args:    []string{"lsof", "/dev/nvidia*", "|", "systemctl"},
+		Command: "sudo lsof /dev/nvidia* | systemctl",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to check GPU processes on node %s: %w", args.nodeID, err)

@@ -22,6 +22,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/ssh"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/shellquote"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 )
@@ -81,12 +82,12 @@ func TestDeviceRealSSHBoundary(t *testing.T) {
 		switch calls {
 		case 1:
 			trace = append(trace, "gpu")
-			if script != "sudo bash -c "+command.ShellQuote(gpuResetScript(8, append(append([]string{}, gpuResetServiceOrder...), "operator"))) || timeout != 0 || grace != 5*time.Minute {
+			if script != "sudo 'bash' '-c' "+shellquote.Quote(gpuResetScript(8, append(append([]string{}, gpuResetServiceOrder...), "operator"))) || timeout != 0 || grace != 5*time.Minute {
 				t.Errorf("GPU script/timeout/cleanup differs: timeout=%v grace=%v", timeout, grace)
 			}
 		case 2:
 			trace = append(trace, "journal")
-			if script != "bash -c "+quoteSSHArgument(mlxFirmwareJournalFilterScript) || timeout != 15*time.Minute || grace != 0 {
+			if script != "bash '-c' "+shellquote.Quote(mlxFirmwareJournalFilterScript) || timeout != 15*time.Minute || grace != 0 {
 				t.Errorf("firmware script/timeout differs: timeout=%v grace=%v", timeout, grace)
 			}
 		default:

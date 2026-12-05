@@ -21,6 +21,10 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
+// wfrunVersionScript is the command isValidWfrun runs with the runner path as
+// its argument.
+const wfrunVersionScript = `run() { "$1" version; }; run`
+
 func TestIsValidWfrun(t *testing.T) {
 	testSuite := &testsuite.WorkflowTestSuite{}
 
@@ -86,8 +90,8 @@ func TestIsValidWfrun(t *testing.T) {
 			// Setup command arguments
 			commandArgs := command.ExecuteCommandArgs{
 				NodeID:  nodeID,
-				Command: fmt.Sprintf("%s version", wfrunPath),
-				Args:    []string{},
+				Command: wfrunVersionScript,
+				Args:    []string{wfrunPath},
 			}
 			mockArgs := commandtest.NewMockExecuteCommandArgs(commandArgs)
 
@@ -268,10 +272,12 @@ func TestDownloadAndInstallWfrun(t *testing.T) {
 			wfrunVersion := "1.0.0"
 
 			// Mock the URL fetch command
-			urlCmd := fmt.Sprintf("curl -H \"Authorization: Bearer $NVCR_TOKEN\" -H \"Content-Type: application/json\" \"https://packages.example.invalid/%s/resources/%s/%s/files\" | jq -r '.urls[0]'", "test", wfrunName, wfrunVersion)
+			urlCmd := `run() { curl -H "Authorization: Bearer $NVCR_TOKEN" -H "Content-Type: application/json" "$1" | jq -r '.urls[0]'; }; run`
+			urlArgv := []string{fmt.Sprintf("https://packages.example.invalid/%s/resources/%s/%s/files", "test", wfrunName, wfrunVersion)}
 			urlArgs := command.ExecuteCommandArgs{
 				NodeID:  nodeID,
 				Command: urlCmd,
+				Args:    urlArgv,
 				Environment: map[string]string{
 					"NVCR_TOKEN": "{secret:RUNBOOKS_NVCR_TOKEN}",
 				},
@@ -279,28 +285,32 @@ func TestDownloadAndInstallWfrun(t *testing.T) {
 			mockUrlArgs := commandtest.NewMockExecuteCommandArgs(urlArgs)
 
 			// Mock the download command
-			downloadCmd := fmt.Sprintf("curl -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o %s \"%s\"", wfrunTempLocation, strings.TrimSpace(tt.urlStdout))
+			downloadCmd := "curl -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o"
+			downloadArgv := []string{wfrunTempLocation, strings.TrimSpace(tt.urlStdout)}
 			downloadArgs := command.ExecuteCommandArgs{
 				NodeID:  nodeID,
 				Command: downloadCmd,
+				Args:    downloadArgv,
 				Timeout: 700 * 1000000000, // 700 seconds in nanoseconds
 			}
 			mockDownloadArgs := commandtest.NewMockExecuteCommandArgs(downloadArgs)
 
 			// Mock the chmod command
-			chmodCmd := fmt.Sprintf("chmod +xw %s", wfrunTempLocation)
+			chmodCmd := "chmod +xw"
+			chmodArgv := []string{wfrunTempLocation}
 			chmodArgs := command.ExecuteCommandArgs{
 				NodeID:  nodeID,
 				Command: chmodCmd,
+				Args:    chmodArgv,
 			}
 			mockChmodArgs := commandtest.NewMockExecuteCommandArgs(chmodArgs)
 
 			// Mock the validation command (via isValidWfrun)
-			validationCmd := fmt.Sprintf("%s version", wfrunTempLocation)
+			validationCmd := wfrunVersionScript
 			validationArgs := command.ExecuteCommandArgs{
 				NodeID:  nodeID,
 				Command: validationCmd,
-				Args:    []string{},
+				Args:    []string{wfrunTempLocation},
 			}
 			mockValidationArgs := commandtest.NewMockExecuteCommandArgs(validationArgs)
 
@@ -475,10 +485,12 @@ func TestDownloadAndInstallWfrunWithRetryTogether(t *testing.T) {
 
 			if tt.featureFlagValue {
 				// Mock Activity 1: Get the signed URL from NGC (returns raw JSON)
-				urlCmd := "curl -s -H \"Authorization: Bearer $NVCR_TOKEN\" -H \"Content-Type: application/json\" \"https://packages.example.invalid/test/resources/test-wfrun/1.0.0/files\""
+				urlCmd := `curl -s -H "Authorization: Bearer $NVCR_TOKEN" -H "Content-Type: application/json"`
+				urlArgv := []string{"https://packages.example.invalid/test/resources/test-wfrun/1.0.0/files"}
 				urlArgs := command.ExecuteCommandArgs{
 					NodeID:  nodeID,
 					Command: urlCmd,
+					Args:    urlArgv,
 					Environment: map[string]string{
 						"NVCR_TOKEN": "{secret:RUNBOOKS_NVCR_TOKEN}",
 					},
@@ -486,28 +498,32 @@ func TestDownloadAndInstallWfrunWithRetryTogether(t *testing.T) {
 				mockUrlArgs := commandtest.NewMockExecuteCommandArgs(urlArgs)
 
 				// Mock Activity 2: Download using the signed URL
-				downloadCmd := fmt.Sprintf("curl -f -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o %s \"%s\"", wfrunTempLocation, "https://example.com/wfrun")
+				downloadCmd := "curl -f -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o"
+				downloadArgv := []string{wfrunTempLocation, "https://example.com/wfrun"}
 				downloadArgs := command.ExecuteCommandArgs{
 					NodeID:  nodeID,
 					Command: downloadCmd,
+					Args:    downloadArgv,
 					Timeout: 700000000000, // 700 seconds in nanoseconds
 				}
 				mockDownloadArgs := commandtest.NewMockExecuteCommandArgs(downloadArgs)
 
 				// Mock the chmod command
-				chmodCmd := fmt.Sprintf("chmod +xw %s", wfrunTempLocation)
+				chmodCmd := "chmod +xw"
+				chmodArgv := []string{wfrunTempLocation}
 				chmodArgs := command.ExecuteCommandArgs{
 					NodeID:  nodeID,
 					Command: chmodCmd,
+					Args:    chmodArgv,
 				}
 				mockChmodArgs := commandtest.NewMockExecuteCommandArgs(chmodArgs)
 
 				// Mock the validation command
-				validationCmd := fmt.Sprintf("%s version", wfrunTempLocation)
+				validationCmd := wfrunVersionScript
 				validationArgs := command.ExecuteCommandArgs{
 					NodeID:  nodeID,
 					Command: validationCmd,
-					Args:    []string{},
+					Args:    []string{wfrunTempLocation},
 				}
 				mockValidationArgs := commandtest.NewMockExecuteCommandArgs(validationArgs)
 
@@ -598,10 +614,12 @@ func TestDownloadAndInstallWfrunWithRetryTogether(t *testing.T) {
 			} else {
 				// Feature flag disabled - uses two-command approach
 				// Mock the URL fetch command
-				urlCmd := fmt.Sprintf("curl -H \"Authorization: Bearer $NVCR_TOKEN\" -H \"Content-Type: application/json\" \"https://packages.example.invalid/%s/resources/%s/%s/files\" | jq -r '.urls[0]'", "test", wfrunName, wfrunVersion)
+				urlCmd := `run() { curl -H "Authorization: Bearer $NVCR_TOKEN" -H "Content-Type: application/json" "$1" | jq -r '.urls[0]'; }; run`
+				urlArgv := []string{fmt.Sprintf("https://packages.example.invalid/%s/resources/%s/%s/files", "test", wfrunName, wfrunVersion)}
 				urlArgs := command.ExecuteCommandArgs{
 					NodeID:  nodeID,
 					Command: urlCmd,
+					Args:    urlArgv,
 					Environment: map[string]string{
 						"NVCR_TOKEN": "{secret:RUNBOOKS_NVCR_TOKEN}",
 					},
@@ -609,28 +627,32 @@ func TestDownloadAndInstallWfrunWithRetryTogether(t *testing.T) {
 				mockUrlArgs := commandtest.NewMockExecuteCommandArgs(urlArgs)
 
 				// Mock the download command
-				downloadCmd := fmt.Sprintf("curl -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o %s \"%s\"", wfrunTempLocation, "https://example.com/wfrun")
+				downloadCmd := "curl -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o"
+				downloadArgv := []string{wfrunTempLocation, "https://example.com/wfrun"}
 				downloadArgs := command.ExecuteCommandArgs{
 					NodeID:  nodeID,
 					Command: downloadCmd,
+					Args:    downloadArgv,
 					Timeout: 700000000000,
 				}
 				mockDownloadArgs := commandtest.NewMockExecuteCommandArgs(downloadArgs)
 
 				// Mock the chmod command
-				chmodCmd := fmt.Sprintf("chmod +xw %s", wfrunTempLocation)
+				chmodCmd := "chmod +xw"
+				chmodArgv := []string{wfrunTempLocation}
 				chmodArgs := command.ExecuteCommandArgs{
 					NodeID:  nodeID,
 					Command: chmodCmd,
+					Args:    chmodArgv,
 				}
 				mockChmodArgs := commandtest.NewMockExecuteCommandArgs(chmodArgs)
 
 				// Mock the validation command
-				validationCmd := fmt.Sprintf("%s version", wfrunTempLocation)
+				validationCmd := wfrunVersionScript
 				validationArgs := command.ExecuteCommandArgs{
 					NodeID:  nodeID,
 					Command: validationCmd,
-					Args:    []string{},
+					Args:    []string{wfrunTempLocation},
 				}
 				mockValidationArgs := commandtest.NewMockExecuteCommandArgs(validationArgs)
 
@@ -785,19 +807,23 @@ func TestSetupWfrun(t *testing.T) {
 
 			// Mock the setup command
 			var setupCmd string
+			var setupArgv []string
 			setupEnv := map[string]string{
 				"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}",
 				"NVCR_TOKEN":        "{secret:RUNBOOKS_NVCR_TOKEN}",
 			}
 			if wfrunSupportsNewArtifactoryToken(tt.wfrunVersion) {
-				setupCmd = fmt.Sprintf("%s setup --artifactory-user=%s --artifactory-token=$ARTIFACTORY_TOKEN --new-artifactory-user=%s --new-artifactory-token=$NEW_ARTIFACTORY_TOKEN --nvcr-token=$NVCR_TOKEN", wfrunLocation, tt.artifactoryUser, tt.newArtifactoryUser)
+				setupCmd = fmt.Sprintf(`run() { %s setup --artifactory-user="$1" --artifactory-token=$ARTIFACTORY_TOKEN --new-artifactory-user="$2" --new-artifactory-token=$NEW_ARTIFACTORY_TOKEN --nvcr-token=$NVCR_TOKEN; }; run`, wfrunLocation)
+				setupArgv = []string{tt.artifactoryUser, tt.newArtifactoryUser}
 				setupEnv["NEW_ARTIFACTORY_TOKEN"] = "{secret:RUNBOOKS_NEW_ARTIFACTORY_TOKEN}"
 			} else {
-				setupCmd = fmt.Sprintf("%s setup --artifactory-user=%s --artifactory-token=$ARTIFACTORY_TOKEN --nvcr-token=$NVCR_TOKEN", wfrunLocation, tt.artifactoryUser)
+				setupCmd = fmt.Sprintf(`run() { %s setup --artifactory-user="$1" --artifactory-token=$ARTIFACTORY_TOKEN --nvcr-token=$NVCR_TOKEN; }; run`, wfrunLocation)
+				setupArgv = []string{tt.artifactoryUser}
 			}
 			setupArgs := command.ExecuteCommandArgs{
 				NodeID:      nodeID,
 				Command:     setupCmd,
+				Args:        setupArgv,
 				Environment: setupEnv,
 			}
 			mockSetupArgs := commandtest.NewMockExecuteCommandArgs(setupArgs)
@@ -904,8 +930,8 @@ func TestPrepareTestRunnerProdRunbook(t *testing.T) {
 			// 1. Initial isValidWfrun check for existing wfrun
 			initialCheckArgs := command.ExecuteCommandArgs{
 				NodeID:  "test-node",
-				Command: "/opt/bin/wfrun version",
-				Args:    []string{},
+				Command: wfrunVersionScript,
+				Args:    []string{"/opt/bin/wfrun"},
 			}
 			commandMappings[commandtest.NewMockExecuteCommandArgs(initialCheckArgs)] = &commandtest.MockCommandResponse{
 				Result: &command.ExecuteCommandResult{
@@ -915,10 +941,12 @@ func TestPrepareTestRunnerProdRunbook(t *testing.T) {
 			}
 
 			// 2. URL fetch for download (this will succeed)
-			urlCmd := fmt.Sprintf("curl -H \"Authorization: Bearer $NVCR_TOKEN\" -H \"Content-Type: application/json\" \"https://packages.example.invalid/%s/resources/%s/%s/files\" | jq -r '.urls[0]'", "test", tt.config.WfrunArtifactName, tt.config.WfrunArtifactVersion)
+			urlCmd := `run() { curl -H "Authorization: Bearer $NVCR_TOKEN" -H "Content-Type: application/json" "$1" | jq -r '.urls[0]'; }; run`
+			urlArgv := []string{fmt.Sprintf("https://packages.example.invalid/%s/resources/%s/%s/files", "test", tt.config.WfrunArtifactName, tt.config.WfrunArtifactVersion)}
 			urlArgs := command.ExecuteCommandArgs{
 				NodeID:  "test-node",
 				Command: urlCmd,
+				Args:    urlArgv,
 				Environment: map[string]string{
 					"NVCR_TOKEN": "test-nvcr-token",
 				},
@@ -934,10 +962,12 @@ func TestPrepareTestRunnerProdRunbook(t *testing.T) {
 			// Since we can't predict the UUID, we'll mock any download command
 			for i := 0; i < 10; i++ { // Mock several possible UUIDs
 				testUUID := fmt.Sprintf("test-uuid-%d", i)
-				downloadCmd := fmt.Sprintf("curl -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o /tmp/wfrun_%s \"https://example.com/wfrun\"", testUUID)
+				downloadCmd := "curl -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o"
+				downloadArgv := []string{fmt.Sprintf("/tmp/wfrun_%s", testUUID), "https://example.com/wfrun"}
 				downloadArgs := command.ExecuteCommandArgs{
 					NodeID:  "test-node",
 					Command: downloadCmd,
+					Args:    downloadArgv,
 					Timeout: 700000000000, // 700 seconds in nanoseconds
 				}
 				commandMappings[commandtest.NewMockExecuteCommandArgs(downloadArgs)] = &commandtest.MockCommandResponse{
@@ -947,7 +977,8 @@ func TestPrepareTestRunnerProdRunbook(t *testing.T) {
 				// 4. Chmod command
 				chmodArgs := command.ExecuteCommandArgs{
 					NodeID:  "test-node",
-					Command: fmt.Sprintf("chmod +xw /tmp/wfrun_%s", testUUID),
+					Command: "chmod +xw",
+					Args:    []string{fmt.Sprintf("/tmp/wfrun_%s", testUUID)},
 				}
 				commandMappings[commandtest.NewMockExecuteCommandArgs(chmodArgs)] = &commandtest.MockCommandResponse{
 					Result: &command.ExecuteCommandResult{ExitCode: 0},
@@ -1038,14 +1069,20 @@ func TestValidationDefaultsCapturedByConstructor(t *testing.T) {
 	t.Setenv("RUNBOOKS_NVSSVT_PROFILE", "process-nvssvt_profile")
 	t.Setenv("RUNBOOKS_SNST_PROLOG_SCRIPT", "process-snst_prolog_script")
 	t.Setenv("RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT", "process-snst_llmb_nemotron_script")
-	t.Setenv("RUNBOOKS_REGISTRY_CREDENTIALS_TEMPLATE", "process-registry_credentials_template")
+	t.Setenv("RUNBOOKS_ARTIFACTORY_REGISTRY_HOST", "process-artifactory_registry_host")
+	t.Setenv("RUNBOOKS_ARTIFACTORY_REGISTRY_LOGIN", "process-artifactory_registry_login")
+	t.Setenv("RUNBOOKS_NVCR_REGISTRY_HOST", "process-nvcr_registry_host")
+	t.Setenv("RUNBOOKS_NVCR_REGISTRY_LOGIN", "process-nvcr_registry_login")
 
 	for _, input := range []string{"", `wfrun_resource_base_url = ""
 gpu_field_diag_source = ""
 nvssvt_profile = ""
 snst_prolog_script = ""
 snst_llmb_nemotron_script = ""
-registry_credentials_template = ""`} {
+artifactory_registry_host = ""
+artifactory_registry_login = ""
+nvcr_registry_host = ""
+nvcr_registry_login = ""`} {
 		var cfg ModuleConfig
 		if _, err := toml.Decode(input, &cfg); err != nil {
 			t.Fatal(err)
@@ -1069,8 +1106,17 @@ registry_credentials_template = ""`} {
 		if m.snstLlmbNemotronScript != "process-snst_llmb_nemotron_script" {
 			t.Fatalf("snst_llmb_nemotron_script process fallback: %q", m.snstLlmbNemotronScript)
 		}
-		if m.registryCredentialsTemplate != "process-registry_credentials_template" {
-			t.Fatalf("registry_credentials_template process fallback: %q", m.registryCredentialsTemplate)
+		if m.artifactoryRegistryHost != "process-artifactory_registry_host" {
+			t.Fatalf("artifactory_registry_host process fallback: %q", m.artifactoryRegistryHost)
+		}
+		if m.artifactoryRegistryLogin != "process-artifactory_registry_login" {
+			t.Fatalf("artifactory_registry_login process fallback: %q", m.artifactoryRegistryLogin)
+		}
+		if m.nvcrRegistryHost != "process-nvcr_registry_host" {
+			t.Fatalf("nvcr_registry_host process fallback: %q", m.nvcrRegistryHost)
+		}
+		if m.nvcrRegistryLogin != "process-nvcr_registry_login" {
+			t.Fatalf("nvcr_registry_login process fallback: %q", m.nvcrRegistryLogin)
 		}
 	}
 	var cfg ModuleConfig
@@ -1079,7 +1125,10 @@ registry_credentials_template = ""`} {
 	cfg.NVSSVTProfile = "explicit-nvssvt_profile"
 	cfg.SnstPrologScript = "explicit-snst_prolog_script"
 	cfg.SnstLlmbNemotronScript = "explicit-snst_llmb_nemotron_script"
-	cfg.RegistryCredentialsTemplate = "explicit-registry_credentials_template"
+	cfg.ArtifactoryRegistryHost = "explicit-artifactory_registry_host"
+	cfg.ArtifactoryRegistryLogin = "explicit-artifactory_registry_login"
+	cfg.NVCRRegistryHost = "explicit-nvcr_registry_host"
+	cfg.NVCRRegistryLogin = "explicit-nvcr_registry_login"
 	m, err := NewModule(&cfg, commandtest.NewMockCommandExecutor(nil), &noderegistry.MockNodeRegistry{}, &featureflags.Module{}, nil, nil, nil, "synthetic", worker.NewMockWorker())
 	if err != nil {
 		t.Fatal(err)
@@ -1104,9 +1153,21 @@ registry_credentials_template = ""`} {
 	if m.snstLlmbNemotronScript != "explicit-snst_llmb_nemotron_script" {
 		t.Fatalf("snst_llmb_nemotron_script explicit/capture: %q", m.snstLlmbNemotronScript)
 	}
-	t.Setenv("RUNBOOKS_REGISTRY_CREDENTIALS_TEMPLATE", "changed")
-	if m.registryCredentialsTemplate != "explicit-registry_credentials_template" {
-		t.Fatalf("registry_credentials_template explicit/capture: %q", m.registryCredentialsTemplate)
+	t.Setenv("RUNBOOKS_ARTIFACTORY_REGISTRY_HOST", "changed")
+	if m.artifactoryRegistryHost != "explicit-artifactory_registry_host" {
+		t.Fatalf("artifactory_registry_host explicit/capture: %q", m.artifactoryRegistryHost)
+	}
+	t.Setenv("RUNBOOKS_ARTIFACTORY_REGISTRY_LOGIN", "changed")
+	if m.artifactoryRegistryLogin != "explicit-artifactory_registry_login" {
+		t.Fatalf("artifactory_registry_login explicit/capture: %q", m.artifactoryRegistryLogin)
+	}
+	t.Setenv("RUNBOOKS_NVCR_REGISTRY_HOST", "changed")
+	if m.nvcrRegistryHost != "explicit-nvcr_registry_host" {
+		t.Fatalf("nvcr_registry_host explicit/capture: %q", m.nvcrRegistryHost)
+	}
+	t.Setenv("RUNBOOKS_NVCR_REGISTRY_LOGIN", "changed")
+	if m.nvcrRegistryLogin != "explicit-nvcr_registry_login" {
+		t.Fatalf("nvcr_registry_login explicit/capture: %q", m.nvcrRegistryLogin)
 	}
 }
 
@@ -1123,7 +1184,7 @@ func TestDownloadAndInstallWfrunInstallationFailures(t *testing.T) {
 				if strings.Contains(a.Command, "jq -r") {
 					stage = "url"
 				}
-				if a.Command == "/tmp/runner version" {
+				if a.Command == wfrunVersionScript {
 					stage = "verify"
 				}
 				if strings.HasPrefix(a.Command, "chmod") {

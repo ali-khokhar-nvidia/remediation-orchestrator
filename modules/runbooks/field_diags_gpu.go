@@ -66,7 +66,8 @@ func fieldDiagsGpuProdRunbook(ctx workflow.Context, m *Module, args *fieldDiagsG
 	src := diagSrc + string(os.PathSeparator)
 	dst := fieldiagPath + string(os.PathSeparator)
 	_, err = m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
-		Command: fmt.Sprintf("sudo rsync -av --delete --exclude 'logs' %s %s", src, dst),
+		Command: "sudo rsync -av --delete --exclude 'logs'",
+		Args:    []string{src, dst},
 		Timeout: 1 * time.Hour,
 		NodeID:  string(args.nodeID),
 	})
@@ -113,12 +114,13 @@ func fieldDiagsGpuProdRunbook(ctx workflow.Context, m *Module, args *fieldDiagsG
 
 	// 4) run fielddiags
 	pipeline := fmt.Sprintf(
-		"'(cd %s && exec %s/fieldiag.sh --gpufielddiag --skip_os_check --fail_on_first_error --log %s | tee %s)'",
-		fieldiagPath, fieldiagPath, logPath, outputPath,
+		`sudo bash -c '(cd %s && exec %s/fieldiag.sh --gpufielddiag --skip_os_check --fail_on_first_error --log "$1" | tee "$2")' bash`,
+		fieldiagPath, fieldiagPath,
 	)
 
 	res, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
-		Command: fmt.Sprintf("sudo bash -c %s", pipeline),
+		Command: pipeline,
+		Args:    []string{logPath, outputPath},
 		NodeID:  string(args.nodeID),
 		Timeout: 11 * time.Hour,
 	})
@@ -145,7 +147,8 @@ func fieldDiagsGpuProdRunbook(ctx workflow.Context, m *Module, args *fieldDiagsG
 	recordUploadDirectoryVersion(ctx)
 	// Check fieldiag output before the upload can clear the log directory.
 	res, checkErr := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
-		Command: fmt.Sprintf("grep -qi 'Final Result: PASS' %s && echo 0 || echo 1", outputPath),
+		Command: `run() { grep -qi 'Final Result: PASS' "$1" && echo 0 || echo 1; }; run`,
+		Args:    []string{outputPath},
 		NodeID:  string(args.nodeID),
 	})
 	code := 1

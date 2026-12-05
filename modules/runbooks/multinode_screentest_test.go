@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -219,7 +220,7 @@ func mnstHarnessArgv(t *testing.T, run func(workflow.Context, *Module) error) []
 	var options *WfrunOptions
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		m := &Module{mnstConfig: &MNSTConfig{}, registryCredentialsTemplate: "synthetic", nodeRegistry: &noderegistry.MockNodeRegistry{Nodes: []*noderegistry.DatacenterNode{node}}}
+		m := &Module{mnstConfig: &MNSTConfig{}, artifactoryRegistryHost: "registry.example.test", artifactoryRegistryLogin: "operator", nodeRegistry: &noderegistry.MockNodeRegistry{Nodes: []*noderegistry.DatacenterNode{node}}}
 		m.command = &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 			if a.Command == "echo $SLURM_CONF" {
 				return &command.ExecuteCommandResult{Stdout: "/operator/slurm.conf\n"}, nil
@@ -446,7 +447,7 @@ func TestMNSTDeployImageCommandOrder(t *testing.T) {
 			var path string
 			var gotErr error
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				m := &Module{registryCredentialsTemplate: "operator-template", command: &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
+				m := &Module{artifactoryRegistryHost: "artifactory.example.test", artifactoryRegistryLogin: "operator", nvcrRegistryHost: "nvcr.example.test", nvcrRegistryLogin: "$oauthtoken", command: &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 					calls = append(calls, a)
 					if len(calls)-1 == failAt {
 						return nil, cause
@@ -462,8 +463,8 @@ func TestMNSTDeployImageCommandOrder(t *testing.T) {
 			var want []command.ExecuteCommandArgs
 			for _, n := range hosts {
 				want = append(want,
-					command.ExecuteCommandArgs{NodeID: n.DatacenterNodeID, Command: `mkdir -p /tmp/breakfix-image-sqfs &&install --mode=600 <(printf "operator-template") /tmp/breakfix-image-sqfs/.credentials`, Environment: map[string]string{"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}", "NVCR_TOKEN": "{secret:RUNBOOKS_NVCR_TOKEN}"}, Timeout: time.Minute},
-					command.ExecuteCommandArgs{NodeID: n.DatacenterNodeID, Environment: map[string]string{"ENROOT_CONFIG_PATH": "/tmp/breakfix-image-sqfs"}, Command: "rm -f /tmp/breakfix-image-sqfs/image:tag.sqfs &&enroot import --output /tmp/breakfix-image-sqfs/image:tag.sqfs docker://registry.example.test/sample/image:tag", Timeout: 15 * time.Minute})
+					command.ExecuteCommandArgs{NodeID: n.DatacenterNodeID, Command: `run() { mkdir -p /tmp/breakfix-image-sqfs &&install --mode=600 <(printf 'machine %s login %s password %s\n' "$1" "$2" "$ARTIFACTORY_TOKEN"; printf 'machine %s login %s password %s\n' "$3" "$4" "$NVCR_TOKEN") /tmp/breakfix-image-sqfs/.credentials; }; run`, Args: []string{"artifactory.example.test", "operator", "nvcr.example.test", "$oauthtoken"}, Environment: map[string]string{"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}", "NVCR_TOKEN": "{secret:RUNBOOKS_NVCR_TOKEN}"}, Timeout: time.Minute},
+					command.ExecuteCommandArgs{NodeID: n.DatacenterNodeID, Environment: map[string]string{"ENROOT_CONFIG_PATH": "/tmp/breakfix-image-sqfs"}, Command: `run() { rm -f "$1" &&enroot import --output "$1" "$2"; }; run`, Args: []string{"/tmp/breakfix-image-sqfs/image:tag.sqfs", "docker://registry.example.test/sample/image:tag"}, Timeout: 15 * time.Minute})
 			}
 			if failAt >= 0 {
 				want = want[:failAt+1]
@@ -512,12 +513,12 @@ func TestMNSTScheduledOrdering(t *testing.T) {
 							return &command.ExecuteCommandResult{Stdout: " /operator/slurm.conf\n"}, nil
 						}
 						message := "Start"
-						if strings.Contains(a.Command, "Test End") {
+						if slices.Contains(a.Args, "MNST | "+suiteName+" Test End") {
 							message = "End"
 						}
-						want := fmt.Sprintf(`echo "Maestro %s \| MNST | %s Test %s" |systemd-cat --priority=info`, workflow.GetInfo(ctx).WorkflowExecution.RunID, suiteName, message)
-						if a.Command != want || a.Timeout != 15*time.Second {
-							t.Errorf("logging=%+v want=%q", a, want)
+						wantArgs := []string{workflow.GetInfo(ctx).WorkflowExecution.RunID, fmt.Sprintf("MNST | %s Test %s", suiteName, message)}
+						if a.Command != `run() { echo "Maestro $1 \| $2" |systemd-cat --priority=info; }; run` || !reflect.DeepEqual(a.Args, wantArgs) || a.Timeout != 15*time.Second {
+							t.Errorf("logging=%+v want args %q", a, wantArgs)
 						}
 						trace = append(trace, message+":"+a.NodeID)
 						if mode == "logging failure" {
@@ -604,11 +605,11 @@ func TestMNSTIperfOrdering(t *testing.T) {
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				ctx, cancel := workflow.WithCancel(ctx)
 				defer cancel()
-				m := &Module{mnstConfig: &MNSTConfig{}, registryCredentialsTemplate: "synthetic", nodeRegistry: &noderegistry.MockNodeRegistry{Nodes: []*noderegistry.DatacenterNode{node}}}
+				m := &Module{mnstConfig: &MNSTConfig{}, artifactoryRegistryHost: "registry.example.test", artifactoryRegistryLogin: "operator", nodeRegistry: &noderegistry.MockNodeRegistry{Nodes: []*noderegistry.DatacenterNode{node}}}
 				m.command = &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
-					if strings.HasPrefix(a.Command, "mkdir") || strings.HasPrefix(a.Command, "rm -f") {
+					if strings.Contains(a.Command, "mkdir -p") || strings.Contains(a.Command, "rm -f") {
 						stage := "credentials:"
-						if strings.HasPrefix(a.Command, "rm -f") {
+						if strings.Contains(a.Command, "rm -f") {
 							stage = "import:"
 						}
 						trace = append(trace, stage+a.NodeID)
@@ -632,7 +633,7 @@ func TestMNSTIperfOrdering(t *testing.T) {
 						return &command.ExecuteCommandResult{ExitCode: code}, nil
 					}
 					message := "Start"
-					if strings.Contains(a.Command, "Iperf End") {
+					if slices.Contains(a.Args, "MNST | Iperf End") {
 						message = "End"
 					}
 					trace = append(trace, message+":"+a.NodeID)
@@ -724,7 +725,7 @@ func TestMNSTOperatorInputs(t *testing.T) {
 				if iperf.Tests != want || nvlink.NCCLTests != want || megatron.EnvVars != want {
 					t.Errorf("defaults=%+v %+v %+v", iperf, nvlink, megatron)
 				}
-				got, err := deployImageSqfs(ctx, &Module{registryCredentialsTemplate: "synthetic", command: &mockCommandModule{executeCommandFunc: func(workflow.Context, command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
+				got, err := deployImageSqfs(ctx, &Module{artifactoryRegistryHost: "registry.example.test", artifactoryRegistryLogin: "operator", command: &mockCommandModule{executeCommandFunc: func(workflow.Context, command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 					t.Error("empty hosts executed a command")
 					return nil, nil
 				}}}, nil, "docker://registry.example.test/image:tag")

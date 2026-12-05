@@ -89,7 +89,7 @@ func TestCollectNodeDiagnosticsUsesSharedUploader(t *testing.T) {
 
 			cleanupCalled := false
 			for _, call := range executor.calls {
-				if strings.HasPrefix(call.Command, "rm -rf /tmp/") {
+				if call.Command == "rm -rf" && len(call.Args) == 1 && strings.HasPrefix(call.Args[0], "/tmp/") {
 					cleanupCalled = true
 				}
 			}

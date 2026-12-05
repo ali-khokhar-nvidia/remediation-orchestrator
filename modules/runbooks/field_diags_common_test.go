@@ -261,10 +261,10 @@ func TestSetupDiagnosticEnv(t *testing.T) {
 
 			// Create mock commands
 			rsyncArgs, rsyncResp := createMockCommand(te.nodeID, "sudo", []string{"rsync", "-av", "--delete", "--exclude", "logs", defaultDiagSrc + "/", defaultFieldiagPath + "/"}, tt.rsyncExitCode, tt.rsyncError)
-			echoArgs, echoResp := createMockCommand(te.nodeID, "echo", []string{"-e", "blacklist nvidia\ninstall nvidia /bin/false", "|", "sudo", "tee", "/etc/modprobe.d/nvidia-disable.conf", ">", "/dev/null"}, tt.echoExitCode, tt.echoError)
+			echoArgs, echoResp := createMockCommand(te.nodeID, "echo -e blacklist nvidia\ninstall nvidia /bin/false | sudo tee /etc/modprobe.d/nvidia-disable.conf > /dev/null", nil, tt.echoExitCode, tt.echoError)
 			lsArgs, lsResp := createMockCommand(te.nodeID, "ls", []string{"-l", defaultFieldiagPath + "/unloaddriver.sh"}, tt.lsExitCode, tt.lsError)
 			chmodArgs, chmodResp := createMockCommand(te.nodeID, "sudo", []string{"chmod", "-R", "755", defaultFieldiagPath + "/unloaddriver.sh"}, tt.chmodExitCode, tt.chmodError)
-			lsmodArgs, lsmodResp := createMockCommand(te.nodeID, "lsmod", []string{"|", "grep", "nvidia"}, tt.lsmodExitCode, tt.lsmodError)
+			lsmodArgs, lsmodResp := createMockCommand(te.nodeID, "lsmod | grep nvidia", nil, tt.lsmodExitCode, tt.lsmodError)
 			unloadArgs, unloadResp := createMockCommand(te.nodeID, "sudo", []string{defaultFieldiagPath + "/unloaddriver.sh"}, tt.unloadExitCode, tt.unloadError)
 
 			// Set up mock responses

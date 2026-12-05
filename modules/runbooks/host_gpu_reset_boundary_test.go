@@ -208,7 +208,7 @@ func TestHostGPUResetLegacyReadTiming(t *testing.T) {
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"count-node:nvidia-smi -L 2>/dev/null | wc -l", "check-node:sudo lsof /dev/nvidia* | systemctl", "lock", "reset-node:sudo nvidia-smi --gpu-reset", "reset-node:nvidia-smi ", "unlock"}
+	want := []string{"count-node:nvidia-smi -L 2>/dev/null | wc -l ", "check-node:sudo lsof /dev/nvidia* | systemctl ", "lock", "reset-node:sudo nvidia-smi --gpu-reset", "reset-node:nvidia-smi ", "unlock"}
 	if !slices.Equal(order, want) {
 		t.Fatalf("order=%v want=%v", order, want)
 	}

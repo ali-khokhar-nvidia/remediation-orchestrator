@@ -71,13 +71,9 @@ func TestTriageGpuTempHistory(t *testing.T) {
 				// SEL clear command with environment variable for password
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'test-node.mgmt'",
-						"-U", "admin",
-						"-P", "$REDFISH_PASSWORD",
-						"-L", "OPERATOR",
+						"test-node.mgmt", "admin",
 						"sel", "clear",
 					},
 					Environment: map[string]string{
@@ -127,13 +123,9 @@ func TestTriageGpuTempHistory(t *testing.T) {
 				// SEL clear command with environment variable for password
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'test-node.mgmt'",
-						"-U", "admin",
-						"-P", "$REDFISH_PASSWORD",
-						"-L", "OPERATOR",
+						"test-node.mgmt", "admin",
 						"sel", "clear",
 					},
 					Environment: map[string]string{
@@ -332,13 +324,9 @@ func TestTriageGpuTempHistory(t *testing.T) {
 				// SEL clear command with environment variable for password
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'test-node.mgmt'",
-						"-U", "admin",
-						"-P", "$REDFISH_PASSWORD",
-						"-L", "OPERATOR",
+						"test-node.mgmt", "admin",
 						"sel", "clear",
 					},
 					Environment: map[string]string{
@@ -384,13 +372,9 @@ func TestTriageGpuTempHistory(t *testing.T) {
 				// SEL clear command with environment variable for password
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'test-node.mgmt'",
-						"-U", "admin",
-						"-P", "$REDFISH_PASSWORD",
-						"-L", "OPERATOR",
+						"test-node.mgmt", "admin",
 						"sel", "clear",
 					},
 					Environment: map[string]string{
@@ -439,13 +423,9 @@ func TestTriageGpuTempHistory(t *testing.T) {
 				// SEL clear command
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control-node1",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'test-node.mgmt'",
-						"-U", "admin",
-						"-P", "$REDFISH_PASSWORD",
-						"-L", "OPERATOR",
+						"test-node.mgmt", "admin",
 						"sel", "clear",
 					},
 					Environment: map[string]string{

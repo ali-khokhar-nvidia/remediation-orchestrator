@@ -48,7 +48,8 @@ type MNSTConfig struct {
 func syslog(ctx workflow.Context, m *Module, node *noderegistry.DatacenterNode, message string) error {
 	_, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  node.DatacenterNodeID,
-		Command: fmt.Sprintf(`echo "Maestro %s \| %s" |systemd-cat --priority=info`, workflow.GetInfo(ctx).WorkflowExecution.RunID, message),
+		Command: `run() { echo "Maestro $1 \| $2" |systemd-cat --priority=info; }; run`,
+		Args:    []string{workflow.GetInfo(ctx).WorkflowExecution.RunID, message},
 		Timeout: 15 * time.Second,
 	})
 	return err
@@ -65,20 +66,19 @@ func syslog_slice(ctx workflow.Context, m *Module, nodes []*noderegistry.Datacen
 }
 
 func deployImageSqfs(ctx workflow.Context, m *Module, hosts []*noderegistry.DatacenterNode, imageUrl string) (string, error) {
-	if m.registryCredentialsTemplate == "" {
-		return "", fmt.Errorf("registry credentials template is not configured")
-	}
 	tmpDir := "/tmp/breakfix-image-sqfs"
+	credentialsCommand, credentialsArgs, err := registryCredentialsCommand(m, tmpDir)
+	if err != nil {
+		return "", err
+	}
 	sqfsFilename := filepath.Base(imageUrl) + ".sqfs"
 	sqfsPath := filepath.Join(tmpDir, sqfsFilename)
 
 	for _, host := range hosts {
 		_, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
-			NodeID: host.DatacenterNodeID,
-			Command: fmt.Sprintf(`mkdir -p %s &&install --mode=600 <(printf "%s") %s/.credentials`,
-				tmpDir,
-				m.registryCredentialsTemplate,
-				tmpDir),
+			NodeID:  host.DatacenterNodeID,
+			Command: credentialsCommand,
+			Args:    credentialsArgs,
 			Environment: map[string]string{
 				"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}",
 				"NVCR_TOKEN":        "{secret:RUNBOOKS_NVCR_TOKEN}",
@@ -94,7 +94,8 @@ func deployImageSqfs(ctx workflow.Context, m *Module, hosts []*noderegistry.Data
 			Environment: map[string]string{
 				"ENROOT_CONFIG_PATH": tmpDir,
 			},
-			Command: fmt.Sprintf(`rm -f %s &&enroot import --output %s %s`, sqfsPath, sqfsPath, imageUrl),
+			Command: `run() { rm -f "$1" &&enroot import --output "$1" "$2"; }; run`,
+			Args:    []string{sqfsPath, imageUrl},
 			Timeout: 15 * time.Minute,
 		})
 		if err != nil {
@@ -103,6 +104,30 @@ func deployImageSqfs(ctx workflow.Context, m *Module, hosts []*noderegistry.Data
 	}
 
 	return sqfsPath, nil
+}
+
+// registryCredentialsCommand writes the enroot credentials file in tmpDir with
+// one netrc line per registry that has a host configured. Hosts and logins go
+// in Args; each password is the token from the command's Environment.
+func registryCredentialsCommand(m *Module, tmpDir string) (string, []string, error) {
+	registries := []struct{ host, login, tokenVariable string }{
+		{m.artifactoryRegistryHost, m.artifactoryRegistryLogin, "ARTIFACTORY_TOKEN"},
+		{m.nvcrRegistryHost, m.nvcrRegistryLogin, "NVCR_TOKEN"},
+	}
+	var lines []string
+	var args []string
+	for _, registry := range registries {
+		if registry.host == "" {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf(`printf 'machine %%s login %%s password %%s\n' "$%d" "$%d" "$%s"`, len(args)+1, len(args)+2, registry.tokenVariable))
+		args = append(args, registry.host, registry.login)
+	}
+	if len(lines) == 0 {
+		return "", nil, fmt.Errorf("registry credentials are not configured")
+	}
+	script := fmt.Sprintf(`run() { mkdir -p %s &&install --mode=600 <(%s) %s/.credentials; }; run`, tmpDir, strings.Join(lines, "; "), tmpDir)
+	return script, args, nil
 }
 
 func getSlurmConfigPath(ctx workflow.Context, m *Module, node noderegistry.DatacenterNode) (string, error) {
@@ -242,7 +267,8 @@ func sshKnownHostsMount(ctx workflow.Context, m *Module, orchestratorNode *noder
 	}
 	check, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  orchestratorNode.DatacenterNodeID,
-		Command: fmt.Sprintf("test -f '%s'", path),
+		Command: "test -f",
+		Args:    []string{path},
 		Timeout: 15 * time.Second,
 	})
 	if err != nil {

@@ -61,13 +61,9 @@ func TestPowerResetNode(t *testing.T) {
 				// Power reset command
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control_host",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'host1.bmc.net'",
-						"-U", "user",
-						"-P", "pass",
-						"-L", "OPERATOR",
+						"host1.bmc.net", "user",
 						"chassis", "power", "reset",
 					},
 				}): {
@@ -95,13 +91,9 @@ func TestPowerResetNode(t *testing.T) {
 			commandResults: map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control_host",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'host1.bmc.net'",
-						"-U", "user",
-						"-P", "pass",
-						"-L", "OPERATOR",
+						"host1.bmc.net", "user",
 						"chassis", "power", "reset",
 					},
 				}): {
@@ -123,13 +115,9 @@ func TestPowerResetNode(t *testing.T) {
 				// Power reset command succeeds
 				results[commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control_host",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'host1.bmc.net'",
-						"-U", "user",
-						"-P", "pass",
-						"-L", "OPERATOR",
+						"host1.bmc.net", "user",
 						"chassis", "power", "reset",
 					},
 				})] = &commandtest.MockCommandResponse{
@@ -161,13 +149,9 @@ func TestPowerResetNode(t *testing.T) {
 				// Power reset command
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control_host",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'host1.bmc.net'",
-						"-U", "user",
-						"-P", "pass",
-						"-L", "OPERATOR",
+						"host1.bmc.net", "user",
 						"chassis", "power", "reset",
 					},
 				}): {
@@ -196,13 +180,9 @@ func TestPowerResetNode(t *testing.T) {
 				// Power reset command
 				commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
 					NodeID:  "control_host",
-					Command: "sudo",
+					Command: ipmitoolCommand,
 					Args: []string{
-						"ipmitool",
-						"-H", "'host1.bmc.net'",
-						"-U", "user",
-						"-P", "pass",
-						"-L", "OPERATOR",
+						"host1.bmc.net", "user",
 						"chassis", "power", "reset",
 					},
 				}): {

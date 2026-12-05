@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os/exec"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,10 +23,15 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/shellquote"
 )
 
 type scontrolRun struct {
 	nodeIDs []string
+	// raw and args are what the placement sent, and script is raw as bash runs it
+	// with args as its positional parameters
+	raw     string
+	args    []string
 	script  string
 	timeout time.Duration
 }
@@ -250,6 +257,37 @@ func (f *fakeSlurm) ScontrolInvocation(workflow.Context) (string, error) {
 	return "sudo $(which scontrol)", nil
 }
 
+var positionalRef = regexp.MustCompile(`"?\$\{([0-9]+)\}"?`)
+
+// expandScript is the script as bash runs it with args as its positional
+// parameters: a quoted "${n}" is the value as one word, a ${n} inside a
+// double-quoted string is the value as is, and shift N moves past the values
+// the lines before it used. TestMoveScriptRunsAsExpandScriptModelsIt holds
+// this to bash
+func expandScript(script string, args []string) string {
+	var b strings.Builder
+	offset := 0
+	for _, line := range strings.SplitAfter(script, "\n") {
+		if count, ok := strings.CutPrefix(strings.TrimSuffix(line, "\n"), "shift "); ok {
+			n, err := strconv.Atoi(count)
+			if err != nil {
+				panic(err)
+			}
+			offset += n
+			continue
+		}
+		b.WriteString(positionalRef.ReplaceAllStringFunc(line, func(ref string) string {
+			index, _ := strconv.Atoi(positionalRef.FindStringSubmatch(ref)[1])
+			value := args[offset+index-1]
+			if strings.HasPrefix(ref, `"`) && strings.HasSuffix(ref, `"`) {
+				return shellquote.Quote(value)
+			}
+			return value
+		}))
+	}
+	return b.String()
+}
+
 func stepLines(script string) []string {
 	var steps []string
 	for _, line := range strings.Split(script, "\n") {
@@ -262,8 +300,9 @@ func stepLines(script string) []string {
 
 // RunScontrolUpdates logs the run and answers the way the script would: each group's
 // exit is the code of the step failUpdate names within that group, or zero
-func (f *fakeSlurm) RunScontrolUpdates(_ workflow.Context, nodeIDs []string, script string, timeout time.Duration) (*command.ExecuteCommandResult, error) {
-	f.runs = append(f.runs, scontrolRun{nodeIDs: nodeIDs, script: script, timeout: timeout})
+func (f *fakeSlurm) RunScontrolUpdates(_ workflow.Context, nodeIDs []string, raw string, args []string, timeout time.Duration) (*command.ExecuteCommandResult, error) {
+	script := expandScript(raw, args)
+	f.runs = append(f.runs, scontrolRun{nodeIDs: nodeIDs, raw: raw, args: args, script: script, timeout: timeout})
 	f.log("scontrol:" + strings.Join(nodeIDs, ",") + ":" + script)
 	if f.scriptStdout != nil {
 		return &command.ExecuteCommandResult{Stdout: *f.scriptStdout}, f.scriptErr
@@ -1442,22 +1481,100 @@ func TestMoveScriptHandoffEndsWithTheDrainAndNotTheResume(t *testing.T) {
 	}
 }
 
-// a reason reaches the shell as data: single quotes close and reopen around a quote,
-// and nothing else in the value is interpreted, and no line of the script can end the
-// executor's inlined body
-func TestMoveScriptQuotesAReasonAsData(t *testing.T) {
+// a reason reaches the shell as data: it travels as an arg, never in the script
+// text, and bash sees it as one word
+func TestMoveScriptPassesAReasonAsData(t *testing.T) {
 	for _, reason := range []string{"it's \"quoted\"", "cost $5 $(rm -rf /) `id`", "INLINED_COMMAND_BODY"} {
 		slurmFake := &fakeSlurm{}
 		if _, err := moveOf(testPlacement(t, slurmFake, scopedToAll()), []string{"n1"}, "breakfix", reason); err != nil {
 			t.Fatalf("MoveGroups(%q): %v", reason, err)
 		}
-		script := slurmFake.runs[0].script
-		if want := "reason=" + command.ShellQuote(reason) + " ||"; !strings.Contains(script, want) {
-			t.Errorf("script = %q, want the reason as %s", script, want)
+		run := slurmFake.runs[0]
+		if !slices.Contains(run.args, reason) || strings.Contains(run.raw, reason) {
+			t.Errorf("run = %+v, want the reason %q in the args and not in the script", run, reason)
 		}
-		if slices.Contains(strings.Split(script, "\n"), "INLINED_COMMAND_BODY") {
-			t.Errorf("script has a line that closes the executor's inlined body:\n%s", script)
+		if want := "reason=" + command.ShellQuote(reason) + " ||"; !strings.Contains(run.script, want) {
+			t.Errorf("script = %q, want the reason as %s", run.script, want)
 		}
+	}
+}
+
+// the script reads each value from its own positional parameter and shifts its
+// values off at its end, so the next group's refs start again at ${1}
+func TestMoveScriptPassesValuesAsArgs(t *testing.T) {
+	steps := []moveStep{
+		{update: []string{"state", "DRAIN", "nodename", "n[1-2]", "reason", "r"}, failure: "drain failed"},
+		{update: []string{"reservation", "resv_screening", "nodes+", "n[1-2]"}, failure: "add to resv_screening failed"},
+	}
+	script, args, lines, err := moveScript("sudo $(which scontrol)", "n[1-2]", steps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join([]string{
+		"(",
+		"  " + scontrolUpdate + `state="${1}" nodename="${2}" reason="${3}" || { echo "${4}"; exit 1; }`,
+		"  " + scontrolUpdate + `reservation="${5}" nodes+="${6}" || { echo "${7}"; exit 2; }`,
+		")",
+		`echo "group ${8} exit=$?"`,
+		"shift 8",
+		"",
+	}, "\n")
+	wantArgs := []string{"DRAIN", "n[1-2]", "r", "drain failed", "resv_screening", "n[1-2]", "add to resv_screening failed", "n[1-2]"}
+	if script != want || !slices.Equal(args, wantArgs) || lines != 2 {
+		t.Errorf("moveScript = %q, %q, %d\nwant %q, %q, 2", script, args, lines, want, wantArgs)
+	}
+}
+
+// expandScript is the fake's reading of a script, so it must agree with bash on
+// the script the placement sends, delivered the way the slurm module delivers it:
+// the script as a function body called with every arg quoted
+func TestMoveScriptRunsAsExpandScriptModelsIt(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash is not installed")
+	}
+	reason := "it's \"quoted\" $5 $(id) `id` \\ ${1} fail-me\nsecond line"
+	var script strings.Builder
+	var args []string
+	for _, nodeList := range []string{"n1", "n[2-3]"} {
+		steps := []moveStep{
+			{update: []string{"state", "DRAIN", "nodename", nodeList, "reason", reason}, failure: "drain failed"},
+			{update: []string{"state", "RESUME", "nodename", nodeList}, failure: "it's the final state"},
+		}
+		if nodeList == "n1" {
+			steps[0].update[5] = "ok"
+		}
+		group, groupArgs, _, err := moveScript("scontrol_stub", nodeList, steps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		script.WriteString(group)
+		args = append(args, groupArgs...)
+	}
+	// timeout and scontrol stand in as functions: scontrol prints each word it
+	// gets and refuses a value holding fail-me
+	const stubs = "timeout() { shift; \"$@\"; }\nscontrol_stub() { printf '<%s>\\n' \"$@\"; [[ \"$*\" != *fail-me* ]]; }\n"
+	quoted := make([]string, len(args))
+	for i, arg := range args {
+		quoted[i] = shellquote.Quote(arg)
+	}
+	sent := stubs + "run() {\n" + script.String() + "\n}; run " + strings.Join(quoted, " ")
+	modeled := stubs + expandScript(script.String(), args)
+
+	runBash := func(body string) string {
+		cmd := exec.Command("bash", "-s")
+		cmd.Stdin = strings.NewReader(body)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("bash: %v\n%s", err, out)
+		}
+		return string(out)
+	}
+	got, want := runBash(sent), runBash(modeled)
+	if got != want {
+		t.Errorf("bash ran the sent script as\n%s\nwant what expandScript models\n%s", got, want)
+	}
+	if !strings.Contains(got, "<reason="+reason+">") || !strings.Contains(got, "group n[2-3] exit=1") {
+		t.Errorf("output =\n%s\nwant the reason as one word and the second group failing at its first step", got)
 	}
 }
 
@@ -1652,6 +1769,13 @@ func TestScriptChunksSplitAtTheByteCap(t *testing.T) {
 	}
 	if want := []int{2, 1, 1, 1}; !slices.Equal(sizes, want) {
 		t.Errorf("chunk sizes = %v, want %v: two halves fill a script, an oversized group runs alone", sizes, want)
+	}
+
+	// the args travel in the same activity input, each quoted and spaced
+	quarter := strings.Repeat("x", maxScriptBytes/4)
+	withArgs := groupMove{script: quarter, args: []string{quarter}}
+	if chunks := scriptChunks([]groupMove{withArgs, withArgs}, ""); len(chunks) != 2 {
+		t.Errorf("chunks = %d, want 2: a group's args count toward the byte cap", len(chunks))
 	}
 }
 

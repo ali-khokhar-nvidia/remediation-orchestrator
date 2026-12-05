@@ -179,14 +179,14 @@ type specIntakePlatform struct {
 	batches [][]string
 }
 
-func (p *specIntakePlatform) RunScontrolUpdates(ctx workflow.Context, nodeIDs []string, script string, timeout time.Duration) (*command.ExecuteCommandResult, error) {
+func (p *specIntakePlatform) RunScontrolUpdates(ctx workflow.Context, nodeIDs []string, script string, args []string, timeout time.Duration) (*command.ExecuteCommandResult, error) {
 	// Replayed workflow code does not send another SSH command.
 	if !workflow.IsReplaying(ctx) {
 		p.mu.Lock()
 		p.batches = append(p.batches, append([]string(nil), nodeIDs...))
 		p.mu.Unlock()
 	}
-	return p.SlurmAPI.RunScontrolUpdates(ctx, nodeIDs, script, timeout)
+	return p.SlurmAPI.RunScontrolUpdates(ctx, nodeIDs, script, args, timeout)
 }
 
 func (p *specIntakePlatform) moves() [][]string {

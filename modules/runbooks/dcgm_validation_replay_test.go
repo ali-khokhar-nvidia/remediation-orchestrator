@@ -75,7 +75,7 @@ func TestDCGMValidationVersionGateReplaysOldAndNewHistories(t *testing.T) {
 				name: dcgmReplaySSHActivityName,
 				input: command.ExecuteCommandArgs{
 					NodeID: "fake-node", Command: "timeout",
-					Args:        []string{"--signal=TERM", "--kill-after=30s", "10740s", "dcgmi", "diag", "-r", "2", "-p", "'nvbandwidth.is_allowed=false'", "-j", "-v"},
+					Args:        []string{"--signal=TERM", "--kill-after=30s", "10740s", "dcgmi", "diag", "-r", "2", "-p", "nvbandwidth.is_allowed=false", "-j", "-v"},
 					Environment: map[string]string{}, Timeout: 179 * time.Minute,
 				},
 			},
@@ -300,7 +300,7 @@ func dcgmVersionOneHistory(t *testing.T, workflowName, taskQueue string) *histor
 		},
 		dcgmReplayActivityScheduledEvent(t, 14, 12, taskQueue, dcgmReplaySSHActivityName, command.ExecuteCommandArgs{
 			NodeID: "fake-node", Command: "timeout",
-			Args:        []string{"--signal=TERM", "--kill-after=30s", "10740s", "dcgmi", "diag", "-r", "2", "-p", "'nvbandwidth.is_allowed=false'", "-j", "-v"},
+			Args:        []string{"--signal=TERM", "--kill-after=30s", "10740s", "dcgmi", "diag", "-r", "2", "-p", "nvbandwidth.is_allowed=false", "-j", "-v"},
 			Environment: map[string]string{}, Timeout: 179 * time.Minute,
 		}),
 		dcgmReplayActivityStartedEvent(15, 14),

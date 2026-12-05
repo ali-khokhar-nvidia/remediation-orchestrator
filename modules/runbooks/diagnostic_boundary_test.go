@@ -126,10 +126,9 @@ func TestDiagnosticBoundaryPostCode(t *testing.T) {
 			}
 			want := []command.ExecuteCommandArgs{{
 				NodeID:  "control-1",
-				Command: "sudo",
+				Command: ipmitoolCommand,
 				Args: []string{
-					"ipmitool", "-H", "'node.example.test.example.test'", "-U", "operator",
-					"-P", "$REDFISH_PASSWORD", "-L", "OPERATOR", "raw", "0x30", "0x9a",
+					"node.example.test.example.test", "operator", "raw", "0x30", "0x9a",
 				},
 				Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"},
 			}}

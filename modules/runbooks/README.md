@@ -62,7 +62,10 @@ variable only when the TOML value is empty:
 - nvssvt_profile: RUNBOOKS_NVSSVT_PROFILE
 - snst_prolog_script: RUNBOOKS_SNST_PROLOG_SCRIPT
 - snst_llmb_nemotron_script: RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT
-- registry_credentials_template: RUNBOOKS_REGISTRY_CREDENTIALS_TEMPLATE
+- artifactory_registry_host: RUNBOOKS_ARTIFACTORY_REGISTRY_HOST
+- artifactory_registry_login: RUNBOOKS_ARTIFACTORY_REGISTRY_LOGIN
+- nvcr_registry_host: RUNBOOKS_NVCR_REGISTRY_HOST
+- nvcr_registry_login: RUNBOOKS_NVCR_REGISTRY_LOGIN
 
 Defaults are captured when the module is constructed. A per-call cluster_config
 healthcheck_script_path or nvssvt_profile takes precedence over its module default.
@@ -71,8 +74,9 @@ including when reconstructing old saved TOML that omitted those fields. The load
 existing configuration/history boundary is retained; these runbooks add no new
 per-operation configuration snapshot. Keep secrets as named secret references;
 credential values are resolved at the activity boundary, not embedded in workflow
-configuration. Registry credential templates should reference the provided token
-environment variables rather than contain literal credentials.
+configuration. Each registry host gets a netrc line with its login and the
+matching token secret (RUNBOOKS_ARTIFACTORY_TOKEN or RUNBOOKS_NVCR_TOKEN); an
+empty host skips that line.
 
 command, noderegistry and featureflags are required dependencies. Direct host/DCGM
 and Hobbits paths require ssh; Hobbits uploads and publish_eud_results require

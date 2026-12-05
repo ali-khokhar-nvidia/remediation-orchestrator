@@ -53,12 +53,12 @@ func TestSingleNodeValidationEUDDirectSSH(t *testing.T) {
 			}); registerErr != nil {
 				t.Fatalf("RegisterExecution(echo) error = %v", registerErr)
 			}
-			if registerErr := simulator.RegisterExecution(regexp.MustCompile(`^timeout --signal=TERM --kill-after=1s 1s true$`), func(string, map[string]string, int) (int, string, string, bool) {
+			if registerErr := simulator.RegisterExecution(regexp.MustCompile(`^timeout '--signal=TERM' '--kill-after=1s' '1s' 'true'$`), func(string, map[string]string, int) (int, string, string, bool) {
 				return 0, "test", "", false
 			}); registerErr != nil {
 				t.Fatalf("RegisterExecution(timeout preflight) error = %v", registerErr)
 			}
-			if registerErr := simulator.RegisterExecution(regexp.MustCompile(`^timeout --signal=TERM --kill-after=30s 10740s dcgmi diag -r 2 -p 'nvbandwidth\.is_allowed=false' -j -v$`), func(string, map[string]string, int) (int, string, string, bool) {
+			if registerErr := simulator.RegisterExecution(regexp.MustCompile(`^timeout '--signal=TERM' '--kill-after=30s' '10740s' 'dcgmi' 'diag' '-r' '2' '-p' 'nvbandwidth\.is_allowed=false' '-j' '-v'$`), func(string, map[string]string, int) (int, string, string, bool) {
 				return 17, test.stdout, "synthetic diagnostic process exit", false
 			}); registerErr != nil {
 				t.Fatalf("RegisterExecution(dcgmi) error = %v", registerErr)

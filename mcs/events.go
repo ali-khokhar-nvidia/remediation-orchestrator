@@ -6,6 +6,8 @@ package mcs
 import (
 	"regexp"
 	"strings"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/shellquote"
 )
 
 type Event struct {
@@ -20,15 +22,17 @@ type Event struct {
 	Control bool
 }
 
-// CommandLine reconstructs the MCS command string from a command.execute cmd
-// and args pair. Capture and replay share this representation so classification
-// and sample matching see identical input; substring matching needs no shell
-// quoting.
+// CommandLine is the command text command.execute sends for a cmd and args
+// pair: each arg is one quoted word.
 func CommandLine(cmd string, args []string) string {
 	if len(args) == 0 {
 		return cmd
 	}
-	return cmd + " " + strings.Join(args, " ")
+	quoted := make([]string, len(args))
+	for i, arg := range args {
+		quoted[i] = shellquote.Quote(arg)
+	}
+	return cmd + " " + strings.Join(quoted, " ")
 }
 
 func ClassifySSHCommand(nodeID, command string) Event {

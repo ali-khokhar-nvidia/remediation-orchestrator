@@ -66,8 +66,7 @@ func setupDiagnosticEnv(ctx workflow.Context, m *Module, args *fieldDiagsArgs) e
 
 	_, err = m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  string(args.nodeID),
-		Command: "echo",
-		Args:    []string{"-e", "blacklist nvidia\ninstall nvidia /bin/false", "|", "sudo", "tee", "/etc/modprobe.d/nvidia-disable.conf", ">", "/dev/null"},
+		Command: "echo -e blacklist nvidia\ninstall nvidia /bin/false | sudo tee /etc/modprobe.d/nvidia-disable.conf > /dev/null",
 	})
 	if err != nil {
 		return fmt.Errorf("failed to create nvidia-disable.conf: %w", err)
@@ -84,8 +83,7 @@ func setupDiagnosticEnv(ctx workflow.Context, m *Module, args *fieldDiagsArgs) e
 
 	result, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  string(args.nodeID),
-		Command: "lsmod",
-		Args:    []string{"|", "grep", "nvidia"},
+		Command: "lsmod | grep nvidia",
 	})
 	if err == nil && result.ExitCode == 1 {
 		return nil
@@ -113,22 +111,25 @@ func setupDiagnosticEnv(ctx workflow.Context, m *Module, args *fieldDiagsArgs) e
 
 func runFieldDiagnostics(ctx workflow.Context, m *Module, args *fieldDiagsArgs, logPath, outputPath string, flags ...string) error {
 	var pipeline string
+	var pipelineArgs []string
 	if flags[0] == "--ist" {
 		pipeline = fmt.Sprintf(
-			"'(cd %s && tar -xzf %s && exec %s/fieldiag.sh %s --skip_os_check --fail_on_first_error --log %s | tee %s)'",
-			defaultFieldiagPath, args.config.IstTar, defaultFieldiagPath, strings.Join(flags, " "), logPath, outputPath,
+			`sudo bash -c '(cd %s && tar -xzf "$1" && exec %s/fieldiag.sh %s --skip_os_check --fail_on_first_error --log "$2" | tee "$3")' bash`,
+			defaultFieldiagPath, defaultFieldiagPath, strings.Join(flags, " "),
 		)
+		pipelineArgs = []string{args.config.IstTar, logPath, outputPath}
 	} else {
 		pipeline = fmt.Sprintf(
-			"'(cd %s && exec %s/fieldiag.sh %s --skip_os_check --fail_on_first_error --log %s | tee %s)'",
-			defaultFieldiagPath, defaultFieldiagPath, strings.Join(flags, " "), logPath, outputPath,
+			`sudo bash -c '(cd %s && exec %s/fieldiag.sh %s --skip_os_check --fail_on_first_error --log "$1" | tee "$2")' bash`,
+			defaultFieldiagPath, defaultFieldiagPath, strings.Join(flags, " "),
 		)
+		pipelineArgs = []string{logPath, outputPath}
 	}
 
 	result, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  string(args.nodeID),
-		Command: "sudo",
-		Args:    []string{"bash", "-c", pipeline},
+		Command: pipeline,
+		Args:    pipelineArgs,
 		Timeout: 3 * time.Hour,
 	})
 
@@ -205,7 +206,7 @@ func runCommonFieldDiagnostics(ctx workflow.Context, m *Module, args *fieldDiags
 	}
 
 	recordUploadDirectoryVersion(ctx)
-	success, message := checkResults(ctx, m, args, outputPath, "\"Final Result: PASS\"", diagType)
+	success, message := checkResults(ctx, m, args, outputPath, "Final Result: PASS", diagType)
 	_ = m.uploadLogs(ctx, args.nodeID, defaultLogPath)
 	return report.NewReport(report.Report{
 		Result:    success,

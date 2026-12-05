@@ -30,8 +30,8 @@ var errWfrunVersion = fmt.Errorf("wfrun exists, but version could not be verifie
 func isValidWfrun(ctx workflow.Context, runbookModule *Module, nodeID NodeID, wfrunPath string, expectedVersion string) (bool, error) {
 	result, err := runbookModule.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  string(nodeID),
-		Command: fmt.Sprintf("%s version", wfrunPath),
-		Args:    []string{},
+		Command: `run() { "$1" version; }; run`,
+		Args:    []string{wfrunPath},
 	})
 	if err != nil {
 		return false, fmt.Errorf("failed to check if wfrun at %s is valid: %w", wfrunPath, err)
@@ -116,7 +116,8 @@ func downloadAndInstallWfrun(
 			// Activity 1: Get the signed URL from NGC (without jq processing)
 			urlResult, urlErr := runbookModule.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 				NodeID:  string(nodeID),
-				Command: fmt.Sprintf("curl -s -H \"Authorization: Bearer $NVCR_TOKEN\" -H \"Content-Type: application/json\" \"%s/%s/%s/files\"", runbookModule.wfrunResourceBaseURL, wfrunName, wfrunVersion),
+				Command: `curl -s -H "Authorization: Bearer $NVCR_TOKEN" -H "Content-Type: application/json"`,
+				Args:    []string{fmt.Sprintf("%s/%s/%s/files", runbookModule.wfrunResourceBaseURL, wfrunName, wfrunVersion)},
 				Environment: map[string]string{
 					"NVCR_TOKEN": nvcrToken,
 				},
@@ -164,7 +165,8 @@ func downloadAndInstallWfrun(
 			var downloadErr error
 			result, downloadErr = runbookModule.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 				NodeID:  string(nodeID),
-				Command: fmt.Sprintf("curl -f -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o %s \"%s\"", wfrunTempLocation, wfrunSignedURL),
+				Command: "curl -f -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o",
+				Args:    []string{wfrunTempLocation, wfrunSignedURL},
 				Timeout: 700 * time.Second,
 			})
 
@@ -192,7 +194,8 @@ func downloadAndInstallWfrun(
 		var urlResult *command.ExecuteCommandResult
 		urlResult, err = runbookModule.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 			NodeID:  string(nodeID),
-			Command: fmt.Sprintf("curl -H \"Authorization: Bearer $NVCR_TOKEN\" -H \"Content-Type: application/json\" \"%s/%s/%s/files\" | jq -r '.urls[0]'", runbookModule.wfrunResourceBaseURL, wfrunName, wfrunVersion),
+			Command: `run() { curl -H "Authorization: Bearer $NVCR_TOKEN" -H "Content-Type: application/json" "$1" | jq -r '.urls[0]'; }; run`,
+			Args:    []string{fmt.Sprintf("%s/%s/%s/files", runbookModule.wfrunResourceBaseURL, wfrunName, wfrunVersion)},
 			Environment: map[string]string{
 				"NVCR_TOKEN": nvcrToken,
 			},
@@ -211,7 +214,8 @@ func downloadAndInstallWfrun(
 		// Download the runner, and ensure something executable arrived.
 		result, err = runbookModule.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 			NodeID:  string(nodeID),
-			Command: fmt.Sprintf("curl -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o %s \"%s\"", wfrunTempLocation, wfrunSignedURL),
+			Command: "curl -v -s --retry-all-errors --retry-max-time 600 --retry-delay 15 --retry 32 -o",
+			Args:    []string{wfrunTempLocation, wfrunSignedURL},
 			Timeout: 700 * time.Second,
 		})
 		if err != nil {
@@ -225,7 +229,8 @@ func downloadAndInstallWfrun(
 	// Set executable permissions on the downloaded file
 	result, err = runbookModule.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  string(nodeID),
-		Command: fmt.Sprintf("chmod +xw %s", wfrunTempLocation),
+		Command: "chmod +xw",
+		Args:    []string{wfrunTempLocation},
 	})
 	if err != nil {
 		return fmt.Errorf("failed to chmod wfrun: %w", err)
@@ -277,7 +282,8 @@ func setupWfrun(
 		return fmt.Errorf("artifactory user is empty")
 	}
 
-	setupCmd := fmt.Sprintf("%s setup --artifactory-user=%s --artifactory-token=$ARTIFACTORY_TOKEN --nvcr-token=$NVCR_TOKEN", wfrunLocation, artifactoryUser)
+	setupCmd := fmt.Sprintf(`run() { %s setup --artifactory-user="$1" --artifactory-token=$ARTIFACTORY_TOKEN --nvcr-token=$NVCR_TOKEN; }; run`, wfrunLocation)
+	setupArgs := []string{artifactoryUser}
 	env := map[string]string{
 		"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}",
 		"NVCR_TOKEN":        "{secret:RUNBOOKS_NVCR_TOKEN}",
@@ -287,13 +293,15 @@ func setupWfrun(
 		if newArtifactoryUser == "" {
 			return fmt.Errorf("new artifactory user is empty")
 		}
-		setupCmd = fmt.Sprintf("%s setup --artifactory-user=%s --artifactory-token=$ARTIFACTORY_TOKEN --new-artifactory-user=%s --new-artifactory-token=$NEW_ARTIFACTORY_TOKEN --nvcr-token=$NVCR_TOKEN", wfrunLocation, artifactoryUser, newArtifactoryUser)
+		setupCmd = fmt.Sprintf(`run() { %s setup --artifactory-user="$1" --artifactory-token=$ARTIFACTORY_TOKEN --new-artifactory-user="$2" --new-artifactory-token=$NEW_ARTIFACTORY_TOKEN --nvcr-token=$NVCR_TOKEN; }; run`, wfrunLocation)
+		setupArgs = append(setupArgs, newArtifactoryUser)
 		env["NEW_ARTIFACTORY_TOKEN"] = "{secret:RUNBOOKS_NEW_ARTIFACTORY_TOKEN}"
 	}
 
 	result, err := runbookModule.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:      string(nodeID),
 		Command:     setupCmd,
+		Args:        setupArgs,
 		Environment: env,
 		Timeout:     5 * time.Minute,
 	})

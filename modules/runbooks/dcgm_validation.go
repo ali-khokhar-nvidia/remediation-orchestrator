@@ -382,13 +382,18 @@ func dcgmRetryPolicy(ctx workflow.Context, config *ClusterConfig) (dcgmOuterRetr
 }
 
 // dcgmDiagnosticCommandArgs keeps persisted test identity independent of the
-// host watchdog while sharing the exact arguments used for execution.
-func dcgmDiagnosticCommandArgs(args *DcgmValidationArgs) []string {
+// host watchdog while sharing the arguments used for execution. The node gets
+// the -p parameter as is; the stored record passes it shell-quoted.
+func dcgmDiagnosticCommandArgs(args *DcgmValidationArgs, parameter string) []string {
+	return []string{dcgmTestName, "diag", "-r", strconv.Itoa(args.runLevel), "-p", parameter, "-j", "-v"}
+}
+
+func dcgmDiagnosticParameter(args *DcgmValidationArgs) string {
 	parameter := "nvbandwidth.is_allowed=false"
 	if args.config.DCGMEUDRestrictions != "" {
 		parameter += ";eud.passthrough_args='" + args.config.DCGMEUDRestrictions + "'"
 	}
-	return []string{dcgmTestName, "diag", "-r", strconv.Itoa(args.runLevel), "-p", command.ShellQuote(parameter), "-j", "-v"}
+	return parameter
 }
 
 func dcgmExecuteCommandArgs(args *DcgmValidationArgs, timeout time.Duration) command.ExecuteCommandArgs {
@@ -408,7 +413,7 @@ func dcgmExecuteCommandArgs(args *DcgmValidationArgs, timeout time.Duration) com
 		Command: "timeout",
 		Args: append([]string{
 			"--signal=TERM", "--kill-after=30s", strconv.FormatInt(timeoutSeconds, 10) + "s",
-		}, dcgmDiagnosticCommandArgs(args)...),
+		}, dcgmDiagnosticCommandArgs(args, dcgmDiagnosticParameter(args))...),
 		Environment: environment,
 		Timeout:     timeout,
 	}

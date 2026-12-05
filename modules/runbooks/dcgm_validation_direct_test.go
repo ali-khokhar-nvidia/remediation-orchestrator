@@ -127,7 +127,7 @@ func TestDCGMValidationDirectSSHSeparatesSemanticResultFromProcessEvidence(t *te
 	wantArgs := command.ExecuteCommandArgs{
 		NodeID:      "fake-node",
 		Command:     "timeout",
-		Args:        []string{"--signal=TERM", "--kill-after=30s", "10740s", "dcgmi", "diag", "-r", "2", "-p", "'nvbandwidth.is_allowed=false'", "-j", "-v"},
+		Args:        []string{"--signal=TERM", "--kill-after=30s", "10740s", "dcgmi", "diag", "-r", "2", "-p", "nvbandwidth.is_allowed=false", "-j", "-v"},
 		Environment: map[string]string{},
 		Timeout:     179 * time.Minute,
 	}
@@ -204,7 +204,7 @@ func TestDCGMValidationDirectQuotesRestrictionsAndProjectsEnvironment(t *testing
 	if err != nil || got == nil {
 		t.Fatalf("dcgmValidationImpl() result/error = %#v/%v", got, err)
 	}
-	wantParameter := command.ShellQuote("nvbandwidth.is_allowed=false;eud.passthrough_args='" + restrictions + "'")
+	wantParameter := "nvbandwidth.is_allowed=false;eud.passthrough_args='" + restrictions + "'"
 	want := command.ExecuteCommandArgs{
 		NodeID: "fake-node", Command: "timeout",
 		Args:        []string{"--signal=TERM", "--kill-after=30s", "10740s", "dcgmi", "diag", "-r", "4", "-p", wantParameter, "-j", "-v"},

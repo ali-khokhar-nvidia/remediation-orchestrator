@@ -67,16 +67,20 @@ func collectNodeDiagnostics(ctx workflow.Context, m *Module, args *NodeDiagnosti
 		outputFilePath := filepath.Join(outputPathPrefix, ouputFilename)
 
 		var commandString string
+		var commandArgs []string
 		if strings.Contains(cmd, "nvidia-bug-report.sh") {
 			// nvidia-bug-report.sh writes to a file instead of printing its results to stdout
-			commandString = fmt.Sprintf("%s --output-file %s", cmd, filepath.Join(outputPathPrefix, "nvidia-bug-report.log.gz"))
+			commandString = cmd + " --output-file"
+			commandArgs = []string{filepath.Join(outputPathPrefix, "nvidia-bug-report.log.gz")}
 		} else {
-			commandString = fmt.Sprintf("%s > %s", cmd, outputFilePath)
+			commandString = cmd + " >"
+			commandArgs = []string{outputFilePath}
 		}
 
 		result, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 			NodeID:  string(nodeID),
 			Command: commandString,
+			Args:    commandArgs,
 			Timeout: 1 * time.Hour,
 		})
 		if err != nil {
@@ -87,7 +91,8 @@ func collectNodeDiagnostics(ctx workflow.Context, m *Module, args *NodeDiagnosti
 			slog.Error("command not found on remote node", "command", cmd, "clusterID", args.Config.ClusterID, "hostname", args.NodeHostname)
 			m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 				NodeID:  string(nodeID),
-				Command: fmt.Sprintf(`echo "command not found: %s" > %s`, cmd, outputFilePath),
+				Command: fmt.Sprintf(`echo "command not found: %s" >`, cmd),
+				Args:    []string{outputFilePath},
 			})
 			continue
 		}
@@ -103,7 +108,8 @@ func collectNodeDiagnostics(ctx workflow.Context, m *Module, args *NodeDiagnosti
 		outputFilePath := filepath.Join(outputPathPrefix, strings.ReplaceAll(strings.TrimPrefix(logFilePath, "/"), "/", "_"))
 		result, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 			NodeID:  string(nodeID),
-			Command: fmt.Sprintf("sudo cp %s %s && sudo chmod 644 %s", logFilePath, outputFilePath, outputFilePath),
+			Command: `run() { sudo cp "$1" "$2" && sudo chmod 644 "$2"; }; run`,
+			Args:    []string{logFilePath, outputFilePath},
 			Timeout: 1 * time.Hour,
 		})
 		if err != nil {
@@ -133,7 +139,8 @@ func collectNodeDiagnostics(ctx workflow.Context, m *Module, args *NodeDiagnosti
 	// clean up the remote output directory
 	m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  string(nodeID),
-		Command: fmt.Sprintf("rm -rf %s", outputPathPrefix),
+		Command: "rm -rf",
+		Args:    []string{outputPathPrefix},
 	})
 
 	return &NodeDiagnosticsResult{StoragePrefix: objectStorePrefix}, nil

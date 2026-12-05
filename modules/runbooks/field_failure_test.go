@@ -56,7 +56,7 @@ func TestFieldDiagnosticFailureBoundaries(t *testing.T) {
 						unloads++
 					case strings.Contains(joined, "/fieldiag.sh"):
 						stage = "execute"
-					case strings.HasPrefix(joined, "grep"):
+					case strings.Contains(joined, "Final Result: PASS"):
 						stage = "grep"
 					default:
 						t.Errorf("unexpected command %s", joined)

@@ -141,11 +141,11 @@ TOKEN = "secret-reference"`, present: true},
 				calls := 0
 				m.command = &mockCommandModule{executeCommandFunc: func(_ workflow.Context, args command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 					calls++
-					want := []string{"install", "-d", "-o", "$USER", "-g", wantGroup, "-m", "775", "/tmp/configuration"}
+					wantCommand, want := "sudo install -d -o $USER", []string{"-g", wantGroup, "-m", "775", "/tmp/configuration"}
 					if version == workflow.DefaultVersion {
-						want = []string{"mkdir", "-p", "/tmp/configuration/"}
+						wantCommand, want = "sudo", []string{"mkdir", "-p", "/tmp/configuration/"}
 					}
-					if args.NodeID != "node-1" || args.Command != "sudo" || !reflect.DeepEqual(args.Args, want) {
+					if args.NodeID != "node-1" || args.Command != wantCommand || !reflect.DeepEqual(args.Args, want) {
 						t.Errorf("directory invocation = %+v, want args %v", args, want)
 					}
 					return &command.ExecuteCommandResult{}, nil

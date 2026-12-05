@@ -57,7 +57,7 @@ func TestInitializeLogDirectory(t *testing.T) {
 						exitCode: 1,
 					}
 				}
-				n.AddBasicCommandHandler(`sudo install -d -o $USER -m 1770 "/tmp/maestro-logs/default-test-run-id"`, commandResult)
+				n.AddBasicCommandHandler(`sudo install -d -o $USER -m 1770 /tmp/maestro-logs/default-test-run-id`, commandResult)
 			} else {
 				n.SetOfflineForDuration(1000 * time.Hour)
 			}

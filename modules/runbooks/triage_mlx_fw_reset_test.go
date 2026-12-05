@@ -21,7 +21,7 @@ func filteredMlxFirmwareJournalCommand(nodeID string) command.ExecuteCommandArgs
 	return directTriageCommand(
 		nodeID,
 		"bash",
-		"-c", quoteSSHArgument(mlxFirmwareJournalFilterScript),
+		"-c", mlxFirmwareJournalFilterScript,
 	)
 }
 
@@ -343,7 +343,7 @@ func TestTriageMlxFwResetDirectSuccess(t *testing.T) {
 	}
 	executor.verify(t)
 	wantEvents := []string{
-		"bash -c " + quoteSSHArgument(mlxFirmwareJournalFilterScript),
+		"bash -c " + mlxFirmwareJournalFilterScript,
 		"sudo mst status -v",
 		"sudo mlxfwreset --device mlx5_4 --yes reset",
 		"power reset",
@@ -378,7 +378,7 @@ func TestTriageMlxFwResetDirectFalseAlarmSkipsFirmwareCommands(t *testing.T) {
 	}
 	executor.verify(t)
 	wantEvents := []string{
-		"bash -c " + quoteSSHArgument(mlxFirmwareJournalFilterScript),
+		"bash -c " + mlxFirmwareJournalFilterScript,
 		"power reset",
 		"health check",
 	}

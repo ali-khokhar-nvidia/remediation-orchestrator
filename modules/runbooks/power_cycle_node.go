@@ -55,17 +55,7 @@ func powerCycleNodeImpl(ctx workflow.Context, m *Module, args *PowerCycleNodeArg
 	}
 
 	// Power cycle the node using ipmitool.
-	baseIpmitoolArgs := []string{
-		"ipmitool",
-		"-H",
-		command.ShellQuote(fmt.Sprintf("%s.%s", nodeHostname, args.config.BmcNetwork)),
-		"-U",
-		args.config.BmcRedfishUser,
-		"-P",
-		"$REDFISH_PASSWORD",
-		"-L",
-		"OPERATOR",
-	}
+	baseIpmitoolArgs := []string{fmt.Sprintf("%s.%s", nodeHostname, args.config.BmcNetwork), args.config.BmcRedfishUser}
 
 	rebootIssuedAt := workflow.Now(ctx)
 
@@ -75,7 +65,7 @@ func powerCycleNodeImpl(ctx workflow.Context, m *Module, args *PowerCycleNodeArg
 	// "chassis power off"
 	powerOffResult, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  controlHost.node.DatacenterNodeID,
-		Command: "sudo",
+		Command: ipmitoolCommand,
 		Args:    append(baseIpmitoolArgs, "chassis", "power", "off"),
 		Environment: map[string]string{
 			"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}",
@@ -94,7 +84,7 @@ func powerCycleNodeImpl(ctx workflow.Context, m *Module, args *PowerCycleNodeArg
 	// "chassis power on"
 	powerOnResult, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  controlHost.node.DatacenterNodeID,
-		Command: "sudo",
+		Command: ipmitoolCommand,
 		Args:    append(baseIpmitoolArgs, "chassis", "power", "on"),
 		Environment: map[string]string{
 			"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}",

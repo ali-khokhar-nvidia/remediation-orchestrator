@@ -82,8 +82,8 @@ func TestHostBMCPowerPasswordStrictSequence(t *testing.T) {
 			calls := 0
 			sentinel := errors.New("transport")
 			want := []command.ExecuteCommandArgs{
-				{NodeID: "node-1", Command: `sudo ipmitool -L OPERATOR user list 1 | awk '{print $1 " " $2}' | grep operator | awk '{print $1}'`, Args: []string{}},
-				{NodeID: "node-1", Command: "sudo", Args: []string{"ipmitool", "-L", "OPERATOR", "user", "set", "password", "7", "$REDFISH_PASSWORD"}, Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"}},
+				{NodeID: "node-1", Command: `run() { sudo ipmitool -L OPERATOR user list 1 | awk '{print $1 " " $2}' | grep "$1" | awk '{print $1}'; }; run`, Args: []string{"operator"}},
+				{NodeID: "node-1", Command: `run() { sudo ipmitool -L OPERATOR user set password "$1" $REDFISH_PASSWORD; }; run`, Args: []string{"7"}, Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"}},
 				{NodeID: "node-1", Command: "sudo", Args: []string{"ipmitool", "-L", "OPERATOR", "user", "enable", "7"}},
 			}
 			e := &mockCommandModule{waitForResponseFunc: unexpectedWaitForResponse, executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
@@ -147,7 +147,7 @@ func TestHostBMCPowerCallbackCapture(t *testing.T) {
 				if op == "reset" {
 					tag = "flag"
 				}
-				want := command.ExecuteCommandArgs{NodeID: fmt.Sprintf("control-%d", selections), Command: "sudo", Args: []string{"ipmitool", "-H", fmt.Sprintf("'host%d.example.test.%s.example.test'", selections, tag), "-U", tag, "-P", "$REDFISH_PASSWORD", "-L", "OPERATOR"}, Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"}}
+				want := command.ExecuteCommandArgs{NodeID: fmt.Sprintf("control-%d", selections), Command: ipmitoolCommand, Args: []string{fmt.Sprintf("host%d.example.test.%s.example.test", selections, tag), tag}, Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"}}
 				if tail == "cold" {
 					want.Args = append(want.Args, "mc", "reset", "cold")
 				} else {
@@ -377,7 +377,7 @@ func TestHostBMCPowerOnlineRetryTiming(t *testing.T) {
 				if calls > 1 {
 					network, user = "changed.example.test", "changed"
 				}
-				if a.Args[2] != "'node.example.test."+network+"'" || a.Args[4] != user {
+				if a.Args[0] != "node.example.test."+network || a.Args[1] != user {
 					t.Errorf("stale retry config=%v", a.Args)
 				}
 				if recover && calls == 3 {
@@ -509,7 +509,7 @@ func TestHostBMCPowerProbeSelectionCapture(t *testing.T) {
 			node := &noderegistry.DatacenterNode{Hostname: "selected.example.test"}
 			m := bmcPowerModule(&mockCommandModule{waitForResponseFunc: unexpectedWaitForResponse, executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 				trace = append(trace, "command")
-				if a.NodeID != "changed-control" || a.Args[2] != "'selected.example.test.changed.example.test'" || a.Args[4] != "changed" {
+				if a.NodeID != "changed-control" || a.Args[0] != "selected.example.test.changed.example.test" || a.Args[1] != "changed" {
 					t.Errorf("configuration capture=%+v", a)
 				}
 				return &command.ExecuteCommandResult{}, nil

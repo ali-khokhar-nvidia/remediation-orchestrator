@@ -34,9 +34,9 @@ func TestScontrolCommandReplaysHistoriesWithoutQuotingGate(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				want := []string{"$(which scontrol)", "update", "'nodename=node-[1-2]'", `reason="history reason"`}
-				if name != "sudo" || !reflect.DeepEqual(args, want) {
-					t.Errorf("replayed command is not quoted: %q %q", name, args)
+				want := []string{"update", "nodename=node-[1-2]", "reason=history reason"}
+				if name != "sudo $(which scontrol)" || !reflect.DeepEqual(args, want) {
+					t.Errorf("replayed command = %q %q, want %q %q", name, args, "sudo $(which scontrol)", want)
 				}
 				ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute})
 				return workflow.ExecuteActivity(ctx, "slurm/capture-command", command.ExecuteCommandArgs{Command: name, Args: args}).Get(ctx, nil)

@@ -15,6 +15,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 )
@@ -85,9 +86,9 @@ func dcgmValidationWithPublicationImpl(ctx workflow.Context, m *Module, args *Dc
 	}
 	// Record the actual diagnostic arguments, without claiming a container or
 	// wfrun process executed. The watchdog's shrinking budget is not test identity.
-	command := strings.Join(dcgmDiagnosticCommandArgs(args), " ")
+	record := strings.Join(dcgmDiagnosticCommandArgs(args, command.ShellQuote(dcgmDiagnosticParameter(args))), " ")
 	_, err = m.publishDCGMResultFn(ctx, dcgmPublicationArgs{
-		TestID: testID, Result: result, Command: command, EndedAt: workflow.Now(ctx),
+		TestID: testID, Result: result, Command: record, EndedAt: workflow.Now(ctx),
 	}).Get(ctx)
 	if err != nil {
 		return result, &dcgmPublicationError{cause: fmt.Errorf("store terminal EUD result: %w", err), result: result}

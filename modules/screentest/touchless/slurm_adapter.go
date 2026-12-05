@@ -56,7 +56,7 @@ type SlurmAPI interface {
 	MatchesRackNaming(hostname string) (matches bool, configured bool)
 	BulkDrain(ctx workflow.Context, nodeIDs []string, reason string) error
 	BulkSetSlurmState(ctx workflow.Context, nodeIDs []string, state string) (*slurm.BulkSetSlurmStateResult, error)
-	RunScontrolUpdates(ctx workflow.Context, nodeIDs []string, script string, timeout time.Duration) (*command.ExecuteCommandResult, error)
+	RunScontrolUpdates(ctx workflow.Context, nodeIDs []string, script string, args []string, timeout time.Duration) (*command.ExecuteCommandResult, error)
 	ScontrolInvocation(ctx workflow.Context) (string, error)
 	GetActiveReservations(ctx workflow.Context) ([]*slurm.Reservation, error)
 }
@@ -190,8 +190,8 @@ func (a slurmModuleAdapter) BulkSetSlurmState(ctx workflow.Context, nodeIDs []st
 	return a.slurm.BulkSetSlurmState(ctx, nodeIDs, state, noWaitForState)
 }
 
-func (a slurmModuleAdapter) RunScontrolUpdates(ctx workflow.Context, nodeIDs []string, script string, timeout time.Duration) (*command.ExecuteCommandResult, error) {
-	return a.slurm.RunScontrolUpdates(ctx, nodeIDs, script, timeout)
+func (a slurmModuleAdapter) RunScontrolUpdates(ctx workflow.Context, nodeIDs []string, script string, args []string, timeout time.Duration) (*command.ExecuteCommandResult, error) {
+	return a.slurm.RunScontrolUpdates(ctx, nodeIDs, script, args, timeout)
 }
 
 func (a slurmModuleAdapter) ScontrolInvocation(ctx workflow.Context) (string, error) {

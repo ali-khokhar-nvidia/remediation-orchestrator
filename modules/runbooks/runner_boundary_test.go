@@ -32,7 +32,7 @@ func TestRunnerBoundaryLegacyVersionOutput(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
-			invocation := command.ExecuteCommandArgs{NodeID: "node-1", Command: "/operator/bin/test version", Args: []string{}}
+			invocation := command.ExecuteCommandArgs{NodeID: "node-1", Command: wfrunVersionScript, Args: []string{"/operator/bin/test"}}
 			executor := commandtest.NewMockCommandExecutor(map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{commandtest.NewMockExecuteCommandArgs(invocation): {Result: &command.ExecuteCommandResult{Stdout: tc.stdout, Stderr: tc.stderr}}})
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				valid, err := isValidWfrun(ctx, &Module{command: executor}, "node-1", "/operator/bin/test", "v4.5.36")
@@ -75,7 +75,7 @@ func TestRunnerBoundaryTransportRetry(t *testing.T) {
 			env.OnGetVersion("wfrun_set_default_image_timeout", workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
 			env.OnGetVersion("wfrun_set_image_download_max_duration", workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
 			env.OnGetVersion("wfrun_infra_error_retry", workflow.DefaultVersion, 1).Return(tc.version)
-			invocation := command.ExecuteCommandArgs{NodeID: "node-1", Command: "/operator/bin/test", Args: []string{"exec", "-image='registry.example.test/tool:v1'", "-timeout=17s", "-command='diagnose'", "-retry-attempts=3", "-retry-backoff=30s"}, Timeout: 17 * time.Second}
+			invocation := command.ExecuteCommandArgs{NodeID: "node-1", Command: "/operator/bin/test", Args: []string{"exec", "-image=registry.example.test/tool:v1", "-timeout=17s", "-command=diagnose", "-retry-attempts=3", "-retry-backoff=30s"}, Timeout: 17 * time.Second}
 			transport := errors.New("synthetic transport timeout")
 			executor := commandtest.NewMockCommandExecutor(map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{commandtest.NewMockExecuteCommandArgs(invocation): {Error: transport}})
 			module := &Module{command: executor, prepareTestRunnerImpl: func(workflow.Context, *Module, *prepareTestRunnerArgs) (*prepareTestRunnerResult, error) {
@@ -124,7 +124,7 @@ func TestRunnerBoundaryParseFailureVersion(t *testing.T) {
 			env.OnGetVersion("wfrun_parse_results_on_exit_code_1", workflow.DefaultVersion, 1).Return(version)
 			report := fakeResultsReport("node-1", "workflow-1", "run-1")
 			report.Result = "FAIL"
-			invocation := command.ExecuteCommandArgs{NodeID: "node-1", Command: "/operator/bin/test", Args: []string{"exec", "-image='registry.example.test/tool:v1'", "-command='diagnose'", "-retry-attempts=3", "-retry-backoff=30s"}}
+			invocation := command.ExecuteCommandArgs{NodeID: "node-1", Command: "/operator/bin/test", Args: []string{"exec", "-image=registry.example.test/tool:v1", "-command=diagnose", "-retry-attempts=3", "-retry-backoff=30s"}}
 			executor := commandtest.NewMockCommandExecutor(map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{commandtest.NewMockExecuteCommandArgs(invocation): {Result: &command.ExecuteCommandResult{ExitCode: 1, Stdout: fakeStdout(t, report)}}})
 			module := &Module{command: executor, prepareTestRunnerImpl: func(workflow.Context, *Module, *prepareTestRunnerArgs) (*prepareTestRunnerResult, error) {
 				return &prepareTestRunnerResult{WfrunLocation: invocation.Command}, nil

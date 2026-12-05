@@ -55,15 +55,8 @@ func triageGpuTempHistoryProdRunbook(ctx workflow.Context, m *Module, args *Tria
 	// Clear SEL log using ipmitool
 	clearSELResult, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  controlHost.node.DatacenterNodeID,
-		Command: "sudo",
-		Args: []string{
-			"ipmitool",
-			"-H", command.ShellQuote(fmt.Sprintf("%s.%s", nodeHostname, args.config.BmcNetwork)),
-			"-U", args.config.BmcRedfishUser,
-			"-P", "$REDFISH_PASSWORD",
-			"-L", "OPERATOR",
-			"sel", "clear",
-		},
+		Command: ipmitoolCommand,
+		Args:    []string{fmt.Sprintf("%s.%s", nodeHostname, args.config.BmcNetwork), args.config.BmcRedfishUser, "sel", "clear"},
 		Environment: map[string]string{
 			"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}",
 		},

@@ -1691,27 +1691,6 @@ func (sm *Module) AddTagToDrainReason(ctx workflow.Context, nodeID, tag, message
 	return nil
 }
 
-// escapeForShellDoubleQuotes escapes a string to be safely used within double quotes in a shell command.
-// This function handles all special characters that have meaning within double-quoted strings in bash/sh.
-func escapeForShellDoubleQuotes(s string) string {
-	// Per Bash manual, within double quotes these characters retain special meaning:
-	// - $ (parameter expansion)
-	// - ` (command substitution)
-	// - " (ends the quote)
-	// - \ (escape character when followed by $, `, ", \, or newline)
-	// - ! (history expansion - only in interactive shells, not applicable here)
-	//
-	// Note: We do NOT escape literal newlines, tabs, or carriage returns as they
-	// have no special shell meaning and should be preserved as-is in the reason string.
-	replacer := strings.NewReplacer(
-		`\`, `\\`, // Backslash must be escaped first to avoid double-escaping
-		`"`, `\"`, // Escape double quotes (prevents ending the quote)
-		`$`, `\$`, // Escape dollar sign (prevents variable expansion)
-		"`", "\\`", // Escape backticks (prevents command substitution)
-	)
-	return replacer.Replace(s)
-}
-
 // WaitForNodeState waits for the given node to have at least one of the desired states and none of the undesired states.
 func (sm *Module) WaitForNodeState(ctx workflow.Context, nodeID string, desiredStates []string, undesiredStates []string) error {
 	_, err := sm.checkNodeHasReachedStateFn(ctx, checkNodeHasReachedStateArgs{
@@ -2881,7 +2860,7 @@ func (sm *Module) GetRecentDrainEventsVia(ctx workflow.Context, availableNode *n
 	timeFormat := "2006-01-02T15:04:05"
 
 	format := "Cluster,NodeName,TimeStart,TimeEnd,State,Reason,User"
-	args := []string{"--parsable2", "--noheader", "format=" + format, command.ShellQuote("Node=" + nodeID), "State=DRAIN"}
+	args := []string{"--parsable2", "--noheader", "format=" + format, "Node=" + nodeID, "State=DRAIN"}
 	if !start.IsZero() {
 		args = append(args, "Start="+start.In(timeZone).Format(timeFormat))
 	}
@@ -3274,8 +3253,6 @@ func (sm *Module) scontrolUpdate(
 	return res, err
 }
 
-var plainScontrolArgument = regexp.MustCompile(`^[a-zA-Z0-9_@%+=:,./-]+$`)
-
 // ErrScontrolNotStarted marks a RunScontrolUpdates failure before any command was sent, so
 // the caller knows no node was touched
 var ErrScontrolNotStarted = errors.New("scontrol updates not started")
@@ -3291,10 +3268,11 @@ func (sm *Module) ScontrolInvocation(ctx workflow.Context) (string, error) {
 
 // RunScontrolUpdates runs a script of scontrol updates to nodeIDs on the first tagged
 // scontrol host over one connection; hosts come in random order, so a caller retrying
-// after a dead host draws another. A non-zero exit is a result, since the script reports
-// what landed; nodeIDs are marked stale before and after because updates may land anyway
+// after a dead host draws another. The script reads args as its positional parameters.
+// A non-zero exit is a result, since the script reports what landed; nodeIDs are marked
+// stale before and after because updates may land anyway
 func (sm *Module) RunScontrolUpdates(
-	ctx workflow.Context, nodeIDs []string, script string, timeout time.Duration,
+	ctx workflow.Context, nodeIDs []string, script string, args []string, timeout time.Duration,
 ) (*command.ExecuteCommandResult, error) {
 	markStale := func() error {
 		_, err := sm.markNodesAsStaleFn(ctx, markNodesAsStaleArgs{ClusterID: sm.GetClusterID(), NodeIDs: nodeIDs}).Get(ctx)
@@ -3303,15 +3281,16 @@ func (sm *Module) RunScontrolUpdates(
 	if err := markStale(); err != nil {
 		return nil, fmt.Errorf("%w: failed to mark %d nodes in cluster %s as stale: %w", ErrScontrolNotStarted, len(nodeIDs), sm.GetClusterID(), err)
 	}
-	res, err := sm.runOnScontrolHost(ctx, script, timeout)
+	res, err := sm.runOnScontrolHost(ctx, script, args, timeout)
 	if staleErr := markStale(); staleErr != nil {
 		err = errors.Join(err, fmt.Errorf("failed to mark %d nodes as stale after scontrol script: %w", len(nodeIDs), staleErr))
 	}
 	return res, err
 }
 
-// runOnScontrolHost sends the script to the first registered scontrol host
-func (sm *Module) runOnScontrolHost(ctx workflow.Context, script string, timeout time.Duration) (*command.ExecuteCommandResult, error) {
+// runOnScontrolHost sends the script to the first registered scontrol host. The
+// script runs as a shell function so args become its positional parameters
+func (sm *Module) runOnScontrolHost(ctx workflow.Context, script string, args []string, timeout time.Duration) (*command.ExecuteCommandResult, error) {
 	candidates, err := sm.noderegistry.ListNodesWithFilters(ctx, sm.scontrolHostFilters())
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to get nodes from noderegistry: %w", ErrScontrolNotStarted, err)
@@ -3321,25 +3300,18 @@ func (sm *Module) runOnScontrolHost(ctx workflow.Context, script string, timeout
 	}
 	return sm.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  candidates.Nodes[0].DatacenterNodeID,
-		Command: script,
+		Command: "run() {\n" + script + "\n}; run",
+		Args:    args,
 		Timeout: timeout,
 	})
 }
 
 func (sm *Module) scontrolCommand(ctx workflow.Context, args ...string) (string, []string, error) {
 	args = slices.Clone(args)
-	for i, arg := range args {
-		if reason, ok := strings.CutPrefix(arg, "reason="); ok {
-			// Command capture and simulation expect the reason key outside the quotes.
-			args[i] = fmt.Sprintf("reason=\"%s\"", escapeForShellDoubleQuotes(reason))
-		} else if !plainScontrolArgument.MatchString(arg) {
-			args[i] = command.ShellQuote(arg)
-		}
-	}
 
 	version := workflow.GetVersion(ctx, "slurm_call_scontrol_use_sudo", workflow.DefaultVersion, 1)
 	if version == workflow.DefaultVersion {
-		return "sudo", append([]string{"$(which scontrol)"}, args...), nil
+		return "sudo $(which scontrol)", args, nil
 	}
 
 	var useSudo bool
@@ -3349,10 +3321,10 @@ func (sm *Module) scontrolCommand(ctx workflow.Context, args ...string) (string,
 		return "", nil, fmt.Errorf("failed to get use_sudo from SideEffect: %w", err)
 	}
 	if useSudo {
-		return "sudo", append([]string{"$(which scontrol)"}, args...), nil
+		return "sudo $(which scontrol)", args, nil
 	}
 
-	return "$(which scontrol)", append([]string(nil), args...), nil
+	return "$(which scontrol)", args, nil
 }
 
 func classifyRetryableScontrolError(res *command.ExecuteCommandResult, version workflow.Version) (string, bool) {

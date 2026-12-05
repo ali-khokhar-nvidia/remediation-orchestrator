@@ -116,7 +116,7 @@ func triageMlxFwResetDirect(
 	journal, err := run(
 		"read current-boot firmware messages",
 		"bash",
-		"-c", quoteSSHArgument(mlxFirmwareJournalFilterScript),
+		"-c", mlxFirmwareJournalFilterScript,
 	)
 	if err != nil {
 		return nil, err

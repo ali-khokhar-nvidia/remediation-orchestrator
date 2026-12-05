@@ -59,7 +59,7 @@ func TestBMCPowerRealWaitExecutor(t *testing.T) {
 						t.Errorf("decode %s: %v", key, err)
 					}
 				}
-				if host != "host.example.test" || script != "echo test" || timeout != 2*time.Second || handle == "" {
+				if host != "host.example.test" || script != "echo 'test'" || timeout != 2*time.Second || handle == "" {
 					t.Errorf("activity routing/poll timeout=%s %s %v %s", host, script, timeout, handle)
 				}
 				if mode == "transient transport" && attempts < 3 {

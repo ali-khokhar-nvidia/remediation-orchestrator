@@ -79,7 +79,7 @@ func TestHostPreparationCallerCommandBoundary(t *testing.T) {
 					directoryCalls := 0
 					backend := &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 						calls = append(calls, a)
-						if a.Command == "sudo" && len(a.Args) > 0 && (a.Args[0] == "install" || a.Args[0] == "mkdir") {
+						if a.Command == "sudo install -d -o $USER" || a.Command == "sudo" && len(a.Args) > 0 && a.Args[0] == "mkdir" {
 							directoryCalls++
 							if a.Timeout != 2*time.Minute {
 								t.Errorf("directory timeout=%v", a.Timeout)
@@ -89,7 +89,7 @@ func TestHostPreparationCallerCommandBoundary(t *testing.T) {
 							}
 						}
 						output := "https://example.test/artifact"
-						if strings.HasSuffix(a.Command, " version") {
+						if a.Command == wfrunVersionScript {
 							output = `{"version":"1.0.0"}`
 						}
 						return &command.ExecuteCommandResult{Stdout: output}, nil
@@ -131,17 +131,17 @@ func TestHostPreparationCallerCommandBoundary(t *testing.T) {
 						}
 						var got []command.ExecuteCommandArgs
 						for _, a := range calls {
-							if a.Command == "sudo" && len(a.Args) > 0 && (a.Args[0] == "install" || a.Args[0] == "mkdir") {
+							if a.Command == "sudo install -d -o $USER" || a.Command == "sudo" && len(a.Args) > 0 && a.Args[0] == "mkdir" {
 								got = append(got, a)
 							}
 						}
 						var want []command.ExecuteCommandArgs
 						for _, path := range paths {
-							argv := []string{"install", "-d", "-o", "$USER", "-g", "operators", "-m", "775", path}
+							directory := command.ExecuteCommandArgs{NodeID: "node-1", Command: "sudo install -d -o $USER", Args: []string{"-g", "operators", "-m", "775", path}, Timeout: 2 * time.Minute}
 							if version == workflow.DefaultVersion {
-								argv = []string{"mkdir", "-p", path + "/"}
+								directory.Command, directory.Args = "sudo", []string{"mkdir", "-p", path + "/"}
 							}
-							want = append(want, command.ExecuteCommandArgs{NodeID: "node-1", Command: "sudo", Args: argv, Timeout: 2 * time.Minute})
+							want = append(want, directory)
 						}
 						if !reflect.DeepEqual(got, want) {
 							t.Errorf("directory commands=%+v want=%+v", got, want)

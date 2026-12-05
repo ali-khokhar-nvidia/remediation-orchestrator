@@ -361,9 +361,9 @@ fast_cheap = ["gpt-4.1-mini", "gpt-4o-mini"]
 # gpu_field_diag_source = "diagnostics.example.test::bundle/gpu" # RUNBOOKS_GPU_FIELD_DIAG_SOURCE
 # The rsync source directory must contain the installed GPU field-diagnostic tools.
 # nvssvt_profile = "operator-profile" # RUNBOOKS_NVSSVT_PROFILE
-# The remote shell passes this command to bash -c; quote the whole command
-# when it contains spaces. TOML string delimiters do not provide shell quoting.
-# snst_prolog_script = "'sudo bash /opt/operator/prolog.sh'" # RUNBOOKS_SNST_PROLOG_SCRIPT
+# The command runs through bash -c and reaches it as one word, so write it
+# plain, without extra shell quotes.
+# snst_prolog_script = "sudo bash /opt/operator/prolog.sh" # RUNBOOKS_SNST_PROLOG_SCRIPT
 # snst_llmb_nemotron_script = "/opt/operator/model-test.sh" # RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT
 
 # [modules.redfish]

@@ -218,16 +218,17 @@ func (m *Module) runHobbitsSnstTest(ctx workflow.Context, args *SingleNodeValida
 	if err != nil {
 		return false, nil, fmt.Errorf("%s test: %w", spec.testLabel, err)
 	}
-	accountArg := ""
+	commandArgs := []string{args.config.HobbitsPath, spec.script, targetNode.Hostname, presignedPostBase64, extraPrefix, args.config.SnstSlurmReservation}
 	if args.config.HobbitsSlurmAccount != "" {
-		accountArg = " --slurm-account " + quoteSSHArgument(args.config.HobbitsSlurmAccount)
+		commandArgs = append(commandArgs, "--slurm-account", args.config.HobbitsSlurmAccount)
 	}
-	cmd := buildHobbitsTestCommand(args.config.HobbitsPath,
-		fmt.Sprintf("python3 %s --target-node %s%s --ng-validator-presigned-post '%s' --ng-validator-extra-prefix '%s' --slurm-reservation '%s'%s",
-			spec.script, quoteSSHArgument(targetNode.Hostname), spec.extraArgs, presignedPostBase64, extraPrefix, args.config.SnstSlurmReservation, accountArg))
+	// init-repo.sh parses its positional parameters, so it is sourced from a
+	// function called with none.
+	cmd := fmt.Sprintf(`init_repo() { source init-repo.sh; }; run() { cd "$1" && init_repo && python3 "$2" --target-node "$3"%s --ng-validator-presigned-post "$4" --ng-validator-extra-prefix "$5" --slurm-reservation "$6" "${@:7}"; }; run`, spec.extraArgs)
 	execResult, err := m.ssh.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  args.config.ScontrolNodeID,
 		Command: cmd,
+		Args:    commandArgs,
 		Timeout: spec.timeout,
 	})
 	if err != nil {
@@ -327,11 +328,6 @@ func createHobbitsPresignedPost(ctx workflow.Context, m *Module, testName string
 		extraPrefix = extraPrefix + "/" + testName
 	}
 	return base64.StdEncoding.EncodeToString(postJSON), extraPrefix, nil
-}
-
-// buildHobbitsTestCommand returns a command that cd's to hobbitsPath, sources init-repo.sh, then runs cmd.
-func buildHobbitsTestCommand(hobbitsPath, cmd string) string {
-	return fmt.Sprintf("cd %s && source init-repo.sh && %s", hobbitsPath, cmd)
 }
 
 // singleNodeValidationImpl orchestrates comprehensive single node validation

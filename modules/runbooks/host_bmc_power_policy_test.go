@@ -39,7 +39,7 @@ func TestBMCPowerCancellation(t *testing.T) {
 			var trace []string
 			e := &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 				name := a.Command
-				if name == "sudo" {
+				if name == ipmitoolCommand {
 					name = a.Args[len(a.Args)-1]
 				}
 				trace = append(trace, name)

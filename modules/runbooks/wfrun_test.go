@@ -28,6 +28,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/filetransfer"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/commandtest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/shellquote"
 	report "github.com/dsx-ai-factory/remediation-orchestrator/sdk/testreport"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
@@ -613,8 +614,8 @@ func TestWfrunExecUnaffectedByUploadRemoval(t *testing.T) {
 				NodeID:  "synthetic-node",
 				Command: "/opt/bin/wfrun",
 				Args: []string{
-					"exec", "-platform='local'", "-image='registry.example.test/tool:v1'",
-					"-timeout=30s", "-command='diagnose'", "-retry-attempts=3", "-retry-backoff=30s",
+					"exec", "-platform=local", "-image=registry.example.test/tool:v1",
+					"-timeout=30s", "-command=diagnose", "-retry-attempts=3", "-retry-backoff=30s",
 				},
 				Timeout: 30 * time.Second,
 			}
@@ -1209,13 +1210,17 @@ more lines
 	return stdout
 }
 
-// deliverToHost runs args through bash the way the ssh module does, joining
-// them with spaces into one `bash -s` script, and returns the words that
-// arrive.
+// deliverToHost runs args through bash the way the ssh module does, quoting
+// each one and joining them with spaces into one `bash -s` script, and returns
+// the words that arrive.
 func deliverToHost(t *testing.T, args []string) []string {
 	t.Helper()
+	quoted := make([]string, len(args))
+	for i, arg := range args {
+		quoted[i] = shellquote.Quote(arg)
+	}
 	host := exec.Command("bash", "-s")
-	host.Stdin = strings.NewReader(`printf '%s\0' ` + strings.Join(args, " "))
+	host.Stdin = strings.NewReader(`printf '%s\0' ` + strings.Join(quoted, " "))
 	out, err := host.Output()
 	if err != nil {
 		t.Fatalf("host shell failed: %v", err)

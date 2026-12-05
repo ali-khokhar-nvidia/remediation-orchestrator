@@ -37,10 +37,8 @@ func CreateDirectoryProdRunbook(ctx workflow.Context, m *Module, args *CreateDir
 		// Unlike mkdir -p, install -d can set the group ownership and permissions on the target directory.
 		result, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 			NodeID:  string(args.nodeID),
-			Command: "sudo",
+			Command: "sudo install -d -o $USER",
 			Args: []string{
-				"install", "-d",
-				"-o", "$USER",
 				"-g", m.maestroGroup,
 				"-m", "775",
 				args.dirPath,

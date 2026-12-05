@@ -101,6 +101,7 @@ go_test(
     ],
     deps = [
         "//mcs",
+        "//mcs/simcore",
         "//modules",
         "//modules/command",
         "//modules/history",
@@ -121,6 +122,7 @@ go_test(
         "//sdk/ratelimiter",
         "//sdk/router",
         "//sdk/scriptrt",
+        "//sdk/shellquote",
         "//sdk/store",
         "//sdk/store/mockstore",
         "//sdk/temporalutil",

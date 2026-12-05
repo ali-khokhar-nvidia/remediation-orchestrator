@@ -23,6 +23,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm/slurmutil"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/shellquote"
 )
 
 // transientDrainReasonPrefixDefault is the universal breakfix contract mark:
@@ -334,7 +335,9 @@ type groupMove struct {
 	label       string
 	steps       []moveStep
 	script      string
-	lines       int
+	// args are the script's values, which it shifts off at its end
+	args  []string
+	lines int
 }
 
 // MoveGroups moves each request's nodes into its role's reservation: the requests
@@ -438,7 +441,7 @@ func (p *slurmPlacement) MoveGroups(ctx workflow.Context, requests []moveRequest
 	for i := range scripted {
 		move := &scripted[i]
 		var scriptErr error
-		move.script, move.lines, scriptErr = moveScript(invocation, move.nodeList, move.steps)
+		move.script, move.args, move.lines, scriptErr = moveScript(invocation, move.nodeList, move.steps)
 		if scriptErr != nil {
 			results[move.index].Err = scriptErr
 		}
@@ -448,19 +451,21 @@ func (p *slurmPlacement) MoveGroups(ctx workflow.Context, requests []moveRequest
 	// the script ends before any group when no controller answers: groups run
 	// independently, so with none up each would wait out the client timeout in turn,
 	// and scontrol ping exits non-zero only when no controller answers
-	gate := scontrolLine(invocation, "ping") + fmt.Sprintf(" >/dev/null || { echo 'no slurm controller responding'; exit %d; }\n", noControllerExit)
+	gate := scontrolLine(invocation, "ping", nil) + fmt.Sprintf(" >/dev/null || { echo 'no slurm controller responding'; exit %d; }\n", noControllerExit)
 	for _, chunk := range scriptChunks(runnable, gate) {
 		var script strings.Builder
 		script.WriteString(gate)
 		var hostnames []string
+		var args []string
 		lines := 1
 		for _, move := range chunk {
 			script.WriteString(move.script)
+			args = append(args, move.args...)
 			hostnames = append(hostnames, move.sortedHostnames...)
 			lines += move.lines
 		}
 		slices.Sort(hostnames)
-		result, runErr := p.slurm.RunScontrolUpdates(ctx, hostnames, script.String(), time.Duration(lines)*scontrolLineTimeout+scriptMargin)
+		result, runErr := p.slurm.RunScontrolUpdates(ctx, hostnames, script.String(), args, time.Duration(lines)*scontrolLineTimeout+scriptMargin)
 		for _, move := range chunk {
 			switch {
 			case runErr != nil:
@@ -506,13 +511,13 @@ func scriptChunks(moves []groupMove, gate string) [][]groupMove {
 	size := 0
 	for _, move := range moves {
 		last := len(chunks) - 1
-		if last < 0 || len(chunks[last]) == maxGroupsPerScript || size+len(move.script) > maxScriptBytes {
+		if last < 0 || len(chunks[last]) == maxGroupsPerScript || size+move.size() > maxScriptBytes {
 			chunks = append(chunks, nil)
 			last++
 			size = len(gate)
 		}
 		chunks[last] = append(chunks[last], move)
-		size += len(move.script)
+		size += move.size()
 	}
 	return chunks
 }
@@ -671,28 +676,46 @@ var hostlistPattern = regexp.MustCompile(`^[A-Za-z0-9_.,\[\]-]+$`)
 
 // moveScript is one group of the steps, each exiting with its 1-based index when it
 // fails, so the first failure stops the group with nothing put back. The closing line
-// reports the group's exit so the caller reads the outcome from stdout. It also
-// returns how many scontrol lines the script can run
-func moveScript(invocation, nodeList string, steps []moveStep) (string, int, error) {
-	// the report line is double-quoted so $? expands, which only a hostlist makes safe
+// reports the group's exit so the caller reads the outcome from stdout. The script
+// reads its values from the returned args as positional parameters and shifts them
+// off at its end, so scripts run back to back. It also returns how many scontrol
+// lines the script can run
+func moveScript(invocation, nodeList string, steps []moveStep) (string, []string, int, error) {
+	// outcome finds the report line by the node list, so it must be one plain hostlist
 	if !hostlistPattern.MatchString(nodeList) {
-		return "", 0, fmt.Errorf("node list %q is not a hostlist", nodeList)
+		return "", nil, 0, fmt.Errorf("node list %q is not a hostlist", nodeList)
+	}
+	var args []string
+	ref := func(value string) string {
+		args = append(args, value)
+		return fmt.Sprintf("${%d}", len(args))
 	}
 	var b strings.Builder
 	b.WriteString("(\n")
 	for i, step := range steps {
-		fmt.Fprintf(&b, "  %s || { echo %s; exit %d; }\n", scontrolLine(invocation, "update", step.update...), command.ShellQuote(step.failure), i+1)
+		fmt.Fprintf(&b, "  %s || { echo \"%s\"; exit %d; }\n", scontrolLine(invocation, "update", ref, step.update...), ref(step.failure), i+1)
 	}
 	b.WriteString(")\n")
-	fmt.Fprintf(&b, "echo \"group %s exit=$?\"\n", nodeList)
-	return b.String(), len(steps), nil
+	fmt.Fprintf(&b, "echo \"group %s exit=$?\"\n", ref(nodeList))
+	fmt.Fprintf(&b, "shift %d\n", len(args))
+	return b.String(), args, len(steps), nil
 }
 
-// scontrolLine is one bounded scontrol call; the values are quoted, the keys are ours
-func scontrolLine(invocation, verb string, keyValues ...string) string {
+// size is what the move adds to its chunk's activity input
+func (move groupMove) size() int {
+	size := len(move.script)
+	for _, arg := range move.args {
+		size += len(shellquote.Quote(arg)) + 1
+	}
+	return size
+}
+
+// scontrolLine is one bounded scontrol call; ref turns each value into the
+// positional parameter that holds it, and the keys are ours
+func scontrolLine(invocation, verb string, ref func(string) string, keyValues ...string) string {
 	words := []string{"timeout", strconv.Itoa(int(scontrolLineTimeout.Seconds())), invocation, verb}
 	for i := 0; i+1 < len(keyValues); i += 2 {
-		words = append(words, keyValues[i]+"="+command.ShellQuote(keyValues[i+1]))
+		words = append(words, keyValues[i]+"=\""+ref(keyValues[i+1])+"\"")
 	}
 	return strings.Join(words, " ")
 }

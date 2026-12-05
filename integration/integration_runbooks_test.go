@@ -806,7 +806,7 @@ func TestTriageMlxFwReset(t *testing.T) {
 	controlHosts := []string{"control1", "control2"}
 	clusterName := "test-cluster"
 	expectedCommands := []string{
-		`bash -c 'set -o pipefail; sudo journalctl --boot --no-pager --output=cat | { grep -F -- "firmware internal" || [ "$?" -eq 1 ]; }'`,
+		`bash '-c' 'set -o pipefail; sudo journalctl --boot --no-pager --output=cat | { grep -F -- "firmware internal" || [ "$?" -eq 1 ]; }'`,
 		"sudo mst status -v",
 		"sudo mlxfwreset --device mlx5_4 --yes reset",
 	}
@@ -1737,8 +1737,8 @@ func (eb *ExecutionBuilder) WithConnectivityTest(succeeds bool) *ExecutionBuilde
 func (eb *ExecutionBuilder) WithDCGMDiagnostic(pass bool) *ExecutionBuilder {
 	const remainingSecondsPattern = `(10740|107[0-3][0-9]|10[0-6][0-9]{2}|[1-9][0-9]{0,3})`
 	pattern := regexp.MustCompile(
-		`^timeout --signal=TERM --kill-after=30s ` + remainingSecondsPattern +
-			`s dcgmi diag -r 2 -p 'nvbandwidth\.is_allowed=false' -j -v$`,
+		`^timeout '--signal=TERM' '--kill-after=30s' '` + remainingSecondsPattern +
+			`s' 'dcgmi' 'diag' '-r' '2' '-p' 'nvbandwidth\.is_allowed=false' '-j' '-v'$`,
 	)
 	return eb.registerPattern(pattern, func(statement string, envVars map[string]string, count int) (int, string, string, bool) {
 		eb.t.Logf("DCGM diagnostic command executed: %s (attempt %d) - pass=%t", statement, count, pass)
@@ -2031,49 +2031,49 @@ func (eb *ExecutionBuilder) WithDirectIBTriage(recovers bool, executedCommands *
 		},
 	)
 	register(
-		regexp.MustCompile(`sudo ip link set ibp27s0 up`),
+		regexp.MustCompile(`sudo 'ip' 'link' 'set' 'ibp27s0' 'up'`),
 		func(int) (int, string, string, bool) {
 			return 0, "", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`find /sys/class/infiniband -path '/sys/class/infiniband/mlx\*/device/net/\*' -print`),
+		regexp.MustCompile(`find '/sys/class/infiniband' '-path' '/sys/class/infiniband/mlx\*/device/net/\*' '-print'`),
 		func(int) (int, string, string, bool) {
 			return 0, "/sys/class/infiniband/mlx5_1/device/net/ibp27s0\n", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`readlink -f /sys/class/infiniband/mlx5_1/device/net/ibp27s0/device`),
+		regexp.MustCompile(`readlink '-f' '/sys/class/infiniband/mlx5_1/device/net/ibp27s0/device'`),
 		func(int) (int, string, string, bool) {
 			return 0, "/sys/devices/pci0000:00/0000:65:00.0\n", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`sudo ethtool -S ibp27s0`),
+		regexp.MustCompile(`sudo 'ethtool' '-S' 'ibp27s0'`),
 		func(int) (int, string, string, bool) {
 			return 0, "link_down_events_phy: 1\n", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`find /sys/class/infiniband -mindepth 1 -maxdepth 1 -name 'mlx\*' -printf '%f\s+'`),
+		regexp.MustCompile(`find '/sys/class/infiniband' '-mindepth' '1' '-maxdepth' '1' '-name' 'mlx\*' '-printf' '%f\s+'`),
 		func(int) (int, string, string, bool) {
 			return 0, "mlx5_1\n", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`cat /sys/class/infiniband/mlx5_1/ports/1/link_layer`),
+		regexp.MustCompile(`cat '/sys/class/infiniband/mlx5_1/ports/1/link_layer'`),
 		func(int) (int, string, string, bool) {
 			return 0, "InfiniBand\n", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`cat /sys/class/infiniband/mlx5_1/ports/1/lid`),
+		regexp.MustCompile(`cat '/sys/class/infiniband/mlx5_1/ports/1/lid'`),
 		func(int) (int, string, string, bool) {
 			return 0, "17\n", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`sudo perfquery -R -a 17`),
+		regexp.MustCompile(`sudo 'perfquery' '-R' '-a' '17'`),
 		func(int) (int, string, string, bool) {
 			return 0, "", "", false
 		},
@@ -2087,19 +2087,19 @@ func (eb *ExecutionBuilder) WithDirectMlxFwReset(resetExitCode int, executedComm
 	}
 
 	register(
-		regexp.MustCompile(regexp.QuoteMeta(`bash -c 'set -o pipefail; sudo journalctl --boot --no-pager --output=cat | { grep -F -- "firmware internal" || [ "$?" -eq 1 ]; }'`)),
+		regexp.MustCompile(regexp.QuoteMeta(`bash '-c' 'set -o pipefail; sudo journalctl --boot --no-pager --output=cat | { grep -F -- "firmware internal" || [ "$?" -eq 1 ]; }'`)),
 		func(int) (int, string, string, bool) {
 			return 0, "mlx5_core 0000:65:00.0: health issue, firmware internal error\n", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`sudo mst status -v`),
+		regexp.MustCompile(`sudo 'mst' 'status' '-v'`),
 		func(int) (int, string, string, bool) {
 			return 0, "ConnectX  /dev/mst/device0  65:00.0  mlx5_4  net-ibp101s0  0\n", "", false
 		},
 	)
 	register(
-		regexp.MustCompile(`sudo mlxfwreset --device mlx5_4 --yes reset`),
+		regexp.MustCompile(`sudo 'mlxfwreset' '--device' 'mlx5_4' '--yes' 'reset'`),
 		func(int) (int, string, string, bool) {
 			if resetExitCode != 0 {
 				return resetExitCode, "", "firmware reset failed", false

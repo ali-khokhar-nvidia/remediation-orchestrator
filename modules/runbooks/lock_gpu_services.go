@@ -33,8 +33,8 @@ func lockGPUServicesImpl(ctx workflow.Context, m *Module, args *lockGPUServicesA
 	for _, service := range args.services {
 		_, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 			NodeID:  string(args.nodeID),
-			Command: "sh",
-			Args:    []string{"-c", fmt.Sprintf("systemctl | grep loaded | grep %s", service)},
+			Command: `run() { systemctl | grep loaded | grep "$1"; }; run`,
+			Args:    []string{service},
 		})
 		if err != nil {
 			// If grep doesn't find a match, it returns error code 1, which is expected

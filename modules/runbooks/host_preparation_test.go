@@ -114,9 +114,9 @@ func TestHostDirectoryCreation(t *testing.T) {
 					calls := 0
 					executor := &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 						calls++
-						want := command.ExecuteCommandArgs{NodeID: "node-1", Command: "sudo", Args: []string{"install", "-d", "-o", "$USER", "-g", group, "-m", "775", "/tmp/operator-test"}}
+						want := command.ExecuteCommandArgs{NodeID: "node-1", Command: "sudo install -d -o $USER", Args: []string{"-g", group, "-m", "775", "/tmp/operator-test"}}
 						if version == workflow.DefaultVersion {
-							want.Args = []string{"mkdir", "-p", "/tmp/operator-test/"}
+							want.Command, want.Args = "sudo", []string{"mkdir", "-p", "/tmp/operator-test/"}
 						}
 						if !reflect.DeepEqual(a, want) {
 							t.Errorf("command=%+v want=%+v", a, want)

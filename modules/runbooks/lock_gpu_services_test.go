@@ -31,12 +31,12 @@ func TestLockGPUServices(t *testing.T) {
 				services: []string{"nvidia-persistenced", "nvidia-fabricmanager"},
 			},
 			mockResponses: map[string]*command.ExecuteCommandResult{
-				"sh -c systemctl | grep loaded | grep nvidia-persistenced": {
+				`run() { systemctl | grep loaded | grep "$1"; }; run nvidia-persistenced`: {
 					ExitCode: 0,
 					Stdout:   "loaded active running nvidia-persistenced.service",
 					Stderr:   "",
 				},
-				"sh -c systemctl | grep loaded | grep nvidia-fabricmanager": {
+				`run() { systemctl | grep loaded | grep "$1"; }; run nvidia-fabricmanager`: {
 					ExitCode: 0,
 					Stdout:   "loaded active running nvidia-fabricmanager.service",
 					Stderr:   "",
@@ -82,7 +82,7 @@ func TestLockGPUServices(t *testing.T) {
 				services: []string{"nonexistent-service"},
 			},
 			mockErrors: map[string]error{
-				"sh -c systemctl | grep loaded | grep nonexistent-service": fmt.Errorf("exit status 1"),
+				`run() { systemctl | grep loaded | grep "$1"; }; run nonexistent-service`: fmt.Errorf("exit status 1"),
 			},
 			expectError:    false,
 			expectServices: []string{},
@@ -94,7 +94,7 @@ func TestLockGPUServices(t *testing.T) {
 				services: []string{"nvidia-persistenced"},
 			},
 			mockErrors: map[string]error{
-				"sh -c systemctl | grep loaded | grep nvidia-persistenced": fmt.Errorf("command failed"),
+				`run() { systemctl | grep loaded | grep "$1"; }; run nvidia-persistenced`: fmt.Errorf("command failed"),
 			},
 			expectError:   true,
 			errorContains: "failed to check service nvidia-persistenced status",
@@ -106,7 +106,7 @@ func TestLockGPUServices(t *testing.T) {
 				services: []string{"nvidia-persistenced"},
 			},
 			mockResponses: map[string]*command.ExecuteCommandResult{
-				"sh -c systemctl | grep loaded | grep nvidia-persistenced": {
+				`run() { systemctl | grep loaded | grep "$1"; }; run nvidia-persistenced`: {
 					ExitCode: 0,
 					Stdout:   "loaded active running nvidia-persistenced.service",
 					Stderr:   "",
@@ -125,7 +125,7 @@ func TestLockGPUServices(t *testing.T) {
 				services: []string{"nvidia-persistenced"},
 			},
 			mockResponses: map[string]*command.ExecuteCommandResult{
-				"sh -c systemctl | grep loaded | grep nvidia-persistenced": {
+				`run() { systemctl | grep loaded | grep "$1"; }; run nvidia-persistenced`: {
 					ExitCode: 0,
 					Stdout:   "loaded active running nvidia-persistenced.service",
 					Stderr:   "",
@@ -149,7 +149,7 @@ func TestLockGPUServices(t *testing.T) {
 				services: []string{"nvidia-persistenced"},
 			},
 			mockResponses: map[string]*command.ExecuteCommandResult{
-				"sh -c systemctl | grep loaded | grep nvidia-persistenced": {
+				`run() { systemctl | grep loaded | grep "$1"; }; run nvidia-persistenced`: {
 					ExitCode: 0,
 					Stdout:   "loaded active running nvidia-persistenced.service",
 					Stderr:   "",

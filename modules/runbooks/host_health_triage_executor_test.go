@@ -45,7 +45,7 @@ func TestHostHealthTriageProductionCallbacks(t *testing.T) {
 					case strings.Contains(a.Command, "user list"):
 						step = "password lookup"
 						r.Stdout = "2\n"
-					case slices.Contains(a.Args, "password"):
+					case strings.Contains(a.Command, "set password"):
 						step = "password set"
 					case slices.Contains(a.Args, "enable"):
 						step = "password enable"
@@ -182,7 +182,7 @@ func TestHostHealthTriageProductionCallbacks(t *testing.T) {
 						if slices.Contains(a.Args, "clear") {
 							suffix = []string{"sel", "clear"}
 						}
-						want := command.ExecuteCommandArgs{NodeID: "control-1", Command: "sudo", Args: append([]string{"ipmitool", "-H", "'worker.example.test'", "-U", "operator", "-P", "$REDFISH_PASSWORD", "-L", "OPERATOR"}, suffix...), Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"}, Timeout: timeout}
+						want := command.ExecuteCommandArgs{NodeID: "control-1", Command: ipmitoolCommand, Args: append([]string{"worker.example.test", "operator"}, suffix...), Environment: map[string]string{"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}"}, Timeout: timeout}
 						if !reflect.DeepEqual(a, want) {
 							t.Errorf("operation=%+v want=%+v", a, want)
 						}
@@ -261,7 +261,7 @@ func TestHostHealthTriageTemperatureReadTiming(t *testing.T) {
 		args.config = &ClusterConfig{BmcNetwork: "after.test", BmcRedfishUser: "after"}
 		m.command = &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 			steps = append(steps, "clear")
-			if a.NodeID != "control-1" || !slices.Contains(a.Args, "'worker.after.test'") || !slices.Contains(a.Args, "after") {
+			if a.NodeID != "control-1" || !slices.Contains(a.Args, "worker.after.test") || !slices.Contains(a.Args, "after") {
 				t.Errorf("clear=%+v", a)
 			}
 			args.nodeID = "after-clear"

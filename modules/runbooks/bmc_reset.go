@@ -48,21 +48,8 @@ func bmcResetImpl(ctx workflow.Context, m *Module, args *BmcResetArgs) (*BmcRese
 	// "ipmitool mc reset cold"
 	mcResetResult, err := m.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  controlHost.node.DatacenterNodeID,
-		Command: "sudo",
-		Args: []string{
-			"ipmitool",
-			"-H",
-			command.ShellQuote(fmt.Sprintf("%s.%s", nodeHostname, args.config.BmcNetwork)),
-			"-U",
-			args.config.BmcRedfishUser,
-			"-P",
-			"$REDFISH_PASSWORD",
-			"-L",
-			"OPERATOR",
-			"mc",
-			"reset",
-			"cold",
-		},
+		Command: ipmitoolCommand,
+		Args:    []string{fmt.Sprintf("%s.%s", nodeHostname, args.config.BmcNetwork), args.config.BmcRedfishUser, "mc", "reset", "cold"},
 		Environment: map[string]string{
 			"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}",
 		},

@@ -208,7 +208,7 @@ func runnerBoundaryCommandActivity(_ context.Context, args command.ExecuteComman
 		}
 		return &command.ExecuteCommandResult{Stdout: "raw output\n" + resultOutputPrefix + `{"result":"PASS","retryable":false,"schema":"v1.5.0"}`}, nil
 	}
-	if strings.HasSuffix(args.Command, " version") {
+	if args.Command == wfrunVersionScript {
 		if invocationIndex == 1 && (strings.HasPrefix(scenario, "acquire-") || scenario == "legacy-acquire") {
 			return &command.ExecuteCommandResult{ExitCode: 1}, nil
 		}

@@ -51,7 +51,7 @@ This module provides functionality for executing commands over SSH. It supports 
 
 ## bash
 
-<StarlarkMember signature="ssh.bash(host, script, cluster_id?, env?, connection_strategy?, client_options_name?, timeout?, keep_descendants_alive?, node_id?)">
+<StarlarkMember signature="ssh.bash(host, script, cluster_id?, env?, connection_strategy?, client_options_name?, timeout?, keep_descendants_alive?, node_id?, args?)">
 Execute a bash script (one-liner or multi-line) over SSH on the specified node. The script is passed via stdin to 'bash -s'. Returns an ExecuteResult.
 
 <StarlarkParams label="Parameters">
@@ -64,6 +64,7 @@ Execute a bash script (one-liner or multi-line) over SSH on the specified node. 
 <StarlarkParam name="timeout" type="string" optional>Timeout duration as a string (e.g. '2m', '30s', '1h'). If not provided, no user timeout is applied. Instead, Temporal will timeout the activity based on the default timeout policy.</StarlarkParam>
 <StarlarkParam name="keep_descendants_alive" type="bool" optional>If true, only kill the wrapper processes (nohup, sg, sh, bash) on timeout, leaving spawned descendant processes running. If false (default), kill all descendants.</StarlarkParam>
 <StarlarkParam name="node_id" type="string" optional>Optional node-registry identity used to resolve the transport host.</StarlarkParam>
+<StarlarkParam name="args" type="list[string]" optional>Values the script reads as its positional parameters, "$1" onward. Each reaches the script as one literal word, so pass runtime values here and reference them quoted in the script text.</StarlarkParam>
 </StarlarkParams>
 
 <StarlarkParams label="Returns">

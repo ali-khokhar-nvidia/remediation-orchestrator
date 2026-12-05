@@ -26,13 +26,16 @@ import (
 )
 
 type ModuleConfig struct {
-	HealthCheckScriptPath       string `toml:"healthcheck_script_path"`
-	WfrunResourceBaseURL        string `toml:"wfrun_resource_base_url"`
-	GPUFieldDiagSource          string `toml:"gpu_field_diag_source"`
-	NVSSVTProfile               string `toml:"nvssvt_profile"`
-	SnstPrologScript            string `toml:"snst_prolog_script"`
-	SnstLlmbNemotronScript      string `toml:"snst_llmb_nemotron_script"`
-	RegistryCredentialsTemplate string `toml:"registry_credentials_template"`
+	HealthCheckScriptPath    string `toml:"healthcheck_script_path"`
+	WfrunResourceBaseURL     string `toml:"wfrun_resource_base_url"`
+	GPUFieldDiagSource       string `toml:"gpu_field_diag_source"`
+	NVSSVTProfile            string `toml:"nvssvt_profile"`
+	SnstPrologScript         string `toml:"snst_prolog_script"`
+	SnstLlmbNemotronScript   string `toml:"snst_llmb_nemotron_script"`
+	ArtifactoryRegistryHost  string `toml:"artifactory_registry_host"`
+	ArtifactoryRegistryLogin string `toml:"artifactory_registry_login"`
+	NVCRRegistryHost         string `toml:"nvcr_registry_host"`
+	NVCRRegistryLogin        string `toml:"nvcr_registry_login"`
 
 	MaestroGroup string            `toml:"maestro_group"`
 	MNSTConfig   MNSTConfig        `toml:"multinode_screen_test"`
@@ -69,13 +72,16 @@ type runbookActivities struct {
 }
 
 type Module struct {
-	healthCheckScriptPath       string
-	wfrunResourceBaseURL        string
-	gpuFieldDiagSource          string
-	nvssvtProfile               string
-	snstPrologScript            string
-	snstLlmbNemotronScript      string
-	registryCredentialsTemplate string
+	healthCheckScriptPath    string
+	wfrunResourceBaseURL     string
+	gpuFieldDiagSource       string
+	nvssvtProfile            string
+	snstPrologScript         string
+	snstLlmbNemotronScript   string
+	artifactoryRegistryHost  string
+	artifactoryRegistryLogin string
+	nvcrRegistryHost         string
+	nvcrRegistryLogin        string
 
 	command             command.CommandExecutor
 	nodeRegistry        noderegistry.NodeRegistry
@@ -195,9 +201,21 @@ func NewModule(mc *ModuleConfig, commandModule command.CommandExecutor, nodeRegi
 	if m.snstLlmbNemotronScript == "" {
 		m.snstLlmbNemotronScript = os.Getenv("RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT")
 	}
-	m.registryCredentialsTemplate = mc.RegistryCredentialsTemplate
-	if m.registryCredentialsTemplate == "" {
-		m.registryCredentialsTemplate = os.Getenv("RUNBOOKS_REGISTRY_CREDENTIALS_TEMPLATE")
+	m.artifactoryRegistryHost = mc.ArtifactoryRegistryHost
+	if m.artifactoryRegistryHost == "" {
+		m.artifactoryRegistryHost = os.Getenv("RUNBOOKS_ARTIFACTORY_REGISTRY_HOST")
+	}
+	m.artifactoryRegistryLogin = mc.ArtifactoryRegistryLogin
+	if m.artifactoryRegistryLogin == "" {
+		m.artifactoryRegistryLogin = os.Getenv("RUNBOOKS_ARTIFACTORY_REGISTRY_LOGIN")
+	}
+	m.nvcrRegistryHost = mc.NVCRRegistryHost
+	if m.nvcrRegistryHost == "" {
+		m.nvcrRegistryHost = os.Getenv("RUNBOOKS_NVCR_REGISTRY_HOST")
+	}
+	m.nvcrRegistryLogin = mc.NVCRRegistryLogin
+	if m.nvcrRegistryLogin == "" {
+		m.nvcrRegistryLogin = os.Getenv("RUNBOOKS_NVCR_REGISTRY_LOGIN")
 	}
 	if filetransferModule != nil {
 		m.filetransfer = filetransferModule

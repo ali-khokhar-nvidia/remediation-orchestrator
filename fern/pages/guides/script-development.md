@@ -39,6 +39,16 @@ register_workflow(check_node)
 `command.execute` is a module call. The `command` module handles SSH, retries,
 and timeout enforcement — the script only contains business logic.
 
+Pass runtime values, such as node names or reasons, in `args`. Each arg reaches
+the node as one literal word, so a value never changes the command. Keep shell
+syntax in the command text, and when a value belongs in the middle of that
+text, reference it as a quoted positional parameter:
+
+```starlark
+command.execute(node_id, 'run() { systemctl | grep loaded | grep "$1"; }; run', args = [service])
+ssh.bash(host, 'grep -vx -- "$1" /etc/hosts', args = [hostname])
+```
+
 ## Enabling modules
 
 Remediation Orchestrator boots with zero modules enabled. The baseline deployment runs scripts

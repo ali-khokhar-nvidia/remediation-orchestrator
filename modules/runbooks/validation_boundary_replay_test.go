@@ -166,7 +166,7 @@ func validationBoundaryReplayWorkflow(scenario string, expected []command.Execut
 		config := &ClusterConfig{ScreenTestImage: image, DcgmImage: image, FeatureFlags: []string{FeatureFlagNvssvt, FeatureFlagSnstEnabled, FeatureFlagSnstNccl}, NvssvtTests: []string{"synthetic-first", "synthetic-second"}}
 		node := &noderegistry.DatacenterNode{DatacenterNodeID: "node-1", Hostname: "node-1"}
 		node.Sync.Status = noderegistry.SyncStatusCurrent
-		m := &Module{nvssvtProfile: os.Getenv("RUNBOOKS_NVSSVT_PROFILE"), snstPrologScript: os.Getenv("RUNBOOKS_SNST_PROLOG_SCRIPT"), snstLlmbNemotronScript: os.Getenv("RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT"), registryCredentialsTemplate: os.Getenv("RUNBOOKS_REGISTRY_CREDENTIALS_TEMPLATE"), ssh: e, command: e, nodeRegistry: &noderegistry.MockNodeRegistry{Nodes: []*noderegistry.DatacenterNode{node}}}
+		m := &Module{nvssvtProfile: os.Getenv("RUNBOOKS_NVSSVT_PROFILE"), snstPrologScript: os.Getenv("RUNBOOKS_SNST_PROLOG_SCRIPT"), snstLlmbNemotronScript: os.Getenv("RUNBOOKS_SNST_LLMB_NEMOTRON_SCRIPT"), ssh: e, command: e, nodeRegistry: &noderegistry.MockNodeRegistry{Nodes: []*noderegistry.DatacenterNode{node}}}
 		m.wfrunExecImpl = func(ctx workflow.Context, _ *Module, a *wfrunExecArgs) (*wfrunExecResult, error) {
 			raw, err := json.Marshal(a.options)
 			if err != nil {

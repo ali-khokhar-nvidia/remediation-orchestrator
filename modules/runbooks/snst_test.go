@@ -141,7 +141,7 @@ func TestSnstTest(t *testing.T) {
 			env := testSuite.NewTestWorkflowEnvironment()
 
 			// Mock the functions
-			mockModule := &Module{snstPrologScript: "'echo synthetic-prolog'"}
+			mockModule := &Module{snstPrologScript: "echo synthetic-prolog"}
 			mockModule.command = &mockCommandModule{}
 
 			// Mock createDirectoryImpl
@@ -360,7 +360,7 @@ func TestSnstValidationImpl(t *testing.T) {
 			env := testSuite.NewTestWorkflowEnvironment()
 
 			// Mock the module functions
-			mockModule := &Module{snstPrologScript: "'echo synthetic-prolog'"}
+			mockModule := &Module{snstPrologScript: "echo synthetic-prolog"}
 
 			// Mock command so prolog (55-imex-check.sh) runs successfully before SNST tests (unmapped = success)
 			mockModule.command = commandtest.NewMockCommandExecutor(nil)

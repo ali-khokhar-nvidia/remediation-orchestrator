@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -692,10 +693,10 @@ func TestHobbitsPresigning(t *testing.T) {
 
 func TestHobbitsSlurmAccountArg(t *testing.T) {
 	t.Parallel()
-	for account, wantArg := range map[string]string{
-		"":                  "",
-		"synthetic-account": " --slurm-account 'synthetic-account'",
-		"synthetic'account": ` --slurm-account 'synthetic'"'"'account'`,
+	for account, wantTail := range map[string][]string{
+		"":                  {"synthetic"},
+		"synthetic-account": {"synthetic", "--slurm-account", "synthetic-account"},
+		"synthetic'account": {"synthetic", "--slurm-account", "synthetic'account"},
 	} {
 		t.Run("account="+account, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
@@ -706,10 +707,10 @@ func TestHobbitsSlurmAccountArg(t *testing.T) {
 			env.RegisterActivityWithOptions(func(context.Context, objectstore.CreateWritePresignedPostArgs) (*objectstore.CreateWritePresignedPostResult, error) {
 				return &objectstore.CreateWritePresignedPostResult{Post: &objectstore.PresignedPost{URL: "https://storage.example.test/upload", Fields: map[string]string{"key": "synthetic"}}}, nil
 			}, activity.RegisterOptions{Name: "objectstore/create_write_presigned_post"})
-			var gotCommand string
+			var gotArgs []string
 			m := &Module{objectstore: storage, nodeRegistry: &noderegistry.MockNodeRegistry{Nodes: []*noderegistry.DatacenterNode{{DatacenterNodeID: "node", Hostname: "host.example.test"}}}}
 			m.ssh = &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
-				gotCommand = a.Command
+				gotArgs = a.Args
 				return &command.ExecuteCommandResult{Stdout: "----TESTBEGIN---\n{\"result\":\"PASS\"}\n----TESTEND---"}, nil
 			}}
 			args := &SingleNodeValidationArgs{config: &ClusterConfig{ScontrolNodeID: "control-1", HobbitsPath: "/operator/hobbits", SnstSlurmReservation: "synthetic", HobbitsSlurmAccount: account}, nodeID: "node"}
@@ -720,12 +721,11 @@ func TestHobbitsSlurmAccountArg(t *testing.T) {
 			if err := env.GetWorkflowError(); err != nil {
 				t.Fatal(err)
 			}
-			wantSuffix := "--slurm-reservation 'synthetic'" + wantArg
-			if !strings.HasSuffix(gotCommand, wantSuffix) {
-				t.Errorf("command=%q want suffix %q", gotCommand, wantSuffix)
+			if len(gotArgs) < len(wantTail) || !slices.Equal(gotArgs[len(gotArgs)-len(wantTail):], wantTail) {
+				t.Errorf("args=%q want tail %q", gotArgs, wantTail)
 			}
-			if account == "" && strings.Contains(gotCommand, "--slurm-account") {
-				t.Errorf("unset account must not pass --slurm-account: %q", gotCommand)
+			if account == "" && slices.Contains(gotArgs, "--slurm-account") {
+				t.Errorf("unset account must not pass --slurm-account: %q", gotArgs)
 			}
 		})
 	}
@@ -750,7 +750,7 @@ func TestHobbitsValidationFailureBoundaries(t *testing.T) {
 			m := &Module{objectstore: storage, nodeRegistry: &noderegistry.MockNodeRegistry{Nodes: []*noderegistry.DatacenterNode{{DatacenterNodeID: "node", Hostname: "host'$(id)'"}}}}
 			m.ssh = &mockCommandModule{executeCommandFunc: func(_ workflow.Context, a command.ExecuteCommandArgs) (*command.ExecuteCommandResult, error) {
 				commands++
-				if a.NodeID != "control-1" || a.Timeout != 17*time.Second || !strings.Contains(a.Command, `python3 /operator/validate --target-node 'host'"'"'$(id)'"'"'' `) {
+				if a.NodeID != "control-1" || a.Timeout != 17*time.Second || len(a.Args) < 3 || a.Args[1] != "/operator/validate" || a.Args[2] != "host'$(id)'" {
 					t.Errorf("command=%+v", a)
 				}
 				if mode == "transport failure" {

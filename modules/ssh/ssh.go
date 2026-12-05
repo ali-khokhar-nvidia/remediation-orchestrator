@@ -2603,11 +2603,15 @@ Set this explicitly when a workflow needs to override that default.`, Optional: 
 				{Name: "timeout", Doc: "Timeout duration as a string (e.g. '2m', '30s', '1h'). If not provided, no user timeout is applied. Instead, Temporal will timeout the activity based on the default timeout policy.", Optional: true, Default: ""},
 				{Name: "keep_descendants_alive", Doc: "If true, only kill the wrapper processes (nohup, sg, sh, bash) on timeout, leaving spawned descendant processes running. If false (default), kill all descendants.", Optional: true, Default: false},
 				{Name: "node_id", Doc: "Optional node-registry identity used to resolve the transport host.", Optional: true, Default: ""},
+				{Name: "args", Doc: "Values the script reads as its positional parameters, \"$1\" onward. Each reaches the script as one literal word, so pass runtime values here and reference them quoted in the script text.", Optional: true, Default: []string{}},
 			},
 			[]scriptrt.Return{
 				{Name: "result", Doc: "An ExecuteResult object containing stdout, stderr, and exit_code."},
 			},
-			func(ctx workflow.Context, host string, script string, clusterID string, env map[string]string, connectionStrategy string, clientOptionsName string, timeout string, keepdesc bool, nodeID string) (*ExecuteResult, error) {
+			func(ctx workflow.Context, host string, script string, clusterID string, env map[string]string, connectionStrategy string, clientOptionsName string, timeout string, keepdesc bool, nodeID string, args []string) (*ExecuteResult, error) {
+				if len(args) > 0 {
+					script = commandScript("set --", args) + "\n" + script
+				}
 				var timeoutDuration time.Duration
 				if timeout != "" {
 					var err error

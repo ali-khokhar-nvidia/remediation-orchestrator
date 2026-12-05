@@ -178,7 +178,7 @@ func directIBCommandMapping(nodeID string) map[commandtest.MockExecuteCommandArg
 		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "sudo", "ip", "link", "set", "ibp27s0", "up")): {
 			ibResponse(""),
 		},
-		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "find", "/sys/class/infiniband", "-path", "'/sys/class/infiniband/mlx*/device/net/*'", "-print")): {
+		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "find", "/sys/class/infiniband", "-path", "/sys/class/infiniband/mlx*/device/net/*", "-print")): {
 			ibResponse("/sys/class/infiniband/mlx5_1/device/net/ibp27s0\n/sys/class/infiniband/mlx5_4/device/net/enp90s0f0np0"),
 		},
 		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "readlink", "-f", "/sys/class/infiniband/mlx5_1/device/net/ibp27s0/device")): {
@@ -187,7 +187,7 @@ func directIBCommandMapping(nodeID string) map[commandtest.MockExecuteCommandArg
 		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "sudo", "ethtool", "-S", "ibp27s0")): {
 			ibResponse("link_down_events_phy: 0"),
 		},
-		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "find", "/sys/class/infiniband", "-mindepth", "1", "-maxdepth", "1", "-name", "'mlx*'", "-printf", "'%f\n'")): {
+		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "find", "/sys/class/infiniband", "-mindepth", "1", "-maxdepth", "1", "-name", "mlx*", "-printf", "%f\n")): {
 			ibResponse("mlx5_1"),
 		},
 		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "cat", "/sys/class/infiniband/mlx5_1/ports/1/link_layer")): {
@@ -269,7 +269,7 @@ func TestTriageIbInterfaceDirectReturnsFalseForMultipleNonzeroCounters(t *testin
 	const nodeID = "node-1"
 	executor := commandtest.NewSequentialMockCommandExecutor(map[commandtest.MockExecuteCommandArgs][]*commandtest.MockCommandResponse{
 		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "ibdev2netdev")): {ibResponse("mlx5_1 port 1 ==> ibp27s0 (Up)")},
-		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "find", "/sys/class/infiniband", "-path", "'/sys/class/infiniband/mlx*/device/net/*'", "-print")): {
+		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "find", "/sys/class/infiniband", "-path", "/sys/class/infiniband/mlx*/device/net/*", "-print")): {
 			ibResponse("/sys/class/infiniband/mlx5_1/device/net/ibp27s0\n/sys/class/infiniband/mlx5_2/device/net/ibp28s0"),
 		},
 		commandtest.NewMockExecuteCommandArgs(directTriageCommand(nodeID, "readlink", "-f", "/sys/class/infiniband/mlx5_1/device/net/ibp27s0/device")): {ibResponse("/sys/devices/pci0000:00/0000:65:00.0")},

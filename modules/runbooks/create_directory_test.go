@@ -47,10 +47,8 @@ func TestCreateDirectory(t *testing.T) {
 			// Setup command arguments
 			commandArgs := command.ExecuteCommandArgs{
 				NodeID:  nodeID,
-				Command: "sudo",
+				Command: "sudo install -d -o $USER",
 				Args: []string{
-					"install", "-d",
-					"-o", "$USER",
 					"-g", maestroGroup,
 					"-m", "775",
 					dirPath,

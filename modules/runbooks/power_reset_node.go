@@ -61,15 +61,8 @@ func powerResetNode(ctx workflow.Context, runbookModule *Module, args *PowerRese
 	// Execute power reset command
 	result, err := runbookModule.command.ExecuteCommand(ctx, command.ExecuteCommandArgs{
 		NodeID:  controlHost.node.DatacenterNodeID,
-		Command: "sudo",
-		Args: []string{
-			"ipmitool",
-			"-H", command.ShellQuote(fmt.Sprintf("%s.%s", hostname, bmcNetwork)),
-			"-U", redfishUser,
-			"-P", "$REDFISH_PASSWORD",
-			"-L", "OPERATOR",
-			"chassis", "power", "reset",
-		},
+		Command: ipmitoolCommand,
+		Args:    []string{fmt.Sprintf("%s.%s", hostname, bmcNetwork), redfishUser, "chassis", "power", "reset"},
 		Environment: map[string]string{
 			"REDFISH_PASSWORD": "{secret:RUNBOOKS_REDFISH_PASSWORD}",
 		},

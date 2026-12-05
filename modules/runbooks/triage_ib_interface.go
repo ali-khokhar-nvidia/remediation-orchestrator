@@ -168,10 +168,6 @@ func parseIBLID(output string) (string, error) {
 	return lid, nil
 }
 
-func quoteSSHArgument(argument string) string {
-	return "'" + strings.ReplaceAll(argument, "'", "'\"'\"'") + "'"
-}
-
 type TriageIbInterfaceArgs struct {
 	config *ClusterConfig
 	nodeID NodeID
@@ -282,7 +278,7 @@ func triageIbInterfaceDirect(
 		"find",
 		"/sys/class/infiniband",
 		"-path",
-		quoteSSHArgument("/sys/class/infiniband/mlx*/device/net/*"),
+		"/sys/class/infiniband/mlx*/device/net/*",
 		"-print",
 	)
 	if err != nil {
@@ -343,8 +339,8 @@ func triageIbInterfaceDirect(
 		"/sys/class/infiniband",
 		"-mindepth", "1",
 		"-maxdepth", "1",
-		"-name", quoteSSHArgument("mlx*"),
-		"-printf", quoteSSHArgument("%f\n"),
+		"-name", "mlx*",
+		"-printf", "%f\n",
 	)
 	if err != nil {
 		return nil, err
