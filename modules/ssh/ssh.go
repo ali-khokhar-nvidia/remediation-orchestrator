@@ -35,6 +35,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/secrets"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/shellquote"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/sshexec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -1998,7 +1999,7 @@ func (m *Module) ExecuteCommand(ctx workflow.Context, args command.ExecuteComman
 
 	legacyBashArgs := bashActivityArgs{
 		Host:              hostInfo.Host,
-		Script:            fmt.Sprintf("%s %s", args.Command, strings.Join(args.Args, " ")),
+		Script:            commandScript(args.Command, args.Args),
 		Env:               bashEnv,
 		Timeout:           args.Timeout,
 		ClientOptionsName: clientOptionsName,
@@ -2790,4 +2791,14 @@ Set this explicitly when a workflow needs to override that default.`, Optional: 
 			},
 		),
 	}
+}
+
+// commandScript appends each arg to the command as one quoted shell word, so an
+// arg is always literal data; shell syntax belongs in the command.
+func commandScript(command string, args []string) string {
+	quoted := make([]string, len(args))
+	for i, arg := range args {
+		quoted[i] = shellquote.Quote(arg)
+	}
+	return fmt.Sprintf("%s %s", command, strings.Join(quoted, " "))
 }
