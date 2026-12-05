@@ -338,6 +338,9 @@ type groupMove struct {
 	// args are the script's values, which it shifts off at its end
 	args  []string
 	lines int
+	// inlinedSize is the length the script had with its values written into the
+	// text, the measure executions from before argsSizedChunksChangeID chunk by
+	inlinedSize int
 }
 
 // MoveGroups moves each request's nodes into its role's reservation: the requests
@@ -445,6 +448,7 @@ func (p *slurmPlacement) MoveGroups(ctx workflow.Context, requests []moveRequest
 		if scriptErr != nil {
 			results[move.index].Err = scriptErr
 		}
+		move.inlinedSize = inlinedScriptSize(invocation, move.nodeList, move.steps)
 	}
 
 	runnable := slices.DeleteFunc(scripted, func(move groupMove) bool { return results[move.index].Err != nil })
@@ -452,7 +456,11 @@ func (p *slurmPlacement) MoveGroups(ctx workflow.Context, requests []moveRequest
 	// independently, so with none up each would wait out the client timeout in turn,
 	// and scontrol ping exits non-zero only when no controller answers
 	gate := scontrolLine(invocation, "ping", nil) + fmt.Sprintf(" >/dev/null || { echo 'no slurm controller responding'; exit %d; }\n", noControllerExit)
-	for _, chunk := range scriptChunks(runnable, gate) {
+	size := groupMove.size
+	if changeVersion(ctx, argsSizedChunksChangeID) == workflow.DefaultVersion {
+		size = func(move groupMove) int { return move.inlinedSize }
+	}
+	for _, chunk := range scriptChunks(runnable, gate, size) {
 		var script strings.Builder
 		script.WriteString(gate)
 		var hostnames []string
@@ -481,8 +489,8 @@ func (p *slurmPlacement) MoveGroups(ctx workflow.Context, requests []moveRequest
 	return results
 }
 
-// noControllerExit is the gate's exit status; groups run in subshells and the
-// script ends on an echo, so no other path ends the script with it
+// noControllerExit is the gate's exit status; groups run in subshells and each
+// ends on its report echo and a shift, so no other path ends the script with it
 const noControllerExit = 99
 
 // stableMessage is the failure's own text without the metadata an activity adds
@@ -504,20 +512,20 @@ func stableMessage(err error) string {
 }
 
 // scriptChunks splits the moves so no script holds more than maxGroupsPerScript
-// groups or maxScriptBytes of text, the gate included; a group larger than the byte
-// cap runs alone
-func scriptChunks(moves []groupMove, gate string) [][]groupMove {
+// groups or maxScriptBytes by moveSize, the gate included; a group larger than
+// the byte cap runs alone
+func scriptChunks(moves []groupMove, gate string, moveSize func(groupMove) int) [][]groupMove {
 	var chunks [][]groupMove
 	size := 0
 	for _, move := range moves {
 		last := len(chunks) - 1
-		if last < 0 || len(chunks[last]) == maxGroupsPerScript || size+move.size() > maxScriptBytes {
+		if last < 0 || len(chunks[last]) == maxGroupsPerScript || size+moveSize(move) > maxScriptBytes {
 			chunks = append(chunks, nil)
 			last++
 			size = len(gate)
 		}
 		chunks[last] = append(chunks[last], move)
-		size += move.size()
+		size += moveSize(move)
 	}
 	return chunks
 }
@@ -699,6 +707,25 @@ func moveScript(invocation, nodeList string, steps []moveStep) (string, []string
 	fmt.Fprintf(&b, "echo \"group %s exit=$?\"\n", ref(nodeList))
 	fmt.Fprintf(&b, "shift %d\n", len(args))
 	return b.String(), args, len(steps), nil
+}
+
+// inlinedScriptSize is the length of the script moveScript built before the
+// values moved into args, with each value written into the text. Executions from
+// before argsSizedChunksChangeID chunk by it so they replay the same activities;
+// delete it with that version's old branch once those executions have finished.
+func inlinedScriptSize(invocation, nodeList string, steps []moveStep) int {
+	var b strings.Builder
+	b.WriteString("(\n")
+	for i, step := range steps {
+		words := []string{"timeout", strconv.Itoa(int(scontrolLineTimeout.Seconds())), invocation, "update"}
+		for j := 0; j+1 < len(step.update); j += 2 {
+			words = append(words, step.update[j]+"="+shellquote.Quote(step.update[j+1]))
+		}
+		fmt.Fprintf(&b, "  %s || { echo %s; exit %d; }\n", strings.Join(words, " "), shellquote.Quote(step.failure), i+1)
+	}
+	b.WriteString(")\n")
+	fmt.Fprintf(&b, "echo \"group %s exit=$?\"\n", nodeList)
+	return b.Len()
 }
 
 // size is what the move adds to its chunk's activity input

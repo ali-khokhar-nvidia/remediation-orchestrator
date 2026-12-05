@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
@@ -1761,7 +1762,7 @@ func TestMoveGroupsChunksAtTheGroupCap(t *testing.T) {
 func TestScriptChunksSplitAtTheByteCap(t *testing.T) {
 	half := groupMove{script: strings.Repeat("x", maxScriptBytes/2)}
 	oversized := groupMove{script: strings.Repeat("x", maxScriptBytes+1)}
-	chunks := scriptChunks([]groupMove{half, half, half, oversized, half}, "")
+	chunks := scriptChunks([]groupMove{half, half, half, oversized, half}, "", groupMove.size)
 
 	var sizes []int
 	for _, chunk := range chunks {
@@ -1774,7 +1775,7 @@ func TestScriptChunksSplitAtTheByteCap(t *testing.T) {
 	// the args travel in the same activity input, each quoted and spaced
 	quarter := strings.Repeat("x", maxScriptBytes/4)
 	withArgs := groupMove{script: quarter, args: []string{quarter}}
-	if chunks := scriptChunks([]groupMove{withArgs, withArgs}, ""); len(chunks) != 2 {
+	if chunks := scriptChunks([]groupMove{withArgs, withArgs}, "", groupMove.size); len(chunks) != 2 {
 		t.Errorf("chunks = %d, want 2: a group's args count toward the byte cap", len(chunks))
 	}
 }
@@ -1957,5 +1958,71 @@ func TestNodesInRolesDefaultVersionWaitsOnEveryRead(t *testing.T) {
 	}
 	if want := []placementFreshness{placementFreshEveryRead, placementFreshEveryRead}; !slices.Equal(slurmFake.freshnesses, want) {
 		t.Errorf("slurm read freshness = %v, want %v", slurmFake.freshnesses, want)
+	}
+}
+
+// The script moveScript built before its values moved into args, as the merge
+// base's TestMoveScriptForOneSourceReservation expected it
+const inlinedOneSourceScript = "(\n" +
+	"  " + scontrolUpdate + "state='DRAIN' nodename='n1' reason='[M] screen test pipeline: moving to screening' || { echo 'drain failed'; exit 1; }\n" +
+	"  " + scontrolUpdate + "reservation='maint_ok' nodes-='n1' || { echo 'remove from maint_ok failed'; exit 2; }\n" +
+	"  " + scontrolUpdate + "reservation='resv_screening' nodes+='n1' || { echo 'add to resv_screening failed'; exit 3; }\n" +
+	"  " + scontrolUpdate + "state='RESUME' nodename='n1' || { echo 'final state failed after the move landed'; exit 4; }\n" +
+	")\n" +
+	`echo "group n1 exit=$?"` + "\n"
+
+func TestInlinedScriptSizeIsTheOldScriptLength(t *testing.T) {
+	steps := moveSteps("[M] screen test pipeline: moving to screening",
+		[]slurm.ReservationStrip{{Reservation: "maint_ok", NodeIDs: []string{"n1"}}},
+		"resv_screening", "n1", []string{"state", "RESUME", "nodename", "n1"})
+	if got, want := inlinedScriptSize("sudo $(which scontrol)", "n1", steps), len(inlinedOneSourceScript); got != want {
+		t.Fatalf("inlinedScriptSize = %d, want %d, the length of the script before the args form", got, want)
+	}
+}
+
+// Executions recorded before argsSizedChunksChangeID replay their recorded
+// chunks: a pair of groups that fit one script by the old measure stays one
+// RunScontrolUpdates call there, and splits by the new one
+func TestMoveGroupsChunksByTheOldMeasureBeforeArgsSizing(t *testing.T) {
+	// one group's old script length grows with its hostname's length; measure the slope
+	inlined := func(host string) int {
+		fake := &fakeSlurm{}
+		testPlacement(t, fake, scopedToAll()).MoveGroups(nil, moveRequests(host))
+		return len(fake.runs[0].script) - len(pingGate) - 1
+	}
+	base := inlined("a")
+	perByte := inlined("aa") - base
+	// two groups whose old scripts fill the cap with the gate and a few bytes to spare
+	target := (maxScriptBytes-len(pingGate)-1)/2 - 4
+	pad := strings.Repeat("x", (target-base)/perByte)
+	hosts := []string{"a" + pad, "b" + pad}
+	if total := len(pingGate) + 1 + inlined(hosts[0]) + inlined(hosts[1]); total > maxScriptBytes {
+		t.Fatalf("old size %d is over the cap %d; the setup does not fit", total, maxScriptBytes)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		version workflow.Version
+		runs    int
+	}{
+		{name: "recorded before the change", version: workflow.DefaultVersion, runs: 1},
+		{name: "recorded after the change", version: 1, runs: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &fakeSlurm{}
+			placement := testPlacement(t, fake, scopedToAll())
+			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+			env.OnGetVersion(argsSizedChunksChangeID, workflow.DefaultVersion, 1).Return(tc.version)
+			env.ExecuteWorkflow(func(ctx workflow.Context) error {
+				placement.MoveGroups(ctx, moveRequests(hosts...))
+				return nil
+			})
+			if err := env.GetWorkflowError(); err != nil {
+				t.Fatal(err)
+			}
+			if len(fake.runs) != tc.runs {
+				t.Fatalf("script runs = %d, want %d", len(fake.runs), tc.runs)
+			}
+		})
 	}
 }

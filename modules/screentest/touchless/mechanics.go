@@ -846,6 +846,9 @@ const (
 	// a phase's launches go out as one batch call, and every run's workflow ID
 	// names the pipeline
 	touchlessBatchLaunchChangeID = "touchless_batch_launch"
+	// placement scripts are chunked by their text plus quoted args; before it,
+	// by the text with each value written in (inlinedScriptSize)
+	argsSizedChunksChangeID = "touchless_args_sized_chunks"
 )
 
 // changeVersion takes the new behavior under a nil ctx, which engine unit
