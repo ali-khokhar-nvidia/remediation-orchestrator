@@ -26,16 +26,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/shellquote"
 )
 
-// deliveredScript builds the shell line the ssh module sends for a command:
-// the command text, then each arg as one quoted word.
-func deliveredScript(name string, args []string) string {
-	words := []string{name}
-	for _, arg := range args {
-		words = append(words, shellquote.Quote(arg))
-	}
-	return strings.Join(words, " ")
-}
-
 // argsRecordingExecutor keeps every command the module sends.
 type argsRecordingExecutor struct {
 	*commandtest.MockCommandExecutor
@@ -112,7 +102,7 @@ func TestScontrolCommandKeepsValuesLiteral(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			script := "sudo() { \"$@\"; }\n" + deliveredScript(commandName, commandArgs)
+			script := "sudo() { \"$@\"; }\n" + shellquote.Join(commandName, commandArgs)
 			cmd := exec.CommandContext(ctx, "/bin/sh", "-c", script)
 			cmd.Dir = directory
 			cmd.Env = append(os.Environ(), "PATH="+directory+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -228,7 +218,7 @@ func TestGetRecentDrainEventsViaKeepsNodeFilterLiteral(t *testing.T) {
 			if len(commands) != 1 {
 				t.Fatalf("commands = %+v, want one sacctmgr query", commands)
 			}
-			script := "sacctmgr() { printf '%s\\000' \"$@\"; }\n" + deliveredScript(commands[0].Command, commands[0].Args)
+			script := "sacctmgr() { printf '%s\\000' \"$@\"; }\n" + shellquote.Join(commands[0].Command, commands[0].Args)
 			cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", script)
 			cmd.Dir = directory
 			output, err := cmd.CombinedOutput()

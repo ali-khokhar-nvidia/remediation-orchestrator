@@ -1215,12 +1215,8 @@ more lines
 // the words that arrive.
 func deliverToHost(t *testing.T, args []string) []string {
 	t.Helper()
-	quoted := make([]string, len(args))
-	for i, arg := range args {
-		quoted[i] = shellquote.Quote(arg)
-	}
 	host := exec.Command("bash", "-s")
-	host.Stdin = strings.NewReader(`printf '%s\0' ` + strings.Join(quoted, " "))
+	host.Stdin = strings.NewReader(shellquote.Join(`printf '%s\0'`, args))
 	out, err := host.Output()
 	if err != nil {
 		t.Fatalf("host shell failed: %v", err)

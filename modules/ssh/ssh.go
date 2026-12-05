@@ -1999,7 +1999,7 @@ func (m *Module) ExecuteCommand(ctx workflow.Context, args command.ExecuteComman
 
 	legacyBashArgs := bashActivityArgs{
 		Host:              hostInfo.Host,
-		Script:            commandScript(args.Command, args.Args),
+		Script:            shellquote.Join(args.Command, args.Args),
 		Env:               bashEnv,
 		Timeout:           args.Timeout,
 		ClientOptionsName: clientOptionsName,
@@ -2610,7 +2610,7 @@ Set this explicitly when a workflow needs to override that default.`, Optional: 
 			},
 			func(ctx workflow.Context, host string, script string, clusterID string, env map[string]string, connectionStrategy string, clientOptionsName string, timeout string, keepdesc bool, nodeID string, args []string) (*ExecuteResult, error) {
 				if len(args) > 0 {
-					script = commandScript("set --", args) + "\n" + script
+					script = shellquote.Join("set --", args) + "\n" + script
 				}
 				var timeoutDuration time.Duration
 				if timeout != "" {
@@ -2795,14 +2795,4 @@ Set this explicitly when a workflow needs to override that default.`, Optional: 
 			},
 		),
 	}
-}
-
-// commandScript appends each arg to the command as one quoted shell word, so an
-// arg is always literal data; shell syntax belongs in the command.
-func commandScript(command string, args []string) string {
-	quoted := make([]string, len(args))
-	for i, arg := range args {
-		quoted[i] = shellquote.Quote(arg)
-	}
-	return fmt.Sprintf("%s %s", command, strings.Join(quoted, " "))
 }

@@ -297,13 +297,7 @@ func (o *WfrunOptions) ToArgs() []string {
 				continue
 			}
 
-			var value any
-			if field.Type.Kind() == reflect.String {
-				value = fieldValue.String()
-			} else {
-				value = fieldValue.Interface()
-			}
-			args = append(args, fmt.Sprintf("-%s=%v", tag, value))
+			args = append(args, fmt.Sprintf("-%s=%v", tag, fieldValue.Interface()))
 		}
 	}
 

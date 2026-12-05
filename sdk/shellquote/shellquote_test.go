@@ -41,3 +41,23 @@ func TestQuote(t *testing.T) {
 		})
 	}
 }
+
+func TestJoin(t *testing.T) {
+	tests := []struct {
+		name    string
+		command string
+		args    []string
+		want    string
+	}{
+		{name: "args", command: "run() { echo \"$1\"; }; run", args: []string{"a b", "it's"}, want: `run() { echo "$1"; }; run 'a b' 'it'\''s'`},
+		{name: "empty arg", command: "printf %s", args: []string{""}, want: "printf %s ''"},
+		{name: "no args", command: "uptime", want: "uptime "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Join(tt.command, tt.args); got != tt.want {
+				t.Fatalf("Join(%q, %q) = %q, want %q", tt.command, tt.args, got, tt.want)
+			}
+		})
+	}
+}

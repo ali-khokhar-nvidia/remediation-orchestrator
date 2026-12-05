@@ -25,14 +25,7 @@ type Event struct {
 // CommandLine is the command text command.execute sends for a cmd and args
 // pair: each arg is one quoted word.
 func CommandLine(cmd string, args []string) string {
-	if len(args) == 0 {
-		return cmd
-	}
-	quoted := make([]string, len(args))
-	for i, arg := range args {
-		quoted[i] = shellquote.Quote(arg)
-	}
-	return cmd + " " + strings.Join(quoted, " ")
+	return shellquote.Join(cmd, args)
 }
 
 func ClassifySSHCommand(nodeID, command string) Event {

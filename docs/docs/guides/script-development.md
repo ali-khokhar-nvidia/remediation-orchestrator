@@ -47,7 +47,7 @@ syntax in the command text, and when a value belongs in the middle of that
 text, reference it as a quoted positional parameter:
 
 ```starlark
-command.execute(node_id, 'run() { systemctl | grep loaded | grep "$1"; }; run', args = [service])
+command.execute(node_id, 'run() { systemctl | grep loaded | grep -- "$1"; }; run', args = [service])
 ssh.bash(host, 'grep -vx -- "$1" /etc/hosts', args = [hostname])
 ```
 

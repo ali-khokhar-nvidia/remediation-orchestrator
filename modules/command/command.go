@@ -72,7 +72,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Param{
 				{Name: "node_id", Doc: "Node ID to execute the command on. ID format is specific to the data center, and is presumed to be unique within that data center. Can be empty if hostname or ip is provided."},
 				{Name: "cmd", Doc: "The command to execute."},
-				{Name: "args", Doc: "The arguments to pass to the command as a list of strings.", Optional: true, Default: []string{}},
+				{Name: "args", Doc: "The arguments appended to the command. Each reaches the node as one literal word, so pass runtime values here and keep shell syntax in cmd.", Optional: true, Default: []string{}},
 				{Name: "env", Doc: "Environment variables to set for the command as a dict of string keys and values.", Optional: true, Default: map[string]string{}},
 				{Name: "timeout", Doc: "Timeout duration as a string (e.g. '2m', '30s', '1h'). If not provided, the default timeout will be used.", Optional: true, Default: defaultTimeout},
 				{Name: "hostname", Doc: "Hostname to execute the command on. Used as fallback when node_id is empty.", Optional: true, Default: ""},
