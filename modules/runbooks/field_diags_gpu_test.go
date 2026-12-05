@@ -108,12 +108,6 @@ var (
 func TestFieldDiagsGpuProdRunbook(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 
-	wrapperWF := func(ctx workflow.Context, m *Module, args *fieldDiagsGpuArgs) (*fieldDiagsGpuResult, error) {
-		// Set up test ID in context for uploadLogs to work properly
-		ctx, _ = withTestID(ctx, "test_suite_field_diags")
-		return fieldDiagsGpuProdRunbook(ctx, m, args)
-	}
-
 	args := &fieldDiagsGpuArgs{
 		config: &ClusterConfig{},
 		nodeID: NodeID("test-node-id"),
@@ -127,6 +121,16 @@ func TestFieldDiagsGpuProdRunbook(t *testing.T) {
 		Command: "sudo rsync -av --delete --exclude 'logs'",
 		Args:    []string{"diagnostics.example.invalid::bundle/synthetic/", "/raid/scratch/FD/"},
 	})
+	// run executes the runbook in a closure: a workflow argument goes through the
+	// data converter, which drops the Module's unexported fields.
+	run := func(mod *Module) *testsuite.TestWorkflowEnvironment {
+		env := suite.NewTestWorkflowEnvironment()
+		env.ExecuteWorkflow(func(ctx workflow.Context) (*fieldDiagsGpuResult, error) {
+			ctx, _ = withTestID(ctx, "test_suite_field_diags")
+			return fieldDiagsGpuProdRunbook(ctx, mod, args)
+		})
+		return env
+	}
 	requireWorkflowError := func(t *testing.T, env *testsuite.TestWorkflowEnvironment, want string) {
 		t.Helper()
 		if !env.IsWorkflowCompleted() {
@@ -138,9 +142,6 @@ func TestFieldDiagsGpuProdRunbook(t *testing.T) {
 	}
 
 	t.Run("GetNodeError", func(t *testing.T) {
-		env := suite.NewTestWorkflowEnvironment()
-		env.RegisterWorkflow(wrapperWF)
-
 		mod := &Module{
 			gpuFieldDiagSource:  "diagnostics.example.invalid::bundle/synthetic",
 			nodeRegistry:        &mockRegistry{node: nil, err: errors.New("no node")},
@@ -149,14 +150,10 @@ func TestFieldDiagsGpuProdRunbook(t *testing.T) {
 			createDirectoryImpl: mockCreateDirectorySuccess,
 		}
 
-		env.ExecuteWorkflow(wrapperWF, mod, args)
-		requireWorkflowError(t, env, "failed to get node info: no node")
+		requireWorkflowError(t, run(mod), "failed to get node info: no node")
 	})
 
 	t.Run("MkdirFieldiagError", func(t *testing.T) {
-		env := suite.NewTestWorkflowEnvironment()
-		env.RegisterWorkflow(wrapperWF)
-
 		mod := &Module{
 			gpuFieldDiagSource: "diagnostics.example.invalid::bundle/synthetic",
 			nodeRegistry:       &mockRegistry{node: &noderegistry.DatacenterNode{Hostname: "host1"}, err: nil},
@@ -170,14 +167,10 @@ func TestFieldDiagsGpuProdRunbook(t *testing.T) {
 			},
 		}
 
-		env.ExecuteWorkflow(wrapperWF, mod, args)
-		requireWorkflowError(t, env, `failed to create "/raid/scratch/FD": mkdir fail`)
+		requireWorkflowError(t, run(mod), `failed to create "/raid/scratch/FD": mkdir fail`)
 	})
 
 	t.Run("RsyncError", func(t *testing.T) {
-		env := suite.NewTestWorkflowEnvironment()
-		env.RegisterWorkflow(wrapperWF)
-
 		mapping := map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
 			rsyncCmd: {Error: fmt.Errorf("rsync error")},
 		}
@@ -189,14 +182,10 @@ func TestFieldDiagsGpuProdRunbook(t *testing.T) {
 			createDirectoryImpl: mockCreateDirectorySuccess,
 		}
 
-		env.ExecuteWorkflow(wrapperWF, mod, args)
-		requireWorkflowError(t, env, "failed to execute rsync command: rsync error")
+		requireWorkflowError(t, run(mod), "failed to execute rsync command: rsync error")
 	})
 
 	t.Run("ShellConfigWriteError", func(t *testing.T) {
-		env := suite.NewTestWorkflowEnvironment()
-		env.RegisterWorkflow(wrapperWF)
-
 		shellCmd := `sudo bash -c echo -e "blacklist nvidia\ninstall nvidia /bin/false\n" | tee /etc/modprobe.d/nvidia-disable.conf > /dev/null`
 		mapping := map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
 			commandtest.NewMockExecuteCommandArgs(command.ExecuteCommandArgs{
@@ -212,14 +201,10 @@ func TestFieldDiagsGpuProdRunbook(t *testing.T) {
 			createDirectoryImpl: mockCreateDirectorySuccess,
 		}
 
-		env.ExecuteWorkflow(wrapperWF, mod, args)
-		requireWorkflowError(t, env, "failed to execute command: tee fail")
+		requireWorkflowError(t, run(mod), "failed to execute command: tee fail")
 	})
 
 	t.Run("FieldiagScriptTimeout", func(t *testing.T) {
-		env := suite.NewTestWorkflowEnvironment()
-		env.RegisterWorkflow(wrapperWF)
-
 		baseMock := buildMock(map[commandtest.MockExecuteCommandArgs]*commandtest.MockCommandResponse{
 			rsyncCmd: {Result: &command.ExecuteCommandResult{ExitCode: 0}},
 		})
@@ -232,8 +217,7 @@ func TestFieldDiagsGpuProdRunbook(t *testing.T) {
 			filetransfer:        &recordingFiletransfer{},
 			createDirectoryImpl: mockCreateDirectorySuccess,
 		}
-		env.ExecuteWorkflow(wrapperWF, mod, args)
-		requireWorkflowError(t, env, "fieldiag script timed out: timeout")
+		requireWorkflowError(t, run(mod), "fieldiag script timed out: timeout")
 	})
 
 	t.Run("HappyPath", func(t *testing.T) {

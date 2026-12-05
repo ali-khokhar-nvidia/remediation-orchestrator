@@ -492,14 +492,18 @@ func TestMNSTRegistryCredentials(t *testing.T) {
 		{
 			name:   "artifactory only",
 			module: Module{artifactoryRegistryHost: "artifactory.example.test", artifactoryRegistryLogin: "operator"},
-			want: &command.ExecuteCommandArgs{NodeID: "node-a", Command: strings.Replace(credentials, "TOKEN_VARIABLE", "ARTIFACTORY_TOKEN", 1), Args: []string{"artifactory.example.test", "operator"},
-				Environment: map[string]string{"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}"}, Timeout: time.Minute},
+			want: &command.ExecuteCommandArgs{
+				NodeID: "node-a", Command: strings.Replace(credentials, "TOKEN_VARIABLE", "ARTIFACTORY_TOKEN", 1), Args: []string{"artifactory.example.test", "operator"},
+				Environment: map[string]string{"ARTIFACTORY_TOKEN": "{secret:RUNBOOKS_ARTIFACTORY_TOKEN}"}, Timeout: time.Minute,
+			},
 		},
 		{
 			name:   "nvcr only",
 			module: Module{nvcrRegistryHost: "nvcr.example.test", nvcrRegistryLogin: "$oauthtoken"},
-			want: &command.ExecuteCommandArgs{NodeID: "node-a", Command: strings.Replace(credentials, "TOKEN_VARIABLE", "NVCR_TOKEN", 1), Args: []string{"nvcr.example.test", "$oauthtoken"},
-				Environment: map[string]string{"NVCR_TOKEN": "{secret:RUNBOOKS_NVCR_TOKEN}"}, Timeout: time.Minute},
+			want: &command.ExecuteCommandArgs{
+				NodeID: "node-a", Command: strings.Replace(credentials, "TOKEN_VARIABLE", "NVCR_TOKEN", 1), Args: []string{"nvcr.example.test", "$oauthtoken"},
+				Environment: map[string]string{"NVCR_TOKEN": "{secret:RUNBOOKS_NVCR_TOKEN}"}, Timeout: time.Minute,
+			},
 		},
 		{
 			name:    "none configured",
