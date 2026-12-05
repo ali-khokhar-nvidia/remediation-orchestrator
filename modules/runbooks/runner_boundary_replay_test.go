@@ -214,7 +214,9 @@ func runnerBoundaryCommandActivity(_ context.Context, args command.ExecuteComman
 		}
 		return &command.ExecuteCommandResult{Stdout: `{"version":"v4.5.36"}`}, nil
 	}
-	if strings.HasPrefix(args.Command, "curl") && !strings.Contains(args.Command, " -o ") {
+	// a download ends on -o and takes its path and URL as args; any other curl,
+	// bare or in a run body piped to jq, asks for the signed URL
+	if strings.Contains(args.Command, "curl ") && !strings.HasSuffix(args.Command, " -o") {
 		if scenario == "acquire-atomic" {
 			if invocationIndex == 2 {
 				return &command.ExecuteCommandResult{ExitCode: 1, Stderr: "synthetic unavailable"}, nil
