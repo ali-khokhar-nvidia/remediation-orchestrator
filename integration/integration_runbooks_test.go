@@ -566,15 +566,15 @@ func TestTriageIbInterface(t *testing.T) {
 			expectedSuccess: true,
 			expectedCommands: []string{
 				"ibdev2netdev",
-				"sudo ip link set ibp27s0 up",
+				"sudo 'ip' 'link' 'set' 'ibp27s0' 'up'",
 				"ibdev2netdev",
-				"find /sys/class/infiniband -path '/sys/class/infiniband/mlx*/device/net/*' -print",
-				"readlink -f /sys/class/infiniband/mlx5_1/device/net/ibp27s0/device",
-				"sudo ethtool -S ibp27s0",
-				"find /sys/class/infiniband -mindepth 1 -maxdepth 1 -name 'mlx*' -printf '%f '",
-				"cat /sys/class/infiniband/mlx5_1/ports/1/link_layer",
-				"cat /sys/class/infiniband/mlx5_1/ports/1/lid",
-				"sudo perfquery -R -a 17",
+				"find '/sys/class/infiniband' '-path' '/sys/class/infiniband/mlx*/device/net/*' '-print'",
+				"readlink '-f' '/sys/class/infiniband/mlx5_1/device/net/ibp27s0/device'",
+				"sudo 'ethtool' '-S' 'ibp27s0'",
+				"find '/sys/class/infiniband' '-mindepth' '1' '-maxdepth' '1' '-name' 'mlx*' '-printf' '%f '",
+				"cat '/sys/class/infiniband/mlx5_1/ports/1/link_layer'",
+				"cat '/sys/class/infiniband/mlx5_1/ports/1/lid'",
+				"sudo 'perfquery' '-R' '-a' '17'",
 			},
 			expectedHealthCheckCount: 1,
 		},
@@ -585,7 +585,7 @@ func TestTriageIbInterface(t *testing.T) {
 			expectedSuccess: false,
 			expectedCommands: []string{
 				"ibdev2netdev",
-				"sudo ip link set ibp27s0 up",
+				"sudo 'ip' 'link' 'set' 'ibp27s0' 'up'",
 				"ibdev2netdev",
 			},
 			expectedHealthCheckCount: 0,
@@ -807,8 +807,8 @@ func TestTriageMlxFwReset(t *testing.T) {
 	clusterName := "test-cluster"
 	expectedCommands := []string{
 		`bash '-c' 'set -o pipefail; sudo journalctl --boot --no-pager --output=cat | { grep -F -- "firmware internal" || [ "$?" -eq 1 ]; }'`,
-		"sudo mst status -v",
-		"sudo mlxfwreset --device mlx5_4 --yes reset",
+		"sudo 'mst' 'status' '-v'",
+		"sudo 'mlxfwreset' '--device' 'mlx5_4' '--yes' 'reset'",
 	}
 
 	testCases := []struct {
@@ -1694,7 +1694,7 @@ func (eb *ExecutionBuilder) WithBMCUserLookup(succeeds bool) *ExecutionBuilder {
 
 // WithControlValidationFor registers the IP route command for control host validation
 func (eb *ExecutionBuilder) WithControlValidationFor(bmcRoute string) *ExecutionBuilder {
-	pattern := regexp.MustCompile("ip --json route")
+	pattern := regexp.MustCompile(`ip '--json' 'route'`)
 	err := eb.sim.RegisterExecution(pattern, func(statement string, envVars map[string]string, count int) (exitCode int, stdout string, stderr string, fatal bool) {
 		response := `[{"dst":"default","gateway":"10.65.35.254","dev":"ens1f0np0","flags":[]},{"dst":"default","gateway":"10.170.190.62","dev":"ens1f0np0.30","metric":100,"flags":["onlink"]},{"dst":"10.65.35.192/26","dev":"ens1f0np0","protocol":"kernel","scope":"link","prefsrc":"10.65.35.225","flags":[]},{"dst":"` + bmcRoute + `","gateway":"10.170.190.62","dev":"ens1f0np0.30","flags":[]},{"dst":"10.170.190.0/26","dev":"ens1f0np0.30","protocol":"kernel","scope":"link","prefsrc":"10.170.190.17","flags":[]}]`
 		return 0, response, "", false
@@ -1814,7 +1814,7 @@ func (eb *ExecutionBuilder) WithWfrunSequence(commandSubstring string, results [
 	}
 
 	// Mock wfrun validation check (wfrun version) - only register once
-	validationPatternString := ".*wfrun version.*"
+	validationPatternString := regexp.QuoteMeta(`run() { "$1" version; }; run `) + `'\S*wfrun'`
 	if !eb.registeredPatterns[validationPatternString] {
 		validationPattern := regexp.MustCompile(validationPatternString)
 		err = eb.sim.RegisterExecution(validationPattern, func(statement string, envVars map[string]string, count int) (exitCode int, stdout string, stderr string, fatal bool) {

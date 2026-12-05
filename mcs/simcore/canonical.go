@@ -18,12 +18,25 @@ import (
 // positional parameters filled in, and a simple command has its quoted words
 // written the way renderWords writes them.
 func CanonicalCommand(command string) string {
-	if expanded, ok := expandRunCall(command); ok {
-		command = expanded
-	}
+	command = expandRunCommand(command)
 	if isGroupScript(command) {
 		return command
 	}
+	return canonicalWords(command)
+}
+
+// expandRunCommand is the command with a run call's positional parameters
+// filled in, or the command as is
+func expandRunCommand(command string) string {
+	if expanded, ok := expandRunCall(command); ok {
+		return expanded
+	}
+	return command
+}
+
+// canonicalWords is a simple command with its quoted words written the way
+// renderWords writes them, or the command as is when it is not one
+func canonicalWords(command string) string {
 	words, err := shellWords(command)
 	if err != nil {
 		return command

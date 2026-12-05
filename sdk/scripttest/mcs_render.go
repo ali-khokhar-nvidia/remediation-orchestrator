@@ -71,8 +71,9 @@ func (c *mcsCluster) selectCommandRenderer(target, command string, candidates []
 	var routes []commandRenderRoute
 	nodeIDs := []string{}
 	allNodes := false
+	canonical := simcore.CanonicalCommand(command)
 	for _, route := range candidates {
-		if !strings.Contains(command, route.substring) {
+		if !routeMatches(command, canonical, route.substring) {
 			continue
 		}
 		routes = append(routes, route)
@@ -107,8 +108,9 @@ func (c *mcsCluster) commandRoute(node, command string) (simcore.CommandResult, 
 	defer c.mu.Unlock()
 	var matched string
 	found := false
+	canonical := simcore.CanonicalCommand(command)
 	consider := func(substring string) {
-		if !strings.Contains(command, substring) {
+		if !routeMatches(command, canonical, substring) {
 			return
 		}
 		// Break length ties by substring so the choice does not follow map order.
@@ -136,7 +138,7 @@ func (c *mcsCluster) commandRoute(node, command string) (simcore.CommandResult, 
 	}
 	var substrings []string
 	for substring := range c.renderers[node] {
-		if strings.Contains(command, substring) {
+		if routeMatches(command, canonical, substring) {
 			substrings = append(substrings, substring)
 		}
 	}
@@ -380,4 +382,10 @@ func (c *mcsCluster) onRender(_ *starlark.Thread, _ *starlark.Builtin, args star
 	close(ready)
 	c.renderers[node][substring] = &commandRenderer{handler: handler, snapshotNodeIDs: snapshotNodeIDs, tail: ready}
 	return starlark.None, nil
+}
+
+// routeMatches reports whether a route's substring is in the command as sent or
+// in its canonical form, where args sent as quoted words read as plain words
+func routeMatches(command, canonical, substring string) bool {
+	return strings.Contains(command, substring) || strings.Contains(canonical, substring)
 }

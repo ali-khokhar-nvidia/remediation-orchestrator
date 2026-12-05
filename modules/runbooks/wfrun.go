@@ -308,9 +308,7 @@ func (o *WfrunOptions) ToArgs() []string {
 	}
 
 	// add any additional arguments
-	for _, arg := range o.AdditionalArgs {
-		args = append(args, arg)
-	}
+	args = append(args, o.AdditionalArgs...)
 	return args
 }
 

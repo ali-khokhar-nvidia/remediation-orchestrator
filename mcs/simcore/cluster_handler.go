@@ -45,7 +45,7 @@ func (h *ClusterCommandHandler) HandleCommand(nodeID, command string) *CommandRe
 // renderers see completed effects; declining one never repeats them. Grouped
 // scripts preserve shell control flow and select only primitives they execute.
 func (h *ClusterCommandHandler) HandleCommandWithRendererSelector(nodeID, command string, selector RendererSelector) *CommandResult {
-	command = CanonicalCommand(command)
+	command = expandRunCommand(command)
 	if isGroupScript(command) {
 		return h.runScript(nodeID, command, selector)
 	}
@@ -54,7 +54,18 @@ func (h *ClusterCommandHandler) HandleCommandWithRendererSelector(nodeID, comman
 	if selector != nil {
 		renderer, snapshotNodeIDs = selector(command)
 	}
-	return h.handleSingleWithRenderer(nodeID, command, renderer, snapshotNodeIDs...)
+	canonical := canonicalWords(command)
+	if renderer != nil && canonical != command {
+		selected := renderer
+		renderer = func(ctx mcs.RenderContext) (mcs.CommandResponse, bool, error) {
+			// Route matching uses the SSH text, as in a script; keep that
+			// spelling for callbacks while normal renderers read the canonical
+			// command.
+			ctx.Event.Command = command
+			return selected(ctx)
+		}
+	}
+	return h.handleSingleWithRenderer(nodeID, canonical, renderer, snapshotNodeIDs...)
 }
 
 func (h *ClusterCommandHandler) handleSingleWithRenderer(nodeID, command string, renderer mcs.RendererFunc, snapshotNodeIDs ...string) *CommandResult {
