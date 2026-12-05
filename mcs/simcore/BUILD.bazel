@@ -15,7 +15,6 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//mcs",
-        "//sdk/shellquote",
         "@org_golang_x_crypto//ssh",
     ],
 )
@@ -30,5 +29,6 @@ go_test(
     deps = [
         "//mcs",
         "//mcs/render",
+        "//sdk/shellquote",
     ],
 )

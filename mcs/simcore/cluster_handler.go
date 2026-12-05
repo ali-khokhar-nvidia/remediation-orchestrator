@@ -45,22 +45,20 @@ func (h *ClusterCommandHandler) HandleCommand(nodeID, command string) *CommandRe
 // renderers see completed effects; declining one never repeats them. Grouped
 // scripts preserve shell control flow and select only primitives they execute.
 func (h *ClusterCommandHandler) HandleCommandWithRendererSelector(nodeID, command string, selector RendererSelector) *CommandResult {
-	command = expandRunCommand(command)
-	if isGroupScript(command) {
-		return h.runScript(nodeID, command, selector)
+	if script := splitCall(command); isGroupScript(script.text) {
+		return h.runScript(nodeID, script, selector)
 	}
 	var renderer mcs.RendererFunc
 	var snapshotNodeIDs []string
 	if selector != nil {
 		renderer, snapshotNodeIDs = selector(command)
 	}
-	canonical := canonicalWords(command)
+	canonical := CanonicalCommand(command)
 	if renderer != nil && canonical != command {
 		selected := renderer
 		renderer = func(ctx mcs.RenderContext) (mcs.CommandResponse, bool, error) {
-			// Route matching uses the SSH text, as in a script; keep that
-			// spelling for callbacks while normal renderers read the canonical
-			// command.
+			// Routes are selected on the SSH text as sent; keep that text for
+			// callbacks while normal renderers read the canonical command.
 			ctx.Event.Command = command
 			return selected(ctx)
 		}
@@ -104,6 +102,11 @@ func isDefaultBridgeNode(nodeID string) bool {
 //	  CMD || echo "..."
 //	)
 //	echo "group ... exit=$?"   $? is the last group's exit
+//	shift N                    drops the first N args
+//
+// A script sent with args reads them as positional parameters: "$n", "${n}" and
+// "${@:n}" as words, and $n or ${n} inside an echo's double quotes. Each value is
+// put into its word as is, so a value is never read as part of the script.
 //
 // Every other command goes through the single-command path. Anything outside the
 // grammar fails closed instead of being classified as something it is not.
@@ -115,12 +118,17 @@ const (
 	echoNode
 	exitNode
 	groupNode
+	shiftNode
 )
 
 type scriptNode struct {
 	kind nodeKind
-	// text is the command, or the echo text before $? is substituted
+	// text is the command, or the echo text before $? and parameters are
+	// substituted
 	text string
+	// words are the command's words before parameters are read
+	words []lexWord
+	// code is the exit code, or the shift count
 	code int
 	// literal is an echo whose text keeps $? as written
 	literal bool
@@ -138,12 +146,12 @@ func isGroupScript(command string) bool {
 	return len(lines) > 1 && slices.ContainsFunc(lines, func(line string) bool { return strings.TrimSpace(line) == "(" })
 }
 
-func (h *ClusterCommandHandler) runScript(nodeID, script string, selector RendererSelector) *CommandResult {
-	nodes, err := parseScript(script)
+func (h *ClusterCommandHandler) runScript(nodeID string, script call, selector RendererSelector) *CommandResult {
+	nodes, err := parseScript(script.text)
 	if err != nil {
 		return &CommandResult{Stderr: "mcs: unsupported script: " + err.Error() + "\n", ExitCode: 2}
 	}
-	run := &scriptRun{handler: h, nodeID: nodeID, selector: selector}
+	run := &scriptRun{handler: h, nodeID: nodeID, selector: selector, args: script.args}
 	for _, node := range nodes {
 		if run.run(node) {
 			break
@@ -198,7 +206,7 @@ func parseScript(script string) ([]scriptNode, error) {
 
 var exitRE = regexp.MustCompile(`^exit ([0-9]+)$`)
 
-// parseStatement is one `CMD`, `echo "..."`, `exit N`, or `CMD || echo "..."`
+// parseStatement is one `CMD`, `echo "..."`, `exit N`, `shift N`, or `CMD || echo "..."`
 // or `CMD || { ...; }`
 func parseStatement(s string) (scriptNode, error) {
 	parts, err := splitTopLevel(s, "||")
@@ -264,6 +272,13 @@ func parseSimple(s string) (scriptNode, error) {
 		code, _ := strconv.Atoi(m[1])
 		return scriptNode{kind: exitNode, code: code}, nil
 	}
+	if m := shiftRE.FindStringSubmatch(s); m != nil {
+		count, err := strconv.Atoi(m[1])
+		if err != nil {
+			return scriptNode{}, fmt.Errorf("shift count %s is out of range", m[1])
+		}
+		return scriptNode{kind: shiftNode, code: count}, nil
+	}
 	if rest, ok := strings.CutPrefix(s, "echo "); ok {
 		arg := strings.TrimSpace(rest)
 		text, err := echoText(arg)
@@ -273,13 +288,14 @@ func parseSimple(s string) (scriptNode, error) {
 		return scriptNode{}, fmt.Errorf("empty command")
 	}
 	command, quiet := strings.CutSuffix(s, " >/dev/null")
-	if _, err := shellWords(command); err != nil {
+	words, err := lexWords(command)
+	if err != nil {
 		return scriptNode{}, err
 	}
-	return scriptNode{kind: cmdNode, text: command, quiet: quiet}, nil
+	return scriptNode{kind: cmdNode, text: command, words: words, quiet: quiet}, nil
 }
 
-// echoText is the text of one quoted word; only $? is expanded
+// echoText is the text of one quoted word; only $? and parameters are expanded
 func echoText(arg string) (string, error) {
 	if len(arg) < 2 || arg[0] != arg[len(arg)-1] || (arg[0] != '"' && arg[0] != '\'') {
 		return "", fmt.Errorf("echo takes one quoted string")
@@ -294,9 +310,15 @@ func echoText(arg string) (string, error) {
 			case '\\', '`':
 				return "", fmt.Errorf("echo text has an escape or backtick")
 			case '$':
-				if i+1 >= len(inner) || inner[i+1] != '?' {
-					return "", fmt.Errorf("echo text expands something other than $?")
+				if strings.HasPrefix(inner[i:], "$?") {
+					i++
+					continue
 				}
+				length, _, rest, ok := paramRef(inner[i:])
+				if !ok || rest {
+					return "", fmt.Errorf("echo text expands something other than $? and $n")
+				}
+				i += length - 1
 			}
 		}
 		return inner, nil
@@ -312,6 +334,8 @@ type scriptRun struct {
 	stderr   strings.Builder
 	status   int
 	failure  string
+	// args are the positional parameters left after the shifts so far
+	args []string
 }
 
 // run reports whether an `exit` ended the enclosing group or script
@@ -321,40 +345,62 @@ func (r *scriptRun) run(node scriptNode) bool {
 	}
 	switch node.kind {
 	case groupNode:
+		// a group is a subshell, so its shifts end with it
+		args := r.args
 		for _, inner := range node.body {
 			if r.run(inner) {
 				break
 			}
 		}
+		r.args = args
 		return r.failure != ""
+	case shiftNode:
+		if node.code > len(r.args) {
+			r.failure = fmt.Sprintf("shift %d is past the %d args", node.code, len(r.args))
+			return true
+		}
+		r.args = r.args[node.code:]
+		r.status = 0
+		return false
 	case exitNode:
 		r.status = node.code
 		return true
 	case echoNode:
 		text := node.text
 		if !node.literal {
-			text = strings.ReplaceAll(text, "$?", strconv.Itoa(r.status))
+			var err error
+			if text, err = r.echoed(text); err != nil {
+				r.failure = err.Error()
+				return true
+			}
 		}
 		r.stdout.WriteString(text + "\n")
 		r.status = 0
 		return false
 	}
-	words, err := shellWords(node.text)
+	words, err := resolveWords(node.words, r.args)
 	if err != nil {
 		r.failure = err.Error()
+		return true
+	}
+	// the command as the script's canonical form shows it, which routes match
+	shown, ok := showArgs(node.text, r.args)
+	if !ok {
+		r.failure = fmt.Sprintf("%q reads an arg past the %d args", node.text, len(r.args))
 		return true
 	}
 	var renderer mcs.RendererFunc
 	var snapshotNodeIDs []string
 	if r.selector != nil {
-		renderer, snapshotNodeIDs = r.selector(node.text)
+		renderer, snapshotNodeIDs = r.selector(shown)
 	}
 	if renderer != nil {
 		selected := renderer
 		renderer = func(ctx mcs.RenderContext) (mcs.CommandResponse, bool, error) {
-			// Route matching uses the original SSH text. Preserve that spelling
-			// for callbacks while normal renderers keep the canonical command.
-			ctx.Event.Command = node.text
+			// Route matching uses the command as the script shows it. Preserve
+			// that spelling for callbacks while normal renderers keep the
+			// canonical command.
+			ctx.Event.Command = shown
 			return selected(ctx)
 		}
 	}
@@ -375,39 +421,100 @@ func (r *scriptRun) run(node scriptNode) bool {
 	return false
 }
 
+// echoed is double-quoted echo text with $? and each parameter read in one pass,
+// so a value is written as is
+func (r *scriptRun) echoed(text string) (string, error) {
+	var out strings.Builder
+	for i := 0; i < len(text); i++ {
+		switch {
+		case text[i] != '$':
+			out.WriteByte(text[i])
+		case strings.HasPrefix(text[i:], "$?"):
+			out.WriteString(strconv.Itoa(r.status))
+			i++
+		default:
+			// echoText let through only $? and $n or ${n}
+			length, n, _, _ := paramRef(text[i:])
+			if n > len(r.args) {
+				return "", fmt.Errorf("$%d is past the %d args", n, len(r.args))
+			}
+			out.WriteString(r.args[n-1])
+			i += length - 1
+		}
+	}
+	return out.String(), nil
+}
+
 type shellWord struct {
 	raw    string
 	cooked string
 	quoted bool
 }
 
-// shellWords splits a command into words the way a shell would, and refuses what
+// a wordPart is literal text, or a positional parameter the word reads
+type wordPart struct {
+	text string
+	// param is the parameter number, 0 for literal text
+	param int
+	// rest is ${@:param}: that parameter and every one after it, each its own word
+	rest bool
+}
+
+// a lexWord is one word of fixed text, before its parameters are read
+type lexWord struct {
+	raw    string
+	parts  []wordPart
+	quoted bool
+}
+
+// lexWords splits a command into words the way a shell would, and refuses what
 // the grammar does not use: pipes, redirects, backgrounding and any expansion but
-// the literal $(...) that locates scontrol
-func shellWords(s string) ([]shellWord, error) {
-	var words []shellWord
-	var raw, cooked strings.Builder
+// the literal $(...) that locates scontrol and, inside double quotes, the
+// positional parameters $n, ${n} and a whole-word "${@:n}"
+func lexWords(s string) ([]lexWord, error) {
+	var words []lexWord
+	var raw, literal strings.Builder
+	var parts []wordPart
 	quoted, inWord := false, false
-	flush := func() {
+	endLiteral := func() {
+		if literal.Len() > 0 {
+			parts = append(parts, wordPart{text: literal.String()})
+			literal.Reset()
+		}
+	}
+	flush := func() error {
 		if inWord {
-			words = append(words, shellWord{raw: raw.String(), cooked: cooked.String(), quoted: quoted})
+			endLiteral()
+			if len(parts) == 0 {
+				parts = []wordPart{{}}
+			}
+			for _, part := range parts {
+				if part.rest && len(parts) > 1 {
+					return fmt.Errorf("\"${@:%d}\" is not a word of its own", part.param)
+				}
+			}
+			words = append(words, lexWord{raw: raw.String(), parts: parts, quoted: quoted})
 		}
 		raw.Reset()
-		cooked.Reset()
+		literal.Reset()
+		parts = nil
 		quoted, inWord = false, false
+		return nil
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
 		case c == ' ' || c == '\t':
-			flush()
+			if err := flush(); err != nil {
+				return nil, err
+			}
 		case c == '\'':
 			end := strings.IndexByte(s[i+1:], '\'')
 			if end < 0 {
 				return nil, fmt.Errorf("unterminated single quote")
 			}
 			raw.WriteString(s[i : i+end+2])
-			cooked.WriteString(s[i+1 : i+1+end])
+			literal.WriteString(s[i+1 : i+1+end])
 			quoted, inWord = true, true
 			i += end + 1
 		case c == '"':
@@ -417,12 +524,20 @@ func shellWords(s string) ([]shellWord, error) {
 				case '\\':
 					j++
 					if j < len(s) {
-						cooked.WriteByte(s[j])
+						literal.WriteByte(s[j])
 					}
-				case '$', '`':
+				case '$':
+					length, param, rest, ok := paramRef(s[j:])
+					if !ok {
+						return nil, fmt.Errorf("expansion inside double quotes")
+					}
+					endLiteral()
+					parts = append(parts, wordPart{param: param, rest: rest})
+					j += length - 1
+				case '`':
 					return nil, fmt.Errorf("expansion inside double quotes")
 				default:
-					cooked.WriteByte(s[j])
+					literal.WriteByte(s[j])
 				}
 			}
 			if j >= len(s) {
@@ -437,23 +552,25 @@ func shellWords(s string) ([]shellWord, error) {
 			}
 			i++
 			raw.WriteString(s[i-1 : i+1])
-			cooked.WriteByte(s[i])
+			literal.WriteByte(s[i])
 			quoted, inWord = true, true
 		case c == '$' && strings.HasPrefix(s[i:], "$(which scontrol)"):
 			const sub = "$(which scontrol)"
 			raw.WriteString(sub)
-			cooked.WriteString(sub)
+			literal.WriteString(sub)
 			inWord = true
 			i += len(sub) - 1
 		case strings.IndexByte("|&;<>`$(){}", c) >= 0:
 			return nil, fmt.Errorf("unsupported shell syntax %q", string(c))
 		default:
 			raw.WriteByte(c)
-			cooked.WriteByte(c)
+			literal.WriteByte(c)
 			inWord = true
 		}
 	}
-	flush()
+	if err := flush(); err != nil {
+		return nil, err
+	}
 	if len(words) == 0 {
 		return nil, fmt.Errorf("empty command")
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/mcs"
 	mcsrender "github.com/dsx-ai-factory/remediation-orchestrator/mcs/render"
 	"github.com/dsx-ai-factory/remediation-orchestrator/mcs/simcore"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/shellquote"
 )
 
 const rendererPingGate = "timeout 180 sudo $(which scontrol) ping >/dev/null || { echo 'controller unavailable'; exit 99; }\n"
@@ -433,5 +434,105 @@ func BenchmarkRendererSelectorMixedScript(b *testing.B) {
 				})
 			}
 		})
+	}
+}
+
+// argsGroupScript is a two-group script sent the way RunScontrolUpdates sends one:
+// a run body whose values arrive as args, shifted off after each group
+const argsGroupScript = "run() {\n(\n" +
+	"  scontrol update state=\"${1}\" nodename=\"${2}\" reason=\"${3}\" || { echo \"${4}\"; exit 1; }\n" +
+	")\necho \"group ${2} exit=$?\"\nshift 4\n(\n" +
+	"  scontrol update state=\"${1}\" nodename=\"${2}\" reason=\"${3}\" || { echo \"${4}\"; exit 1; }\n" +
+	")\necho \"group ${2} exit=$?\"\nshift 4\n\n}; run"
+
+func TestGroupScriptPutsArgsIntoWordsAsValues(t *testing.T) {
+	cluster, handler := rendererScriptCluster(t)
+	// each value would end the run body, a quote, a word or a line if it were
+	// read as shell
+	first := "moving \"now\" $(id) `id`\n}; run 'x'"
+	second := "a\nshift 9\n)"
+	result := handler.HandleCommand(simcore.ControlNode, shellquote.Join(argsGroupScript, []string{
+		"DRAIN", "node-01", first, "drain failed",
+		"DRAIN", "node-02", second, "drain failed",
+	}))
+	if result.ExitCode != 0 || result.Stdout != "group node-01 exit=0\ngroup node-02 exit=0\n" {
+		t.Fatalf("result = %+v", result)
+	}
+	for id, want := range map[string]string{"node-01": first, "node-02": second} {
+		node, _ := cluster.GetNode(id)
+		if !node.SlurmFlags[mcs.SlurmFlagDrain] || node.DrainReason != want {
+			t.Errorf("%s drain = %v reason = %q, want drained with %q", id, node.SlurmFlags[mcs.SlurmFlagDrain], node.DrainReason, want)
+		}
+	}
+}
+
+func TestGroupScriptEchoesAnArgAsIs(t *testing.T) {
+	_, handler := rendererScriptCluster(t)
+	failure := "it said \"$? `x`\"\nthen stopped"
+	result := handler.HandleCommandWithRendererSelector(simcore.ControlNode, shellquote.Join(argsGroupScript, []string{
+		"DRAIN", "node-01", "r", failure,
+		"DRAIN", "node-02", "r", "unused",
+	}), func(command string) (mcs.RendererFunc, []string) {
+		return func(ctx mcs.RenderContext) (mcs.CommandResponse, bool, error) {
+			return mcs.CommandResponse{ExitCode: 5}, true, nil
+		}, nil
+	})
+	if want := failure + "\ngroup node-01 exit=1\nunused\ngroup node-02 exit=1\n"; result.ExitCode != 0 || result.Stdout != want {
+		t.Fatalf("result = %+v, want stdout %q", result, want)
+	}
+}
+
+func TestGroupScriptShiftPastTheArgsFailsClosed(t *testing.T) {
+	_, handler := rendererScriptCluster(t)
+	for _, shift := range []string{"shift 5", "shift 99999999999999999999"} {
+		script := "run() {\n(\n  scontrol update state=\"${1}\" nodename=\"${2}\"\n)\n" + shift + "\n}; run"
+		result := handler.HandleCommand(simcore.ControlNode, shellquote.Join(script, []string{"DRAIN", "node-01"}))
+		if result.ExitCode != 2 || !strings.Contains(result.Stderr, "mcs: unsupported script") {
+			t.Errorf("%s: result = %+v, want unsupported script", shift, result)
+		}
+	}
+}
+
+func TestSetLineArgsReachTheScript(t *testing.T) {
+	cluster, handler := rendererScriptCluster(t)
+	reason := "x\"\n$(id)"
+	script := "(\n  scontrol update state=\"$1\" nodename=\"$2\" reason=\"$3\"\n)\necho \"group $2 exit=$?\"\n"
+	result := handler.HandleCommand(simcore.ControlNode, shellquote.Join("set --", []string{"DRAIN", "node-01", reason})+"\n"+script)
+	if result.ExitCode != 0 || result.Stdout != "group node-01 exit=0\n" {
+		t.Fatalf("result = %+v", result)
+	}
+	if node, _ := cluster.GetNode("node-01"); node.DrainReason != reason {
+		t.Errorf("reason = %q, want %q", node.DrainReason, reason)
+	}
+}
+
+func TestRunCallRoutesAndCallbacksSeeTheTextAsSent(t *testing.T) {
+	cluster, handler := rendererScriptCluster(t)
+	sent := shellquote.Join(`run() { scontrol update state="$1" nodename="$2" reason="$3"; }; run`, []string{"DRAIN", "node-01", "a b"})
+	const canonical = `scontrol update state=DRAIN nodename=node-01 reason="a b"`
+	defaultCommands := []string{}
+	cluster.RegisterRenderer(mcs.ActionSlurmDrain, func(ctx mcs.RenderContext) (mcs.CommandResponse, bool, error) {
+		defaultCommands = append(defaultCommands, ctx.Event.Command)
+		return mcs.CommandResponse{}, false, nil
+	})
+	var selected, called []string
+	result := handler.HandleCommandWithRendererSelector("node-01", sent, func(command string) (mcs.RendererFunc, []string) {
+		selected = append(selected, command)
+		return func(ctx mcs.RenderContext) (mcs.CommandResponse, bool, error) {
+			called = append(called, ctx.Event.Command)
+			return mcs.CommandResponse{}, false, nil
+		}, nil
+	})
+	if result.ExitCode != 0 {
+		t.Fatalf("result = %+v", result)
+	}
+	if !slices.Equal(selected, []string{sent}) || !slices.Equal(called, []string{sent}) {
+		t.Errorf("selector saw %q, callback saw %q, want the text as sent %q", selected, called, sent)
+	}
+	if !slices.Equal(defaultCommands, []string{canonical}) {
+		t.Errorf("default renderer saw %q, want %q", defaultCommands, canonical)
+	}
+	if node, _ := cluster.GetNode("node-01"); node.DrainReason != "a b" {
+		t.Errorf("reason = %q, want %q", node.DrainReason, "a b")
 	}
 }
