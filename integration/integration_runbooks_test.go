@@ -1708,7 +1708,9 @@ func (eb *ExecutionBuilder) WithControlValidationFor(bmcRoute string) *Execution
 // WithConnectivityTest registers the echo test command for polling behavior and the
 // cat /proc/uptime command for uptime verification after reboot.
 func (eb *ExecutionBuilder) WithConnectivityTest(succeeds bool) *ExecutionBuilder {
-	pattern := regexp.MustCompile("echo test")
+	// validate_host_present sends "echo test", and the reboot polls send echo with
+	// "test" as an arg, so it arrives quoted
+	pattern := regexp.MustCompile(`^echo '?test'?$`)
 	err := eb.sim.RegisterExecution(pattern, func(statement string, envVars map[string]string, count int) (exitCode int, stdout string, stderr string, fatal bool) {
 		eb.t.Logf("Echo command executed: %s (attempt %d) - returning exit code %d", statement, count, exitCode)
 		if succeeds {
@@ -1721,7 +1723,7 @@ func (eb *ExecutionBuilder) WithConnectivityTest(succeeds bool) *ExecutionBuilde
 	}
 	// Register uptime handler so verifyRebootUptime gets a parseable response.
 	// 0.5s uptime is always less than the >=1s elapsed since rebootIssuedAt in tests.
-	uptimePattern := regexp.MustCompile(`cat /proc/uptime`)
+	uptimePattern := regexp.MustCompile(`^cat '/proc/uptime'$`)
 	err = eb.sim.RegisterExecution(uptimePattern, func(statement string, envVars map[string]string, count int) (exitCode int, stdout string, stderr string, fatal bool) {
 		eb.t.Logf("Uptime command executed: %s (attempt %d)", statement, count)
 		return 0, "0.50 0.25", "", false
