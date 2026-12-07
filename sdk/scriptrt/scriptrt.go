@@ -1247,11 +1247,34 @@ func GetThreadLocalStorage(t *starlark.Thread) (*ThreadLocalStorage, bool) {
 	return GetThreadLocalStorageFromContext(ctx)
 }
 
-// MakeParamBuiltin creates a stub param() builtin for parsing compatibility.
-// This allows scripts using param() to parse without errors.
-// The actual implementation is provided by the agent module at execution time.
+// AgentToolsInParentVersionKey gates agent function tools that run in the
+// workflow that calls agent.execute, where the agent workflow gets each tool's
+// name and docstring and no source text.
+const AgentToolsInParentVersionKey = "agent-tools-in-parent"
+
+const paramLookupLocalKey = "agent-tool-param-lookup"
+
+// ParamLookup returns the value of param(module, key) in an agent tool call.
+type ParamLookup func(module, key string) (starlark.Value, error)
+
+// SetParamLookup makes param() on thread return the values of lookup.
+func SetParamLookup(thread *starlark.Thread, lookup ParamLookup) {
+	thread.SetLocal(paramLookupLocalKey, lookup)
+}
+
+// MakeParamBuiltin creates the param() builtin of scripts and the REPL. It
+// returns the values of the agent tool call that runs on the thread (see
+// SetParamLookup) and fails anywhere else.
 func MakeParamBuiltin() *starlark.Builtin {
 	return starlark.NewBuiltin("param", func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-		return nil, fmt.Errorf("param() is only available in agent tool execution context")
+		lookup, ok := thread.Local(paramLookupLocalKey).(ParamLookup)
+		if !ok {
+			return nil, fmt.Errorf("param() is only available in agent tool execution context")
+		}
+		var module, key string
+		if err := starlark.UnpackArgs("param", args, kwargs, "module", &module, "key", &key); err != nil {
+			return nil, err
+		}
+		return lookup(module, key)
 	})
 }

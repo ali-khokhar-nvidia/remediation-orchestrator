@@ -174,8 +174,8 @@ A `tools` list item may be:
 
 ```starlark
 tools = [
-    agent_healthcheck,                 # function value from this script or a loaded script
-    "agent_check_bcm",                 # function name resolved from the root script binding
+    agent_healthcheck,                 # function value
+    {"tool": agent_power_reset, "approval_required": True},
     {
         "tool": "uptime",
         "source": 'ssh.execute(param("ssh", "host"), "uptime")',
@@ -183,15 +183,24 @@ tools = [
 ]
 ```
 
+A function tool runs in the workflow that calls `agent.execute`. The agent workflow asks for a
+call by the tool's name and gets back what the call printed and returned, as text. The function
+runs on a copy of the caller's thread, so it sees the globals of its own file, and its module calls
+are calls of the calling workflow. When the agent workflow ends while a call runs, the call is
+cancelled, and `agent.execute` returns after it stops.
+
 Function tools must obey these rules:
 
 | Rule | Why |
 | --- | --- |
-| Define exactly one top-level `def` in the tool source. | The callable stays unambiguous and portable across the agent run. |
-| The function must take zero arguments. | Runtime values come from `param(...)`, not function parameters. |
-| The first statement must be a string literal docstring. | The docstring is included in the agent system prompt. |
-| The body must not call `load`, `getattr`, `dir`, or `globals`. | These are rejected as dangerous operations. |
+| Pass the function value: defined in this script or a loaded one, nested, a closure, or a struct field. | `agent.execute` calls that value. A name string or a built-in is rejected. |
+| The function must take zero arguments. | The agent calls it as `name()`. Give it runtime values through a closure. |
+| The first statement must be a string literal docstring. | The docstring is included in the agent system prompt. A lambda has none. |
 | Return compact Starlark values: dicts, lists, strings, numbers, booleans, or module result fields. | The tool output is fed back into the LLM and indexed. |
+
+An inline tool whose `source` is a `def` crosses to the agent workflow as text and runs there. Its
+source must define exactly one top-level `def` and must not call `load`, `getattr`, `dir`, or
+`globals`.
 
 Expression tools are for one-liners:
 
@@ -208,48 +217,29 @@ Expression tools must be a single expression statement, and that expression must
 call. Leading comments become the tool description. The expression is normalized and hashed; the
 agent must emit the exact registered expression when it wants to call that tool.
 
-## Tool Resolution
+## Tool Values
 
-Registry tools without inline `source` are resolved from the script context at the time
-`agent.execute` is called.
-
-Allowed:
-
-```starlark
-load("agent_tools.star", "agent_healthcheck")
-
-def run():
-    return agent.execute(prompt, choices, [agent_healthcheck], tool_params)
-```
-
-Also allowed:
+A tool without inline `source` is the function value in the `tools` list. Nothing is looked up by
+name, so an alias, a function that a loaded script loads from a third script, and a function
+reached through a struct field all run the function they name.
 
 ```starlark
 load("agent_tools.star", "agent_healthcheck")
 
-def run():
-    return agent.execute(prompt, choices, ["agent_healthcheck"], tool_params)
+def run(hostname):
+    def agent_uptime():
+        """Read the host uptime."""
+        return ssh.execute(hostname, "uptime")
+
+    return agent.execute(prompt, choices, [agent_healthcheck, agent_uptime], tool_params)
 ```
 
-Not allowed:
-
-```starlark
-# agent_hidden exists in agent_tools.star, but it is not loaded into this script.
-def run():
-    return agent.execute(prompt, choices, ["agent_hidden"], tool_params)
-```
-
-The resolver only exposes functions defined in the root script or explicitly imported with
-`load(...)` into the root script. Functions hidden inside dependency scripts are not tools. If the
-same name is loaded more than once, Starlark's last-write-wins binding is used.
-
-In REPL-style execution where there is no parent script, tools can be resolved from the current
-thread-local function source cache. In normal workflow scripts, prefer explicit definitions or
-explicit `load(...)` bindings.
+Two tools with the same function name are rejected, because the agent calls a tool by its name.
 
 ## Param Passing Contract
 
-Tools do not receive arguments. They read all runtime data through:
+A function tool gets runtime values from a closure, as `agent_uptime` does above. `param(...)` is
+kept for compatibility, and expression tools use it. A tool reads one value with:
 
 ```starlark
 value = param("module", "key")
@@ -272,9 +262,10 @@ tool_params = {
 }
 ```
 
-The agent package scans tool source for literal `param("module", "key")` calls and validates that
-each module and key exists before the agent starts. Missing params produce an
-`AgentWorkflowResults` with `choice = "ERROR"` and a validation message.
+The agent package scans the source of each inline tool for literal `param("module", "key")` calls
+and validates that each module and key exists before the agent starts. Missing params produce an
+`AgentWorkflowResults` with `choice = "ERROR"` and a validation message. A function tool that reads
+a missing key fails when it runs, and the agent gets the error as the tool output.
 
 Important restrictions:
 
@@ -283,7 +274,7 @@ Important restrictions:
 | `param` takes exactly two string arguments. | Always write `param("node", "id")`, not `param(ns, key)`. |
 | Static validation only sees literal module and key strings. | Dynamic param names can still fail at execution time and cost an iteration. |
 | Missing modules and keys are fatal to that tool call. | Build `tool_params` in the same helper that builds the tools list. |
-| Params are serialized through Temporal durable values. | Pass workflow-safe values. Existing scripts pass strings, booleans, lists, dicts, and structs. |
+| Params reach expression tools through Temporal durable values. | Pass workflow-safe values. Existing scripts pass strings, booleans, lists, dicts, and structs. Function tools get the values the script passed. |
 | Namespace names are just contracts. | Use names like `node`, `ssh`, `ticket`, `command`, or `validation` to make ownership obvious. |
 
 Use `param(...)` inside helper tools, not in the top-level agent prompt. The LLM sees tool docs and
@@ -328,11 +319,11 @@ The validator enforces:
 | Rule | Enforcement |
 | --- | --- |
 | The generated code must be one expression statement. | Assignments, loops, `if` statements, and multiple statements are rejected. |
-| Function tools must be called directly by name. | `agent_healthcheck()` is valid. Wrapping it in another expression is not. |
+| Function tools must be called directly by name, with no arguments. | `agent_healthcheck()` is valid. Wrapping it in another expression or passing it an argument is not. |
 | Exactly one allowed tool call per iteration. | Multiple registered tool calls in the expression are rejected. |
 | Expression tools must match the registered expression hash. | The model must use the exact expression shown in the tool docs. |
 | `choose(...)` is the only finalizer. | The first choice should be a literal valid choice ID. Function calls inside `choose` args are rejected. |
-| `load`, `getattr`, `dir`, and `globals` are forbidden. | These are rejected in generated code and in tool source validation. |
+| `load`, `getattr`, `dir`, and `globals` are forbidden. | These are rejected in generated code and in inline tool source. |
 
 A function tool may internally do multiple Remediation Orchestrator module calls, but that is still one agent tool
 from the LLM's perspective. If a tool is disruptive or multi-step, say that plainly in its

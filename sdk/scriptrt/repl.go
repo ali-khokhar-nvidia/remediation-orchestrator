@@ -121,14 +121,9 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 	var output strings.Builder
 
 	thread := s.getThread()
-	// Override thread.Print so print() calls from loaded modules (which use the
-	// thread's Print function rather than the REPL globals' print builtin) are
-	// also captured in the output buffer.
-	thread.Print = func(_ *starlark.Thread, msg string) {
-		output.WriteString(msg)
-		output.WriteString("\n")
-	}
-	thread.SetLocal(replPrintCaptureLocalKey, true)
+	// Capture print() calls from loaded modules too: they use the thread's
+	// Print function rather than the REPL globals' print builtin.
+	capturePrints(thread, &output)
 
 	for _, tm := range s.tms {
 		tm(thread)
@@ -140,7 +135,14 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 	}
 
 	s.globals["print"] = starlark.NewBuiltin("print", func(thread *starlark.Thread, fn *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-		output.WriteString(replPrint(args, kwargs))
+		msg := replPrint(args, kwargs)
+		if IsREPLPrintCaptureEnabled(thread) {
+			// A thread that captures prints, such as an agent tool call that
+			// CallWithREPLOutput runs, gets the print of a REPL-defined function.
+			thread.Print(thread, strings.TrimSuffix(msg, "\n"))
+		} else {
+			output.WriteString(msg)
+		}
 		return starlark.None, nil
 	})
 
@@ -183,6 +185,34 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 	}
 
 	return resultVal, output.String(), nil
+}
+
+// capturePrints sends the print output of thread to output, one line per print.
+func capturePrints(thread *starlark.Thread, output *strings.Builder) {
+	thread.Print = func(_ *starlark.Thread, msg string) {
+		output.WriteString(msg)
+		output.WriteString("\n")
+	}
+	thread.SetLocal(replPrintCaptureLocalKey, true)
+}
+
+// CallWithREPLOutput calls fn with no arguments on thread and returns its value
+// and the output that Execute gives for the expression fn(): the printed lines,
+// then the formatted value unless it is None, or "None" when both are empty.
+// The thread's prints go to that output.
+func CallWithREPLOutput(thread *starlark.Thread, fn starlark.Callable) (starlark.Value, string, error) {
+	var output strings.Builder
+	capturePrints(thread, &output)
+	val, err := starlark.Call(thread, fn, nil, nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("error evaluating code: %w", err)
+	}
+	if val != starlark.None {
+		output.WriteString(formatStarlarkValue(val, 0))
+	} else if output.Len() == 0 {
+		output.WriteString("None")
+	}
+	return val, output.String(), nil
 }
 
 func soleExpr(f *syntax.File) syntax.Expr {

@@ -27,24 +27,23 @@ result = agent.execute(prompt, choices, tools, tool_params)
 ## Defining Tools
 
 ### Function Style (Recommended)
-Define functions in your script with **no parameters**. Access data via `param()`:
+Pass functions with **no parameters**. A function tool runs in the workflow that calls
+`agent.execute`, so a closure gives it runtime values:
 
 ```starlark
-def check_disk():
-    """Check disk usage on target system."""
-    # Access params via param("module_name", "param_key")
-    hostname = param("system", "hostname")
-    result = ssh.execute(hostname, "df -h")
-    return {"disk_usage": result}
+def make_tools(hostname):
+    def check_disk():
+        """Check disk usage on target system."""
+        return {"disk_usage": ssh.execute(hostname, "df -h")}
 
-def check_memory():
-    """Check memory status."""
-    hostname = param("system", "hostname")
-    result = ssh.execute(hostname, "free -m")
-    return {"memory": result}
+    def check_memory():
+        """Check memory status."""
+        return {"memory": ssh.execute(hostname, "free -m")}
+
+    return [check_disk, check_memory]
 
 # Pass functions directly in tools list
-tools = [check_disk, check_memory]
+tools = make_tools(hostname)
 ```
 
 ### Expression Style (For Simple Commands)
@@ -63,7 +62,7 @@ tools = [
 
 ## The `param()` Builtin
 
-The `param()` function is how tools access data without having parameters. It retrieves values from the `tool_params` map you pass to `agent.execute()`.
+The `param()` function retrieves values from the `tool_params` map you pass to `agent.execute()`. Expression tools use it. Function tools can use it too, for compatibility; a closure is simpler.
 
 ### Syntax
 ```starlark
@@ -183,8 +182,8 @@ def diagnose_issue(hostname, cluster_config):
 
 ## Key Rules
 
-1. **No Parameters in Tool Functions**: Tools must be parameter-free. Use `param()` to access data
-2. **Same Script**: All tools must be defined in the same script that calls `agent.execute()`
+1. **No Parameters in Tool Functions**: Tools must be parameter-free. Use a closure or `param()` to access data
+2. **Function Values**: Pass the function itself. It may be defined in this script or a loaded one, nested, or reached through a struct field
 3. **Return Values**: Tools should return dicts or simple values the agent can interpret
 4. **Docstrings**: Add clear docstrings - the agent uses these to understand tool purpose
 
@@ -195,10 +194,12 @@ def diagnose_issue(hostname, cluster_config):
 def bad_tool(hostname):  # No parameters allowed!
     return ssh.execute(hostname, "ls")
 
-# GOOD - Use param() instead
-def good_tool():  #No parameters
-    hostname = param("ssh", "hostname")  # Access via param()
-    return ssh.execute(hostname, "ls")
+# GOOD - Use a closure instead
+def make_good_tool(hostname):
+    def good_tool():  # No parameters
+        """List the home directory."""
+        return ssh.execute(hostname, "ls")
+    return good_tool
 ```
 
 ### Approval Required (not currently in use)

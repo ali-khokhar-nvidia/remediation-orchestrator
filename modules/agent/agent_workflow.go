@@ -267,7 +267,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 
 		// Validate code
 		toolNames := extractToolNames(args.Tools)
-		validateResult, vErr := ValidateAgentCode(result.StarlarkCode, toolNames, toolsMap, args.Choices)
+		validateResult, vErr := ValidateAgentCode(result.StarlarkCode, toolNames, toolsMap, args.Choices, args.ArgFreeToolCalls)
 		if vErr != nil {
 			lastError = vErr.Error()
 			totalErrors++
@@ -336,7 +336,22 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 		var output string
 		var execErr error
 
-		if validateResult.IsExpression {
+		if tool := toolsMap[validateResult.Command]; !validateResult.IsExpression && tool != nil && tool.RunInParent {
+			var waitErr error
+			output, execErr, waitErr = callToolInParent(ctx, validateResult.Command, currentIteration, deadline)
+			if waitErr != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
+				choice := "ERROR"
+				if !deadline.IsZero() && !workflow.Now(ctx).Before(deadline) {
+					choice = "TIMEOUT"
+				}
+				mod.recordChoiceMade(ctx, choice, currentIteration)
+				mod.recordCompletion(ctx, enableIndexing, wfID, runID, choice, waitErr.Error(), totalErrors+1, workflowStartTime)
+				return &AgentWorkflowResults{Choice: choice, Description: waitErr.Error(), IterationsToChoice: currentIteration, TotalErrors: totalErrors + 1, TokensInput: totalTokensInput, TokensOutput: totalTokensOutput, Model: lastModel, EffortLevel: lastEffort, AgentLabel: agentLabel}
+			}
+		} else if validateResult.IsExpression {
 			val, output, execErr = repl.Execute(validateResult.Expression, execOpts...)
 		} else {
 			val, output, execErr = repl.Execute(result.StarlarkCode, execOpts...)
@@ -515,7 +530,7 @@ func extractToolNames(tools []RegisteredTool) []string {
 
 func (mod *Module) preloadTools(repl *scriptrt.REPLSession, tools []RegisteredTool, execOpts ...scriptrt.REPLExecuteOption) error {
 	for _, tool := range tools {
-		if tool.ToolType == ToolTypeFunction {
+		if tool.ToolType == ToolTypeFunction && !tool.RunInParent {
 			if _, _, err := repl.Execute(tool.Source, execOpts...); err != nil {
 				return fmt.Errorf("failed to load tool %s: %w", tool.Name, err)
 			}

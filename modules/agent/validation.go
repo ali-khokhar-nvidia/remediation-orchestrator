@@ -26,6 +26,9 @@ type CodeValidator struct {
 	allowedTools    []string
 	registeredTools map[string]*RegisteredTool
 	validChoices    map[string]string
+	// argFreeToolCalls requires a function tool call to be exactly name(), so
+	// no argument code runs.
+	argFreeToolCalls bool
 }
 
 func (cv *CodeValidator) Validate(code string) (*ValidateResult, error) {
@@ -54,8 +57,10 @@ func (cv *CodeValidator) Validate(code string) (*ValidateResult, error) {
 
 	// Function tool validator handles all remaining cases
 	functionValidator := &functionToolValidator{
-		allowedTools: cv.allowedTools,
-		validChoices: cv.validChoices,
+		allowedTools:     cv.allowedTools,
+		validChoices:     cv.validChoices,
+		registeredTools:  cv.registeredTools,
+		argFreeToolCalls: cv.argFreeToolCalls,
 	}
 	return functionValidator.validate(expr)
 }
@@ -87,8 +92,10 @@ func (v *expressionToolValidator) validate(code string) (*ValidateResult, error)
 }
 
 type functionToolValidator struct {
-	allowedTools []string
-	validChoices map[string]string
+	allowedTools     []string
+	validChoices     map[string]string
+	registeredTools  map[string]*RegisteredTool
+	argFreeToolCalls bool
 }
 
 func (v *functionToolValidator) validate(expr syntax.Expr) (*ValidateResult, error) {
@@ -115,6 +122,12 @@ func (v *functionToolValidator) validate(expr syntax.Expr) (*ValidateResult, err
 	// Validate the top-level call is in the allowed list
 	if err := starlarkutil.ValidateFunctionInList(fnName, v.allowedTools); err != nil {
 		return nil, fmt.Errorf("tool %q is not allowed in this context. Allowed tools: %v", fnName, v.allowedTools)
+	}
+
+	if tool, ok := v.registeredTools[fnName]; ok && v.argFreeToolCalls && tool.ToolType == ToolTypeFunction {
+		if _, isName := call.Fn.(*syntax.Ident); !isName || len(call.Args) > 0 {
+			return nil, fmt.Errorf("function tool %q takes no arguments: call it exactly as %s()", fnName, fnName)
+		}
 	}
 
 	return &ValidateResult{

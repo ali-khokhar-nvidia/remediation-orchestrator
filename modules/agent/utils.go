@@ -103,36 +103,43 @@ func createParamBuiltin(rt *scriptrt.Runtime, toolParamsMap map[string]map[strin
 		if err := starlark.UnpackArgs("param", argsT, kwargs, "module", &modName, "key", &key); err != nil {
 			return nil, err
 		}
-		modKV, ok := toolParamsMap[modName]
-		if !ok {
-			return nil, fmt.Errorf("param: unknown module %q", modName)
-		}
-		val, ok := modKV[key]
-		if !ok {
-			return nil, fmt.Errorf("param: key %q missing in module %q", key, modName)
-		}
-
-		// If the value is already a starlark.Value
-		if sv, ok := val.(starlark.Value); ok {
-			return sv, nil
-		}
-
-		// Use scriptrt to convert arbitrary Go values
-		starWrapper := scriptrt.MakeStarValue("param value", val)
-		starVal, err := starWrapper.ToStarValue(rt, "param")
-		if err != nil {
-			return nil, fmt.Errorf("param: failed to convert value for %s.%s to starlark type: %w", modName, key, err)
-		}
-		return starVal, nil
+		return lookupParam(rt, toolParamsMap, modName, key)
 	})
 }
 
-// ValidateAgentCode validates generated agent code and returns enhanced errors
-func ValidateAgentCode(code string, allowedTools []string, registeredTools map[string]*RegisteredTool, validChoices map[string]string) (*ValidateResult, error) {
+// lookupParam returns the value of param(modName, key) from the tool params.
+func lookupParam(rt *scriptrt.Runtime, toolParamsMap map[string]map[string]any, modName, key string) (starlark.Value, error) {
+	modKV, ok := toolParamsMap[modName]
+	if !ok {
+		return nil, fmt.Errorf("param: unknown module %q", modName)
+	}
+	val, ok := modKV[key]
+	if !ok {
+		return nil, fmt.Errorf("param: key %q missing in module %q", key, modName)
+	}
+
+	// If the value is already a starlark.Value
+	if sv, ok := val.(starlark.Value); ok {
+		return sv, nil
+	}
+
+	// Use scriptrt to convert arbitrary Go values
+	starWrapper := scriptrt.MakeStarValue("param value", val)
+	starVal, err := starWrapper.ToStarValue(rt, "param")
+	if err != nil {
+		return nil, fmt.Errorf("param: failed to convert value for %s.%s to starlark type: %w", modName, key, err)
+	}
+	return starVal, nil
+}
+
+// ValidateAgentCode validates generated agent code and returns enhanced errors.
+// With argFreeToolCalls, a function tool call must be exactly name().
+func ValidateAgentCode(code string, allowedTools []string, registeredTools map[string]*RegisteredTool, validChoices map[string]string, argFreeToolCalls bool) (*ValidateResult, error) {
 	validator := &CodeValidator{
-		allowedTools:    allowedTools,
-		registeredTools: registeredTools,
-		validChoices:    validChoices,
+		allowedTools:     allowedTools,
+		registeredTools:  registeredTools,
+		validChoices:     validChoices,
+		argFreeToolCalls: argFreeToolCalls,
 	}
 	return validator.Validate(code)
 }

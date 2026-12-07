@@ -97,6 +97,9 @@ type RegisteredTool struct {
 	SourceHash       string              `json:"source_hash"`
 	RequiredParams   map[string][]string `json:"required_params"`
 	ToolType         string              `json:"tool_type"` // "function" or "expression"
+	// RunInParent marks a function tool that the workflow calling
+	// agent.execute runs; it has no Source.
+	RunInParent bool `json:"run_in_parent,omitempty"`
 	// Expression tool fields
 	ModuleName   string `json:"module_name,omitempty"`
 	FunctionName string `json:"function_name,omitempty"`
@@ -123,6 +126,9 @@ type AgentWorkflowArgs struct {
 	// passes. They run after the decision is made and never affect it.
 	ReflectGaps    bool `json:"reflect_gaps,omitempty"`
 	ReflectHandoff bool `json:"reflect_handoff,omitempty"`
+	// ArgFreeToolCalls requires each function tool call to be exactly name().
+	// agent.execute sets it with tools that run in the parent.
+	ArgFreeToolCalls bool `json:"arg_free_tool_calls,omitempty"`
 }
 
 type AgentWorkflowResults struct {
@@ -487,27 +493,36 @@ func (mod *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.Star
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The choice the agent made"},
 			},
-			func(ctx workflow.Context, prompt string, choices map[string]string, tools []interface{}, toolParams map[string]map[string]any, label string, debugMetadata map[string]interface{}, reflectGaps bool, reflectHandoff bool) (*AgentWorkflowResults, error) {
+			func(ctx workflow.Context, thread *starlark.Thread, prompt string, choices map[string]string, tools []interface{}, toolParams map[string]map[string]any, label string, debugMetadata map[string]interface{}, reflectGaps bool, reflectHandoff bool) (*AgentWorkflowResults, error) {
 				timeoutResultVersion := workflow.GetVersion(ctx, agentExecuteTimeoutResultVersionKey, workflow.DefaultVersion, 1)
+				// At version 1 function tools run here, in the caller, and cross to the agent workflow by name.
+				toolsInParent := workflow.GetVersion(ctx, scriptrt.AgentToolsInParentVersionKey, workflow.DefaultVersion, 1) >= 1
 				if label == "" {
 					label = "default"
 				}
 				workflow.GetLogger(ctx).Info("agent.execute: starting agent workflow", "label", label)
 
-				tls, _ := scriptrt.GetThreadLocalStorageFromContext(ctx)
+				var allTools []RegisteredTool
+				var functions map[string]*starlark.Function
+				var err error
+				if toolsInParent {
+					allTools, functions, err = buildParentRunTools(tools, toolParams)
+				} else {
+					tls, _ := scriptrt.GetThreadLocalStorageFromContext(ctx)
 
-				var parentScript *scriptrt.Script
-				if s != nil {
-					parentScript = s.GetScript()
+					var parentScript *scriptrt.Script
+					if s != nil {
+						parentScript = s.GetScript()
+					}
+
+					var loadedScripts []*scriptrt.Script
+					if s != nil {
+						// Includes the full transitive dependency closure (pinned at workflow start).
+						loadedScripts = s.DependencyScriptsList()
+					}
+
+					allTools, err = buildAndValidateAllTools(tls, parentScript, loadedScripts, tools, toolParams)
 				}
-
-				var loadedScripts []*scriptrt.Script
-				if s != nil {
-					// Includes the full transitive dependency closure (pinned at workflow start).
-					loadedScripts = s.DependencyScriptsList()
-				}
-
-				allTools, err := buildAndValidateAllTools(tls, parentScript, loadedScripts, tools, toolParams)
 				if err != nil {
 					return &AgentWorkflowResults{
 						Choice:               "ERROR",
@@ -541,12 +556,17 @@ func (mod *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.Star
 						InitialFeatureFlags: scriptworkflow.GetAllAmbientFeatureFlags(ctx),
 						ReflectGaps:         reflectGaps,
 						ReflectHandoff:      reflectHandoff,
+						ArgFreeToolCalls:    toolsInParent,
 					},
 				)
 
 				var res AgentWorkflowResults
 				if err == nil {
-					err = future.Get(ctx, &res)
+					if toolsInParent {
+						err = mod.awaitAgentRunningTools(ctx, thread, future, functions, toolParams, &res)
+					} else {
+						err = future.Get(ctx, &res)
+					}
 				}
 				if err != nil {
 					if mod.metrics != nil {
