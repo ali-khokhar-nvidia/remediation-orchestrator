@@ -44,6 +44,35 @@ func ExtractFunctions(scriptName, scriptContents string, scriptID uuid.UUID, scr
 	return functions, nil
 }
 
+// FunctionSourceAt returns the source of the def statement whose def keyword is
+// at pos in the script, at any nesting depth.
+func FunctionSourceAt(scriptName, scriptContents string, pos syntax.Position) (string, error) {
+	opts := &syntax.FileOptions{
+		Set:       true,
+		Recursion: true,
+	}
+	file, err := opts.Parse(scriptName, scriptContents, 0)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse script: %w", err)
+	}
+
+	var def *syntax.DefStmt
+	syntax.Walk(file, func(n syntax.Node) bool {
+		if def != nil {
+			return false
+		}
+		if d, ok := n.(*syntax.DefStmt); ok && d.Def.Line == pos.Line && d.Def.Col == pos.Col {
+			def = d
+			return false
+		}
+		return true
+	})
+	if def == nil {
+		return "", fmt.Errorf("no def statement at %s:%d:%d", scriptName, pos.Line, pos.Col)
+	}
+	return ExtractFunctionSourceFromDef(def, scriptContents), nil
+}
+
 // extractFunctionFromDef extracts a ScriptFunction from a DefStmt
 func extractFunctionFromDef(defStmt *syntax.DefStmt, scriptName, scriptContents string, scriptID uuid.UUID, scriptHash string) *ScriptFunction {
 	fn := &ScriptFunction{

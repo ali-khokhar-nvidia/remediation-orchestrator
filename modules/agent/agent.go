@@ -39,6 +39,9 @@ const (
 	ModuleName                          = workflownames.AgentModule
 	AgentWorkflowName                   = workflownames.AgentWorkflow
 	agentExecuteTimeoutResultVersionKey = "agent-execute-timeout-result"
+	// Version 1 takes a function tool's source from its own def statement in
+	// place of a lookup of its name in the calling script.
+	agentExecuteToolDefinitionVersionKey = "agent-execute-tool-definition"
 )
 
 // Tool type constants
@@ -489,6 +492,7 @@ func (mod *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.Star
 			},
 			func(ctx workflow.Context, prompt string, choices map[string]string, tools []interface{}, toolParams map[string]map[string]any, label string, debugMetadata map[string]interface{}, reflectGaps bool, reflectHandoff bool) (*AgentWorkflowResults, error) {
 				timeoutResultVersion := workflow.GetVersion(ctx, agentExecuteTimeoutResultVersionKey, workflow.DefaultVersion, 1)
+				toolDefinitionVersion := workflow.GetVersion(ctx, agentExecuteToolDefinitionVersionKey, workflow.DefaultVersion, 1)
 				if label == "" {
 					label = "default"
 				}
@@ -507,7 +511,13 @@ func (mod *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.Star
 					loadedScripts = s.DependencyScriptsList()
 				}
 
-				allTools, err := buildAndValidateAllTools(tls, parentScript, loadedScripts, tools, toolParams)
+				// A REPL session has no script; its tools keep the lookup by name.
+				var functionSource functionSourceFunc
+				if toolDefinitionVersion >= 1 && parentScript != nil {
+					functionSource = s.FunctionSource
+				}
+
+				allTools, err := buildAndValidateAllTools(tls, parentScript, loadedScripts, functionSource, tools, toolParams)
 				if err != nil {
 					return &AgentWorkflowResults{
 						Choice:               "ERROR",

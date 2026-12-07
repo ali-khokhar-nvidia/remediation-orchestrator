@@ -314,8 +314,13 @@ type RegistryToolConfig struct {
 	ApprovalRequired bool
 }
 
-// buildAndValidateAllTools builds and validates all tools (inline + registry)
-func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *scriptrt.Script, loadedScripts []*scriptrt.Script, tools []interface{}, toolParams map[string]map[string]any) ([]RegisteredTool, error) {
+// functionSourceFunc returns the source of a function tool's def statement.
+type functionSourceFunc func(fn *starlark.Function) (string, error)
+
+// buildAndValidateAllTools builds and validates all tools (inline + registry).
+// With functionSource set, a function tool without inline source takes the
+// source of its own def statement; without it, the tool is looked up by name.
+func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *scriptrt.Script, loadedScripts []*scriptrt.Script, functionSource functionSourceFunc, tools []interface{}, toolParams map[string]map[string]any) ([]RegisteredTool, error) {
 	if len(tools) == 0 {
 		return nil, nil
 	}
@@ -334,6 +339,7 @@ func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *sc
 		var approvalRequired bool
 		var source string
 		var hasSource bool
+		var fn *starlark.Function
 
 		switch v := item.(type) {
 		case string:
@@ -343,6 +349,7 @@ func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *sc
 		case *starlark.Function:
 			toolName = v.Name()
 			approvalRequired = false
+			fn = v
 
 		case starlark.Value:
 			if fn, ok := v.(*starlark.Function); ok {
@@ -359,8 +366,9 @@ func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *sc
 			}
 
 			// Handle both string and *starlark.Function as tool name
-			if fn, ok := nameVal.(*starlark.Function); ok {
-				toolName = fn.Name()
+			if f, ok := nameVal.(*starlark.Function); ok {
+				toolName = f.Name()
+				fn = f
 			} else if name, ok := nameVal.(string); ok {
 				toolName = name
 			} else {
@@ -384,6 +392,17 @@ func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *sc
 
 		default:
 			return nil, fmt.Errorf("invalid tool at index %d: expected string, function, or dict, got %T", i, item)
+		}
+
+		if !hasSource && fn != nil && functionSource != nil {
+			src, err := functionSource(fn)
+			if err != nil {
+				return nil, fmt.Errorf("tool %q at index %d: %w", toolName, i, err)
+			}
+			source, hasSource = src, true
+			if tls != nil {
+				tls.SetFunctionSource(toolName, src)
+			}
 		}
 
 		// Check for duplicates

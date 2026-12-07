@@ -22,6 +22,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starlarkutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
 	starlarkjson "github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/lib/json"
 	starlarkmath "github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/lib/math"
@@ -457,6 +458,7 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 	for _, opt := range opts {
 		opt(s)
 	}
+	s.depScriptLoader.root = s.script
 
 	if s.InWorkflow() {
 		s.logger = slog.New(NewWorkflowSlogHandler(workflow.GetLogger(s.wctx), "script_name", s.script.Name))
@@ -496,6 +498,45 @@ func (s *Session) IsValidationSession() bool {
 
 func (s *Session) GetScript() *Script {
 	return s.script
+}
+
+// FunctionSource returns the source of fn's def statement, read from the script
+// of this run that defines fn: the session's own script, the run's root script,
+// or one of its dependency scripts. A lambda has no def statement, and the
+// source of a closure does not carry the values it captured, so both are errors.
+func (s *Session) FunctionSource(fn *starlark.Function) (string, error) {
+	if fn.Name() == "lambda" {
+		return "", errors.New("a lambda has no def statement")
+	}
+	if fn.NumFreeVars() > 0 {
+		return "", fmt.Errorf("function %q uses variables of its enclosing function", fn.Name())
+	}
+	pos := fn.Position()
+	script := s.runScript(pos.Filename())
+	if script == nil {
+		return "", fmt.Errorf("function %q is defined in %q, which is not a script of this run", fn.Name(), pos.Filename())
+	}
+	return starlarkutil.FunctionSourceAt(script.Name, script.Contents, pos)
+}
+
+// runScript returns the script of this run named name.
+func (s *Session) runScript(name string) *Script {
+	if s.script != nil && s.script.Name == name {
+		return s.script
+	}
+	sl := s.depScriptLoader
+	if sl == nil {
+		return nil
+	}
+	if sl.root != nil && sl.root.Name == name {
+		return sl.root
+	}
+	for _, sc := range wfutil.Iterate(sl.dependencyScripts) {
+		if sc != nil && sc.Name == name {
+			return sc
+		}
+	}
+	return nil
 }
 
 // DependencyScriptsList returns the load() dependency script set as a deterministic list.

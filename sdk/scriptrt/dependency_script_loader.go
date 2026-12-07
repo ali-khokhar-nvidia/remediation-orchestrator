@@ -17,6 +17,9 @@ import (
 type dependencyScriptLoader struct {
 	mu sync.Mutex
 
+	// root is the script of the run's main session, set by LoadScript.
+	root *Script
+
 	// Key is the script name passed to load(), like "tool.star".
 	dependencyScripts map[string]*Script
 

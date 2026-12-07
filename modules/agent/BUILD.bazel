@@ -92,6 +92,7 @@ go_test(
         "param_extraction_test.go",
         "reflection_test.go",
         "test_helpers_test.go",
+        "tool_definition_test.go",
         "utils_test.go",
     ],
     data = glob(["testdata/**"]),
