@@ -352,12 +352,7 @@ func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *sc
 			fn = v
 
 		case starlark.Value:
-			if fn, ok := v.(*starlark.Function); ok {
-				toolName = fn.Name()
-				approvalRequired = false
-			} else {
-				return nil, fmt.Errorf("invalid tool at index %d: expected string, function, or dict, got starlark.Value of type %T", i, v)
-			}
+			return nil, fmt.Errorf("invalid tool at index %d: expected string, function, or dict, got starlark.Value of type %T", i, v)
 
 		case map[string]any:
 			nameVal, hasName := v["tool"]
