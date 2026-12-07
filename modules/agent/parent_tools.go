@@ -156,9 +156,16 @@ func (mod *Module) awaitAgentRunningTools(ctx workflow.Context, thread *starlark
 	done := false
 	var childErr error
 
+	// A selector takes only futures the SDK made, and an interceptor can wrap
+	// the agent workflow's future, so a coroutine waits on it and settles one.
+	childDone, settleChildDone := workflow.NewFuture(ctx)
+	workflow.Go(ctx, func(gctx workflow.Context) {
+		settleChildDone.SetError(future.Get(gctx, res))
+	})
+
 	selector := workflow.NewSelector(ctx)
-	selector.AddFuture(future, func(f workflow.Future) {
-		childErr = f.Get(ctx, res)
+	selector.AddFuture(childDone, func(f workflow.Future) {
+		childErr = f.Get(ctx, nil)
 		done = true
 	})
 	selector.AddReceive(calls, func(c workflow.ReceiveChannel, _ bool) {
