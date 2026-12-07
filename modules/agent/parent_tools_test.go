@@ -21,7 +21,10 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 )
 
-const parentToolsChildName = "agent-parent-tools-child"
+const (
+	parentToolsChildName     = "agent-parent-tools-child"
+	parentToolsArgsChildName = "agent-parent-tools-args-child"
+)
 
 // parentToolsFixture runs agent.execute from a script or a REPL with the real
 // agent workflow as the child and a scripted LLM.
@@ -36,6 +39,8 @@ type parentToolsFixture struct {
 	probes      int
 	toolStopped bool
 	stoppedAt   time.Time
+
+	childArgs AgentWorkflowArgs // what the args child received
 }
 
 func newParentToolsFixture(t *testing.T, codes ...string) *parentToolsFixture {
@@ -77,6 +82,12 @@ func newParentToolsFixture(t *testing.T, codes ...string) *parentToolsFixture {
 	f.mod.generateCode = temporalutil.NewExecuteActivityFunc(ModuleName, "parent_tools_test_generate", generate, temporalutil.DefaultFastTimeout)
 	f.env.RegisterActivityWithOptions(generate, activity.RegisterOptions{Name: ModuleName + "/parent_tools_test_generate"})
 	f.env.RegisterWorkflowWithOptions(f.mod.AgentWorkflow, workflow.RegisterOptions{Name: parentToolsChildName})
+	// Records its arguments in place of the agent workflow. The test suite
+	// rejects a registration after a mock, so it is registered here.
+	f.env.RegisterWorkflowWithOptions(func(_ workflow.Context, args AgentWorkflowArgs) (*AgentWorkflowResults, error) {
+		f.childArgs = args
+		return &AgentWorkflowResults{Choice: "DONE"}, nil
+	}, workflow.RegisterOptions{Name: parentToolsArgsChildName})
 	f.env.OnGetVersion("agent-self-indexing", workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
 	f.env.OnGetVersion(agentAmbientFeatureFlagsVersionKey, workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
 	return f
@@ -377,16 +388,12 @@ def main():
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f := newParentToolsFixture(t)
-			var got AgentWorkflowArgs
-			f.env.RegisterWorkflowWithOptions(func(_ workflow.Context, args AgentWorkflowArgs) (*AgentWorkflowResults, error) {
-				got = args
-				return &AgentWorkflowResults{Choice: "DONE"}, nil
-			}, workflow.RegisterOptions{Name: "agent-parent-tools-args-child"})
-			f.mod.agentWorkflowName = "agent-parent-tools-args-child"
+			f.mod.agentWorkflowName = parentToolsArgsChildName
 			f.env.OnGetVersion(scriptrt.AgentToolsInParentVersionKey, workflow.DefaultVersion, 1).Return(test.version)
 			if choice := f.runScript(root, nil, "main"); choice != "DONE" {
 				t.Fatalf("choice=%q want DONE", choice)
 			}
+			got := f.childArgs
 			if len(got.Tools) != 1 || got.Tools[0].Name != "check" || got.Tools[0].Docstring != "Check." {
 				t.Fatalf("tools=%+v", got.Tools)
 			}
