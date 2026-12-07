@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -220,6 +221,21 @@ func TestBulkReindexMissingTargetRemainsBatchResult(t *testing.T) {
 				t.Fatalf("Describe calls = %d, want 1", fake.describeCalls)
 			}
 		})
+	}
+}
+
+func TestBulkReindexStopsOnUnverifiedTarget(t *testing.T) {
+	fake := &indexerTenantClient{describeErr: errors.New("describe unavailable")}
+	getClient := func(context.Context) client.Client { return fake }
+	ctx := tenant.NewContext(t.Context(), &tenant.TenantContext{
+		SelectedTenants: []uuid.UUID{uuid.MustParse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")},
+		TenantID:        "tenant-a",
+	})
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/bulk", bytes.NewReader([]byte(`{"workflows":[{"workflow_id":"target"}]}`)))
+	rec := httptest.NewRecorder()
+	StartBulkReindexHandler(workflowexec.NewTenantExecutor(workflowexec.ModeMulti), getClient, "queue", "bulk-", "bulk-reindex")(rec, req)
+	if rec.Code != http.StatusInternalServerError || fake.describeCalls != 1 || fake.executeCalls != 0 {
+		t.Fatalf("status = %d, describe calls = %d, execute calls = %d: %s", rec.Code, fake.describeCalls, fake.executeCalls, rec.Body.String())
 	}
 }
 

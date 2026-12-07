@@ -325,11 +325,13 @@ func TestSingleTenantRunActionsCheckLegacyOwner(t *testing.T) {
 
 func TestBulkStartReportsUnverifiedTargets(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		err  error
+		name         string
+		err          error
+		wantStatus   int
+		wantExecutes int
 	}{
-		{"missing", serviceerror.NewNotFound("missing")},
-		{"unavailable", errors.New("describe unavailable")},
+		{"missing", serviceerror.NewNotFound("missing"), http.StatusOK, 1},
+		{"unavailable", errors.New("describe unavailable"), http.StatusInternalServerError, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ss, _, mux := setupScriptServerTest(t)
@@ -345,8 +347,11 @@ func TestBulkStartReportsUnverifiedTargets(t *testing.T) {
 			req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/script/bulk_cancel_workflow", strings.NewReader(`{"workflows":[{"workflow_id":"target","run_id":"run-1"}],"reason":"test"}`))
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, req)
-			if rec.Code != http.StatusOK || fake.describeCalls != 1 || fake.executeCalls != 1 {
-				t.Fatalf("status=%d describes=%d executes=%d: %s", rec.Code, fake.describeCalls, fake.executeCalls, rec.Body.String())
+			if rec.Code != tc.wantStatus || fake.describeCalls != 1 || fake.executeCalls != tc.wantExecutes {
+				t.Fatalf("status=%d describes=%d executes=%d, want status=%d executes=%d: %s", rec.Code, fake.describeCalls, fake.executeCalls, tc.wantStatus, tc.wantExecutes, rec.Body.String())
+			}
+			if tc.wantStatus != http.StatusOK {
+				return
 			}
 			var entry map[string]any
 			if err := json.NewDecoder(&logs).Decode(&entry); err != nil {
