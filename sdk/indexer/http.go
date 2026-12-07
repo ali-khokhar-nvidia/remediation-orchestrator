@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 	"golang.org/x/sync/errgroup"
 
@@ -151,10 +152,14 @@ func StartBulkReindexHandler(tenantWorkflowExecutor *workflowexec.TenantExecutor
 			}
 			target := target
 			checks.Go(func() error {
-				if err := describeReindexTarget(checkCtx, targetClient, target.WorkflowID, target.RunID); errors.Is(err, core.ErrWorkflowNotInTenant) {
-					return err
+				err := describeReindexTarget(checkCtx, targetClient, target.WorkflowID, target.RunID)
+				// A run Temporal no longer knows cannot belong to another tenant; the
+				// reindex workflow reports it as a per-target result.
+				var notFound *serviceerror.NotFound
+				if errors.As(err, &notFound) {
+					return nil
 				}
-				return nil
+				return err
 			})
 		}
 		if err := checks.Wait(); err != nil {

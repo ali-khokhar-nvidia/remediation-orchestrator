@@ -34,6 +34,7 @@ import (
 
 	"github.com/google/uuid"
 	"go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/serviceerror"
 	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/sdk/client"
 )
@@ -1241,13 +1242,22 @@ func (ss *ScriptServer) startBulkOperationWorkflow(w http.ResponseWriter, r *htt
 			continue
 		}
 		_, err := core.DescribeWorkflowForTenant(ctx, temporalutil.ClientFromContext(ctx), target.WorkflowID, target.RunID)
+		if err == nil {
+			continue
+		}
+		// A run Temporal no longer knows cannot belong to another tenant; the
+		// bulk workflow reports it as a per-target result.
+		var notFound *serviceerror.NotFound
+		if errors.As(err, &notFound) {
+			ss.logger.Warn("Unable to verify bulk workflow target ownership", "operation", opType, "workflow_id", target.WorkflowID, "run_id", target.RunID, "error", err)
+			continue
+		}
 		if errors.Is(err, core.ErrWorkflowNotInTenant) {
 			http.Error(w, "workflow not found", http.StatusNotFound)
-			return
+		} else {
+			http.Error(w, fmt.Sprintf("Failed to describe workflow: %v", err), http.StatusInternalServerError)
 		}
-		if err != nil {
-			ss.logger.Warn("Unable to verify bulk workflow target ownership", "operation", opType, "workflow_id", target.WorkflowID, "run_id", target.RunID, "error", err)
-		}
+		return
 	}
 
 	workflowID := fmt.Sprintf("bulk-%s-%d", opType, time.Now().UnixNano())
