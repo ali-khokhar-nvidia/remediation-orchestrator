@@ -184,7 +184,7 @@ def diagnose_issue(hostname, cluster_config):
 ## Key Rules
 
 1. **No Parameters in Tool Functions**: Tools must be parameter-free. Use `param()` to access data
-2. **Same Script**: All tools must be defined in the same script that calls `agent.execute()`
+2. **Function Values**: Pass each tool as the function itself; it may be defined in any script of the run
 3. **Return Values**: Tools should return dicts or simple values the agent can interpret
 4. **Docstrings**: Add clear docstrings - the agent uses these to understand tool purpose
 

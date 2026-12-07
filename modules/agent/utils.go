@@ -320,7 +320,9 @@ type functionSourceFunc func(fn *starlark.Function) (string, error)
 // buildAndValidateAllTools builds and validates all tools (inline + registry).
 // With functionSource set, a function tool without inline source takes the
 // source of its own def statement; without it, the tool is looked up by name.
-func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *scriptrt.Script, loadedScripts []*scriptrt.Script, functionSource functionSourceFunc, tools []interface{}, toolParams map[string]map[string]any) ([]RegisteredTool, error) {
+// Without acceptToolNames, a tool given by name (a string, or a dict whose
+// tool is a string and that has no source) is an error.
+func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *scriptrt.Script, loadedScripts []*scriptrt.Script, functionSource functionSourceFunc, acceptToolNames bool, tools []interface{}, toolParams map[string]map[string]any) ([]RegisteredTool, error) {
 	if len(tools) == 0 {
 		return nil, nil
 	}
@@ -387,6 +389,10 @@ func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *sc
 
 		default:
 			return nil, fmt.Errorf("invalid tool at index %d: expected string, function, or dict, got %T", i, item)
+		}
+
+		if !hasSource && fn == nil && !acceptToolNames {
+			return nil, fmt.Errorf("tool %q at index %d is given by name: pass the function itself, or a dict with inline 'source'", toolName, i)
 		}
 
 		if !hasSource && fn != nil && functionSource != nil {

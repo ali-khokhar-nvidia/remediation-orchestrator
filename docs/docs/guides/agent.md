@@ -129,7 +129,7 @@ result = agent.execute(
 | --- | --- | --- |
 | `prompt` | yes | A string telling the agent what to investigate, what matters, and when to stop. |
 | `choices` | yes | A dict of final choice ID to human-readable meaning. The agent must eventually call `choose("CHOICE", "DESCRIPTION")` with one of these IDs. |
-| `tools` | yes | A list of tool functions, tool names, or tool dicts. Details below. |
+| `tools` | yes | A list of tool functions or tool dicts. Details below. |
 | `tool_params` | yes | A nested dict consumed by `param(module, key)` inside tools. All statically referenced params are validated before the child workflow starts. |
 | `label` | no | Stored in `agent_runs.agent_label` and shown in `/system/agents`. Defaults to `default`. Use a stable label like `diagnosis`, `node-triage`, or `failure_handler`. |
 | `debug_metadata` | no | JSON-like metadata stored with the run for later analysis. This is not added to the prompt. |
@@ -175,7 +175,7 @@ A `tools` list item may be:
 ```starlark
 tools = [
     agent_healthcheck,                 # function value from any script of the run
-    "agent_check_bcm",                 # function name looked up in the calling script
+    {"tool": agent_reset, "approval_required": True},
     {
         "tool": "uptime",
         "source": 'ssh.execute(param("ssh", "host"), "uptime")',
@@ -226,28 +226,11 @@ A nested `def` works when it uses no variables of its enclosing function. A clos
 are rejected: the agent runs only the tool's source, so a closure would lose the values it
 captured.
 
-A string names a function of the script that calls `agent.execute`: one defined in that script,
-or one loaded into it under that name.
+A tool given by name, as a string or as a dict whose `tool` is a string and that has no `source`,
+is rejected. Pass the function itself.
 
-```starlark
-load("agent_tools.star", "agent_healthcheck")
-
-def run():
-    return agent.execute(prompt, choices, ["agent_healthcheck"], tool_params)
-```
-
-Not allowed:
-
-```starlark
-# agent_hidden exists in agent_tools.star, but it is not loaded into this script.
-def run():
-    return agent.execute(prompt, choices, ["agent_hidden"], tool_params)
-```
-
-If the same name is loaded more than once, Starlark's last-write-wins binding is used.
-
-In REPL-style execution where there is no parent script, function values and names are resolved
-from the current thread-local function source cache.
+In REPL-style execution where there is no parent script, function values are resolved from the
+current thread-local function source cache.
 
 ## Param Passing Contract
 

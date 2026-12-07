@@ -126,7 +126,7 @@ result = agent.execute(
 | --- | --- | --- |
 | `prompt` | yes | A string telling the agent what to investigate, what matters, and when to stop. |
 | `choices` | yes | A dict of final choice ID to human-readable meaning. The agent must eventually call `choose("CHOICE", "DESCRIPTION")` with one of these IDs. |
-| `tools` | yes | A list of tool functions, tool names, or tool dicts. Details below. |
+| `tools` | yes | A list of tool functions or tool dicts. Details below. |
 | `tool_params` | yes | A nested dict consumed by `param(module, key)` inside tools. All statically referenced params are validated before the child workflow starts. |
 | `label` | no | Stored in `agent_runs.agent_label` and shown in `/system/agents`. Defaults to `default`. Use a stable label like `diagnosis`, `node-triage`, or `failure_handler`. |
 | `debug_metadata` | no | JSON-like metadata stored with the run for later analysis. This is not added to the prompt. |
@@ -171,8 +171,8 @@ A `tools` list item may be:
 
 ```starlark
 tools = [
-    agent_healthcheck,                 # function value from this script or a loaded script
-    "agent_check_bcm",                 # function name resolved from the root script binding
+    agent_healthcheck,                 # function value from any script of the run
+    {"tool": agent_reset, "approval_required": True},
     {
         "tool": "uptime",
         "source": 'ssh.execute(param("ssh", "host"), "uptime")',
@@ -207,42 +207,27 @@ agent must emit the exact registered expression when it wants to call that tool.
 
 ## Tool Resolution
 
-Registry tools without inline `source` are resolved from the script context at the time
-`agent.execute` is called.
-
-Allowed:
-
-```starlark
-load("agent_tools.star", "agent_healthcheck")
-
-def run():
-    return agent.execute(prompt, choices, [agent_healthcheck], tool_params)
-```
-
-Also allowed:
+A function value without inline `source` is sent as the source of its own `def` statement, read
+from the script of the run that defines it. It works under any name and from any script of the
+run: a function loaded under an alias, a function reached through a struct field, or a function of
+the root script passed to `agent.execute` by a loaded script.
 
 ```starlark
-load("agent_tools.star", "agent_healthcheck")
+load("agent_tools.star", healthcheck = "agent_healthcheck")
 
 def run():
-    return agent.execute(prompt, choices, ["agent_healthcheck"], tool_params)
+    return agent.execute(prompt, choices, [healthcheck], tool_params)
 ```
 
-Not allowed:
+A nested `def` works when it uses no variables of its enclosing function. A closure and a `lambda`
+are rejected: the agent runs only the tool's source, so a closure would lose the values it
+captured.
 
-```starlark
-# agent_hidden exists in agent_tools.star, but it is not loaded into this script.
-def run():
-    return agent.execute(prompt, choices, ["agent_hidden"], tool_params)
-```
+A tool given by name, as a string or as a dict whose `tool` is a string and that has no `source`,
+is rejected. Pass the function itself.
 
-The resolver only exposes functions defined in the root script or explicitly imported with
-`load(...)` into the root script. Functions hidden inside dependency scripts are not tools. If the
-same name is loaded more than once, Starlark's last-write-wins binding is used.
-
-In REPL-style execution where there is no parent script, tools can be resolved from the current
-thread-local function source cache. In normal workflow scripts, prefer explicit definitions or
-explicit `load(...)` bindings.
+In REPL-style execution where there is no parent script, function values are resolved from the
+current thread-local function source cache.
 
 ## Param Passing Contract
 

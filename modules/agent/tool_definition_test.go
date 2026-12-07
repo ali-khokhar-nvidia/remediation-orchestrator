@@ -85,6 +85,12 @@ def closure():
 
 def lambda_tool():
     return call([lambda: "lambda"])
+
+def by_name():
+    return call(["root_tool"])
+
+def by_name_dict():
+    return call([{"tool": "root_tool"}])
 `
 
 func newToolDefinitionParent(t *testing.T) func(workflow.Context, string) (string, error) {
@@ -187,6 +193,8 @@ func TestAgentExecuteRejectsFunctionToolWithoutDefinition(t *testing.T) {
 	}{
 		{entry: "closure", err: `function "inner" uses variables of its enclosing function`},
 		{entry: "lambda_tool", err: "a lambda has no def statement"},
+		{entry: "by_name", err: `tool "root_tool" at index 0 is given by name`},
+		{entry: "by_name_dict", err: `tool "root_tool" at index 0 is given by name`},
 	} {
 		t.Run(test.entry, func(t *testing.T) {
 			result, tools := runToolDefinitionFixture(t, test.entry, nil)
@@ -218,5 +226,21 @@ func TestAgentExecuteToolDefinitionVersion(t *testing.T) {
 				t.Fatalf("tools = %+v, want one tool with source %q", tools, test.source)
 			}
 		})
+	}
+}
+
+// TestAgentExecuteToolNameVersion checks that runs at the default version keep
+// the lookup of a tool given by name, which the new version rejects.
+func TestAgentExecuteToolNameVersion(t *testing.T) {
+	version := workflow.DefaultVersion
+	result, tools := runToolDefinitionFixture(t, "by_name", &version)
+	if result != "DONE: done" || len(tools) != 1 || tools[0].Source != toolDefinitionRootTool {
+		t.Fatalf("default: result = %q, tools = %+v, want one tool with source %q", result, tools, toolDefinitionRootTool)
+	}
+
+	version = 1
+	result, tools = runToolDefinitionFixture(t, "by_name", &version)
+	if !strings.HasPrefix(result, "ERROR: ") || !strings.Contains(result, "is given by name") || tools != nil {
+		t.Fatalf("v1: result = %q, tools = %+v, want an ERROR and no child", result, tools)
 	}
 }
