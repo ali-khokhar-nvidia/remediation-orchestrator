@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/google/uuid"
 	"github.com/neilotoole/slogt"
@@ -2111,5 +2112,93 @@ func TestExecuteFnInActivityAppliesCallerThreadModifiers(t *testing.T) {
 	}, activity.RegisterOptions{Name: "execute_fn"})
 	if _, err := env.ExecuteActivity("execute_fn"); err == nil || !strings.Contains(err.Error(), "cancelled by the caller") {
 		t.Errorf("execute = %v, want the caller's modifier to cancel the thread", err)
+	}
+}
+
+// TestLoadScript_SharesScriptText checks that sessions of equal script texts
+// hold one copy of the text, and that LoadScript leaves the caller's Script as
+// it was.
+func TestLoadScript_SharesScriptText(t *testing.T) {
+	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+
+	const text = "x = 1\n"
+	first := &Script{Name: "main.star", Contents: strings.Clone(text)}
+	second := &Script{Name: "main.star", Contents: strings.Clone(text)}
+	firstData, secondData := unsafe.StringData(first.Contents), unsafe.StringData(second.Contents)
+	if firstData == secondData {
+		t.Fatal("the two texts must be separate allocations")
+	}
+
+	firstSession, err := rt.LoadScript(first)
+	if err != nil {
+		t.Fatalf("LoadScript: %v", err)
+	}
+	secondSession, err := rt.LoadScript(second)
+	if err != nil {
+		t.Fatalf("LoadScript: %v", err)
+	}
+
+	got, other := firstSession.GetScript(), secondSession.GetScript()
+	if unsafe.StringData(got.Contents) != unsafe.StringData(other.Contents) {
+		t.Fatal("sessions of equal texts hold separate copies")
+	}
+	if got == first || other == second {
+		t.Fatal("session holds the caller's Script")
+	}
+	if !reflect.DeepEqual(*got, *first) {
+		t.Fatalf("session Script = %+v, want %+v", *got, *first)
+	}
+	if unsafe.StringData(first.Contents) != firstData || unsafe.StringData(second.Contents) != secondData {
+		t.Fatal("LoadScript changed the caller's Script")
+	}
+}
+
+// TestLoadScript_SharesDependencyScriptText checks that sessions with equal
+// dependency script texts hold one copy of the text, and that
+// WithDependencyScripts leaves the caller's map and its Scripts as they were.
+func TestLoadScript_SharesDependencyScriptText(t *testing.T) {
+	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+
+	const depText = "A = 1\n"
+	newDeps := func() map[string]*Script {
+		return map[string]*Script{"dep.star": {Name: "dep.star", Contents: strings.Clone(depText)}}
+	}
+	newRoot := func() *Script {
+		return &Script{Name: "root.star", Contents: "load(\"dep.star\", \"A\")\nx = A\n"}
+	}
+	firstDeps, secondDeps := newDeps(), newDeps()
+	firstDep, secondDep := firstDeps["dep.star"], secondDeps["dep.star"]
+	firstData, secondData := unsafe.StringData(firstDep.Contents), unsafe.StringData(secondDep.Contents)
+	if firstData == secondData {
+		t.Fatal("the two texts must be separate allocations")
+	}
+
+	firstSession, err := rt.LoadScript(newRoot(), WithDependencyScripts(firstDeps))
+	if err != nil {
+		t.Fatalf("LoadScript: %v", err)
+	}
+	secondSession, err := rt.LoadScript(newRoot(), WithDependencyScripts(secondDeps))
+	if err != nil {
+		t.Fatalf("LoadScript: %v", err)
+	}
+
+	got, other := firstSession.DependencyScriptsList(), secondSession.DependencyScriptsList()
+	if len(got) != 1 || len(other) != 1 {
+		t.Fatalf("dependency scripts = %d and %d, want 1 each", len(got), len(other))
+	}
+	if unsafe.StringData(got[0].Contents) != unsafe.StringData(other[0].Contents) {
+		t.Fatal("sessions of equal dependency texts hold separate copies")
+	}
+	if got[0] == firstDep || other[0] == secondDep {
+		t.Fatal("session holds the caller's dependency Script")
+	}
+	if !reflect.DeepEqual(*got[0], *firstDep) {
+		t.Fatalf("session dependency Script = %+v, want %+v", *got[0], *firstDep)
+	}
+	if len(firstDeps) != 1 || firstDeps["dep.star"] != firstDep || len(secondDeps) != 1 || secondDeps["dep.star"] != secondDep {
+		t.Fatal("WithDependencyScripts changed the caller's map")
+	}
+	if unsafe.StringData(firstDep.Contents) != firstData || unsafe.StringData(secondDep.Contents) != secondData {
+		t.Fatal("WithDependencyScripts changed the caller's dependency Script")
 	}
 }

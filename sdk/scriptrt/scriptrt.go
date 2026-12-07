@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unique"
 
 	"github.com/google/uuid"
 	"github.com/sourcegraph/conc/panics"
@@ -99,6 +100,9 @@ type Session struct {
 	logger *slog.Logger
 
 	script *Script
+	// scriptTexts keeps the handles of the shared script texts this session
+	// holds, so each text stays shared while the session lives.
+	scriptTexts []unique.Handle[string]
 
 	additionalBuiltinModules []Module
 	additionalNamedModules   map[string]Module
@@ -412,7 +416,19 @@ func WithDependencyScripts(scripts map[string]*Script) SessionOption {
 		if s.depScriptLoader == nil {
 			s.depScriptLoader = newDependencyScriptLoader()
 		}
-		s.depScriptLoader.dependencyScripts = scripts
+		if scripts == nil {
+			s.depScriptLoader.dependencyScripts = nil
+			return
+		}
+		shared := make(map[string]*Script, len(scripts))
+		for name, script := range wfutil.Iterate(scripts) {
+			if script == nil {
+				shared[name] = nil
+				continue
+			}
+			shared[name] = s.shareScript(script)
+		}
+		s.depScriptLoader.dependencyScripts = shared
 	}
 }
 
@@ -448,11 +464,11 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 
 	s := &Session{
 		rt:              rt,
-		script:          script,
 		entrypoints:     make(map[string]*Entrypoint),
 		workflows:       make(map[string]*Workflow),
 		depScriptLoader: newDependencyScriptLoader(),
 	}
+	s.script = s.shareScript(script)
 
 	for _, opt := range opts {
 		opt(s)
@@ -469,6 +485,18 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 	}
 
 	return s, nil
+}
+
+// shareScript returns a copy of script whose Contents is the one copy of that
+// text shared by every session in the process, and keeps its handle. The key is
+// the text alone, so sessions of any tenant with an equal text share one copy,
+// and a session only ever gets back a text equal to its own.
+func (s *Session) shareScript(script *Script) *Script {
+	text := unique.Make(script.Contents)
+	s.scriptTexts = append(s.scriptTexts, text)
+	shared := *script
+	shared.Contents = text.Value()
+	return &shared
 }
 
 func (s *Session) Runtime() *Runtime {
