@@ -170,6 +170,10 @@ func (mod *Module) awaitAgentRunningTools(ctx workflow.Context, thread *starlark
 		running++
 		workflow.Go(toolCtx, func(gctx workflow.Context) {
 			defer func() { running-- }()
+			// The agent workflow can end in the same workflow task as this call.
+			if gctx.Err() != nil {
+				return
+			}
 			result := mod.runParentTool(gctx, thread, functions, toolParams, request)
 			if gctx.Err() != nil {
 				return
