@@ -11,8 +11,11 @@ import (
 	"iter"
 	"log/slog"
 	"reflect"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"unique"
 	"unsafe"
 
 	"github.com/google/uuid"
@@ -2115,15 +2118,29 @@ func TestExecuteFnInActivityAppliesCallerThreadModifiers(t *testing.T) {
 	}
 }
 
-// TestLoadScript_SharesScriptText checks that sessions of equal script texts
-// hold one copy of the text, and that LoadScript leaves the caller's Script as
-// it was.
-func TestLoadScript_SharesScriptText(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+// sharedText is longer than 16 bytes, so the allocator never packs a copy of it
+// into a block it shares with other small allocations.
+const sharedText = "x = 1  # a text longer than 16 bytes\n"
 
-	const text = "x = 1\n"
-	first := &Script{Name: "main.star", Contents: strings.Clone(text)}
-	second := &Script{Name: "main.star", Contents: strings.Clone(text)}
+// rootLoadingDep loads dep.star, whose text is sharedText.
+const rootLoadingDep = "load(\"dep.star\", \"x\")\ny = x\n"
+
+// exportedFields returns script without the handle that keeps its text shared,
+// so tests can compare the fields a caller sets.
+func exportedFields(script Script) Script {
+	script.text = unique.Handle[string]{}
+	return script
+}
+
+// TestLoadScript_SharesScriptText checks that sessions of equal script texts
+// hold one copy of the text, that each keeps its own script's other fields,
+// and that LoadScript leaves the caller's Script as it was.
+func TestLoadScript_SharesScriptText(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
+
+	first := &Script{ID: uuid.New(), Name: "first.star", TenantUUID: uuid.New(), Contents: strings.Clone(sharedText)}
+	second := &Script{ID: uuid.New(), Name: "second.star", TenantUUID: uuid.New(), Contents: strings.Clone(sharedText)}
+	firstBefore, secondBefore := *first, *second
 	firstData, secondData := unsafe.StringData(first.Contents), unsafe.StringData(second.Contents)
 	if firstData == secondData {
 		t.Fatal("the two texts must be separate allocations")
@@ -2145,39 +2162,43 @@ func TestLoadScript_SharesScriptText(t *testing.T) {
 	if got == first || other == second {
 		t.Fatal("session holds the caller's Script")
 	}
-	if !reflect.DeepEqual(*got, *first) {
-		t.Fatalf("session Script = %+v, want %+v", *got, *first)
+	if !reflect.DeepEqual(exportedFields(*got), *first) {
+		t.Fatalf("first session Script = %+v, want %+v", *got, *first)
 	}
-	if unsafe.StringData(first.Contents) != firstData || unsafe.StringData(second.Contents) != secondData {
+	if !reflect.DeepEqual(exportedFields(*other), *second) {
+		t.Fatalf("second session Script = %+v, want %+v", *other, *second)
+	}
+	if !reflect.DeepEqual(*first, firstBefore) || !reflect.DeepEqual(*second, secondBefore) ||
+		unsafe.StringData(first.Contents) != firstData || unsafe.StringData(second.Contents) != secondData {
 		t.Fatal("LoadScript changed the caller's Script")
 	}
 }
 
 // TestLoadScript_SharesDependencyScriptText checks that sessions with equal
-// dependency script texts hold one copy of the text, and that
-// WithDependencyScripts leaves the caller's map and its Scripts as they were.
+// dependency script texts hold one copy of the text, that each keeps its own
+// dependency's other fields, and that WithDependencyScripts leaves the caller's
+// map and its Scripts as they were.
 func TestLoadScript_SharesDependencyScriptText(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
 
-	const depText = "A = 1\n"
 	newDeps := func() map[string]*Script {
-		return map[string]*Script{"dep.star": {Name: "dep.star", Contents: strings.Clone(depText)}}
-	}
-	newRoot := func() *Script {
-		return &Script{Name: "root.star", Contents: "load(\"dep.star\", \"A\")\nx = A\n"}
+		return map[string]*Script{"dep.star": {
+			ID: uuid.New(), Name: "dep.star", TenantUUID: uuid.New(), Contents: strings.Clone(sharedText),
+		}}
 	}
 	firstDeps, secondDeps := newDeps(), newDeps()
 	firstDep, secondDep := firstDeps["dep.star"], secondDeps["dep.star"]
+	firstBefore, secondBefore := *firstDep, *secondDep
 	firstData, secondData := unsafe.StringData(firstDep.Contents), unsafe.StringData(secondDep.Contents)
 	if firstData == secondData {
 		t.Fatal("the two texts must be separate allocations")
 	}
 
-	firstSession, err := rt.LoadScript(newRoot(), WithDependencyScripts(firstDeps))
+	firstSession, err := rt.LoadScript(&Script{Name: "root.star", Contents: rootLoadingDep}, WithDependencyScripts(firstDeps))
 	if err != nil {
 		t.Fatalf("LoadScript: %v", err)
 	}
-	secondSession, err := rt.LoadScript(newRoot(), WithDependencyScripts(secondDeps))
+	secondSession, err := rt.LoadScript(&Script{Name: "root.star", Contents: rootLoadingDep}, WithDependencyScripts(secondDeps))
 	if err != nil {
 		t.Fatalf("LoadScript: %v", err)
 	}
@@ -2192,13 +2213,138 @@ func TestLoadScript_SharesDependencyScriptText(t *testing.T) {
 	if got[0] == firstDep || other[0] == secondDep {
 		t.Fatal("session holds the caller's dependency Script")
 	}
-	if !reflect.DeepEqual(*got[0], *firstDep) {
-		t.Fatalf("session dependency Script = %+v, want %+v", *got[0], *firstDep)
+	if !reflect.DeepEqual(exportedFields(*got[0]), *firstDep) {
+		t.Fatalf("first session dependency Script = %+v, want %+v", *got[0], *firstDep)
+	}
+	if !reflect.DeepEqual(exportedFields(*other[0]), *secondDep) {
+		t.Fatalf("second session dependency Script = %+v, want %+v", *other[0], *secondDep)
 	}
 	if len(firstDeps) != 1 || firstDeps["dep.star"] != firstDep || len(secondDeps) != 1 || secondDeps["dep.star"] != secondDep {
 		t.Fatal("WithDependencyScripts changed the caller's map")
 	}
-	if unsafe.StringData(firstDep.Contents) != firstData || unsafe.StringData(secondDep.Contents) != secondData {
+	if !reflect.DeepEqual(*firstDep, firstBefore) || !reflect.DeepEqual(*secondDep, secondBefore) ||
+		unsafe.StringData(firstDep.Contents) != firstData || unsafe.StringData(secondDep.Contents) != secondData {
 		t.Fatal("WithDependencyScripts changed the caller's dependency Script")
+	}
+}
+
+// TestLoadScript_NilDependencyScriptsUseScriptSource checks that a nil
+// dependency map leaves load() to the session's ScriptSource.
+func TestLoadScript_NilDependencyScriptsUseScriptSource(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
+
+	var fetched []string
+	source := func(_ context.Context, name string) (*Script, error) {
+		fetched = append(fetched, name)
+		return &Script{Name: name, Contents: sharedText}, nil
+	}
+	_, err := rt.LoadScript(&Script{Name: "root.star", Contents: rootLoadingDep}, WithScriptSource(source), WithDependencyScripts(nil))
+	if err != nil {
+		t.Fatalf("LoadScript: %v", err)
+	}
+	if !slices.Equal(fetched, []string{"dep.star"}) {
+		t.Fatalf("fetched = %q, want [dep.star]", fetched)
+	}
+}
+
+// TestLoadScript_NilDependencyScriptIsNotFound checks that a nil entry in the
+// dependency map stays missing, and that load() does not fall back to the
+// session's ScriptSource for it.
+func TestLoadScript_NilDependencyScriptIsNotFound(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
+
+	fetched := false
+	source := func(_ context.Context, name string) (*Script, error) {
+		fetched = true
+		return &Script{Name: name, Contents: sharedText}, nil
+	}
+	_, err := rt.LoadScript(
+		&Script{Name: "root.star", Contents: rootLoadingDep},
+		WithScriptSource(source),
+		WithDependencyScripts(map[string]*Script{"dep.star": nil}),
+	)
+	if err == nil || !strings.Contains(err.Error(), `script "dep.star" not found in dependency script set`) {
+		t.Fatalf("LoadScript error = %v, want dep.star not found in the dependency script set", err)
+	}
+	if fetched {
+		t.Fatal("load() fetched a script the dependency map holds as nil")
+	}
+}
+
+// TestLoadScript_SessionKeepsScriptTextShared checks that a script loaded after
+// a garbage collection still gets the copy of its text that a live session
+// holds. The process keeps one copy of a text only while something holds its
+// handle, so this fails if sessions stop holding it.
+func TestLoadScript_SessionKeepsScriptTextShared(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
+	// The text is this test's own, so no other test's session holds it.
+	const text = sharedText + "# kept shared by a live session\n"
+
+	firstSession, err := rt.LoadScript(&Script{Name: "first.star", Contents: strings.Clone(text)})
+	if err != nil {
+		t.Fatalf("LoadScript: %v", err)
+	}
+	held := unsafe.StringData(firstSession.GetScript().Contents)
+
+	runtime.GC()
+	runtime.GC()
+
+	secondSession, err := rt.LoadScript(&Script{Name: "second.star", Contents: strings.Clone(text)})
+	if err != nil {
+		t.Fatalf("LoadScript: %v", err)
+	}
+	if unsafe.StringData(secondSession.GetScript().Contents) != held {
+		t.Fatal("a script loaded after a garbage collection got a new copy of a text a live session holds")
+	}
+	runtime.KeepAlive(firstSession)
+}
+
+// TestDependencyScriptLoader_SharesFetchedScriptText checks that scripts load()
+// fetches through a ScriptSource share one copy of an equal text, keep their
+// own other fields, and leave the Scripts the source returned as they were.
+func TestDependencyScriptLoader_SharesFetchedScriptText(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
+
+	newSession := func() (*Session, *Script) {
+		dep := &Script{ID: uuid.New(), Name: "dep.star", TenantUUID: uuid.New(), Contents: strings.Clone(sharedText)}
+		source := func(context.Context, string) (*Script, error) { return dep, nil }
+		session, err := rt.LoadScript(&Script{Name: "root.star", Contents: "y = 1\n"}, WithScriptSource(source))
+		if err != nil {
+			t.Fatalf("LoadScript: %v", err)
+		}
+		return session, dep
+	}
+	firstSession, firstDep := newSession()
+	secondSession, secondDep := newSession()
+	firstBefore, secondBefore := *firstDep, *secondDep
+	firstData, secondData := unsafe.StringData(firstDep.Contents), unsafe.StringData(secondDep.Contents)
+	if firstData == secondData {
+		t.Fatal("the two texts must be separate allocations")
+	}
+
+	got, err := firstSession.depScriptLoader.resolveScript(firstSession, "dep.star")
+	if err != nil {
+		t.Fatalf("resolveScript: %v", err)
+	}
+	other, err := secondSession.depScriptLoader.resolveScript(secondSession, "dep.star")
+	if err != nil {
+		t.Fatalf("resolveScript: %v", err)
+	}
+
+	if unsafe.StringData(got.Contents) != unsafe.StringData(other.Contents) {
+		t.Fatal("fetched scripts of equal texts hold separate copies")
+	}
+	if got == firstDep || other == secondDep {
+		t.Fatal("loader holds the Script the source returned")
+	}
+	if !reflect.DeepEqual(exportedFields(*got), *firstDep) {
+		t.Fatalf("first fetched Script = %+v, want %+v", *got, *firstDep)
+	}
+	if !reflect.DeepEqual(exportedFields(*other), *secondDep) {
+		t.Fatalf("second fetched Script = %+v, want %+v", *other, *secondDep)
+	}
+	if !reflect.DeepEqual(*firstDep, firstBefore) || !reflect.DeepEqual(*secondDep, secondBefore) ||
+		unsafe.StringData(firstDep.Contents) != firstData || unsafe.StringData(secondDep.Contents) != secondData {
+		t.Fatal("the loader changed the Script the source returned")
 	}
 }

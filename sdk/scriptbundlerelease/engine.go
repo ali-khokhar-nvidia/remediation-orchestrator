@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -252,6 +253,9 @@ func LoadScripts(
 	}
 
 	sessions := make(map[string]*scriptrt.Session, len(bundle.Scripts))
+	// closures holds the scripts each loaded script loads, directly or not. A
+	// session gets only its closure, as a script workflow run does.
+	closures := make(map[string]map[string]*scriptrt.Script, len(bundle.Scripts))
 	var validationErrors []error
 	for _, name := range bundle.DependencyOrder {
 		var failedDependencies []string
@@ -267,16 +271,22 @@ func LoadScripts(
 			))
 			continue
 		}
+		closure := make(map[string]*scriptrt.Script)
+		for _, dependency := range dependenciesByName[name] {
+			closure[dependency] = scriptsByName[dependency]
+			maps.Copy(closure, closures[dependency])
+		}
 		session, err := runtime.LoadScript(
 			scriptsByName[name],
 			scriptrt.WithMetadataValidationSession(),
-			scriptrt.WithDependencyScripts(scriptsByName),
+			scriptrt.WithDependencyScripts(closure),
 		)
 		if err != nil {
 			validationErrors = append(validationErrors, fmt.Errorf("script %q failed validation: %w", name, err))
 			continue
 		}
 		sessions[name] = session
+		closures[name] = closure
 	}
 	if len(validationErrors) != 0 {
 		return nil, validationErrors

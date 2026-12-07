@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"time"
+	"unique"
 
 	"github.com/google/uuid"
 )
@@ -23,7 +24,22 @@ type Script struct {
 	CreatedBy      string     `json:"created_by,omitempty"`  // User who created the script (empty if unknown)
 	ArchivedBy     string     `json:"archived_by,omitempty"` // User who archived/deleted the script (empty if unknown)
 	TenantUUID     uuid.UUID  `json:"tenant_uuid"`           // Tenant that owns this script
+
+	// text keeps Contents shared while this Script lives. Only the copies
+	// that shareScript makes set it.
+	text unique.Handle[string]
 } //@name Script
+
+// shareScript returns a copy of script whose Contents is the one copy of that
+// text in the process, and that keeps the text shared while the copy lives.
+// The key is the text alone, so scripts of any tenant with an equal text share
+// one copy, and a script only ever gets back a text equal to its own.
+func shareScript(script *Script) *Script {
+	shared := *script
+	shared.text = unique.Make(script.Contents)
+	shared.Contents = shared.text.Value()
+	return &shared
+}
 
 func ContentsToHash(contents string) string {
 	hasher := sha256.New()

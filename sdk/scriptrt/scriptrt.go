@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unique"
 
 	"github.com/google/uuid"
 	"github.com/sourcegraph/conc/panics"
@@ -100,9 +99,6 @@ type Session struct {
 	logger *slog.Logger
 
 	script *Script
-	// scriptTexts keeps the handles of the shared script texts this session
-	// holds, so each text stays shared while the session lives.
-	scriptTexts []unique.Handle[string]
 
 	additionalBuiltinModules []Module
 	additionalNamedModules   map[string]Module
@@ -411,6 +407,8 @@ func WithScriptSource(source ScriptSource) SessionOption {
 }
 
 // WithDependencyScripts provides an in-memory map of load() module name -> Script used to satisfy load().
+// The session keeps its own map of copies that share each text (see shareScript); it never writes the
+// caller's map or Scripts.
 func WithDependencyScripts(scripts map[string]*Script) SessionOption {
 	return func(s *Session) {
 		if s.depScriptLoader == nil {
@@ -426,7 +424,7 @@ func WithDependencyScripts(scripts map[string]*Script) SessionOption {
 				shared[name] = nil
 				continue
 			}
-			shared[name] = s.shareScript(script)
+			shared[name] = shareScript(script)
 		}
 		s.depScriptLoader.dependencyScripts = shared
 	}
@@ -456,6 +454,8 @@ func WithAdditionalNamedModules(modules map[string]Module) SessionOption {
 }
 
 // LoadScript creates a new runtime session for a script and loads its globals.
+// The session keeps a copy of script that shares its text (see shareScript) and
+// never writes script.
 func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, error) {
 	err := parseScript(script)
 	if err != nil {
@@ -468,7 +468,7 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 		workflows:       make(map[string]*Workflow),
 		depScriptLoader: newDependencyScriptLoader(),
 	}
-	s.script = s.shareScript(script)
+	s.script = shareScript(script)
 
 	for _, opt := range opts {
 		opt(s)
@@ -485,18 +485,6 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 	}
 
 	return s, nil
-}
-
-// shareScript returns a copy of script whose Contents is the one copy of that
-// text shared by every session in the process, and keeps its handle. The key is
-// the text alone, so sessions of any tenant with an equal text share one copy,
-// and a session only ever gets back a text equal to its own.
-func (s *Session) shareScript(script *Script) *Script {
-	text := unique.Make(script.Contents)
-	s.scriptTexts = append(s.scriptTexts, text)
-	shared := *script
-	shared.Contents = text.Value()
-	return &shared
 }
 
 func (s *Session) Runtime() *Runtime {
@@ -522,13 +510,15 @@ func (s *Session) IsValidationSession() bool {
 	return s.validation
 }
 
+// GetScript returns the session's copy of the script passed to LoadScript.
 func (s *Session) GetScript() *Script {
 	return s.script
 }
 
 // DependencyScriptsList returns the load() dependency script set as a deterministic list.
 // This is primarily useful inside Temporal workflows, where load() must be satisfied
-// by pre-resolved scripts. The returned slice is ordered by script name.
+// by pre-resolved scripts. The returned slice is ordered by script name and
+// holds the session's copies of the scripts passed to WithDependencyScripts.
 func (s *Session) DependencyScriptsList() []*Script {
 	if s == nil || s.depScriptLoader == nil {
 		return nil

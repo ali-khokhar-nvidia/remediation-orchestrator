@@ -123,7 +123,7 @@ func (sl *dependencyScriptLoader) resolveScript(s *Session, scriptName string) (
 	if sc == nil {
 		return nil, fmt.Errorf("failed to resolve script %q: %w", scriptName, errNilScriptSourceReturn)
 	}
-	return sc, nil
+	return shareScript(sc), nil
 }
 
 func (s *Session) rtContext() context.Context {

@@ -6,6 +6,7 @@ package scriptbundlerelease
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -296,5 +297,50 @@ register_workflow(check)
 	}
 	if len(store.writes) != 0 {
 		t.Fatalf("release writes = %d, want 0", len(store.writes))
+	}
+}
+
+// TestLoadScriptsGivesEachSessionItsLoadClosure checks that each session gets
+// the scripts its script loads, directly or not, and no others, as a script
+// workflow run does.
+func TestLoadScriptsGivesEachSessionItsLoadClosure(t *testing.T) {
+	payload := testReleasePayload("value = 1\n")
+	payload.Files = []scriptbundle.ScriptBundleFile{
+		{Path: "scripts/base.star", Content: "base = 1\n"},
+		{Path: "scripts/library.star", Content: "load(\"base.star\", \"base\")\nvalue = base\n"},
+		{Path: "scripts/workflow.star", Content: "load(\"library.star\", \"value\")\nresult = value\n"},
+		{Path: "scripts/other.star", Content: "other = 1\n"},
+	}
+	bundle, err := scriptbundle.Validate(t.Context(), payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := workflowRuntime(t)(t.Context(), uuid.New(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sessions, errs := LoadScripts(runtime, uuid.New(), bundle)
+	if len(errs) != 0 {
+		t.Fatalf("LoadScripts errors = %v", errs)
+	}
+	want := map[string][]string{
+		"base.star":     {},
+		"library.star":  {"base.star"},
+		"workflow.star": {"base.star", "library.star"},
+		"other.star":    {},
+	}
+	for name, wantDependencies := range want {
+		session, ok := sessions[name]
+		if !ok {
+			t.Fatalf("no session for %s", name)
+		}
+		var got []string
+		for _, script := range session.DependencyScriptsList() {
+			got = append(got, script.Name)
+		}
+		if !slices.Equal(got, wantDependencies) {
+			t.Errorf("%s dependency scripts = %q, want %q", name, got, wantDependencies)
+		}
 	}
 }
