@@ -21,7 +21,9 @@ const (
 	// toolCallSignalPrefix is followed by the agent workflow ID, so each
 	// agent.execute call reads only the calls of its own agent workflow.
 	toolCallSignalPrefix = "agent-tool-call/"
-	toolResultSignalName = "agent-tool-result"
+	// toolResultSignalPrefix is followed by the call ID, so a result can only
+	// reach the call that asked for it.
+	toolResultSignalPrefix = "agent-tool-result/"
 )
 
 // toolCallRequest asks the parent to run one function tool.
@@ -172,7 +174,7 @@ func (mod *Module) awaitAgentRunningTools(ctx workflow.Context, thread *starlark
 			if gctx.Err() != nil {
 				return
 			}
-			if err := future.SignalChildWorkflow(gctx, toolResultSignalName, result).Get(gctx, nil); err != nil {
+			if err := future.SignalChildWorkflow(gctx, toolResultSignalPrefix+request.CallID, result).Get(gctx, nil); err != nil {
 				workflow.GetLogger(gctx).Warn("agent.execute: tool result not delivered", "tool", request.Tool, "error", err)
 			}
 		})
@@ -227,8 +229,8 @@ func callToolInParent(ctx workflow.Context, tool string, iteration int, deadline
 	if info.ParentWorkflowExecution == nil {
 		return "", nil, fmt.Errorf("function tool %q runs in the parent workflow, and this agent workflow has none", tool)
 	}
-	results := workflow.GetSignalChannel(ctx, toolResultSignalName)
 	request := toolCallRequest{CallID: strconv.Itoa(iteration), Tool: tool}
+	results := workflow.GetSignalChannel(ctx, toolResultSignalPrefix+request.CallID)
 	parent := info.ParentWorkflowExecution
 	if err := workflow.SignalExternalWorkflow(ctx, parent.ID, parent.RunID, toolCallSignalPrefix+info.WorkflowExecution.ID, request).Get(ctx, nil); err != nil {
 		if callErr := callExecutionError(ctx, deadline); callErr != nil {
@@ -254,7 +256,7 @@ func callToolInParent(ctx workflow.Context, tool string, iteration int, deadline
 			if !ch.ReceiveAsync(&payload) {
 				return
 			}
-			received = json.Unmarshal(payload, &result) == nil && result.CallID == request.CallID
+			received = json.Unmarshal(payload, &result) == nil
 		})
 		if timer != nil {
 			selector.AddFuture(timer, func(workflow.Future) {})
