@@ -14,6 +14,7 @@ package scriptrt
 import (
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -45,52 +46,92 @@ func (s *Session) execFile() (starlark.StringDict, error) {
 }
 
 // compileScript prepares the available bindings and uses the resolver to
-// select those the compiled script needs.
+// select those the compiled script needs. The Runtime reuses a program
+// compiled from the same text when every name it bound is still offered.
+// Validation sessions and sessions with additional named modules compile
+// on their own, because they are offered different names or behaviour.
 func (s *Session) compileScript() (*starlark.Program, starlark.StringDict, error) {
-	available, err := s.prepareScriptBindings()
+	available, generation, err := s.prepareScriptBindings()
 	if err != nil {
 		return nil, nil, fmt.Errorf("error loading builtins: %w", err)
 	}
 
-	// The resolver also sees references in functions that run after initialization.
-	predeclared := make(starlark.StringDict)
-	_, program, err := starlark.SourceProgramOptions(fileOptions, s.script.Name, s.script.Contents, func(name string) bool {
-		_, ok := available[name]
-		if ok {
-			predeclared[name] = nil
-		}
-		return ok
-	})
-	if err != nil {
-		return nil, nil, fmt.Errorf("couldn't exec file: %w", err)
+	shared := !s.validation && len(s.additionalNamedModules) == 0
+	var entry programEntry
+	hit := false
+	if shared {
+		entry, hit = s.rt.programs.lookup(s.script.Name, s.script.Contents)
+		hit = hit && offersAll(available, entry.names)
 	}
-	for name := range wfutil.Iterate(predeclared) {
+	if !hit {
+		entry, err = s.compileProgram(available)
+		if err != nil {
+			return nil, nil, err
+		}
+		if shared {
+			s.rt.programs.store(s.script.Name, entry, generation)
+		}
+	}
+
+	predeclared := make(starlark.StringDict, len(entry.names))
+	for _, name := range entry.names {
 		value, err := available[name].toStarValue(s.rt, name)
 		if err != nil {
 			return nil, nil, fmt.Errorf("error loading builtins: %w", err)
 		}
 		predeclared[name] = value
 	}
-	return program, predeclared, nil
+	return entry.program, predeclared, nil
+}
+
+// compileProgram compiles the script and records the names the resolver
+// bound from available. The resolver also sees references in functions
+// that run after initialization.
+func (s *Session) compileProgram(available map[string]predeclaredBinding) (programEntry, error) {
+	bound := make(map[string]struct{})
+	_, program, err := sourceProgram(fileOptions, s.script.Name, s.script.Contents, func(name string) bool {
+		_, ok := available[name]
+		if ok {
+			bound[name] = struct{}{}
+		}
+		return ok
+	})
+	if err != nil {
+		return programEntry{}, fmt.Errorf("couldn't exec file: %w", err)
+	}
+	return programEntry{
+		contents: s.script.Contents,
+		program:  program,
+		names:    slices.Sorted(maps.Keys(bound)),
+	}, nil
+}
+
+func offersAll(available map[string]predeclaredBinding, names []string) bool {
+	for _, name := range names {
+		if _, ok := available[name]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // prepareScriptBindings collects the names NRO supplies to the script.
 // Setup and custom conversions can modify the script, so both must finish
-// before the compiler reads its source.
-func (s *Session) prepareScriptBindings() (map[string]predeclaredBinding, error) {
+// before the compiler reads its source. It also returns the generation of
+// the Runtime's program map that matches these names.
+func (s *Session) prepareScriptBindings() (map[string]predeclaredBinding, uint64, error) {
 	s.rt.moduleMu.RLock()
 	defer s.rt.moduleMu.RUnlock()
+	generation := s.rt.programs.currentGeneration()
 
 	bindings := make(map[string]predeclaredBinding)
-	for _, modules := range [][]Module{s.rt.builtinModules, s.additionalBuiltinModules} {
-		for _, module := range modules {
-			for name, declaration := range wfutil.Iterate(module.ToStarDict(s, s.logger)) {
-				value, err := declaration.ToStarValue(s.rt, name)
-				if err != nil {
-					return nil, fmt.Errorf("error in %s: %w", name, err)
-				}
-				bindings[name] = predeclaredBinding{value: value}
+	for _, module := range s.rt.builtinModules {
+		for name, declaration := range wfutil.Iterate(module.ToStarDict(s, s.logger)) {
+			value, err := declaration.ToStarValue(s.rt, name)
+			if err != nil {
+				return nil, 0, fmt.Errorf("error in %s: %w", name, err)
 			}
+			bindings[name] = predeclaredBinding{value: value}
 		}
 	}
 
@@ -108,7 +149,7 @@ func (s *Session) prepareScriptBindings() (map[string]predeclaredBinding, error)
 	for name, module := range wfutil.Iterate(allNamedModules) {
 		binding, err := prepareModule(s.rt, name, module.ToStarDict(s, s.logger))
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		bindings[name] = binding
 	}
@@ -120,7 +161,7 @@ func (s *Session) prepareScriptBindings() (map[string]predeclaredBinding, error)
 	bindings["ok"] = predeclaredBinding{value: starlark.NewBuiltin("ok", makeOk)}
 	bindings["err"] = predeclaredBinding{value: starlark.NewBuiltin("err", makeErr)}
 	bindings["param"] = predeclaredBinding{value: MakeParamBuiltin()}
-	return bindings, nil
+	return bindings, generation, nil
 }
 
 // Custom conversions can run setup code even when the module is unused.

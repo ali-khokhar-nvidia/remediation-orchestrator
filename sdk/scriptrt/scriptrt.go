@@ -86,6 +86,7 @@ type Runtime struct {
 	moduleMu       sync.RWMutex
 	namedModules   map[string]Module
 	builtinModules []Module
+	programs       programMap
 
 	starTypes       map[string]*customStarType
 	starTypesByName map[string]*customStarType
@@ -99,9 +100,8 @@ type Session struct {
 
 	script *Script
 
-	additionalBuiltinModules []Module
-	additionalNamedModules   map[string]Module
-	depScriptLoader          *dependencyScriptLoader
+	additionalNamedModules map[string]Module
+	depScriptLoader        *dependencyScriptLoader
 
 	execLock sync.Mutex
 
@@ -148,6 +148,9 @@ func (rt *Runtime) LoadModules(modules *Modules) {
 	}
 
 	rt.builtinModules = append(rt.builtinModules, modules.builtinModules...)
+	// Programs compiled before this change may bind a new name to a Starlark
+	// universal built-in.
+	rt.programs.clear()
 	rt.moduleMu.Unlock()
 
 	rt.registerStarTypes()
