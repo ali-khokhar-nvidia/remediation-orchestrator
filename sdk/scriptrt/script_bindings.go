@@ -14,7 +14,10 @@ package scriptrt
 import (
 	"fmt"
 	"maps"
+	"slices"
+	"strconv"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/internal/weakcache"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlarkstruct"
@@ -44,34 +47,87 @@ func (s *Session) execFile() (starlark.StringDict, error) {
 	return globals, nil
 }
 
-// compileScript prepares the available bindings and uses the resolver to
-// select those the compiled script needs.
+// programs shares compiled scripts between sessions, including sessions of
+// different tenants. A compiled program holds no session state: each session
+// still builds its own bindings and globals. The cache holds entries weakly, so
+// an entry lives while a session, a loaded-script cache or a function of the
+// script holds it.
+var programs weakcache.Cache[programKey, compiledScript]
+
+// programKey holds the compile inputs that can differ within one process. File
+// options, the Universe and the compiler version are fixed for the process.
+type programKey struct {
+	name string
+	text string
+	// available encodes the sorted names the resolver may treat as predeclared.
+	available string
+}
+
+func newProgramKey(script *Script, available map[string]predeclaredBinding) programKey {
+	var names []byte
+	for _, name := range slices.Sorted(maps.Keys(available)) {
+		names = strconv.AppendInt(names, int64(len(name)), 10)
+		names = append(names, ':')
+		names = append(names, name...)
+	}
+	return programKey{name: script.Name, text: script.Contents, available: string(names)}
+}
+
+// compiledScript is a cache entry. It holds the program by value: Program.Init
+// records a pointer to it in every module it makes, and that interior pointer
+// keeps the whole entry alive while a function of the script lives.
+type compiledScript struct {
+	program starlark.Program
+	// predeclared holds the sorted available names that the script refers to.
+	predeclared []string
+}
+
+// compileScript prepares the available bindings and builds those the compiled
+// script refers to. It compiles the script only when no session holds a
+// program for the same name, text and available names.
 func (s *Session) compileScript() (*starlark.Program, starlark.StringDict, error) {
 	available, err := s.prepareScriptBindings()
 	if err != nil {
 		return nil, nil, fmt.Errorf("error loading builtins: %w", err)
 	}
 
-	// The resolver also sees references in functions that run after initialization.
-	predeclared := make(starlark.StringDict)
-	_, program, err := starlark.SourceProgramOptions(fileOptions, s.script.Name, s.script.Contents, func(name string) bool {
-		_, ok := available[name]
-		if ok {
-			predeclared[name] = nil
-		}
-		return ok
+	// Setup can modify the script, so the key reads it after setup.
+	compiled, err := programs.Get(newProgramKey(s.script, available), func() (*compiledScript, error) {
+		return compileProgram(s.script, available)
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("couldn't exec file: %w", err)
+		return nil, nil, err
 	}
-	for name := range wfutil.Iterate(predeclared) {
+	s.program = compiled
+
+	predeclared := make(starlark.StringDict, len(compiled.predeclared))
+	for _, name := range compiled.predeclared {
 		value, err := available[name].toStarValue(s.rt, name)
 		if err != nil {
 			return nil, nil, fmt.Errorf("error loading builtins: %w", err)
 		}
 		predeclared[name] = value
 	}
-	return program, predeclared, nil
+	return &compiled.program, predeclared, nil
+}
+
+// compileProgram compiles the script and records the available names it
+// refers to. The resolver also sees references in functions that run after
+// initialization.
+func compileProgram(script *Script, available map[string]predeclaredBinding) (*compiledScript, error) {
+	var names []string
+	_, program, err := starlark.SourceProgramOptions(fileOptions, script.Name, script.Contents, func(name string) bool {
+		_, ok := available[name]
+		if ok {
+			names = append(names, name)
+		}
+		return ok
+	})
+	if err != nil {
+		return nil, fmt.Errorf("couldn't exec file: %w", err)
+	}
+	slices.Sort(names)
+	return &compiledScript{program: *program, predeclared: slices.Compact(names)}, nil
 }
 
 // prepareScriptBindings collects the names NRO supplies to the script.

@@ -474,6 +474,7 @@ func CompiledProgram(in io.Reader) (*Program, error) {
 // and returns a new, unfrozen dictionary of the globals.
 func (prog *Program) Init(thread *Thread, predeclared StringDict) (StringDict, error) {
 	toplevel := makeToplevelFunction(prog.compiled, predeclared)
+	toplevel.module.owner = prog
 
 	_, err := Call(thread, toplevel, nil, nil)
 

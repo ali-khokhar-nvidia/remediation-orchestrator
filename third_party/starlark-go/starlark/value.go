@@ -708,7 +708,11 @@ type Function struct {
 // A module is the dynamic counterpart to a Program.
 // All functions in the same program share a module.
 type module struct {
-	program     *compile.Program
+	program *compile.Program
+	// owner is the Program whose Init made this module. It keeps that Program
+	// reachable while any function of the module lives, so a caller can cache
+	// Programs weakly and still find them while their functions run.
+	owner       *Program
 	predeclared StringDict
 	globals     []Value
 	constants   []Value

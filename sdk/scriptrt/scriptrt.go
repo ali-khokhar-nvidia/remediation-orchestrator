@@ -98,6 +98,8 @@ type Session struct {
 	logger *slog.Logger
 
 	script *Script
+	// program keeps the shared compiled script cached while the session lives.
+	program *compiledScript
 
 	additionalBuiltinModules []Module
 	additionalNamedModules   map[string]Module

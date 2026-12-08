@@ -24,13 +24,20 @@ type dependencyScriptLoader struct {
 	source ScriptSource
 
 	// cache and stack are mutated during Load() and must be accessed under mu.
-	cache map[string]starlark.StringDict
+	cache map[string]loadedDependency
 	stack []string
+}
+
+// loadedDependency keeps a loaded script's compiled program cached for as long
+// as its globals are, even when the globals hold no function of the script.
+type loadedDependency struct {
+	globals starlark.StringDict
+	program *compiledScript
 }
 
 func newDependencyScriptLoader() *dependencyScriptLoader {
 	return &dependencyScriptLoader{
-		cache: make(map[string]starlark.StringDict),
+		cache: make(map[string]loadedDependency),
 	}
 }
 
@@ -41,9 +48,9 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	}
 
 	sl.mu.Lock()
-	if env, ok := sl.cache[scriptName]; ok {
+	if loaded, ok := sl.cache[scriptName]; ok {
 		sl.mu.Unlock()
-		return env, nil
+		return loaded.globals, nil
 	}
 	if idx := indexOf(sl.stack, scriptName); idx >= 0 {
 		// cycle: stack[idx:] + scriptName
@@ -92,7 +99,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	}
 
 	sl.mu.Lock()
-	sl.cache[scriptName] = loadedSession.globals
+	sl.cache[scriptName] = loadedDependency{globals: loadedSession.globals, program: loadedSession.program}
 	sl.mu.Unlock()
 
 	return loadedSession.globals, nil
