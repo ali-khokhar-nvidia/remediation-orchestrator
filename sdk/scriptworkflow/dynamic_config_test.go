@@ -83,12 +83,14 @@ func TestResolveRuntime(t *testing.T) {
 		name      string
 		tenantID  string
 		static    bool
+		unpinned  bool
 		fetchFail bool
 		buildFail bool
 		wantBuild bool
 		wantError string
 	}{
 		{name: "tenant", tenantID: "tenant-a", wantBuild: true},
+		{name: "unpinned tenant", tenantID: "tenant-a", unpinned: true, wantBuild: true},
 		{name: "default name", tenantID: tenant.DefaultTenantID},
 		{name: "default UUID", tenantID: tenant.DefaultTenantUUID.String()},
 		{name: "no tenant"},
@@ -102,8 +104,12 @@ func TestResolveRuntime(t *testing.T) {
 			dynamic := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 			// The loaded version differs from the requested one so the test
 			// checks that the request, not the loaded version, reaches the
-			// activity and the context, which child workflows inherit.
+			// activity and the context, which child workflows inherit. An
+			// unpinned run requests no version.
 			ref := tenant.ConfigRef{ConfigID: 7, ConfigSHA: "requested-sha"}
+			if tc.unpinned {
+				ref = tenant.ConfigRef{}
+			}
 			loaded := tenant.ConfigRef{ConfigID: 8, ConfigSHA: "loaded-sha"}
 			built := false
 			fetched := false

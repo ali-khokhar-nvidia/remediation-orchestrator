@@ -60,7 +60,8 @@ type WorkflowRunner struct {
 	tenantRuntimes weakcache.Cache[tenantRuntimeKey, scriptrt.Runtime]
 
 	// runtimeBuilder builds the runtime of a non-default tenant config on a
-	// tenantRuntimes miss. The default tenant uses Runtime directly.
+	// tenantRuntimes miss, or for a result that names no config version. The
+	// default tenant uses Runtime directly.
 	runtimeBuilder              RuntimeBuilder
 	getDynamicConfigFn          temporalutil.ExecuteActivityFunc[getDynamicConfigArgs, getDynamicConfigResult]
 	getScriptFromIDFn           temporalutil.ExecuteActivityFunc[getScriptFromIDArgs, getScriptFromIDResult]

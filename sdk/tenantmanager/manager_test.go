@@ -6,7 +6,6 @@ package tenantmanager
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -907,9 +906,14 @@ func TestTenantManager_GetRuntimeConfigSnapshot(t *testing.T) {
 		t.Errorf("no active config = %+v, %v; want an empty snapshot", got, err)
 	}
 
-	store.activeErr = fmt.Errorf("database unavailable")
+	store.activeErr = errors.New("database unavailable")
 	if _, err = manager.GetRuntimeConfigSnapshot(t.Context(), tenantID, tenant.ConfigRef{}); err == nil {
 		t.Error("a failed read returned no error")
+	}
+
+	tnt.Status = tenantstore.TenantStatusSuspended
+	if _, err = manager.GetRuntimeConfigSnapshot(t.Context(), tenantID, tenant.ConfigRef{}); !errors.Is(err, tenantstore.ErrTenantNotFound) {
+		t.Errorf("suspended tenant error = %v, want ErrTenantNotFound", err)
 	}
 }
 

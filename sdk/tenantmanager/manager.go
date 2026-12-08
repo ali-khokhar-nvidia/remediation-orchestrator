@@ -341,8 +341,8 @@ func (m *TenantManager) GetDynamicConfigSnapshotByRef(ctx context.Context, tenan
 	return tenantConfigSnapshot(config), nil
 }
 
-// GetRuntimeConfigSnapshot fetches the config a script run uses: the pinned
-// version for a non-zero ref, else the active version. A tenant without an
+// GetRuntimeConfigSnapshot fetches the config a tenant runtime is built from:
+// the pinned version for a non-zero ref, else the active version. A tenant without an
 // active config gets an empty snapshot, as GetDynamicConfig gives an empty TOML.
 func (m *TenantManager) GetRuntimeConfigSnapshot(ctx context.Context, tenantID string, ref tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
 	var snapshot *tenant.ConfigSnapshot
