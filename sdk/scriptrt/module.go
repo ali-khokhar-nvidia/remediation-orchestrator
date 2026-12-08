@@ -14,6 +14,17 @@ type Module interface {
 	ToStarDict(s *Session, l *slog.Logger) StarDict
 }
 
+// WorkflowScriptModule is a named runtime module whose Starlark bindings carry
+// state belonging to one workflow script and all of its load() dependencies.
+type WorkflowScriptModule interface {
+	NewWorkflowScriptModule() Module
+}
+
+type namedWorkflowModuleFactory struct {
+	name string
+	WorkflowScriptModule
+}
+
 type HasStarTypes interface {
 	StarTypes() []StarType
 }

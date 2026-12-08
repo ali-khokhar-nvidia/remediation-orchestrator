@@ -1,0 +1,13 @@
+{
+  "events": [
+    {"eventId": "1", "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED", "workflowExecutionStartedEventAttributes": {"workflowType": {"name": "metricProbe"}, "taskQueue": {"name": "probe"}}},
+    {"eventId": "2", "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED", "workflowTaskScheduledEventAttributes": {}},
+    {"eventId": "3", "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED", "workflowTaskStartedEventAttributes": {"scheduledEventId": "2"}},
+    {"eventId": "4", "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED", "workflowTaskCompletedEventAttributes": {"scheduledEventId": "2", "startedEventId": "3"}},
+    {"eventId": "5", "eventType": "EVENT_TYPE_MARKER_RECORDED", "markerRecordedEventAttributes": {"markerName": "Version", "workflowTaskCompletedEventId": "4", "details": {"change-id": {"payloads": [{"metadata": {"encoding": "anNvbi9wbGFpbg=="}, "data": "InNjcmlwdC1tZXRyaWMtZGVjbGFyYXRpb24tc2NvcGUi"}]}, "version": {"payloads": [{"metadata": {"encoding": "anNvbi9wbGFpbg=="}, "data": "MQ=="}]}}}},
+    {"eventId": "6", "eventType": "EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES", "upsertWorkflowSearchAttributesEventAttributes": {"workflowTaskCompletedEventId": "4", "searchAttributes": {"indexedFields": {"TemporalChangeVersion": {"metadata": {"encoding": "anNvbi9wbGFpbg=="}, "data": "WyJzY3JpcHQtbWV0cmljLWRlY2xhcmF0aW9uLXNjb3BlLTEiXQ=="}}}}},
+    {"eventId": "7", "eventType": "EVENT_TYPE_MARKER_RECORDED", "markerRecordedEventAttributes": {"markerName": "Version", "workflowTaskCompletedEventId": "4", "details": {"change-id": {"payloads": [{"metadata": {"encoding": "anNvbi9wbGFpbg=="}, "data": "Im1ldHJpY3MtYnlwYXNzLWFjdGl2aXR5Ig=="}]}, "version": {"payloads": [{"metadata": {"encoding": "anNvbi9wbGFpbg=="}, "data": "MQ=="}]}}}},
+    {"eventId": "8", "eventType": "EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES", "upsertWorkflowSearchAttributesEventAttributes": {"workflowTaskCompletedEventId": "4", "searchAttributes": {"indexedFields": {"TemporalChangeVersion": {"metadata": {"encoding": "anNvbi9wbGFpbg=="}, "data": "WyJtZXRyaWNzLWJ5cGFzcy1hY3Rpdml0eS0xIiwic2NyaXB0LW1ldHJpYy1kZWNsYXJhdGlvbi1zY29wZS0xIl0="}}}}},
+    {"eventId": "9", "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED", "workflowExecutionCompletedEventAttributes": {"workflowTaskCompletedEventId": "4"}}
+  ]
+}

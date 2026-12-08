@@ -33,7 +33,10 @@ go_test(
     srcs = [
         "metadata_test.go",
         "metrics_test.go",
+        "script_replay_test.go",
+        "script_scope_test.go",
     ],
+    data = glob(["testdata/**"]),
     embed = [":metrics"],
     deps = [
         "//sdk/scriptrt",
@@ -46,7 +49,10 @@ go_test(
         "@io_opentelemetry_go_otel_metric//noop",
         "@io_opentelemetry_go_otel_sdk_metric//:metric",
         "@io_opentelemetry_go_otel_sdk_metric//metricdata",
+        "@io_temporal_go_sdk//activity",
+        "@io_temporal_go_sdk//log",
         "@io_temporal_go_sdk//testsuite",
+        "@io_temporal_go_sdk//worker",
         "@io_temporal_go_sdk//workflow",
     ],
 )

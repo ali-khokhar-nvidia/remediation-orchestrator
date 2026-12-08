@@ -84,9 +84,10 @@ func WithThreadLocalStorageInContext(ctx workflow.Context, localStorage *ThreadL
 type Runtime struct {
 	logger *slog.Logger
 
-	moduleMu       sync.RWMutex
-	namedModules   map[string]Module
-	builtinModules []Module
+	moduleMu                sync.RWMutex
+	namedModules            map[string]Module
+	builtinModules          []Module
+	workflowModuleFactories []namedWorkflowModuleFactory
 
 	starTypes       map[string]*customStarType
 	starTypesByName map[string]*customStarType
@@ -102,6 +103,8 @@ type Session struct {
 
 	additionalBuiltinModules []Module
 	additionalNamedModules   map[string]Module
+	workflowModules          map[string]Module
+	moduleScopeContext       workflow.Context // used only while LoadScript applies the session options
 	depScriptLoader          *dependencyScriptLoader
 
 	execLock sync.Mutex
@@ -148,6 +151,15 @@ func (rt *Runtime) LoadModules(modules *Modules) {
 		rt.namedModules[name] = m
 	}
 
+	// Publish a fresh slice so workflow loads can call the factories without
+	// holding moduleMu or scanning every runtime module for every script.
+	var factories []namedWorkflowModuleFactory
+	for name, module := range wfutil.Iterate(rt.namedModules) {
+		if factory, ok := module.(WorkflowScriptModule); ok {
+			factories = append(factories, namedWorkflowModuleFactory{name, factory})
+		}
+	}
+	rt.workflowModuleFactories = factories
 	rt.builtinModules = append(rt.builtinModules, modules.builtinModules...)
 	rt.moduleMu.Unlock()
 
@@ -390,6 +402,15 @@ type SessionOption func(*Session)
 func WithWorkflowContext(ctx workflow.Context) SessionOption {
 	return func(s *Session) {
 		s.wctx = ctx
+		s.moduleScopeContext = ctx
+	}
+}
+
+// WithWorkflowModuleScope selects workflow script bindings for a root loaded
+// while preparing a child, without running session cleanup on its parent.
+func WithWorkflowModuleScope(ctx workflow.Context) SessionOption {
+	return func(s *Session) {
+		s.moduleScopeContext = ctx
 	}
 }
 
@@ -458,6 +479,11 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 		opt(s)
 	}
 
+	if ctx := s.moduleScopeContext; ctx != nil && !s.validation {
+		s.workflowModules = rt.newWorkflowScriptModules(ctx)
+	}
+	s.moduleScopeContext = nil
+
 	if s.InWorkflow() {
 		s.logger = slog.New(NewWorkflowSlogHandler(workflow.GetLogger(s.wctx), "script_name", s.script.Name))
 	} else {
@@ -469,6 +495,25 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 	}
 
 	return s, nil
+}
+
+func (rt *Runtime) newWorkflowScriptModules(ctx workflow.Context) map[string]Module {
+	rt.moduleMu.RLock()
+	factories := rt.workflowModuleFactories
+	rt.moduleMu.RUnlock()
+	if len(factories) == 0 {
+		return nil
+	}
+	// Older histories can schedule metrics activities using declarations on
+	// the runtime module. Select the binding before the root executes globals.
+	if workflow.GetVersion(ctx, "script-metric-declaration-scope", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		return nil
+	}
+	modules := make(map[string]Module, len(factories))
+	for _, factory := range factories {
+		modules[factory.name] = factory.NewWorkflowScriptModule()
+	}
+	return modules
 }
 
 func (s *Session) Runtime() *Runtime {
@@ -580,6 +625,7 @@ func (s *Session) constructBuiltIns() (starlark.StringDict, error) {
 
 	// Combine runtime and session-level modules (session-level can override runtime)
 	allNamedModules := maps.Clone(s.rt.namedModules)
+	maps.Copy(allNamedModules, s.workflowModules)
 	maps.Copy(allNamedModules, s.additionalNamedModules)
 
 	// Register star types for session-level modules so their custom types

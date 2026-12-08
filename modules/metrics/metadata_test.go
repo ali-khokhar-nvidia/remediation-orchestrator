@@ -50,8 +50,10 @@ metrics.define_float_histogram("histogram", "validation description", [1, 2])
 			if err != nil {
 				t.Fatalf("validate definitions: %v", err)
 			}
-			if len(m.definedIntGauges) != 1 || m.definedIntGauges["existing"].description != "live description" ||
-				len(m.definedIntCounters) != 0 || len(m.definedFloatHistograms) != 0 {
+			if got, ok := m.script.gauges.lookup("existing"); !ok || got != "live description" {
+				t.Fatalf("existing gauge after validation = %q, %t", got, ok)
+			}
+			if len(m.script.gauges.local) != 0 || len(m.script.counters.local) != 0 || len(m.script.histograms.local) != 0 {
 				t.Fatal("validation changed the live metric definitions")
 			}
 			if len(m.intGauges) != 0 || len(m.intCounters) != 0 || len(m.floatHistograms) != 0 {
@@ -66,9 +68,9 @@ metrics.define_float_histogram("histogram", "active description", [3, 4])
 			if err != nil {
 				t.Fatalf("load active definitions: %v", err)
 			}
-			if m.definedIntGauges["gauge"].description != "active description" ||
-				m.definedIntCounters["counter"].description != "active description" ||
-				m.definedFloatHistograms["histogram"].description != "active description" {
+			if m.script.gauges.local["gauge"] != "active description" ||
+				m.script.counters.local["counter"] != "active description" ||
+				m.script.histograms.local["histogram"].description != "active description" {
 				t.Fatal("active definitions were replaced by validation state")
 			}
 		})

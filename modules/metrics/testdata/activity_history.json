@@ -1,0 +1,15 @@
+{
+  "events": [
+    {"eventId": "1", "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED", "workflowExecutionStartedEventAttributes": {"workflowType": {"name": "metricProbe"}, "taskQueue": {"name": "probe"}}},
+    {"eventId": "2", "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED", "workflowTaskScheduledEventAttributes": {}},
+    {"eventId": "3", "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED", "workflowTaskStartedEventAttributes": {"scheduledEventId": "2"}},
+    {"eventId": "4", "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED", "workflowTaskCompletedEventAttributes": {"scheduledEventId": "2", "startedEventId": "3"}},
+    {"eventId": "5", "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED", "activityTaskScheduledEventAttributes": {"activityId": "5", "activityType": {"name": "metrics/set_int_gauge"}, "taskQueue": {"name": "probe"}, "workflowTaskCompletedEventId": "4", "startToCloseTimeout": "60s", "input": {"payloads": [{"metadata": {"encoding": "anNvbi9wbGFpbg=="}, "data": "eyJHYXVnZU5hbWUiOiJwcm9iZSIsIkdhdWdlRGVzY3JpcHRpb24iOiJkZWNsYXJlZCBieSBBIiwiR2F1Z2VWYWx1ZSI6NX0="}]}}},
+    {"eventId": "6", "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED", "activityTaskStartedEventAttributes": {"scheduledEventId": "5"}},
+    {"eventId": "7", "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED", "activityTaskCompletedEventAttributes": {"scheduledEventId": "5", "startedEventId": "6", "result": {"payloads": [{"metadata": {"encoding": "anNvbi9wbGFpbg=="}, "data": "eyJDb3VudCI6NX0="}]}}},
+    {"eventId": "8", "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED", "workflowTaskScheduledEventAttributes": {}},
+    {"eventId": "9", "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED", "workflowTaskStartedEventAttributes": {"scheduledEventId": "8"}},
+    {"eventId": "10", "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED", "workflowTaskCompletedEventAttributes": {"scheduledEventId": "8", "startedEventId": "9"}},
+    {"eventId": "11", "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED", "workflowExecutionCompletedEventAttributes": {"workflowTaskCompletedEventId": "10"}}
+  ]
+}

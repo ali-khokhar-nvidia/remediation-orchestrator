@@ -959,6 +959,25 @@ func (m cleanupTrackingModule) CleanupWorkflow(ctx workflow.Context) error {
 	return nil
 }
 
+// Count the root bindings created through each workflow entry point.
+type scriptScopeTracker struct {
+	scriptrt.Module
+	roots int
+}
+
+func (m *scriptScopeTracker) NewWorkflowScriptModule() scriptrt.Module {
+	m.roots++
+	return m.Module
+}
+
+func trackScriptScopes(rt *scriptrt.Runtime) *scriptScopeTracker {
+	m := &scriptScopeTracker{Module: scriptrt.ModuleFunc("test module", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+		return nil
+	})}
+	rt.LoadModules(scriptrt.NewModules(scriptrt.WithModule("scope_tracker", m)))
+	return m
+}
+
 func TestPrepareWorkflowExecutionFromScript_WorkflowContextLoadDeps(t *testing.T) {
 	ctx := context.Background()
 	depStore := mockstore.NewMockStore(mockstore.MockStoreData{})
@@ -1002,6 +1021,7 @@ func TestPrepareWorkflowExecutionFromScript_WorkflowContextLoadDeps(t *testing.T
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 				scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls}),
 			))
+			scopes := trackScriptScopes(rt)
 			m := NewWorkflowMinimal(mockstore.NewMockStore(mockstore.MockStoreData{}), rt, worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 
 			var suite testsuite.WorkflowTestSuite
@@ -1024,6 +1044,9 @@ func TestPrepareWorkflowExecutionFromScript_WorkflowContextLoadDeps(t *testing.T
 			env.ExecuteWorkflow(parent)
 			if err := env.GetWorkflowError(); err != nil {
 				t.Fatalf("workflow failed: %v", err)
+			}
+			if scopes.roots != 1 {
+				t.Errorf("child root scopes = %d, want 1", scopes.roots)
 			}
 			if cleanupCalls != tc.wantCleanupCalls {
 				t.Fatalf("CleanupWorkflow calls = %d, want %d", cleanupCalls, tc.wantCleanupCalls)

@@ -73,6 +73,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 		rt:                       s.rt,
 		script:                   loadedScript,
 		additionalBuiltinModules: s.additionalBuiltinModules,
+		workflowModules:          s.workflowModules,
 		entrypoints:              make(map[string]*Entrypoint),
 		workflows:                make(map[string]*Workflow),
 		validation:               s.validation,

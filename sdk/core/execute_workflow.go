@@ -594,6 +594,7 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 			}
 		} else {
 			loadOptions = []scriptrt.SessionOption{
+				scriptrt.WithWorkflowModuleScope(wfCtx),
 				scriptrt.WithDependencyScripts(res.DependencyScripts),
 			}
 		}

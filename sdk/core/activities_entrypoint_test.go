@@ -404,6 +404,7 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "target.star", "target_entrypoint")
 			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "other.star", "other_entrypoint")
 
+			scopes := trackScriptScopes(m.Runtime)
 			cleanupCalls := 0
 			m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{
 				calls: &cleanupCalls,
@@ -448,6 +449,9 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 				if got == nil || got.Name() != tc.entrypointName || got.ScriptName() != "target.star" {
 					t.Fatalf("GetEntrypoint() = %+v, want target_entrypoint on target.star", got)
 				}
+			}
+			if scopes.roots != 2 {
+				t.Errorf("root scopes for two entrypoints = %d, want 2", scopes.roots)
 			}
 			if cleanupCalls != tc.wantCleanupCalls || cleanupActivities != tc.wantCleanupCalls {
 				t.Fatalf("cleanup calls = %d, activities = %d, want %d each", cleanupCalls, cleanupActivities, tc.wantCleanupCalls)

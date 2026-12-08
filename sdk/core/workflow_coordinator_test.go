@@ -37,6 +37,7 @@ func TestCoordinatorRuntimeResolution(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
+			scopes := trackScriptScopes(rt)
 			m := &Maestro{Runtime: rt}
 			ref := tenant.ConfigRef{ConfigID: 7, ConfigSHA: "test-config-sha"}
 			resolved := false
@@ -91,6 +92,9 @@ def on_event(event):
 			}
 			if resolved != tc.wantResolved {
 				t.Errorf("resolved = %v, want %v", resolved, tc.wantResolved)
+			}
+			if loaded && scopes.roots != 1 {
+				t.Errorf("callback root scopes = %d, want 1", scopes.roots)
 			}
 			if wantLoaded := !tc.noCallback && !tc.resolveError; loaded != wantLoaded {
 				t.Errorf("callback loaded = %v, want %v", loaded, wantLoaded)
