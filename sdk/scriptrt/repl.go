@@ -42,8 +42,9 @@ func IsREPLPrintCaptureEnabled(t *starlark.Thread) bool {
 // this means you cannot call things like temporal.schedule or register entrypoints
 // from a REPL.
 type REPLSession struct {
-	rt     *Runtime
-	logger *slog.Logger
+	rt          *Runtime
+	logger      *slog.Logger
+	rootSession *Session
 
 	tms []ThreadModifier
 
@@ -69,6 +70,11 @@ func NewREPLSession(rt *Runtime, scriptSource ScriptSource, tms ...ThreadModifie
 
 // initialize sets up the REPL environment with builtins and modules
 func (s *REPLSession) initialize() error {
+	s.rootSession = &Session{
+		rt:     s.rt,
+		logger: s.logger,
+	}
+
 	// Set up builtins and modules
 	builtIns, err := s.constructBuiltIns()
 	if err != nil {
@@ -221,7 +227,7 @@ func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
 	defer s.rt.moduleMu.RUnlock()
 
 	for _, m := range s.rt.builtinModules {
-		constructed := m.ToStarDict(&Session{rt: s.rt}, s.logger)
+		constructed := m.ToStarDict(s.rootSession, s.logger)
 		for name, val := range wfutil.Iterate(constructed) {
 			starVal, err := val.ToStarValue(s.rt, name)
 			if err != nil {
@@ -257,7 +263,7 @@ func (s *REPLSession) buildNamedModule(name string, module Module, builtIns star
 	if module == nil {
 		return nil
 	}
-	constructed := module.ToStarDict(&Session{rt: s.rt}, s.logger)
+	constructed := module.ToStarDict(s.rootSession, s.logger)
 	starDict := starlark.StringDict{}
 	for fnName, val := range wfutil.Iterate(constructed) {
 		starVal, err := val.ToStarValue(s.rt, name+"."+fnName)
@@ -282,6 +288,7 @@ func (s *REPLSession) getThread() *starlark.Thread {
 		stubSession := &Session{
 			rt:              s.rt,
 			logger:          s.logger,
+			rootSession:     s.rootSession,
 			script:          &Script{Name: "<repl>"},
 			entrypoints:     make(map[string]*Entrypoint),
 			workflows:       make(map[string]*Workflow),

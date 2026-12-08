@@ -123,5 +123,12 @@ func NewPipeline(cfg ModuleConfig, platformMod scriptrt.Module, deps PlatformDep
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return platforms[cfg.Platform].assemble(cfg, platformMod, deps)
+	mod, err := platforms[cfg.Platform].assemble(cfg, platformMod, deps)
+	if err != nil {
+		return nil, err
+	}
+	if err := declareTouchlessCounters(deps.Metrics); err != nil {
+		return nil, err
+	}
+	return mod, nil
 }

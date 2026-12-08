@@ -71,6 +71,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	// Execute the script in an isolated session so it can't mutate the importer session state.
 	loadedSession := &Session{
 		rt:                       s.rt,
+		rootSession:              s.RootSession(),
 		script:                   loadedScript,
 		additionalBuiltinModules: s.additionalBuiltinModules,
 		entrypoints:              make(map[string]*Entrypoint),

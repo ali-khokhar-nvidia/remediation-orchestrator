@@ -98,6 +98,10 @@ type Session struct {
 	rt     *Runtime
 	logger *slog.Logger
 
+	rootSession  *Session
+	rootValuesMu sync.Mutex
+	rootValues   map[any]any
+
 	script *Script
 
 	additionalBuiltinModules []Module
@@ -473,6 +477,40 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 
 func (s *Session) Runtime() *Runtime {
 	return s.rt
+}
+
+// RootSession returns the root LoadScript session that owns this session and
+// any dependency sessions loaded via load(). For a root session, it returns s.
+func (s *Session) RootSession() *Session {
+	if s == nil {
+		return nil
+	}
+	if s.rootSession != nil {
+		return s.rootSession
+	}
+	return s
+}
+
+// GetOrInitRootValue returns the value stored under key on s.RootSession(),
+// calling init once when absent. Modules use this to scope per-execution state
+// to a root script and its load() dependencies without mutating shared module
+// instances.
+func (s *Session) GetOrInitRootValue(key any, init func() any) any {
+	root := s.RootSession()
+	if root == nil {
+		return init()
+	}
+	root.rootValuesMu.Lock()
+	defer root.rootValuesMu.Unlock()
+	if root.rootValues == nil {
+		root.rootValues = make(map[any]any)
+	}
+	if v, ok := root.rootValues[key]; ok {
+		return v
+	}
+	v := init()
+	root.rootValues[key] = v
+	return v
 }
 
 // ModuleLoaded includes session-specific modules when validating provider

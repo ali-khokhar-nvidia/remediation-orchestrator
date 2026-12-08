@@ -15,6 +15,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/builtins"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm"
 )
 
 // a config selecting any platform but slurm must be refused here: Validate
@@ -190,5 +191,20 @@ func TestAssembledEligibilityIsReadOnceAcrossTickAndPlacement(t *testing.T) {
 	}
 	if screentestFake.eligibleReads != 1 {
 		t.Errorf("eligible filter reads = %d, want 1 shared across the tick's scope read and the placement read", screentestFake.eligibleReads)
+	}
+}
+
+func TestNewPipelineDeclaresTouchlessCounters(t *testing.T) {
+	fake := &fakeMetrics{}
+	if _, err := NewPipeline(ModuleConfig{Platform: PlatformSlurm}, &slurm.Module{}, PlatformDeps{Metrics: fake}); err != nil {
+		t.Fatalf("NewPipeline: %v", err)
+	}
+	if len(fake.defined) != len(touchlessCounterDefs) {
+		t.Fatalf("defined %d counters, want %d: %+v", len(fake.defined), len(touchlessCounterDefs), fake.defined)
+	}
+	for _, def := range touchlessCounterDefs {
+		if fake.defined[def.name] == "" {
+			t.Errorf("counter %q not declared with non-empty description via NewPipeline", def.name)
+		}
 	}
 }
