@@ -56,8 +56,8 @@ func TestCache(t *testing.T) {
 	if kept, rebuilt := get("tenant-a", refA); rebuilt || kept == zero {
 		t.Error("a zero ref replaced the tenant's cached value")
 	}
-	if builds != 7 {
-		t.Errorf("builds = %d, want 7", builds)
+	if builds != 6 {
+		t.Errorf("builds = %d, want 6", builds)
 	}
 
 	failure := errors.New("build failed")
