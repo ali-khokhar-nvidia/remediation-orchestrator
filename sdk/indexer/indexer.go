@@ -5,14 +5,14 @@ package indexer
 
 import (
 	"context"
-
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/activity"
