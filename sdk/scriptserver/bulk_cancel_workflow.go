@@ -16,9 +16,10 @@ import (
 const BulkCancelWorkflowName = "bulk-cancel-workflow"
 
 type BulkCancelWorkflowArgs struct {
-	Workflows []WorkflowIdentifier `json:"workflows"`
-	Reason    string               `json:"reason"`
-	UserEmail string               `json:"user_email"`
+	PreflightErrors []WorkflowError      `json:"preflight_errors,omitempty"`
+	Workflows       []WorkflowIdentifier `json:"workflows"`
+	Reason          string               `json:"reason"`
+	UserEmail       string               `json:"user_email"`
 }
 
 type BulkCancelWorkflowResult struct {
@@ -35,9 +36,11 @@ func BulkCancelWorkflow(ctx workflow.Context, args BulkCancelWorkflowArgs) (*Bul
 	logger.Info("Starting bulk cancel workflow", "workflow_count", len(args.Workflows), "reason", args.Reason, "user_email", args.UserEmail)
 
 	result := &BulkCancelWorkflowResult{
-		TotalCount: len(args.Workflows),
-		InProgress: true,
-		Completed:  false,
+		TotalCount:  len(args.Workflows) + len(args.PreflightErrors),
+		FailedCount: len(args.PreflightErrors),
+		Errors:      args.PreflightErrors,
+		InProgress:  true,
+		Completed:   false,
 	}
 
 	// Register query handlers for progress tracking
@@ -49,7 +52,7 @@ func BulkCancelWorkflow(ctx workflow.Context, args BulkCancelWorkflowArgs) (*Bul
 	}
 
 	// Execute the cancel activity for each workflow
-	activityArgs := BulkCancelActivityArgs(args)
+	activityArgs := BulkCancelActivityArgs{Workflows: args.Workflows, Reason: args.Reason, UserEmail: args.UserEmail}
 	activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout:    10 * time.Minute, // Allow 10 minutes for bulk cancellation
 		ScheduleToCloseTimeout: 15 * time.Minute, // Total timeout including scheduling
@@ -63,8 +66,8 @@ func BulkCancelWorkflow(ctx workflow.Context, args BulkCancelWorkflowArgs) (*Bul
 	}
 
 	result.SuccessCount = activityResult.SuccessCount
-	result.FailedCount = activityResult.FailedCount
-	result.Errors = activityResult.Errors
+	result.FailedCount += activityResult.FailedCount
+	result.Errors = append(result.Errors, activityResult.Errors...)
 	result.InProgress = false
 	result.Completed = true
 

@@ -16,6 +16,8 @@ import (
 	"testing"
 
 	"github.com/neilotoole/slogt"
+	commonpb "go.temporal.io/api/common/v1"
+	"go.temporal.io/api/serviceerror"
 	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
@@ -83,8 +85,16 @@ type fakeLaunchClient struct {
 	launchArgs []any
 }
 
-func (fakeLaunchClient) DescribeWorkflowExecution(context.Context, string, string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
-	return &workflowservice.DescribeWorkflowExecutionResponse{WorkflowExecutionInfo: &workflowpb.WorkflowExecutionInfo{}}, nil
+func (fakeLaunchClient) DescribeWorkflowExecution(_ context.Context, workflowID, runID string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+	if workflowID == "missing" {
+		return nil, serviceerror.NewNotFound("expired")
+	}
+	if runID == "" {
+		runID = "verified-run"
+	}
+	return &workflowservice.DescribeWorkflowExecutionResponse{WorkflowExecutionInfo: &workflowpb.WorkflowExecutionInfo{
+		Execution: &commonpb.WorkflowExecution{WorkflowId: workflowID, RunId: runID},
+	}}, nil
 }
 
 func (c *fakeLaunchClient) ExecuteWorkflow(_ context.Context, opts client.StartWorkflowOptions, _ any, args ...any) (client.WorkflowRun, error) {
@@ -103,7 +113,7 @@ func (r fakeWorkflowRun) GetFirstExecutionRunID() string { return r.GetRunID() }
 
 func (r fakeWorkflowRun) GetRunID() string { return "test-run" }
 
-func TestBulkOperationUsesAuthenticatedActor(t *testing.T) {
+func TestBulkOperationQueuesVerifiedRunsAndAuthenticatedActor(t *testing.T) {
 	for _, op := range []bulkOperationType{bulkOpRestart, bulkOpCancel, bulkOpTerminate} {
 		for _, suppliedUser := range []string{"", "forged@example.com"} {
 			t.Run(string(op)+"/"+suppliedUser, func(t *testing.T) {
@@ -112,7 +122,7 @@ func TestBulkOperationUsesAuthenticatedActor(t *testing.T) {
 				ctx := temporalutil.WithClient(context.Background(), temporalClient)
 				ctx = token.ContextWithClaims(ctx, &token.Claims{Email: "caller@example.com"})
 				payload, err := json.Marshal(StartBulkRestartWorkflowRequest{
-					Workflows: []WorkflowIdentifier{{WorkflowID: "workflow", RunID: "run"}},
+					Workflows: []WorkflowIdentifier{{WorkflowID: "missing"}, {WorkflowID: "workflow"}},
 					Reason:    "test operation", UserEmail: suppliedUser,
 				})
 				if err != nil {
@@ -134,6 +144,12 @@ func TestBulkOperationUsesAuthenticatedActor(t *testing.T) {
 				var actual StartBulkRestartWorkflowRequest
 				if err := json.Unmarshal(encoded, &actual); err != nil {
 					t.Fatal(err)
+				}
+				if len(actual.Workflows) != 1 || actual.Workflows[0] != (WorkflowIdentifier{WorkflowID: "workflow", RunID: "verified-run"}) {
+					t.Fatalf("worker received unverified targets: %+v", actual.Workflows)
+				}
+				if len(actual.PreflightErrors) != 1 || actual.PreflightErrors[0].WorkflowID != "missing" || actual.PreflightErrors[0].Error == "" {
+					t.Fatalf("missing target error absent from workflow args: %s", encoded)
 				}
 				if actual.UserEmail != "caller@example.com" {
 					t.Fatalf("workflow actor = %q", actual.UserEmail)

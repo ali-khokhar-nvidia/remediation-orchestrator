@@ -207,7 +207,7 @@ func TestWorkflowRunActionsAllowOwner(t *testing.T) {
 		{"bulk terminate query", http.MethodGet, "/api/v1/script/bulk_terminate_workflow/" + url.PathEscape(tenantRunID), "", nil, func(c *tenantRunClient) int { return c.queryCalls }},
 	} {
 		t.Run(endpoint.name, func(t *testing.T) {
-			fake := &tenantRunClient{}
+			fake := &tenantRunClient{resolvedRunID: "verified-run"}
 			ctx := temporalutil.WithClient(t.Context(), fake)
 			ctx = tenant.NewContext(ctx, &tenant.TenantContext{SelectedTenants: []uuid.UUID{tenantA}, TenantID: "qa-tenant-a"})
 			req := httptest.NewRequestWithContext(ctx, endpoint.method, endpoint.path, bytes.NewReader(endpoint.body))

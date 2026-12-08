@@ -5,9 +5,11 @@ package indexer
 
 import (
 	"context"
+
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"log/slog"
 	"strings"
 	"time"
@@ -70,10 +72,7 @@ type IndexBatchActivityResult struct {
 }
 
 // WorkflowIdentifier identifies a specific workflow run
-type WorkflowIdentifier struct {
-	WorkflowID string `json:"workflow_id"`
-	RunID      string `json:"run_id"`
-}
+type WorkflowIdentifier = core.WorkflowIdentifier
 
 type IndexerConfig struct {
 	BatchSize      int           `json:"batch_size"`
@@ -92,7 +91,8 @@ func DefaultIndexerConfig() IndexerConfig {
 
 // BulkReindexArgs contains the list of workflow runs to reindex
 type BulkReindexArgs struct {
-	Workflows []WorkflowIdentifier `json:"workflows"`
+	PreflightErrors []WorkflowError      `json:"preflight_errors,omitempty"`
+	Workflows       []WorkflowIdentifier `json:"workflows"`
 }
 
 // BulkReindexResult contains the result of bulk reindexing workflow runs
@@ -106,11 +106,7 @@ type BulkReindexResult struct {
 }
 
 // WorkflowError represents an error for a specific workflow
-type WorkflowError struct {
-	WorkflowID string `json:"workflow_id"`
-	RunID      string `json:"run_id"`
-	Error      string `json:"error"`
-}
+type WorkflowError = core.WorkflowError
 
 const BulkReindexWorkflowName = "bulk-reindex-workflow"
 
@@ -223,9 +219,11 @@ func (idx *Indexer) BulkReindexWorkflow(ctx workflow.Context, args BulkReindexAr
 	logger.Info("Starting bulk reindex workflow", "workflow_count", len(args.Workflows))
 
 	result := &BulkReindexResult{
-		TotalCount: len(args.Workflows),
-		InProgress: true,
-		Completed:  false,
+		TotalCount:  len(args.Workflows) + len(args.PreflightErrors),
+		FailedCount: len(args.PreflightErrors),
+		Errors:      args.PreflightErrors,
+		InProgress:  true,
+		Completed:   false,
 	}
 
 	// Register query handler for progress tracking

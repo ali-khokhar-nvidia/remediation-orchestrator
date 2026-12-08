@@ -13,9 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
@@ -137,35 +135,13 @@ func StartBulkReindexHandler(tenantWorkflowExecutor *workflowexec.TenantExecutor
 			http.Error(w, "No workflows specified", http.StatusBadRequest)
 			return
 		}
-		checks, checkCtx := errgroup.WithContext(ctx)
-		checks.SetLimit(bulkReindexDescribeLimit)
-		var targetClient client.Client
-		for _, target := range args.Workflows {
-			if target.WorkflowID == "" {
-				continue
-			}
-			if checkCtx.Err() != nil {
-				break
-			}
-			if targetClient == nil {
-				targetClient = getClient(ctx)
-			}
-			target := target
-			checks.Go(func() error {
-				err := describeReindexTarget(checkCtx, targetClient, target.WorkflowID, target.RunID)
-				// A run Temporal no longer knows cannot belong to another tenant; the
-				// reindex workflow reports it as a per-target result.
-				var notFound *serviceerror.NotFound
-				if errors.As(err, &notFound) {
-					return nil
-				}
-				return err
-			})
-		}
-		if err := checks.Wait(); err != nil {
+		total := len(args.Workflows)
+		verified, skipped, err := core.ResolveBulkWorkflowTargets(ctx, getClient(ctx), args.Workflows, bulkReindexDescribeLimit)
+		if err != nil {
 			writeReindexTargetError(w, err)
 			return
 		}
+		args.Workflows, args.PreflightErrors = verified, skipped
 
 		workflowID := fmt.Sprintf("%s%d", workflowIDPrefix, time.Now().UnixNano())
 		opts := client.StartWorkflowOptions{
@@ -184,7 +160,7 @@ func StartBulkReindexHandler(tenantWorkflowExecutor *workflowexec.TenantExecutor
 		json.NewEncoder(w).Encode(BulkReindexResponse{
 			WorkflowID: execution.GetID(),
 			RunID:      execution.GetRunID(),
-			Message:    fmt.Sprintf("Bulk reindex workflow started for %d workflow runs", len(args.Workflows)),
+			Message:    fmt.Sprintf("Bulk reindex workflow started for %d workflow runs", total),
 		})
 	}
 }

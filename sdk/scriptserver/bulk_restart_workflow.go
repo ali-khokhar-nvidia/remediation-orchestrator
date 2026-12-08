@@ -5,7 +5,9 @@ package scriptserver
 
 import (
 	"context"
+
 	"fmt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"net/url"
 	"strings"
 	"time"
@@ -19,15 +21,13 @@ import (
 const BulkRestartWorkflowName = "bulk-restart-workflow"
 
 type BulkRestartWorkflowArgs struct {
-	Workflows []WorkflowIdentifier `json:"workflows"`
-	Reason    string               `json:"reason"`
-	UserEmail string               `json:"user_email"`
+	PreflightErrors []WorkflowError      `json:"preflight_errors,omitempty"`
+	Workflows       []WorkflowIdentifier `json:"workflows"`
+	Reason          string               `json:"reason"`
+	UserEmail       string               `json:"user_email"`
 }
 
-type WorkflowIdentifier struct {
-	WorkflowID string `json:"workflow_id"`
-	RunID      string `json:"run_id"`
-}
+type WorkflowIdentifier = core.WorkflowIdentifier
 
 type BulkRestartWorkflowResult struct {
 	TotalCount   int             `json:"total_count"`
@@ -38,11 +38,7 @@ type BulkRestartWorkflowResult struct {
 	InProgress   bool            `json:"in_progress"`
 }
 
-type WorkflowError struct {
-	WorkflowID string `json:"workflow_id"`
-	RunID      string `json:"run_id"`
-	Error      string `json:"error"`
-}
+type WorkflowError = core.WorkflowError
 
 // BulkRestartWorkflow is a Temporal workflow that signals multiple workflows to restart
 func BulkRestartWorkflow(ctx workflow.Context, args BulkRestartWorkflowArgs) (*BulkRestartWorkflowResult, error) {
@@ -50,9 +46,11 @@ func BulkRestartWorkflow(ctx workflow.Context, args BulkRestartWorkflowArgs) (*B
 	logger.Info("Starting bulk restart workflow", "workflow_count", len(args.Workflows), "reason", args.Reason, "user_email", args.UserEmail)
 
 	result := &BulkRestartWorkflowResult{
-		TotalCount: len(args.Workflows),
-		InProgress: true,
-		Completed:  false,
+		TotalCount:  len(args.Workflows) + len(args.PreflightErrors),
+		FailedCount: len(args.PreflightErrors),
+		Errors:      args.PreflightErrors,
+		InProgress:  true,
+		Completed:   false,
 	}
 
 	// Register query handlers for progress tracking
@@ -64,7 +62,7 @@ func BulkRestartWorkflow(ctx workflow.Context, args BulkRestartWorkflowArgs) (*B
 	}
 
 	// Execute the signal activity for each workflow
-	activityArgs := BulkRestartActivityArgs(args)
+	activityArgs := BulkRestartActivityArgs{Workflows: args.Workflows, Reason: args.Reason, UserEmail: args.UserEmail}
 	activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout:    10 * time.Minute, // Allow 10 minutes for bulk signaling
 		ScheduleToCloseTimeout: 15 * time.Minute, // Total timeout including scheduling
@@ -78,8 +76,8 @@ func BulkRestartWorkflow(ctx workflow.Context, args BulkRestartWorkflowArgs) (*B
 	}
 
 	result.SuccessCount = activityResult.SuccessCount
-	result.FailedCount = activityResult.FailedCount
-	result.Errors = activityResult.Errors
+	result.FailedCount += activityResult.FailedCount
+	result.Errors = append(result.Errors, activityResult.Errors...)
 	result.InProgress = false
 	result.Completed = true
 

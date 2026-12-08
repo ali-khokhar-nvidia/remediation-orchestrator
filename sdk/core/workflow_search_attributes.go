@@ -12,9 +12,11 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"go.temporal.io/api/serviceerror"
 	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
@@ -114,6 +116,73 @@ func DescribeWorkflowForTenant(ctx context.Context, temporalClient client.Client
 		return nil, ErrWorkflowNotInTenant
 	}
 	return resp.WorkflowExecutionInfo, nil
+}
+
+// WorkflowIdentifier identifies a Temporal execution. A request may omit RunID
+// to select the current run. Queued bulk operations always use a concrete run.
+type WorkflowIdentifier struct {
+	WorkflowID string `json:"workflow_id"`
+	RunID      string `json:"run_id"`
+}
+
+type WorkflowError struct {
+	WorkflowID string `json:"workflow_id"`
+	RunID      string `json:"run_id"`
+	Error      string `json:"error"`
+}
+
+// ResolveBulkWorkflowTargets checks ownership before a batch is queued. Missing
+// targets remain per-target errors. Only verified executions reach the worker.
+func ResolveBulkWorkflowTargets(ctx context.Context, c client.Client, targets []WorkflowIdentifier, concurrency int) ([]WorkflowIdentifier, []WorkflowError, error) {
+	checks, checkCtx := errgroup.WithContext(ctx)
+	checks.SetLimit(concurrency)
+	runIDs := make([]string, len(targets))
+	failures := make([]string, len(targets))
+	for i, target := range targets {
+		if checkCtx.Err() != nil {
+			break
+		}
+		if target.WorkflowID == "" {
+			failures[i] = "Empty workflow ID"
+			continue
+		}
+		checks.Go(func() error {
+			info, err := DescribeWorkflowForTenant(checkCtx, c, target.WorkflowID, target.RunID)
+			var missing *serviceerror.NotFound
+			if errors.As(err, &missing) {
+				failures[i] = err.Error()
+				if failures[i] == "" {
+					failures[i] = "workflow or run not found"
+				}
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			runID := info.GetExecution().GetRunId()
+			if runID == "" {
+				return errors.New("workflow execution run ID is missing")
+			}
+			runIDs[i] = runID
+			return nil
+		})
+	}
+	if err := checks.Wait(); err != nil {
+		return nil, nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	var verified []WorkflowIdentifier
+	var skipped []WorkflowError
+	for i, target := range targets {
+		if failures[i] != "" {
+			skipped = append(skipped, WorkflowError{WorkflowID: target.WorkflowID, RunID: target.RunID, Error: failures[i]})
+			continue
+		}
+		verified = append(verified, WorkflowIdentifier{WorkflowID: target.WorkflowID, RunID: runIDs[i]})
+	}
+	return verified, skipped, nil
 }
 
 // WorkflowTenantVisibilityQueryClause omits the default-tenant predicate because default

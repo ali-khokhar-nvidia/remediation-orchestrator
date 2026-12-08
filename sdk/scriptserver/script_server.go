@@ -34,7 +34,7 @@ import (
 
 	"github.com/google/uuid"
 	"go.temporal.io/api/enums/v1"
-	"go.temporal.io/api/serviceerror"
+
 	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/sdk/client"
 )
@@ -1165,9 +1165,10 @@ func (ss *ScriptServer) cancelWorkflow(w http.ResponseWriter, r *http.Request) {
 }
 
 type StartBulkRestartWorkflowRequest struct {
-	Workflows []WorkflowIdentifier `json:"workflows"`
-	Reason    string               `json:"reason"`
-	UserEmail string               `json:"user_email"`
+	PreflightErrors []WorkflowError      `json:"preflight_errors,omitempty"`
+	Workflows       []WorkflowIdentifier `json:"workflows"`
+	Reason          string               `json:"reason"`
+	UserEmail       string               `json:"user_email"`
 }
 
 type StartBulkRestartWorkflowResponse struct {
@@ -1237,27 +1238,18 @@ func (ss *ScriptServer) startBulkOperationWorkflow(w http.ResponseWriter, r *htt
 		http.Error(w, fmt.Sprintf("%s reason is required", opType), http.StatusBadRequest)
 		return
 	}
-	for _, target := range req.Workflows {
-		if target.WorkflowID == "" {
-			continue
-		}
-		_, err := core.DescribeWorkflowForTenant(ctx, temporalutil.ClientFromContext(ctx), target.WorkflowID, target.RunID)
-		if err == nil {
-			continue
-		}
-		// A run Temporal no longer knows cannot belong to another tenant; the
-		// bulk workflow reports it as a per-target result.
-		var notFound *serviceerror.NotFound
-		if errors.As(err, &notFound) {
-			ss.logger.Warn("Unable to verify bulk workflow target ownership", "operation", opType, "workflow_id", target.WorkflowID, "run_id", target.RunID, "error", err)
-			continue
-		}
+	verified, skipped, err := core.ResolveBulkWorkflowTargets(ctx, temporalutil.ClientFromContext(ctx), req.Workflows, 1)
+	if err != nil {
 		if errors.Is(err, core.ErrWorkflowNotInTenant) {
 			http.Error(w, "workflow not found", http.StatusNotFound)
 		} else {
 			http.Error(w, fmt.Sprintf("Failed to describe workflow: %v", err), http.StatusInternalServerError)
 		}
 		return
+	}
+	req.Workflows, req.PreflightErrors = verified, skipped
+	for _, target := range skipped {
+		ss.logger.Warn("Unable to verify bulk workflow target ownership", "operation", opType, "workflow_id", target.WorkflowID, "run_id", target.RunID, "error", target.Error)
 	}
 
 	workflowID := fmt.Sprintf("bulk-%s-%d", opType, time.Now().UnixNano())

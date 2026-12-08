@@ -141,7 +141,7 @@ func TestIndexerRoutes_ViewerReadOnly(t *testing.T) {
 	})
 
 	t.Run("POST /api/v1/indexer/bulk_reindex forbidden", func(t *testing.T) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/indexer/bulk_reindex", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"run-1"}]}`))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/indexer/bulk_reindex", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"00000000-0000-4000-8000-000000000001"}]}`))
 		if err != nil {
 			t.Fatalf("create request: %v", err)
 		}
@@ -156,7 +156,7 @@ func TestIndexerRoutes_ViewerReadOnly(t *testing.T) {
 	})
 
 	t.Run("POST /api/v1/indexer/bulk_skip_indexing forbidden", func(t *testing.T) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/indexer/bulk_skip_indexing", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"run-1"}]}`))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/indexer/bulk_skip_indexing", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"00000000-0000-4000-8000-000000000001"}]}`))
 		if err != nil {
 			t.Fatalf("create request: %v", err)
 		}
@@ -184,7 +184,7 @@ func TestIndexerRoutes_MaintainerCanWrite(t *testing.T) {
 	tenantHeader := tenant.DefaultTenantUUID.String()
 
 	t.Run("POST /api/v1/indexer/bulk_reindex allowed", func(t *testing.T) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/indexer/bulk_reindex", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"run-1"}]}`))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/indexer/bulk_reindex", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"00000000-0000-4000-8000-000000000001"}]}`))
 		if err != nil {
 			t.Fatalf("create request: %v", err)
 		}
@@ -217,7 +217,7 @@ func TestIndexerRoutes_AllowAllOpenForViewer(t *testing.T) {
 	tenantHeader := tenant.DefaultTenantUUID.String()
 
 	t.Run("POST /api/v1/indexer/bulk_reindex allowed", func(t *testing.T) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/indexer/bulk_reindex", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"run-1"}]}`))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/indexer/bulk_reindex", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"00000000-0000-4000-8000-000000000001"}]}`))
 		if err != nil {
 			t.Fatalf("create request: %v", err)
 		}
@@ -248,7 +248,7 @@ func TestScriptRoutes_OperatorCanNotBulkTerminateWorkflow(t *testing.T) {
 	tenantHeader := tenant.DefaultTenantUUID.String()
 
 	t.Run("POST /api/v1/script/bulk_terminate_workflow forbidden", func(t *testing.T) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/script/bulk_terminate_workflow", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"run-1"}],"reason":"authz test"}`))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/script/bulk_terminate_workflow", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"00000000-0000-4000-8000-000000000001"}],"reason":"authz test"}`))
 		if err != nil {
 			t.Fatalf("create request: %v", err)
 		}
@@ -275,7 +275,7 @@ func TestScriptRoutes_AdminCanBulkTerminateWorkflow(t *testing.T) {
 	tenantHeader := tenant.DefaultTenantUUID.String()
 
 	t.Run("POST /api/v1/script/bulk_terminate_workflow allowed", func(t *testing.T) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/script/bulk_terminate_workflow", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"run-1"}],"reason":"authz test"}`))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, env.ServerURL+"/api/v1/script/bulk_terminate_workflow", strings.NewReader(`{"workflows":[{"workflow_id":"wf-1","run_id":"00000000-0000-4000-8000-000000000001"}],"reason":"authz test"}`))
 		if err != nil {
 			t.Fatalf("create request: %v", err)
 		}
