@@ -154,7 +154,9 @@ func newScriptSourceContextMux(t *testing.T, scriptStore store.Store, rt *script
 	t.Helper()
 	maestro := core.New(scriptStore, rt, worker.NewMockWorker(), nil, workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
 	server, err := NewScriptServer(slogt.New(t), "", "", maestro,
-		func(context.Context, string, tenant.ConfigRef) (string, error) { return "", nil },
+		func(context.Context, string, tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
+			return tenant.ConfigSnapshot{}, nil
+		},
 		func(string) (*scriptrt.Runtime, error) { return rt, nil })
 	if err != nil {
 		t.Fatal(err)

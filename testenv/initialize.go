@@ -294,20 +294,7 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 	var dynamicConfigFetcher scriptworkflow.DynamicConfigFetcher
 	var runtimeBuilder scriptworkflow.RuntimeBuilder
 	if env.Config.UseDynamicModuleLoading {
-		dynamicConfigFetcher = func(ctx context.Context, tenantID string, ref tenant.ConfigRef) (string, error) {
-			if !ref.IsZero() {
-				snapshot, fetchErr := env.TenantManager.GetDynamicConfigSnapshotByRef(ctx, tenantID, ref)
-				if fetchErr != nil {
-					return "", fetchErr
-				}
-				return snapshot.ConfigTOML, nil
-			}
-			snapshot, fetchErr := env.TenantManager.GetDynamicConfigSnapshot(ctx, tenantID)
-			if fetchErr != nil {
-				return "", fetchErr
-			}
-			return snapshot.ConfigTOML, nil
-		}
+		dynamicConfigFetcher = env.TenantManager.GetRuntimeConfigSnapshot
 		runtimeBuilder = func(cfg string) (*scriptrt.Runtime, error) {
 			return moduleloader.ConstructRuntimeFromTOML(env.logger, cfg, env.TenantWorkflowExecutor, dynamicDefinitionOptions...)
 		}

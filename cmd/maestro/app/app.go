@@ -711,19 +711,7 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 		return tenantRT, nil
 	})
 
-	// dynamicConfigFetcher resolves the worker-side runtime config: a pinned
-	// ConfigRef (smoke tests) loads that exact draft config; otherwise the
-	// tenant's active config.
-	dynamicConfigFetcher := func(ctx context.Context, tenantID string, ref tenant.ConfigRef) (string, error) {
-		if !ref.IsZero() {
-			snap, fetchErr := tenantManager.GetDynamicConfigSnapshotByRef(ctx, tenantID, ref)
-			if fetchErr != nil {
-				return "", fetchErr
-			}
-			return snap.ConfigTOML, nil
-		}
-		return tenantManager.GetDynamicConfig(ctx, tenantID)
-	}
+	dynamicConfigFetcher := tenantManager.GetRuntimeConfigSnapshot
 
 	if maestroConfig.EnableDynamicModules {
 		temporalWorker.RegisterDynamicActivity(moduleloader.DynamicActivityDefinition(
@@ -1150,7 +1138,7 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 func newDocsRuntimeBuilder(
 	dynamicModulesEnabled bool,
 	staticRuntime *scriptrt.Runtime,
-	configFetcher func(context.Context, string, tenant.ConfigRef) (string, error),
+	configFetcher scriptworkflow.DynamicConfigFetcher,
 	runtimeConstructor func(string) (*scriptrt.Runtime, error),
 ) docserver.DocsRuntimeBuilder {
 	if !dynamicModulesEnabled {
@@ -1160,12 +1148,12 @@ func newDocsRuntimeBuilder(
 	}
 
 	return func(r *http.Request) (*scriptrt.Runtime, error) {
-		configTOML, err := configFetcher(r.Context(), router.TenantValueFromRequest(r), tenant.ConfigRef{})
+		snapshot, err := configFetcher(r.Context(), router.TenantValueFromRequest(r), tenant.ConfigRef{})
 		if err != nil {
 			return nil, fmt.Errorf("failed to fetch tenant docs config: %w", err)
 		}
 
-		docsRuntime, err := runtimeConstructor(configTOML)
+		docsRuntime, err := runtimeConstructor(snapshot.ConfigTOML)
 		if err != nil {
 			return nil, fmt.Errorf("failed to construct tenant docs runtime: %w", err)
 		}

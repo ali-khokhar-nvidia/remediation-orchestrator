@@ -6,6 +6,7 @@ package scriptworkflow
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,15 +30,15 @@ import (
 func TestGetDynamicConfig_ForwardsConfigRef(t *testing.T) {
 	var gotTenantID string
 	var gotRef tenant.ConfigRef
+	wantRef := tenant.ConfigRef{ConfigID: 31, ConfigSHA: "abc123"}
 	swa := &scriptWorkflowActivities{
-		dynamicConfigFetcher: func(_ context.Context, tenantID string, ref tenant.ConfigRef) (string, error) {
+		dynamicConfigFetcher: func(_ context.Context, tenantID string, ref tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
 			gotTenantID = tenantID
 			gotRef = ref
-			return "[modules.ssh]\n", nil
+			return tenant.ConfigSnapshot{ConfigRef: ref, ConfigTOML: "[modules.ssh]\n"}, nil
 		},
 	}
 
-	wantRef := tenant.ConfigRef{ConfigID: 31, ConfigSHA: "abc123"}
 	res, err := swa.getDynamicConfig(context.Background(), getDynamicConfigArgs{TenantID: "tenant-x", ConfigRef: wantRef})
 	if err != nil {
 		t.Fatalf("getDynamicConfig() error = %v", err)
@@ -51,6 +52,30 @@ func TestGetDynamicConfig_ForwardsConfigRef(t *testing.T) {
 	if res.ConfigTOML != "[modules.ssh]\n" {
 		t.Errorf("ConfigTOML = %q, want the fetched draft config", res.ConfigTOML)
 	}
+	if res.ConfigRef != wantRef {
+		t.Errorf("result ConfigRef = %+v, want %+v", res.ConfigRef, wantRef)
+	}
+}
+
+// TestGetDynamicConfig_ReturnsLoadedVersion guards the runtime cache key: an
+// unpinned run asks for no version, and the result must name the version the
+// fetcher loaded. Returning the requested zero ref would leave every unpinned
+// run without a key, so each would build its own runtime.
+func TestGetDynamicConfig_ReturnsLoadedVersion(t *testing.T) {
+	active := tenant.ConfigRef{ConfigID: 5, ConfigSHA: "active-sha"}
+	swa := &scriptWorkflowActivities{
+		dynamicConfigFetcher: func(context.Context, string, tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
+			return tenant.ConfigSnapshot{ConfigRef: active, ConfigTOML: "[modules.ssh]\n"}, nil
+		},
+	}
+
+	res, err := swa.getDynamicConfig(context.Background(), getDynamicConfigArgs{TenantID: "tenant-x"})
+	if err != nil {
+		t.Fatalf("getDynamicConfig() error = %v", err)
+	}
+	if res.ConfigRef != active {
+		t.Errorf("result ConfigRef = %+v, want the loaded version %+v", res.ConfigRef, active)
+	}
 }
 
 func TestResolveRuntime(t *testing.T) {
@@ -58,12 +83,14 @@ func TestResolveRuntime(t *testing.T) {
 		name      string
 		tenantID  string
 		static    bool
+		unpinned  bool
 		fetchFail bool
 		buildFail bool
 		wantBuild bool
 		wantError string
 	}{
 		{name: "tenant", tenantID: "tenant-a", wantBuild: true},
+		{name: "unpinned tenant", tenantID: "tenant-a", unpinned: true, wantBuild: true},
 		{name: "default name", tenantID: tenant.DefaultTenantID},
 		{name: "default UUID", tenantID: tenant.DefaultTenantUUID.String()},
 		{name: "no tenant"},
@@ -75,7 +102,15 @@ func TestResolveRuntime(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			base := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 			dynamic := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
-			ref := tenant.ConfigRef{ConfigID: 7, ConfigSHA: "test-config-sha"}
+			// The loaded version differs from the requested one so the test
+			// checks that the request, not the loaded version, reaches the
+			// activity and the context, which child workflows inherit. An
+			// unpinned run requests no version.
+			ref := tenant.ConfigRef{ConfigID: 7, ConfigSHA: "requested-sha"}
+			if tc.unpinned {
+				ref = tenant.ConfigRef{}
+			}
+			loaded := tenant.ConfigRef{ConfigID: 8, ConfigSHA: "loaded-sha"}
 			built := false
 			fetched := false
 			wr := &WorkflowRunner{Runtime: base}
@@ -92,7 +127,7 @@ func TestResolveRuntime(t *testing.T) {
 					if tc.fetchFail {
 						return nil, temporal.NewNonRetryableApplicationError("config unavailable", "test", nil)
 					}
-					return &getDynamicConfigResult{ConfigTOML: "tenant config"}, nil
+					return &getDynamicConfigResult{ConfigTOML: "tenant config", ConfigRef: loaded}, nil
 				}
 				env.RegisterActivityWithOptions(fetch, activity.RegisterOptions{Name: "scriptserver/get_dynamic_config"})
 				wr.getDynamicConfigFn = temporalutil.NewExecuteActivityFunc("scriptserver", "get_dynamic_config", fetch, temporalutil.DefaultFastTimeout)
@@ -137,5 +172,64 @@ func TestResolveRuntime(t *testing.T) {
 				t.Errorf("built = %v, fetched = %v; want built = %v, fetched = %v", built, fetched, tc.wantBuild, !tc.static)
 			}
 		})
+	}
+}
+
+func TestResolveRuntimeReusesTenantRuntime(t *testing.T) {
+	var builds []string
+	wr := &WorkflowRunner{
+		Runtime: scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()),
+		runtimeBuilder: func(config string) (*scriptrt.Runtime, error) {
+			builds = append(builds, config)
+			return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()), nil
+		},
+	}
+	resolve := func(tenantID string, configID int64, config string) *scriptrt.Runtime {
+		t.Helper()
+		env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+		var ref tenant.ConfigRef
+		if configID != 0 {
+			ref = tenant.ConfigRef{ConfigID: configID, ConfigSHA: config}
+		}
+		fetch := func(context.Context, getDynamicConfigArgs) (*getDynamicConfigResult, error) {
+			return &getDynamicConfigResult{ConfigTOML: config, ConfigRef: ref}, nil
+		}
+		env.RegisterActivityWithOptions(fetch, activity.RegisterOptions{Name: "scriptserver/get_dynamic_config"})
+		wr.getDynamicConfigFn = temporalutil.NewExecuteActivityFunc("scriptserver", "get_dynamic_config", fetch, temporalutil.DefaultFastTimeout)
+		var rt *scriptrt.Runtime
+		env.ExecuteWorkflow(func(ctx workflow.Context) error {
+			var err error
+			_, rt, err = wr.ResolveRuntime(tenantcontext.WithTenantUUID(ctx, tenantID), tenant.ConfigRef{})
+			return err
+		})
+		if err := env.GetWorkflowError(); err != nil {
+			t.Fatal(err)
+		}
+		return rt
+	}
+
+	first := resolve("tenant-a", 1, "config a")
+	if resolve("tenant-a", 1, "config a") != first {
+		t.Error("same tenant and config version got a second runtime")
+	}
+	if resolve("tenant-b", 1, "config a") == first {
+		t.Error("another tenant with the same config got the first tenant's runtime")
+	}
+	if resolve("tenant-a", 2, "config b") == first {
+		t.Error("a changed config got the runtime of the old config")
+	}
+	// Saves A, B, A give a new version with the TOML of the first. Its
+	// placeholders must resolve again, as dispatch does for a new version.
+	if resolve("tenant-a", 3, "config a") == first {
+		t.Error("a new config version with an older TOML got the runtime of the older version")
+	}
+	// A result without a version, as recorded before results carried one, is
+	// built for its run alone.
+	unversioned := resolve("tenant-a", 0, "config a")
+	if unversioned == first || resolve("tenant-a", 0, "config a") == unversioned {
+		t.Error("a result without a config version shared a runtime")
+	}
+	if want := []string{"config a", "config a", "config b", "config a", "config a", "config a"}; !slices.Equal(builds, want) {
+		t.Errorf("builds = %q, want %q", builds, want)
 	}
 }

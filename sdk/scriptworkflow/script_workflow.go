@@ -22,6 +22,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/internal/weakcache"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
@@ -54,8 +55,13 @@ type WorkflowRunner struct {
 
 	analysisLog *AnalysisLog
 
-	// runtimeBuilder produces a per-tenant runtime when the script workflow
-	// runs for a non-default tenant. The default tenant uses Runtime directly.
+	// tenantRuntimes shares one built runtime among the runs of a tenant
+	// config version for as long as a run holds it.
+	tenantRuntimes weakcache.Cache[tenantRuntimeKey, scriptrt.Runtime]
+
+	// runtimeBuilder builds the runtime of a non-default tenant config on a
+	// tenantRuntimes miss, or for a result that names no config version. The
+	// default tenant uses Runtime directly.
 	runtimeBuilder              RuntimeBuilder
 	getDynamicConfigFn          temporalutil.ExecuteActivityFunc[getDynamicConfigArgs, getDynamicConfigResult]
 	getScriptFromIDFn           temporalutil.ExecuteActivityFunc[getScriptFromIDArgs, getScriptFromIDResult]
@@ -69,6 +75,14 @@ type WorkflowRunner struct {
 	selectScriptVersionFn       temporalutil.ExecuteActivityFunc[selectScriptVersionArgs, selectScriptVersionResult]
 	resolveDependencyScriptsFn  temporalutil.ExecuteActivityFunc[resolveDependencyScriptsArgs, resolveDependencyScriptsResult]
 	selfCompleteSkipIndexingFn  temporalutil.ExecuteActivityFunc[selfCompleteSkipIndexingWorkflowRunArgs, selfCompleteSkipIndexingWorkflowRunResult]
+}
+
+// tenantRuntimeKey names a config version, as dispatch keys its modules, so a
+// new version resolves its file placeholders again even when its TOML matches
+// an older version's.
+type tenantRuntimeKey struct {
+	tenantID  string
+	configRef tenant.ConfigRef
 }
 
 type WorkflowRunnerOption func(*WorkflowRunner)
@@ -171,7 +185,7 @@ func NewWorkflowRunner(
 	return wr, nil
 }
 
-// ResolveRuntime selects the coordinator's tenant runtime and attaches its config
+// ResolveRuntime selects the tenant runtime of a run and attaches its config
 // to the returned context. Configuration is fetched through an activity so it
 // is recorded in history; callers must version-gate new calls for replay.
 func (wr *WorkflowRunner) ResolveRuntime(ctx workflow.Context, ref tenant.ConfigRef) (workflow.Context, *scriptrt.Runtime, error) {
@@ -194,7 +208,14 @@ func (wr *WorkflowRunner) ResolveRuntime(ctx workflow.Context, ref tenant.Config
 	rt := wr.Runtime
 	defaultTenantIDs := []string{tenant.DefaultTenantID, tenant.DefaultTenantUUID.String(), ""}
 	if result.ConfigTOML != "" && !slices.Contains(defaultTenantIDs, tenantID) {
-		rt, err = wr.runtimeBuilder(result.ConfigTOML)
+		build := func() (*scriptrt.Runtime, error) { return wr.runtimeBuilder(result.ConfigTOML) }
+		if result.ConfigRef.IsZero() {
+			// A result recorded before results named their version has no
+			// key, so its run builds its own runtime.
+			rt, err = build()
+		} else {
+			rt, err = wr.tenantRuntimes.Get(tenantRuntimeKey{tenantID: tenantID, configRef: result.ConfigRef}, build)
+		}
 		if err != nil {
 			return ctx, nil, fmt.Errorf("failed to build tenant runtime: %w", err)
 		}
@@ -466,27 +487,10 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 			runtime := wr.Runtime
 			if wr.getDynamicConfigFn != nil && wr.runtimeBuilder != nil {
 				if v := workflow.GetVersion(ctx, "dynamic-module-loading", workflow.DefaultVersion, 1); v != workflow.DefaultVersion {
-					tenantID := tenantcontext.FromWorkflowContext(ctx)
-					if tenantID == "" {
-						tenantID = tenant.DefaultTenantID
-					}
-					result, err := wr.getDynamicConfigFn(ctx, getDynamicConfigArgs{TenantID: tenantID, ConfigRef: args.ConfigRef}).Get(ctx)
+					var err error
+					ctx, runtime, err = wr.ResolveRuntime(ctx, args.ConfigRef)
 					if err != nil {
-						return fmt.Errorf("failed to get dynamic config: %w", err)
-					}
-
-					ctx = tenant.WithWorkflowTenantInfo(ctx, tenant.WorkflowTenantInfo{
-						TenantID:   tenantID,
-						ConfigRef:  args.ConfigRef,
-						ConfigTOML: result.ConfigTOML,
-					})
-
-					defaultTenantIDs := []string{tenant.DefaultTenantID, tenant.DefaultTenantUUID.String(), ""}
-					if result.ConfigTOML != "" && !slices.Contains(defaultTenantIDs, tenantID) {
-						runtime, err = wr.runtimeBuilder(result.ConfigTOML)
-						if err != nil {
-							return fmt.Errorf("failed to build tenant runtime: %w", err)
-						}
+						return err
 					}
 				}
 			}

@@ -48,7 +48,7 @@ Callers typically hold a `*TenantManager` and pass it to code that needs to reso
 
 - `router.WithRequestContext(tenantManager, ...)` — HTTP middleware that looks up the selected tenant, loads it, and injects a `*tenant.TenantContext` into the request context. The router accepts `router.TenantManager` (a minimal interface declared at the call site) so the router package stays independent of `tenantmanager`.
 - `moduleloader.DynamicActivityDefinition(tenantManager, ...)` — Temporal activity handler that uses tenantmanager to fetch the right tenant's TOML when dispatching dynamic activities.
-- `scriptserver.NewScriptServer(..., tenantManager.GetDynamicConfig, ...)` — REPL path.
+- `scriptserver.NewScriptServer(..., tenantManager.GetRuntimeConfigSnapshot, ...)` — REPL path.
 
 ## Testing
 

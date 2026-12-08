@@ -51,9 +51,9 @@ func TestDocsRuntimeBuilderUsesSelectedTenant(t *testing.T) {
 	builder := newDocsRuntimeBuilder(
 		true,
 		staticRuntime,
-		func(_ context.Context, tenantID string, _ tenant.ConfigRef) (string, error) {
+		func(_ context.Context, tenantID string, _ tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
 			fetchedTenantID = tenantID
-			return "tenant module config", nil
+			return tenant.ConfigSnapshot{ConfigTOML: "tenant module config"}, nil
 		},
 		func(configTOML string) (*scriptrt.Runtime, error) {
 			constructedConfig = configTOML
@@ -84,9 +84,9 @@ func TestDocsRuntimeBuilderReturnsStaticRuntime(t *testing.T) {
 	builder := newDocsRuntimeBuilder(
 		false,
 		staticRuntime,
-		func(context.Context, string, tenant.ConfigRef) (string, error) {
+		func(context.Context, string, tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
 			t.Fatal("static docs runtime must not fetch tenant config")
-			return "", nil
+			return tenant.ConfigSnapshot{}, nil
 		},
 		func(string) (*scriptrt.Runtime, error) {
 			t.Fatal("static docs runtime must not construct a tenant runtime")
