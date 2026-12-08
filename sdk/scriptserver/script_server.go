@@ -67,7 +67,7 @@ func (ss *ScriptServer) runtimeForRequest(ctx context.Context) (*scriptrt.Runtim
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch dynamic config for tenant %q: %w", tenantUUID, err)
 	}
-	return ss.dynamicRuntimeBuilder(cfg)
+	return ss.dynamicRuntimeBuilder(cfg.ConfigTOML)
 }
 
 // AddNewScriptsBatchRequest is the request body for POST /api/v1/script/batch.

@@ -6,6 +6,7 @@ package scriptworkflow
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -19,13 +20,43 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantstore"
 )
 
 // DynamicConfigFetcher fetches dynamic module configuration for a tenant. A
 // non-zero configRef pins a specific config version (used by onboarding smoke
 // tests to validate a draft config); a zero configRef resolves the tenant's
-// active config.
-type DynamicConfigFetcher func(ctx context.Context, tenantID string, configRef tenant.ConfigRef) (configTOML string, err error)
+// active config. The snapshot names the version it holds, and is empty when
+// the tenant has no active config.
+type DynamicConfigFetcher func(ctx context.Context, tenantID string, configRef tenant.ConfigRef) (tenant.ConfigSnapshot, error)
+
+// ConfigSnapshotGetter reads a tenant's active or pinned config version.
+type ConfigSnapshotGetter interface {
+	GetDynamicConfigSnapshot(ctx context.Context, tenantID string) (*tenant.ConfigSnapshot, error)
+	GetDynamicConfigSnapshotByRef(ctx context.Context, tenantID string, ref tenant.ConfigRef) (*tenant.ConfigSnapshot, error)
+}
+
+// NewDynamicConfigFetcher returns a fetcher that reads the pinned version for
+// a non-zero ref and the active version otherwise. A tenant without an active
+// config gets an empty snapshot, so its runs keep the process runtime.
+func NewDynamicConfigFetcher(snapshots ConfigSnapshotGetter) DynamicConfigFetcher {
+	return func(ctx context.Context, tenantID string, ref tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
+		var snapshot *tenant.ConfigSnapshot
+		var err error
+		if ref.IsZero() {
+			snapshot, err = snapshots.GetDynamicConfigSnapshot(ctx, tenantID)
+			if errors.Is(err, tenantstore.ErrConfigNotFound) {
+				return tenant.ConfigSnapshot{}, nil
+			}
+		} else {
+			snapshot, err = snapshots.GetDynamicConfigSnapshotByRef(ctx, tenantID, ref)
+		}
+		if err != nil {
+			return tenant.ConfigSnapshot{}, err
+		}
+		return *snapshot, nil
+	}
+}
 
 type scriptWorkflowActivities struct {
 	maestro                  *core.Maestro
@@ -296,6 +327,9 @@ type (
 	}
 	getDynamicConfigResult struct {
 		ConfigTOML string
+		// ConfigRef is the config version the TOML came from. It is zero in
+		// results recorded before it was added.
+		ConfigRef tenant.ConfigRef
 	}
 )
 
@@ -303,9 +337,9 @@ func (swa *scriptWorkflowActivities) getDynamicConfig(ctx context.Context, args 
 	if swa.dynamicConfigFetcher == nil {
 		return &getDynamicConfigResult{}, nil
 	}
-	configTOML, err := swa.dynamicConfigFetcher(ctx, args.TenantID, args.ConfigRef)
+	snapshot, err := swa.dynamicConfigFetcher(ctx, args.TenantID, args.ConfigRef)
 	if err != nil {
 		return nil, err
 	}
-	return &getDynamicConfigResult{ConfigTOML: configTOML}, nil
+	return &getDynamicConfigResult{ConfigTOML: snapshot.ConfigTOML, ConfigRef: snapshot.ConfigRef}, nil
 }

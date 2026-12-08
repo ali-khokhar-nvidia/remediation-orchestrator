@@ -56,7 +56,7 @@ type WorkflowRunner struct {
 	analysisLog *AnalysisLog
 
 	// tenantRuntimes shares one built runtime among the runs of a tenant
-	// config for as long as a run holds it.
+	// config version for as long as a run holds it.
 	tenantRuntimes weakcache.Cache[tenantRuntimeKey, scriptrt.Runtime]
 
 	// runtimeBuilder builds the runtime of a non-default tenant config on a
@@ -76,9 +76,12 @@ type WorkflowRunner struct {
 	selfCompleteSkipIndexingFn  temporalutil.ExecuteActivityFunc[selfCompleteSkipIndexingWorkflowRunArgs, selfCompleteSkipIndexingWorkflowRunResult]
 }
 
+// tenantRuntimeKey names a config version, as dispatch keys its modules, so a
+// new version resolves its file placeholders again even when its TOML matches
+// an older version's.
 type tenantRuntimeKey struct {
-	tenantID   string
-	configTOML string
+	tenantID  string
+	configRef tenant.ConfigRef
 }
 
 type WorkflowRunnerOption func(*WorkflowRunner)
@@ -204,9 +207,14 @@ func (wr *WorkflowRunner) ResolveRuntime(ctx workflow.Context, ref tenant.Config
 	rt := wr.Runtime
 	defaultTenantIDs := []string{tenant.DefaultTenantID, tenant.DefaultTenantUUID.String(), ""}
 	if result.ConfigTOML != "" && !slices.Contains(defaultTenantIDs, tenantID) {
-		rt, err = wr.tenantRuntimes.Get(tenantRuntimeKey{tenantID: tenantID, configTOML: result.ConfigTOML}, func() (*scriptrt.Runtime, error) {
-			return wr.runtimeBuilder(result.ConfigTOML)
-		})
+		build := func() (*scriptrt.Runtime, error) { return wr.runtimeBuilder(result.ConfigTOML) }
+		if result.ConfigRef.IsZero() {
+			// A result recorded before results named their version has no
+			// key, so its run builds its own runtime.
+			rt, err = build()
+		} else {
+			rt, err = wr.tenantRuntimes.Get(tenantRuntimeKey{tenantID: tenantID, configRef: result.ConfigRef}, build)
+		}
 		if err != nil {
 			return ctx, nil, fmt.Errorf("failed to build tenant runtime: %w", err)
 		}
