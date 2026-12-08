@@ -38,6 +38,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalcodec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalstorage"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
@@ -715,10 +716,11 @@ func TestWorkflowReplayerUsesConfiguredRuntimeBuilder(t *testing.T) {
 	baseRuntime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
 	dynamicRuntime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
 	builderCalled := false
-	builder := func(configTOML string) (*scriptrt.Runtime, error) {
+	ref := tenant.ConfigRef{ConfigID: 4, ConfigSHA: "sha-4"}
+	builder := func(tenantID string, configRef tenant.ConfigRef, configTOML string) (*scriptrt.Runtime, error) {
 		builderCalled = true
-		if configTOML != "tenant config" {
-			t.Fatalf("runtime builder received config %q, want %q", configTOML, "tenant config")
+		if tenantID != "tenant-a" || configRef != ref || configTOML != "tenant config" {
+			t.Fatalf("runtime builder received %q %+v %q, want tenant-a %+v %q", tenantID, configRef, configTOML, ref, "tenant config")
 		}
 		return dynamicRuntime, nil
 	}
@@ -729,7 +731,7 @@ func TestWorkflowReplayerUsesConfiguredRuntimeBuilder(t *testing.T) {
 		t.Fatalf("failed to create workflow replayer runner: %v", err)
 	}
 
-	gotRuntime, err := wr.runtimeBuilder("tenant config")
+	gotRuntime, err := wr.runtimeBuilder("tenant-a", ref, "tenant config")
 	if err != nil {
 		t.Fatalf("runtime builder returned error: %v", err)
 	}

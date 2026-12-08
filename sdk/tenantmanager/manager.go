@@ -9,6 +9,7 @@ package tenantmanager
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -338,6 +339,26 @@ func (m *TenantManager) GetDynamicConfigSnapshotByRef(ctx context.Context, tenan
 		return nil, fmt.Errorf("config SHA mismatch for tenant %q config %d", tenantID, ref.ConfigID)
 	}
 	return tenantConfigSnapshot(config), nil
+}
+
+// GetRuntimeConfigSnapshot fetches the config a tenant runtime is built from:
+// the pinned version for a non-zero ref, else the active version. A tenant without an
+// active config gets an empty snapshot, as GetDynamicConfig gives an empty TOML.
+func (m *TenantManager) GetRuntimeConfigSnapshot(ctx context.Context, tenantID string, ref tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
+	var snapshot *tenant.ConfigSnapshot
+	var err error
+	if ref.IsZero() {
+		snapshot, err = m.GetDynamicConfigSnapshot(ctx, tenantID)
+		if errors.Is(err, tenantstore.ErrConfigNotFound) {
+			return tenant.ConfigSnapshot{}, nil
+		}
+	} else {
+		snapshot, err = m.GetDynamicConfigSnapshotByRef(ctx, tenantID, ref)
+	}
+	if err != nil {
+		return tenant.ConfigSnapshot{}, err
+	}
+	return *snapshot, nil
 }
 
 func tenantConfigSnapshot(config *tenantstore.TenantConfig) *tenant.ConfigSnapshot {

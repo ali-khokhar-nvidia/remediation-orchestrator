@@ -88,7 +88,7 @@ register_workflow(run)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt, err := env.RuntimeBuilder()(config.ConfigTOML)
+	rt, err := env.RuntimeBuilder()(plain.String(), config.ConfigRef, config.ConfigTOML)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ register_workflow(run)
 	if nextErr != nil {
 		t.Fatal(nextErr)
 	}
-	nextRuntime, nextErr := env.RuntimeBuilder()(nextConfig.ConfigTOML)
+	nextRuntime, nextErr := env.RuntimeBuilder()(broken.String(), nextConfig.ConfigRef, nextConfig.ConfigTOML)
 	if nextErr != nil {
 		t.Fatal(nextErr)
 	}

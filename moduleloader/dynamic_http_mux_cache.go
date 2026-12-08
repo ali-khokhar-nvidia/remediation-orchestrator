@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/internal/configrefcache"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/router"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
@@ -38,7 +39,7 @@ func NewTenantMuxResolver(builder DynamicHTTPMuxBuilder) router.TenantMuxResolve
 // NewCachedDynamicHTTPMuxBuilder caches route registration by stable config identity.
 // It also returns a DynamicMaintenanceModeSetterLookup for retrieving per-tenant setters.
 func NewCachedDynamicHTTPMuxBuilder(logger *slog.Logger, getter DynamicConfigGetter, infra ModuleInfra, opts ...DynamicDefinitionOption) (DynamicHTTPMuxBuilder, DynamicMaintenanceModeSetterLookup) {
-	cache := newConfigRefCache[*dynamicMuxCacheEntry]()
+	cache := configrefcache.New[*dynamicMuxCacheEntry]()
 	parsedOpts := parseDynamicDefinitionOptions(opts...)
 	skips := parsedOpts.skipReporterOrDefault(logger)
 
@@ -52,7 +53,7 @@ func NewCachedDynamicHTTPMuxBuilder(logger *slog.Logger, getter DynamicConfigGet
 		metricTenant := tenantcontext.ResolveMetricTenant(identity.TenantIdentity{TenantID: tenantID})
 
 		var skipped []skippedModule
-		entry, built, err := cache.get(tenantID, snapshot.ConfigRef, func() (*dynamicMuxCacheEntry, error) {
+		entry, built, err := cache.Get(tenantID, snapshot.ConfigRef, func() (*dynamicMuxCacheEntry, error) {
 			result, buildErr := BuildHTTPMuxFromTOML(logger, snapshot.ConfigTOML, tenantInfra, opts...)
 			if buildErr != nil {
 				return nil, buildErr

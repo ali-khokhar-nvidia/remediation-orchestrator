@@ -24,8 +24,9 @@ import (
 // DynamicConfigFetcher fetches dynamic module configuration for a tenant. A
 // non-zero configRef pins a specific config version (used by onboarding smoke
 // tests to validate a draft config); a zero configRef resolves the tenant's
-// active config.
-type DynamicConfigFetcher func(ctx context.Context, tenantID string, configRef tenant.ConfigRef) (configTOML string, err error)
+// active config. The snapshot names the version it holds, and is empty when
+// the tenant has no active config.
+type DynamicConfigFetcher func(ctx context.Context, tenantID string, configRef tenant.ConfigRef) (tenant.ConfigSnapshot, error)
 
 type scriptWorkflowActivities struct {
 	maestro                  *core.Maestro
@@ -296,6 +297,9 @@ type (
 	}
 	getDynamicConfigResult struct {
 		ConfigTOML string
+		// ConfigRef is the config version the TOML came from. It is zero in
+		// results recorded before it was added.
+		ConfigRef tenant.ConfigRef
 	}
 )
 
@@ -303,9 +307,9 @@ func (swa *scriptWorkflowActivities) getDynamicConfig(ctx context.Context, args 
 	if swa.dynamicConfigFetcher == nil {
 		return &getDynamicConfigResult{}, nil
 	}
-	configTOML, err := swa.dynamicConfigFetcher(ctx, args.TenantID, args.ConfigRef)
+	snapshot, err := swa.dynamicConfigFetcher(ctx, args.TenantID, args.ConfigRef)
 	if err != nil {
 		return nil, err
 	}
-	return &getDynamicConfigResult{ConfigTOML: configTOML}, nil
+	return &getDynamicConfigResult{ConfigTOML: snapshot.ConfigTOML, ConfigRef: snapshot.ConfigRef}, nil
 }

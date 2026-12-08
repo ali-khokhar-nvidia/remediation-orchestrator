@@ -19,6 +19,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/replserver"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptserver"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
@@ -117,10 +118,11 @@ type Environment struct {
 	executeFunctionWorkflow        executeFunctionWorkflowFunc
 	executeFunctionDurableWorkflow executeFunctionWorkflowFunc
 
-	runtimeBuilder scriptworkflow.RuntimeBuilder
-	cleanups       []func() error
-	closeMu        sync.Mutex
-	closed         bool
+	runtimeBuilder     scriptworkflow.RuntimeBuilder
+	replRuntimeBuilder replserver.RuntimeBuilder
+	cleanups           []func() error
+	closeMu            sync.Mutex
+	closed             bool
 
 	callsMu sync.Mutex
 	calls   []Call

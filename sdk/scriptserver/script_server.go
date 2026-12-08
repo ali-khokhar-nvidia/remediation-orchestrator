@@ -48,13 +48,15 @@ type ScriptServer struct {
 
 	dynamicConfigFetcher  scriptworkflow.DynamicConfigFetcher
 	dynamicRuntimeBuilder scriptworkflow.RuntimeBuilder
+	// replayRuntimeBuilder builds the tenant runtime of a replayed history.
+	replayRuntimeBuilder scriptworkflow.RuntimeBuilder
 }
 
 // runtimeForRequest returns the runtime used to load scripts. The default
 // tenant uses the global Remediation Orchestrator runtime (which the static loader populated
-// at startup). Non-default tenants get a per-tenant runtime built fresh from
-// the tenant's TOML config, so scripts that invoke module functions at top
-// level (e.g. slurm.on_drain_node) can run during validation.
+// at startup). Non-default tenants get the runtime of the tenant's active
+// config, so scripts that invoke module functions at top level (e.g.
+// slurm.on_drain_node) can run during validation.
 func (ss *ScriptServer) runtimeForRequest(ctx context.Context) (*scriptrt.Runtime, error) {
 	tenantUUID := tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID)
 	if tenantUUID == tenant.DefaultTenantUUID {
@@ -63,11 +65,11 @@ func (ss *ScriptServer) runtimeForRequest(ctx context.Context) (*scriptrt.Runtim
 	if ss.dynamicConfigFetcher == nil || ss.dynamicRuntimeBuilder == nil {
 		return nil, fmt.Errorf("no tenant runtime builder configured but request is for non-default tenant %q", tenantUUID)
 	}
-	cfg, err := ss.dynamicConfigFetcher(ctx, tenantUUID.String(), tenant.ConfigRef{})
+	snapshot, err := ss.dynamicConfigFetcher(ctx, tenantUUID.String(), tenant.ConfigRef{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch dynamic config for tenant %q: %w", tenantUUID, err)
 	}
-	return ss.dynamicRuntimeBuilder(cfg)
+	return ss.dynamicRuntimeBuilder(tenantUUID.String(), snapshot.ConfigRef, snapshot.ConfigTOML)
 }
 
 // AddNewScriptsBatchRequest is the request body for POST /api/v1/script/batch.
@@ -366,6 +368,7 @@ func NewScriptServer(
 	m *core.Maestro,
 	dynamicConfigFetcher scriptworkflow.DynamicConfigFetcher,
 	runtimeBuilder scriptworkflow.RuntimeBuilder,
+	replayRuntimeBuilder scriptworkflow.RuntimeBuilder,
 	opts ...scriptworkflow.WorkflowRunnerOption,
 ) (*ScriptServer, error) {
 	ss := &ScriptServer{
@@ -375,6 +378,7 @@ func NewScriptServer(
 		grafanaBasePath:       workflowLogsBaseURL,
 		dynamicConfigFetcher:  dynamicConfigFetcher,
 		dynamicRuntimeBuilder: runtimeBuilder,
+		replayRuntimeBuilder:  replayRuntimeBuilder,
 	}
 
 	runner, err := scriptworkflow.NewWorkflowRunner(

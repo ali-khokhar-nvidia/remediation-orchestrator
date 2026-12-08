@@ -46,6 +46,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/config"
+	"github.com/dsx-ai-factory/remediation-orchestrator/internal/configrefcache"
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/history"
@@ -133,6 +134,48 @@ func newBundleRuntimeBuilder(
 		}
 		return runtime, nil
 	}
+}
+
+// tenantRuntimes keeps the script runtime of each tenant's latest config
+// version for the process, so script workflow runs, script loads outside
+// workflows and replays of one tenant config share one runtime.
+type tenantRuntimes struct {
+	cache     *configrefcache.Cache[*scriptrt.Runtime]
+	fetch     scriptworkflow.DynamicConfigFetcher
+	construct func(configTOML string) (*scriptrt.Runtime, error)
+}
+
+func newTenantRuntimes(fetch scriptworkflow.DynamicConfigFetcher, construct func(configTOML string) (*scriptrt.Runtime, error)) *tenantRuntimes {
+	return &tenantRuntimes{cache: configrefcache.New[*scriptrt.Runtime](), fetch: fetch, construct: construct}
+}
+
+// build returns the runtime of the tenant config configRef names, built from
+// configTOML on a miss. It is the scriptworkflow.RuntimeBuilder.
+func (r *tenantRuntimes) build(tenantID string, configRef tenant.ConfigRef, configTOML string) (*scriptrt.Runtime, error) {
+	rt, _, err := r.cache.Get(tenantID, configRef, func() (*scriptrt.Runtime, error) {
+		return r.construct(configTOML)
+	})
+	return rt, err
+}
+
+// replay returns the runtime of the tenant config configRef names without
+// keeping one it builds, so replaying a run that resolved an older config
+// never evicts the runtime live runs share. It is the RuntimeBuilder of
+// history replays.
+func (r *tenantRuntimes) replay(tenantID string, configRef tenant.ConfigRef, configTOML string) (*scriptrt.Runtime, error) {
+	return r.cache.Reuse(tenantID, configRef, func() (*scriptrt.Runtime, error) {
+		return r.construct(configTOML)
+	})
+}
+
+// forConfig returns the runtime of the tenant's config version ref pins, or
+// of its active config for a zero ref.
+func (r *tenantRuntimes) forConfig(ctx context.Context, tenantID string, ref tenant.ConfigRef) (*scriptrt.Runtime, error) {
+	snapshot, err := r.fetch(ctx, tenantID, ref)
+	if err != nil {
+		return nil, err
+	}
+	return r.build(tenantID, snapshot.ConfigRef, snapshot.ConfigTOML)
 }
 
 func temporalCloudOptions(apiKey string) (client.Credentials, *tls.Config) {
@@ -667,12 +710,15 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 	}
 	tenantManager := tenantmanager.NewTenantManager(tenantStore, tmOpts...)
 
+	// dynamicConfigFetcher resolves a tenant runtime's config: a pinned
+	// ConfigRef (smoke tests) loads that exact draft config; otherwise the
+	// tenant's active config.
+	dynamicConfigFetcher := tenantManager.GetRuntimeConfigSnapshot
+	runtimes := newTenantRuntimes(dynamicConfigFetcher, func(configTOML string) (*scriptrt.Runtime, error) {
+		return moduleloader.ConstructRuntimeFromTOML(logger, configTOML, tenantWorkflowExecutor)
+	})
 	tenantRuntimeBuilder := func(ctx context.Context, tenantID string) (*scriptrt.Runtime, error) {
-		cfg, fetchErr := tenantManager.GetDynamicConfig(ctx, tenantID)
-		if fetchErr != nil {
-			return nil, fetchErr
-		}
-		return moduleloader.ConstructRuntimeFromTOML(logger, cfg, tenantWorkflowExecutor)
+		return runtimes.forConfig(ctx, tenantID, tenant.ConfigRef{})
 	}
 	maestro.SetTenantRuntimeBuilder(tenantRuntimeBuilder)
 	pgxStore.SetTenantRuntimeBuilder(tenantRuntimeBuilder)
@@ -700,30 +746,16 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 	// the dispatch-time runtime must be built from that specific config version
 	// rather than the tenant's active config (which may not exist yet).
 	maestro.SetConfigRefRuntimeBuilder(func(ctx context.Context, tenantID string, ref tenant.ConfigRef) (*scriptrt.Runtime, error) {
-		snap, fetchErr := tenantManager.GetDynamicConfigSnapshotByRef(ctx, tenantID, ref)
+		snap, fetchErr := dynamicConfigFetcher(ctx, tenantID, ref)
 		if fetchErr != nil {
 			return nil, fetchErr
 		}
-		tenantRT, constructErr := moduleloader.ConstructRuntimeFromTOML(logger, snap.ConfigTOML, tenantWorkflowExecutor)
+		tenantRT, constructErr := runtimes.build(tenantID, snap.ConfigRef, snap.ConfigTOML)
 		if constructErr != nil {
 			return nil, fmt.Errorf("%w: %w", core.ErrRequestedConfigVersionCannotLoadScript, constructErr)
 		}
 		return tenantRT, nil
 	})
-
-	// dynamicConfigFetcher resolves the worker-side runtime config: a pinned
-	// ConfigRef (smoke tests) loads that exact draft config; otherwise the
-	// tenant's active config.
-	dynamicConfigFetcher := func(ctx context.Context, tenantID string, ref tenant.ConfigRef) (string, error) {
-		if !ref.IsZero() {
-			snap, fetchErr := tenantManager.GetDynamicConfigSnapshotByRef(ctx, tenantID, ref)
-			if fetchErr != nil {
-				return "", fetchErr
-			}
-			return snap.ConfigTOML, nil
-		}
-		return tenantManager.GetDynamicConfig(ctx, tenantID)
-	}
 
 	if maestroConfig.EnableDynamicModules {
 		temporalWorker.RegisterDynamicActivity(moduleloader.DynamicActivityDefinition(
@@ -783,23 +815,21 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 		return fmt.Errorf("failed to generate module docs: %w", err)
 	}
 
-	scriptRuntimeBuilder := func(cfg string) (*scriptrt.Runtime, error) {
-		return moduleloader.ConstructRuntimeFromTOML(logger, cfg, tenantWorkflowExecutor)
-	}
 	scriptServer, err := scriptserver.NewScriptServer(
 		logger,
 		modulesConfig.WorkflowLogsBaseURL,
 		modulesConfig.TemporalUIBaseURL,
 		maestro,
 		dynamicConfigFetcher,
-		scriptRuntimeBuilder,
+		runtimes.build,
+		runtimes.replay,
 	)
 	if err != nil {
 		return err
 	}
 
 	// Initialize script indexer (always enabled)
-	scriptindexer.New(ctx, pgxStore, pgxStore.Pool(), c, rt, logger, scriptindexer.DefaultConfig(), temporalWorker, authMux, tenantWorkflowExecutor, scriptRuntimeBuilder)
+	scriptindexer.New(ctx, pgxStore, pgxStore.Pool(), c, rt, logger, scriptindexer.DefaultConfig(), temporalWorker, authMux, tenantWorkflowExecutor, runtimes.replay)
 
 	// Initialize temporal workflow indexer
 	err = temporalindexer.SetupTemporalWorkflowIndexer(ctx, pgxStore, pgxStore.Pool(), c, temporalindexer.DefaultConfig(),
@@ -1150,7 +1180,7 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 func newDocsRuntimeBuilder(
 	dynamicModulesEnabled bool,
 	staticRuntime *scriptrt.Runtime,
-	configFetcher func(context.Context, string, tenant.ConfigRef) (string, error),
+	configFetcher scriptworkflow.DynamicConfigFetcher,
 	runtimeConstructor func(string) (*scriptrt.Runtime, error),
 ) docserver.DocsRuntimeBuilder {
 	if !dynamicModulesEnabled {
@@ -1160,12 +1190,12 @@ func newDocsRuntimeBuilder(
 	}
 
 	return func(r *http.Request) (*scriptrt.Runtime, error) {
-		configTOML, err := configFetcher(r.Context(), router.TenantValueFromRequest(r), tenant.ConfigRef{})
+		snapshot, err := configFetcher(r.Context(), router.TenantValueFromRequest(r), tenant.ConfigRef{})
 		if err != nil {
 			return nil, fmt.Errorf("failed to fetch tenant docs config: %w", err)
 		}
 
-		docsRuntime, err := runtimeConstructor(configTOML)
+		docsRuntime, err := runtimeConstructor(snapshot.ConfigTOML)
 		if err != nil {
 			return nil, fmt.Errorf("failed to construct tenant docs runtime: %w", err)
 		}

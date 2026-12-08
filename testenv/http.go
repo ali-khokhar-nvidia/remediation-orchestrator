@@ -158,7 +158,7 @@ func (env *Environment) startHTTPServer() error {
 	}
 
 	// Register REPL server routes for integration tests
-	replSrv := replserver.NewREPLServer(env.TemporalWorker, env.Runtime, false, env.Store, replserver.RuntimeBuilder(env.runtimeBuilder), env.TenantWorkflowExecutor)
+	replSrv := replserver.NewREPLServer(env.TemporalWorker, env.Runtime, false, env.Store, env.replRuntimeBuilder, env.TenantWorkflowExecutor)
 	replSrv.RegisterRoutes(env.AuthMux)
 
 	// Call the optional setup hook for additional configuration (e.g., UI-specific routes)

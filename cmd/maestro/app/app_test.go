@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,9 +52,9 @@ func TestDocsRuntimeBuilderUsesSelectedTenant(t *testing.T) {
 	builder := newDocsRuntimeBuilder(
 		true,
 		staticRuntime,
-		func(_ context.Context, tenantID string, _ tenant.ConfigRef) (string, error) {
+		func(_ context.Context, tenantID string, _ tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
 			fetchedTenantID = tenantID
-			return "tenant module config", nil
+			return tenant.ConfigSnapshot{ConfigTOML: "tenant module config"}, nil
 		},
 		func(configTOML string) (*scriptrt.Runtime, error) {
 			constructedConfig = configTOML
@@ -84,9 +85,9 @@ func TestDocsRuntimeBuilderReturnsStaticRuntime(t *testing.T) {
 	builder := newDocsRuntimeBuilder(
 		false,
 		staticRuntime,
-		func(context.Context, string, tenant.ConfigRef) (string, error) {
+		func(context.Context, string, tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
 			t.Fatal("static docs runtime must not fetch tenant config")
-			return "", nil
+			return tenant.ConfigSnapshot{}, nil
 		},
 		func(string) (*scriptrt.Runtime, error) {
 			t.Fatal("static docs runtime must not construct a tenant runtime")
@@ -799,6 +800,116 @@ default_model = "test-model"
 	_, err = os.Stat(filepath.Join(tempDir, "maestro-config-secrets"))
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("materialized secret directory stat error = %v, want not found", err)
+	}
+}
+
+// TestTenantRuntimeCacheSharedAcrossPaths walks the calls the process makes
+// for one tenant: two script workflow runs whose activity resolved the active
+// config, a script load outside a workflow, a newly activated config and a run
+// pinned to a draft config.
+func TestTenantRuntimeCacheSharedAcrossPaths(t *testing.T) {
+	active := tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 1, ConfigSHA: "sha-1"}, ConfigTOML: "active config"}
+	draft := tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 2, ConfigSHA: "sha-2"}, ConfigTOML: "draft config"}
+	var constructed []string
+	runtimes := newTenantRuntimes(
+		func(_ context.Context, tenantID string, ref tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
+			if tenantID != "tenant-a" {
+				return tenant.ConfigSnapshot{}, errors.New("unexpected tenant")
+			}
+			if ref == draft.ConfigRef {
+				return draft, nil
+			}
+			if !ref.IsZero() {
+				return tenant.ConfigSnapshot{}, errors.New("unexpected config ref")
+			}
+			return active, nil
+		},
+		func(configTOML string) (*scriptrt.Runtime, error) {
+			constructed = append(constructed, configTOML)
+			return scriptrt.NewRuntime(slogt.New(t)), nil
+		},
+	)
+
+	firstRun, err := runtimes.build("tenant-a", active.ConfigRef, active.ConfigTOML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRun, err := runtimes.build("tenant-a", active.ConfigRef, active.ConfigTOML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outsideWorkflow, err := runtimes.forConfig(t.Context(), "tenant-a", tenant.ConfigRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if secondRun != firstRun || outsideWorkflow != firstRun {
+		t.Error("runs and a script load for one tenant and active config got different runtimes")
+	}
+
+	active = tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 3, ConfigSHA: "sha-3"}, ConfigTOML: "new active config"}
+	activated, err := runtimes.forConfig(t.Context(), "tenant-a", tenant.ConfigRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if activated == firstRun {
+		t.Error("a newly activated config got the old config's runtime")
+	}
+
+	pinned, err := runtimes.forConfig(t.Context(), "tenant-a", draft.ConfigRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pinned == activated {
+		t.Error("a pinned run got the active config's runtime")
+	}
+	if want := []string{"active config", "new active config", "draft config"}; !slices.Equal(constructed, want) {
+		t.Errorf("constructed = %q, want %q", constructed, want)
+	}
+}
+
+// TestTenantRuntimeReplayDoesNotEvict replays a run that resolved an older
+// config ref while the tenant's active runtime is cached.
+func TestTenantRuntimeReplayDoesNotEvict(t *testing.T) {
+	active := tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 2, ConfigSHA: "sha-2"}, ConfigTOML: "active config"}
+	older := tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 1, ConfigSHA: "sha-1"}, ConfigTOML: "older config"}
+	var constructed []string
+	runtimes := newTenantRuntimes(
+		func(context.Context, string, tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
+			return active, nil
+		},
+		func(configTOML string) (*scriptrt.Runtime, error) {
+			constructed = append(constructed, configTOML)
+			return scriptrt.NewRuntime(slogt.New(t)), nil
+		},
+	)
+
+	run, err := runtimes.build("tenant-a", active.ConfigRef, active.ConfigTOML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := runtimes.replay("tenant-a", active.ConfigRef, active.ConfigTOML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayed != run {
+		t.Error("a replay of the active config did not reuse the run's runtime")
+	}
+	replayedOlder, err := runtimes.replay("tenant-a", older.ConfigRef, older.ConfigTOML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayedOlder == run {
+		t.Error("a replay of an older config got the active config's runtime")
+	}
+	nextRun, err := runtimes.forConfig(t.Context(), "tenant-a", tenant.ConfigRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nextRun != run {
+		t.Error("a replay of an older config evicted the active config's runtime")
+	}
+	if want := []string{"active config", "older config"}; !slices.Equal(constructed, want) {
+		t.Errorf("constructed = %q, want %q", constructed, want)
 	}
 }
 

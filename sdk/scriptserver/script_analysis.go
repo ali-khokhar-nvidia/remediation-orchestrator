@@ -62,7 +62,7 @@ func (ss *ScriptServer) serveWorkflowAnalysis(w http.ResponseWriter, r *http.Req
 		workflowID,
 		runID,
 		scriptworkflow.WithReplayLogging(false),
-		scriptworkflow.WithReplayRuntimeBuilder(ss.dynamicRuntimeBuilder),
+		scriptworkflow.WithReplayRuntimeBuilder(ss.replayRuntimeBuilder),
 	)
 	if analysisLog != nil {
 		defer func() {

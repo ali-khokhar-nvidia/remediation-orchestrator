@@ -40,10 +40,12 @@ const (
 	ScriptWorkflowDefBlueGreenRoutingWorkflowVersionKey = "script-workflow-def-blue-green-routing"
 )
 
-// RuntimeBuilder constructs a per-tenant *scriptrt.Runtime from a TOML config
-// string. Called from within the workflow after fetching config via activity.
+// RuntimeBuilder returns the *scriptrt.Runtime of a tenant config: configTOML,
+// fetched through an activity, is the version configRef names. A builder may
+// reuse the Runtime of a tenant and non-zero configRef; a zero configRef, as in
+// results recorded before results named their version, has no identity.
 // Injected to avoid import cycles with moduleloader.
-type RuntimeBuilder func(configTOML string) (*scriptrt.Runtime, error)
+type RuntimeBuilder func(tenantID string, configRef tenant.ConfigRef, configTOML string) (*scriptrt.Runtime, error)
 
 // WorkflowRunner holds dependencies needed to run the script workflow logic.
 type WorkflowRunner struct {
@@ -171,9 +173,10 @@ func NewWorkflowRunner(
 	return wr, nil
 }
 
-// ResolveRuntime selects the coordinator's tenant runtime and attaches its config
-// to the returned context. Configuration is fetched through an activity so it
-// is recorded in history; callers must version-gate new calls for replay.
+// ResolveRuntime selects the tenant runtime of a run or coordinator and
+// attaches its config to the returned context. Configuration is fetched
+// through an activity so it is recorded in history; callers must version-gate
+// new calls for replay.
 func (wr *WorkflowRunner) ResolveRuntime(ctx workflow.Context, ref tenant.ConfigRef) (workflow.Context, *scriptrt.Runtime, error) {
 	if wr.getDynamicConfigFn == nil || wr.runtimeBuilder == nil {
 		return ctx, wr.Runtime, nil
@@ -194,12 +197,28 @@ func (wr *WorkflowRunner) ResolveRuntime(ctx workflow.Context, ref tenant.Config
 	rt := wr.Runtime
 	defaultTenantIDs := []string{tenant.DefaultTenantID, tenant.DefaultTenantUUID.String(), ""}
 	if result.ConfigTOML != "" && !slices.Contains(defaultTenantIDs, tenantID) {
-		rt, err = wr.runtimeBuilder(result.ConfigTOML)
+		rt, err = wr.runtimeBuilder(tenantID, result.ConfigRef, result.ConfigTOML)
 		if err != nil {
 			return ctx, nil, fmt.Errorf("failed to build tenant runtime: %w", err)
 		}
 	}
 	return ctx, rt, nil
+}
+
+// runtimeForRun selects the runtime a script workflow run loads its script
+// on. The default tenant uses the global runtime as-is; non-default tenants
+// get their tenant runtime from ResolveRuntime.
+//
+// Version-gated to avoid non-determinism for in-flight workflows that didn't
+// have this code path when they started.
+func (wr *WorkflowRunner) runtimeForRun(ctx workflow.Context, ref tenant.ConfigRef) (workflow.Context, *scriptrt.Runtime, error) {
+	if wr.getDynamicConfigFn == nil || wr.runtimeBuilder == nil {
+		return ctx, wr.Runtime, nil
+	}
+	if workflow.GetVersion(ctx, "dynamic-module-loading", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		return ctx, wr.Runtime, nil
+	}
+	return wr.ResolveRuntime(ctx, ref)
 }
 
 // CreateFunctionCallMetricHook returns a FunctionHook that increments a counter per call.
@@ -276,7 +295,7 @@ func NewWorkflowRunnerForReplayer(rt *scriptrt.Runtime, temporalClient client.Cl
 	// code path executes during replay, matching the original workflow execution.
 	// The actual activity result comes from the replayed history.
 	if wr.runtimeBuilder == nil {
-		wr.runtimeBuilder = func(_ string) (*scriptrt.Runtime, error) {
+		wr.runtimeBuilder = func(string, tenant.ConfigRef, string) (*scriptrt.Runtime, error) {
 			return wr.Runtime, nil
 		}
 	}
@@ -458,37 +477,9 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 				depScripts = deps.DependencyScripts
 			}
 
-			// Default tenant uses the global runtime as-is. Non-default tenants
-			// get a per-tenant runtime built from their TOML config.
-			//
-			// Version-gated to avoid non-determinism for in-flight workflows that
-			// didn't have this code path when they started.
-			runtime := wr.Runtime
-			if wr.getDynamicConfigFn != nil && wr.runtimeBuilder != nil {
-				if v := workflow.GetVersion(ctx, "dynamic-module-loading", workflow.DefaultVersion, 1); v != workflow.DefaultVersion {
-					tenantID := tenantcontext.FromWorkflowContext(ctx)
-					if tenantID == "" {
-						tenantID = tenant.DefaultTenantID
-					}
-					result, err := wr.getDynamicConfigFn(ctx, getDynamicConfigArgs{TenantID: tenantID, ConfigRef: args.ConfigRef}).Get(ctx)
-					if err != nil {
-						return fmt.Errorf("failed to get dynamic config: %w", err)
-					}
-
-					ctx = tenant.WithWorkflowTenantInfo(ctx, tenant.WorkflowTenantInfo{
-						TenantID:   tenantID,
-						ConfigRef:  args.ConfigRef,
-						ConfigTOML: result.ConfigTOML,
-					})
-
-					defaultTenantIDs := []string{tenant.DefaultTenantID, tenant.DefaultTenantUUID.String(), ""}
-					if result.ConfigTOML != "" && !slices.Contains(defaultTenantIDs, tenantID) {
-						runtime, err = wr.runtimeBuilder(result.ConfigTOML)
-						if err != nil {
-							return fmt.Errorf("failed to build tenant runtime: %w", err)
-						}
-					}
-				}
+			ctx, runtime, err := wr.runtimeForRun(ctx, args.ConfigRef)
+			if err != nil {
+				return err
 			}
 
 			opts := []scriptrt.SessionOption{

@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_go//go:def.bzl", "go_library")
+load("//rules/go:defs.bzl", "go_test")
+
+go_library(
+    name = "configrefcache",
+    srcs = ["cache.go"],
+    importpath = "github.com/dsx-ai-factory/remediation-orchestrator/internal/configrefcache",
+    visibility = ["//:__subpackages__"],
+    deps = ["//sdk/tenant"],
+)
+
+go_test(
+    name = "configrefcache_test",
+    srcs = ["cache_test.go"],
+    embed = [":configrefcache"],
+    deps = ["//sdk/tenant"],
+)

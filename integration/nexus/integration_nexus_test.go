@@ -1234,8 +1234,8 @@ register_workflow(repeated_calls)
 	for _, currentService := range []string{"allowed", "denied"} {
 		t.Run("current_policy_allows_"+currentService, func(t *testing.T) {
 			var builds atomic.Int32
-			build := func(configTOML string) (*scriptrt.Runtime, error) {
-				rt, err := env.RuntimeBuilder()(strings.ReplaceAll(configTOML, "allowed", currentService))
+			build := func(tenantID string, configRef tenant.ConfigRef, configTOML string) (*scriptrt.Runtime, error) {
+				rt, err := env.RuntimeBuilder()(tenantID, configRef, strings.ReplaceAll(configTOML, "allowed", currentService))
 				if err != nil {
 					return nil, err
 				}

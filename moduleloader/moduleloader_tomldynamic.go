@@ -24,6 +24,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/internal/configrefcache"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/hostinventory"
@@ -577,7 +578,7 @@ func DynamicActivityDefinition(
 	infra = activityDispatchInfra(infra)
 	parsedOpts := parseDynamicDefinitionOptions(opts...)
 	tenantWorkflowExecutor := workflowexec.MustTenantExecutor(infra.TenantWorkflowExecutor)
-	cache := newConfigRefCache[*dynamicActivityBuild]()
+	cache := configrefcache.New[*dynamicActivityBuild]()
 
 	// Single mode preserves the legacy implicit-default behavior and counts it.
 	// Multi mode rejects missing identity before this counter is incremented.
@@ -651,7 +652,7 @@ func DynamicActivityDefinition(
 
 		tenantInfra := infra
 		tenantInfra.tenantID = tenantIdentity.TenantID
-		build, _, err := cache.get(tenantConfigID, snapshot.ConfigRef, func() (*dynamicActivityBuild, error) {
+		build, _, err := cache.Get(tenantConfigID, snapshot.ConfigRef, func() (*dynamicActivityBuild, error) {
 			return buildDynamicActivity(tenantConfigID, snapshot.ConfigTOML, tenantInfra, parsedOpts.additionalSpecs...)
 		})
 		if err != nil {
