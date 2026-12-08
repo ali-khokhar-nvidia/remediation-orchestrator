@@ -72,6 +72,7 @@ go_test(
         "metadata_session_test.go",
         "module_docs_test.go",
         "module_test.go",
+        "program_cache_test.go",
         "repl_format_test.go",
         "repl_help_test.go",
         "repl_test.go",
