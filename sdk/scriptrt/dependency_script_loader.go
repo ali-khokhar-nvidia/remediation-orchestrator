@@ -34,6 +34,12 @@ func newDependencyScriptLoader() *dependencyScriptLoader {
 	}
 }
 
+func (sl *dependencyScriptLoader) clearCache() {
+	sl.mu.Lock()
+	sl.cache = make(map[string]starlark.StringDict)
+	sl.mu.Unlock()
+}
+
 func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
 	scriptName = strings.TrimSpace(scriptName)
 	if err := validateLoadScriptName(scriptName); err != nil {
@@ -71,6 +77,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	// Execute the script in an isolated session so it can't mutate the importer session state.
 	loadedSession := &Session{
 		rt:                       s.rt,
+		parent:                   s,
 		script:                   loadedScript,
 		additionalBuiltinModules: s.additionalBuiltinModules,
 		entrypoints:              make(map[string]*Entrypoint),

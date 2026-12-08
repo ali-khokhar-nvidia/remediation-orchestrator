@@ -77,6 +77,7 @@ go_test(
         "repl_help_test.go",
         "repl_test.go",
         "returnvalue_test.go",
+        "root_session_test.go",
         "scriptrt_test.go",
         "scriptrt_testing_module_test.go",
         "shared_text_test.go",

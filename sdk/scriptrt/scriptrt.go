@@ -109,6 +109,10 @@ type Session struct {
 	rt     *Runtime
 	logger *slog.Logger
 
+	parent     *Session
+	rootMu     sync.Mutex
+	rootValues map[any]any
+
 	script *Script
 
 	additionalBuiltinModules []Module
@@ -485,6 +489,50 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 
 func (s *Session) Runtime() *Runtime {
 	return s.rt
+}
+
+// Root returns the top-level session that initiated execution, walking parent
+// links created by load(). Returns nil if s is nil.
+func (s *Session) Root() *Session {
+	if s == nil {
+		return nil
+	}
+	cur := s
+	for cur.parent != nil {
+		cur = cur.parent
+	}
+	return cur
+}
+
+// LoadOrStoreRootValue returns the value stored for key on s.Root(), calling
+// init to create and store one if absent. init runs without holding the root
+// session mutex; concurrent misses for the same key share the first stored
+// value. If s is nil, init is called and returned without caching.
+func (s *Session) LoadOrStoreRootValue(key any, init func() any) any {
+	root := s.Root()
+	if root == nil {
+		return init()
+	}
+
+	root.rootMu.Lock()
+	if val, ok := root.rootValues[key]; ok {
+		root.rootMu.Unlock()
+		return val
+	}
+	root.rootMu.Unlock()
+
+	created := init()
+
+	root.rootMu.Lock()
+	defer root.rootMu.Unlock()
+	if val, ok := root.rootValues[key]; ok {
+		return val
+	}
+	if root.rootValues == nil {
+		root.rootValues = make(map[any]any)
+	}
+	root.rootValues[key] = created
+	return created
 }
 
 // ModuleLoaded includes session-specific modules when validating provider

@@ -66,10 +66,9 @@ metrics.define_float_histogram("histogram", "active description", [3, 4])
 			if err != nil {
 				t.Fatalf("load active definitions: %v", err)
 			}
-			if m.definedIntGauges["gauge"].description != "active description" ||
-				m.definedIntCounters["counter"].description != "active description" ||
-				m.definedFloatHistograms["histogram"].description != "active description" {
-				t.Fatal("active definitions were replaced by validation state")
+			if len(m.definedIntGauges) != 1 || m.definedIntGauges["existing"].description != "live description" ||
+				len(m.definedIntCounters) != 0 || len(m.definedFloatHistograms) != 0 {
+				t.Fatal("active Starlark load mutated Go-module metric definitions")
 			}
 		})
 	}

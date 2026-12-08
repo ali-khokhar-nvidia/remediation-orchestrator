@@ -48,6 +48,7 @@ type REPLSession struct {
 	tms []ThreadModifier
 
 	depScriptLoader *dependencyScriptLoader
+	rootSession     *Session
 
 	globals     starlark.StringDict
 	initialized bool
@@ -64,7 +65,19 @@ func NewREPLSession(rt *Runtime, scriptSource ScriptSource, tms ...ThreadModifie
 		s.depScriptLoader = newDependencyScriptLoader()
 		s.depScriptLoader.source = scriptSource
 	}
+	s.rootSession = s.newRootSession()
 	return s
+}
+
+func (s *REPLSession) newRootSession() *Session {
+	return &Session{
+		rt:              s.rt,
+		logger:          s.logger,
+		script:          &Script{Name: "<repl>"},
+		entrypoints:     make(map[string]*Entrypoint),
+		workflows:       make(map[string]*Workflow),
+		depScriptLoader: s.depScriptLoader,
+	}
 }
 
 // initialize sets up the REPL environment with builtins and modules
@@ -221,7 +234,7 @@ func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
 	defer s.rt.moduleMu.RUnlock()
 
 	for _, m := range s.rt.builtinModules {
-		constructed := m.ToStarDict(&Session{rt: s.rt}, s.logger)
+		constructed := m.ToStarDict(s.rootSession, s.logger)
 		for name, val := range wfutil.Iterate(constructed) {
 			starVal, err := val.ToStarValue(s.rt, name)
 			if err != nil {
@@ -257,7 +270,7 @@ func (s *REPLSession) buildNamedModule(name string, module Module, builtIns star
 	if module == nil {
 		return nil
 	}
-	constructed := module.ToStarDict(&Session{rt: s.rt}, s.logger)
+	constructed := module.ToStarDict(s.rootSession, s.logger)
 	starDict := starlark.StringDict{}
 	for fnName, val := range wfutil.Iterate(constructed) {
 		starVal, err := val.ToStarValue(s.rt, name+"."+fnName)
@@ -279,16 +292,9 @@ func (s *REPLSession) getThread() *starlark.Thread {
 	}
 	if s.depScriptLoader != nil {
 		loader := s.depScriptLoader
-		stubSession := &Session{
-			rt:              s.rt,
-			logger:          s.logger,
-			script:          &Script{Name: "<repl>"},
-			entrypoints:     make(map[string]*Entrypoint),
-			workflows:       make(map[string]*Workflow),
-			depScriptLoader: loader,
-		}
+		rootSession := s.rootSession
 		t.Load = func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
-			return loader.Load(stubSession, thread, scriptName)
+			return loader.Load(rootSession, thread, scriptName)
 		}
 	}
 	return t
@@ -296,6 +302,10 @@ func (s *REPLSession) getThread() *starlark.Thread {
 
 // Reset clears the session state, keeping only the builtin modules
 func (s *REPLSession) Reset() error {
+	if s.depScriptLoader != nil {
+		s.depScriptLoader.clearCache()
+	}
+	s.rootSession = s.newRootSession()
 	s.initialized = false
 	s.globals = make(starlark.StringDict)
 	return s.initialize()
