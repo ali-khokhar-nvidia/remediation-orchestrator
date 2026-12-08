@@ -146,6 +146,7 @@ func ResolveBulkWorkflowTargets(ctx context.Context, c client.Client, targets []
 			failures[i] = "Empty workflow ID"
 			continue
 		}
+		i, target := i, target
 		checks.Go(func() error {
 			info, err := DescribeWorkflowForTenant(checkCtx, c, target.WorkflowID, target.RunID)
 			var missing *serviceerror.NotFound
