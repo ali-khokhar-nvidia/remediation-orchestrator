@@ -26,7 +26,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/token"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
@@ -68,7 +67,7 @@ func setupScriptServerTest(t *testing.T) (*ScriptServer, *mockstore.MockStore, *
 	mockTenantStore.UpsertDefaultTenant(context.Background(), tenant.DefaultTenantUUID, "default", "")
 	tm := tenantmanager.NewTenantManager(mockTenantStore)
 	maestro := core.New(mockStore, rt, worker.NewMockWorker(), nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
-	ss, err := NewScriptServer(logger, "", "", maestro, scriptworkflow.NewDynamicConfigFetcher(tm), nil)
+	ss, err := NewScriptServer(logger, "", "", maestro, tm.GetRuntimeConfigSnapshot, nil)
 	if err != nil {
 		t.Fatalf("failed to create script server: %v", err)
 	}
@@ -258,7 +257,7 @@ func TestAddNewScript(t *testing.T) {
 	mockTenantStore := tenantstore.NewMockTenantStore()
 	mockTenantStore.UpsertDefaultTenant(context.Background(), tenant.DefaultTenantUUID, "default", "")
 	tm := tenantmanager.NewTenantManager(mockTenantStore)
-	ss, err := NewScriptServer(logger, "", "", maestro, scriptworkflow.NewDynamicConfigFetcher(tm), nil)
+	ss, err := NewScriptServer(logger, "", "", maestro, tm.GetRuntimeConfigSnapshot, nil)
 	if err != nil {
 		t.Fatalf("failed to create script server: %v", err)
 	}

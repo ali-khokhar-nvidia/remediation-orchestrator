@@ -80,7 +80,6 @@ go_test(
         "//sdk/core",
         "//sdk/dbtest",
         "//sdk/scriptrt",
-        "//sdk/scriptworkflow",
         "//sdk/store",
         "//sdk/store/mockstore",
         "//sdk/store/pgxstore",

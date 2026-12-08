@@ -6,6 +6,7 @@ package tenantmanager
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -25,6 +26,7 @@ import (
 type mockTenantStore struct {
 	tenants        map[uuid.UUID]*tenantstore.Tenant
 	configs        map[uuid.UUID]*tenantstore.TenantConfig
+	activeErr      error
 	getByIDCalls   int
 	getByUUIDCalls int
 }
@@ -161,6 +163,9 @@ func (m *mockTenantStore) CreateConfigIfStatus(ctx context.Context, tenantUUID u
 }
 
 func (m *mockTenantStore) GetActiveConfig(ctx context.Context, tenantUUID uuid.UUID) (*tenantstore.TenantConfig, error) {
+	if m.activeErr != nil {
+		return nil, m.activeErr
+	}
 	config, ok := m.configs[tenantUUID]
 	if !ok {
 		return nil, tenantstore.ErrConfigNotFound
@@ -858,6 +863,53 @@ func TestTenantManager_GetDynamicConfigSnapshot(t *testing.T) {
 	_, err = manager.GetDynamicConfigSnapshot(t.Context(), tenantID)
 	if !errors.Is(err, tenantstore.ErrTenantNotFound) {
 		t.Fatalf("suspended tenant error = %v, want ErrTenantNotFound", err)
+	}
+}
+
+func TestTenantManager_GetRuntimeConfigSnapshot(t *testing.T) {
+	t.Parallel()
+
+	store := newMockTenantStore()
+	tenantID := "tenant-a"
+	tnt := &tenantstore.Tenant{
+		UUID:   uuid.New(),
+		ID:     &tenantID,
+		Status: tenantstore.TenantStatusActive,
+	}
+	store.tenants[tnt.UUID] = tnt
+	config := &tenantstore.TenantConfig{
+		ID:         42,
+		TenantUUID: tnt.UUID,
+		ConfigTOML: "[modules.slurm]",
+		ConfigSHA:  "sha-42",
+		Version:    1,
+	}
+	store.configs[tnt.UUID] = config
+	manager := NewTenantManager(store)
+	want := tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 42, ConfigSHA: "sha-42"}, ConfigTOML: "[modules.slurm]"}
+
+	got, err := manager.GetRuntimeConfigSnapshot(t.Context(), tenantID, tenant.ConfigRef{})
+	if err != nil || got != want {
+		t.Errorf("zero ref = %+v, %v; want the active snapshot %+v", got, err, want)
+	}
+	got, err = manager.GetRuntimeConfigSnapshot(t.Context(), tenantID, want.ConfigRef)
+	if err != nil || got != want {
+		t.Errorf("pinned ref = %+v, %v; want the pinned snapshot %+v", got, err, want)
+	}
+	_, err = manager.GetRuntimeConfigSnapshot(t.Context(), tenantID, tenant.ConfigRef{ConfigID: 7, ConfigSHA: "gone"})
+	if !errors.Is(err, tenantstore.ErrConfigNotFound) {
+		t.Errorf("missing pinned version error = %v, want ErrConfigNotFound", err)
+	}
+
+	delete(store.configs, tnt.UUID)
+	got, err = manager.GetRuntimeConfigSnapshot(t.Context(), tenantID, tenant.ConfigRef{})
+	if err != nil || got != (tenant.ConfigSnapshot{}) {
+		t.Errorf("no active config = %+v, %v; want an empty snapshot", got, err)
+	}
+
+	store.activeErr = fmt.Errorf("database unavailable")
+	if _, err = manager.GetRuntimeConfigSnapshot(t.Context(), tenantID, tenant.ConfigRef{}); err == nil {
+		t.Error("a failed read returned no error")
 	}
 }
 

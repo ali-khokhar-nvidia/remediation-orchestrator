@@ -20,7 +20,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantstore"
 )
 
 // TestGetDynamicConfig_ForwardsConfigRef guards the worker-side half of the
@@ -58,45 +57,24 @@ func TestGetDynamicConfig_ForwardsConfigRef(t *testing.T) {
 	}
 }
 
-type fakeConfigSnapshots struct {
-	active, pinned *tenant.ConfigSnapshot
-	activeErr      error
-	gotRef         tenant.ConfigRef
-}
-
-func (f *fakeConfigSnapshots) GetDynamicConfigSnapshot(context.Context, string) (*tenant.ConfigSnapshot, error) {
-	return f.active, f.activeErr
-}
-
-func (f *fakeConfigSnapshots) GetDynamicConfigSnapshotByRef(_ context.Context, _ string, ref tenant.ConfigRef) (*tenant.ConfigSnapshot, error) {
-	f.gotRef = ref
-	return f.pinned, nil
-}
-
-func TestNewDynamicConfigFetcher(t *testing.T) {
-	active := &tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 1, ConfigSHA: "a"}, ConfigTOML: "active"}
-	pinned := &tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 2, ConfigSHA: "b"}, ConfigTOML: "draft"}
-	snapshots := &fakeConfigSnapshots{active: active, pinned: pinned}
-	fetch := NewDynamicConfigFetcher(snapshots)
-
-	got, err := fetch(context.Background(), "tenant-a", tenant.ConfigRef{})
-	if err != nil || got != *active {
-		t.Errorf("zero ref = %+v, %v; want the active snapshot", got, err)
-	}
-	got, err = fetch(context.Background(), "tenant-a", pinned.ConfigRef)
-	if err != nil || got != *pinned || snapshots.gotRef != pinned.ConfigRef {
-		t.Errorf("pinned ref = %+v, %v (asked for %+v); want the pinned snapshot", got, err, snapshots.gotRef)
+// TestGetDynamicConfig_ReturnsLoadedVersion guards the runtime cache key: an
+// unpinned run asks for no version, and the result must name the version the
+// fetcher loaded. Returning the requested zero ref would leave every unpinned
+// run without a key, so each would build its own runtime.
+func TestGetDynamicConfig_ReturnsLoadedVersion(t *testing.T) {
+	active := tenant.ConfigRef{ConfigID: 5, ConfigSHA: "active-sha"}
+	swa := &scriptWorkflowActivities{
+		dynamicConfigFetcher: func(context.Context, string, tenant.ConfigRef) (tenant.ConfigSnapshot, error) {
+			return tenant.ConfigSnapshot{ConfigRef: active, ConfigTOML: "[modules.ssh]\n"}, nil
+		},
 	}
 
-	snapshots.active, snapshots.activeErr = nil, fmt.Errorf("failed to get active config: %w", tenantstore.ErrConfigNotFound)
-	got, err = fetch(context.Background(), "tenant-a", tenant.ConfigRef{})
-	if err != nil || got != (tenant.ConfigSnapshot{}) {
-		t.Errorf("no active config = %+v, %v; want an empty snapshot so the run keeps the process runtime", got, err)
+	res, err := swa.getDynamicConfig(context.Background(), getDynamicConfigArgs{TenantID: "tenant-x"})
+	if err != nil {
+		t.Fatalf("getDynamicConfig() error = %v", err)
 	}
-
-	snapshots.activeErr = fmt.Errorf("database unavailable")
-	if _, err = fetch(context.Background(), "tenant-a", tenant.ConfigRef{}); err == nil {
-		t.Error("a failed read returned no error")
+	if res.ConfigRef != active {
+		t.Errorf("result ConfigRef = %+v, want the loaded version %+v", res.ConfigRef, active)
 	}
 }
 
@@ -122,7 +100,11 @@ func TestResolveRuntime(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			base := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 			dynamic := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
-			ref := tenant.ConfigRef{ConfigID: 7, ConfigSHA: "test-config-sha"}
+			// The loaded version differs from the requested one so the test
+			// checks that the request, not the loaded version, reaches the
+			// activity and the context, which child workflows inherit.
+			ref := tenant.ConfigRef{ConfigID: 7, ConfigSHA: "requested-sha"}
+			loaded := tenant.ConfigRef{ConfigID: 8, ConfigSHA: "loaded-sha"}
 			built := false
 			fetched := false
 			wr := &WorkflowRunner{Runtime: base}
@@ -139,7 +121,7 @@ func TestResolveRuntime(t *testing.T) {
 					if tc.fetchFail {
 						return nil, temporal.NewNonRetryableApplicationError("config unavailable", "test", nil)
 					}
-					return &getDynamicConfigResult{ConfigTOML: "tenant config", ConfigRef: ref}, nil
+					return &getDynamicConfigResult{ConfigTOML: "tenant config", ConfigRef: loaded}, nil
 				}
 				env.RegisterActivityWithOptions(fetch, activity.RegisterOptions{Name: "scriptserver/get_dynamic_config"})
 				wr.getDynamicConfigFn = temporalutil.NewExecuteActivityFunc("scriptserver", "get_dynamic_config", fetch, temporalutil.DefaultFastTimeout)

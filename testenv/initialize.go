@@ -294,7 +294,7 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 	var dynamicConfigFetcher scriptworkflow.DynamicConfigFetcher
 	var runtimeBuilder scriptworkflow.RuntimeBuilder
 	if env.Config.UseDynamicModuleLoading {
-		dynamicConfigFetcher = scriptworkflow.NewDynamicConfigFetcher(env.TenantManager)
+		dynamicConfigFetcher = env.TenantManager.GetRuntimeConfigSnapshot
 		runtimeBuilder = func(cfg string) (*scriptrt.Runtime, error) {
 			return moduleloader.ConstructRuntimeFromTOML(env.logger, cfg, env.TenantWorkflowExecutor, dynamicDefinitionOptions...)
 		}

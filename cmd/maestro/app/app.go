@@ -714,7 +714,7 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 	// dynamicConfigFetcher resolves the worker-side runtime config: a pinned
 	// ConfigRef (smoke tests) loads that exact draft config; otherwise the
 	// tenant's active config.
-	dynamicConfigFetcher := scriptworkflow.NewDynamicConfigFetcher(tenantManager)
+	dynamicConfigFetcher := tenantManager.GetRuntimeConfigSnapshot
 
 	if maestroConfig.EnableDynamicModules {
 		temporalWorker.RegisterDynamicActivity(moduleloader.DynamicActivityDefinition(
