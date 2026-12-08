@@ -114,6 +114,21 @@ tokens = [rec.token()] + mid_token()
 		t.Fatalf("root sessions not distinct: s1=%p s2=%p", s1.Root(), s2.Root())
 	}
 
+	tokens1, err := s1.GetGlobal("tokens")
+	if err != nil {
+		t.Fatalf("s1 GetGlobal(tokens): %v", err)
+	}
+	if tokens1.String() != "[1, 1, 1]" {
+		t.Errorf("s1 tokens = %s, want [1, 1, 1]", tokens1.String())
+	}
+	tokens2, err := s2.GetGlobal("tokens")
+	if err != nil {
+		t.Fatalf("s2 GetGlobal(tokens): %v", err)
+	}
+	if tokens2.String() != "[2, 2, 2]" {
+		t.Errorf("s2 tokens = %s, want [2, 2, 2]", tokens2.String())
+	}
+
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	if len(rec.sessions) != 6 {
@@ -163,6 +178,39 @@ tokens = [rec.token()] + mid_token()
 		if results[i] != results[0] {
 			t.Fatalf("concurrent LoadOrStoreRootValue returned %p and %p, want single shared pointer", results[0], results[i])
 		}
+	}
+
+	// Nil receiver invokes init without caching.
+	var nilSession *Session
+	if nilSession.Root() != nil {
+		t.Fatal("nil session Root() != nil")
+	}
+	nilCalls := 0
+	for range 2 {
+		v := nilSession.LoadOrStoreRootValue(concurrentKey{}, func() any {
+			nilCalls++
+			return nilCalls
+		})
+		if v.(int) != nilCalls {
+			t.Fatalf("nil session LoadOrStoreRootValue = %v, want %d", v, nilCalls)
+		}
+	}
+
+	// A panic from an uncomparable key must release rootMu so subsequent calls succeed.
+	panicked := false
+	func() {
+		defer func() {
+			if recover() != nil {
+				panicked = true
+			}
+		}()
+		_ = s1.LoadOrStoreRootValue([]int{1}, func() any { return "never" })
+	}()
+	if !panicked {
+		t.Fatal("expected uncomparable key to panic")
+	}
+	if got := s1.LoadOrStoreRootValue(concurrentKey{}, func() any { return nil }); got.(*int) != results[0] {
+		t.Fatalf("LoadOrStoreRootValue after panic returned %v, want %p", got, results[0])
 	}
 }
 
@@ -220,6 +268,10 @@ def helper_token():
 		t.Fatalf("recorded %d ToStarDict calls across init+load+reset+load, want 8", len(rec.sessions))
 	}
 	firstRoot := rec.sessions[0]
+	if firstRoot.GetScript() != nil || firstRoot.entrypoints != nil || firstRoot.workflows != nil {
+		t.Fatalf("REPL rootSession before Reset must keep script/entrypoints/workflows nil, got script=%v entrypoints=%v workflows=%v",
+			firstRoot.GetScript(), firstRoot.entrypoints, firstRoot.workflows)
+	}
 	for i := 0; i < 4; i++ {
 		if rec.sessions[i] != firstRoot {
 			t.Errorf("before Reset call %d root = %p, want %p", i, rec.sessions[i], firstRoot)
@@ -228,6 +280,10 @@ def helper_token():
 	secondRoot := rec.sessions[4]
 	if secondRoot == firstRoot {
 		t.Fatalf("Reset did not allocate a fresh root session (%p)", secondRoot)
+	}
+	if secondRoot.GetScript() != nil || secondRoot.entrypoints != nil || secondRoot.workflows != nil {
+		t.Fatalf("REPL rootSession after Reset must keep script/entrypoints/workflows nil, got script=%v entrypoints=%v workflows=%v",
+			secondRoot.GetScript(), secondRoot.entrypoints, secondRoot.workflows)
 	}
 	for i := 4; i < 8; i++ {
 		if rec.sessions[i] != secondRoot {

@@ -34,12 +34,6 @@ func newDependencyScriptLoader() *dependencyScriptLoader {
 	}
 }
 
-func (sl *dependencyScriptLoader) clearCache() {
-	sl.mu.Lock()
-	sl.cache = make(map[string]starlark.StringDict)
-	sl.mu.Unlock()
-}
-
 func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
 	scriptName = strings.TrimSpace(scriptName)
 	if err := validateLoadScriptName(scriptName); err != nil {

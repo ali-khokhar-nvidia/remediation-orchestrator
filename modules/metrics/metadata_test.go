@@ -50,24 +50,35 @@ metrics.define_float_histogram("histogram", "validation description", [1, 2])
 			if err != nil {
 				t.Fatalf("validate definitions: %v", err)
 			}
-			if len(m.definedIntGauges) != 1 || m.definedIntGauges["existing"].description != "live description" ||
-				len(m.definedIntCounters) != 0 || len(m.definedFloatHistograms) != 0 {
+			if len(m.defs.intGauges) != 1 || m.defs.intGauges["existing"].description != "live description" ||
+				len(m.defs.intCounters) != 0 || len(m.defs.floatHistograms) != 0 {
 				t.Fatal("validation changed the live metric definitions")
 			}
 			if len(m.intGauges) != 0 || len(m.intCounters) != 0 || len(m.floatHistograms) != 0 {
 				t.Fatal("validation registered telemetry instruments")
 			}
 
-			_, err = runtime.LoadScript(&scriptrt.Script{Name: "active.star", Contents: `
-metrics.define_int_gauge("gauge", "active description")
-metrics.define_int_counter("counter", "active description")
-metrics.define_float_histogram("histogram", "active description", [3, 4])
+			// A subsequent active session must not inherit definitions declared during validation.
+			activeSession, err := runtime.LoadScript(&scriptrt.Script{Name: "active.star", Contents: `
+metrics.define_int_gauge("active_gauge", "active description")
+metrics.define_int_counter("active_counter", "active description")
+metrics.define_float_histogram("active_histogram", "active description", [3, 4])
 `})
 			if err != nil {
 				t.Fatalf("load active definitions: %v", err)
 			}
-			if len(m.definedIntGauges) != 1 || m.definedIntGauges["existing"].description != "live description" ||
-				len(m.definedIntCounters) != 0 || len(m.definedFloatHistograms) != 0 {
+			activeDefs := m.starlarkDefinitions(activeSession)
+			if _, ok := activeDefs.lookupIntGauge("gauge"); ok {
+				t.Fatal("validation gauge leaked into subsequent active session")
+			}
+			if _, ok := activeDefs.lookupIntCounter("counter"); ok {
+				t.Fatal("validation counter leaked into subsequent active session")
+			}
+			if _, ok := activeDefs.lookupFloatHistogram("histogram"); ok {
+				t.Fatal("validation histogram leaked into subsequent active session")
+			}
+			if len(m.defs.intGauges) != 1 || m.defs.intGauges["existing"].description != "live description" ||
+				len(m.defs.intCounters) != 0 || len(m.defs.floatHistograms) != 0 {
 				t.Fatal("active Starlark load mutated Go-module metric definitions")
 			}
 		})

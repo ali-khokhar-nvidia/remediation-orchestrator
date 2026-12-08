@@ -7,18 +7,24 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	commonpb "go.temporal.io/api/common/v1"
 	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
+	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type customParam struct {
@@ -653,6 +659,63 @@ func TestAgentToolsWithThreadLocalStorage(t *testing.T) {
 	}
 	if len(registeredTools[1].RequiredParams["module1"]) != 1 || registeredTools[1].RequiredParams["module1"][0] != "key1" {
 		t.Errorf("Tool 2 required params mismatch: got %v", registeredTools[1].RequiredParams)
+	}
+}
+
+// TestAgentExecuteResolvesREPLDefinedTools verifies that agent.execute invoked
+// inside a real REPLSession sees a nil parent script and resolves REPL-defined
+// tool functions from ThreadLocalStorage instead of treating "<repl>" as a
+// script file.
+func TestAgentExecuteResolvesREPLDefinedTools(t *testing.T) {
+	logger := slogt.New(t)
+	mod := &Module{
+		config:                 ModuleConfig{WorkflowTimeout: time.Second},
+		logger:                 logger,
+		tenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
+		agentWorkflowName:      "repl-tool-child",
+	}
+	mod.runtime = scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule(ModuleName, mod)))
+
+	var gotTools []RegisteredTool
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterWorkflowWithOptions(func(_ workflow.Context, args AgentWorkflowArgs) (*AgentWorkflowResults, error) {
+		gotTools = args.Tools
+		return &AgentWorkflowResults{Choice: "DONE"}, nil
+	}, workflow.RegisterOptions{Name: "repl-tool-child"})
+
+	env.ExecuteWorkflow(func(ctx workflow.Context) (string, error) {
+		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("cluster", "dc"))
+		repl := scriptrt.NewREPLSession(mod.runtime, nil, scriptrt.WithTemporalThreadModifier(ctx))
+		if _, _, err := repl.Execute(`
+def repl_tool():
+    '''Tool defined in REPL'''
+    return "ok"
+`); err != nil {
+			return "", err
+		}
+		value, _, err := repl.Execute(`agent.execute("use tool", choices={"DONE": "Done"}, tools=[repl_tool], tool_params={}).choice`)
+		if err != nil {
+			return "", err
+		}
+		choice, ok := value.(starlark.String)
+		if !ok {
+			return "", fmt.Errorf("unexpected result type %T", value)
+		}
+		return string(choice), nil
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatalf("workflow failed: %v", err)
+	}
+	var choice string
+	if err := env.GetWorkflowResult(&choice); err != nil {
+		t.Fatalf("GetWorkflowResult: %v", err)
+	}
+	if choice != "DONE" {
+		t.Fatalf("agent.execute choice = %q, want %q", choice, "DONE")
+	}
+	if len(gotTools) != 1 || gotTools[0].Name != "repl_tool" {
+		t.Fatalf("child workflow tools = %+v, want [repl_tool]", gotTools)
 	}
 }
 

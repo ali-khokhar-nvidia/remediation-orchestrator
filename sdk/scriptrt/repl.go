@@ -73,9 +73,6 @@ func (s *REPLSession) newRootSession() *Session {
 	return &Session{
 		rt:              s.rt,
 		logger:          s.logger,
-		script:          &Script{Name: "<repl>"},
-		entrypoints:     make(map[string]*Entrypoint),
-		workflows:       make(map[string]*Workflow),
 		depScriptLoader: s.depScriptLoader,
 	}
 }
@@ -303,7 +300,9 @@ func (s *REPLSession) getThread() *starlark.Thread {
 // Reset clears the session state, keeping only the builtin modules
 func (s *REPLSession) Reset() error {
 	if s.depScriptLoader != nil {
-		s.depScriptLoader.clearCache()
+		loader := newDependencyScriptLoader()
+		loader.source = s.depScriptLoader.source
+		s.depScriptLoader = loader
 	}
 	s.rootSession = s.newRootSession()
 	s.initialized = false

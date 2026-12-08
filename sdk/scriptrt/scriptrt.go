@@ -514,12 +514,9 @@ func (s *Session) LoadOrStoreRootValue(key any, init func() any) any {
 		return init()
 	}
 
-	root.rootMu.Lock()
-	if val, ok := root.rootValues[key]; ok {
-		root.rootMu.Unlock()
+	if val, ok := root.lookupRootValue(key); ok {
 		return val
 	}
-	root.rootMu.Unlock()
 
 	created := init()
 
@@ -533,6 +530,13 @@ func (s *Session) LoadOrStoreRootValue(key any, init func() any) any {
 	}
 	root.rootValues[key] = created
 	return created
+}
+
+func (s *Session) lookupRootValue(key any) (any, bool) {
+	s.rootMu.Lock()
+	defer s.rootMu.Unlock()
+	val, ok := s.rootValues[key]
+	return val, ok
 }
 
 // ModuleLoaded includes session-specific modules when validating provider
