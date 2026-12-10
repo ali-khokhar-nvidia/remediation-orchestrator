@@ -16,6 +16,7 @@ common:ci --experimental_profile_include_target_label
 common:ci --experimental_profile_include_primary_output
 common:ci --noslim_profile
 common:ci --experimental_use_validation_aspect=true
+common:ci --downloader_config=%workspace%/.bazel/ci-downloader.conf
 
 # Build information in the NRO binary; the bundle's charts get a clean checkout's
 # STABLE_NRO_REVISION and a release tag's STABLE_NRO_VERSION.
