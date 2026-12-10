@@ -51,6 +51,13 @@ jobs:
           echo "${BAZELISK_SHA256}  ${RUNNER_TEMP}/bazelisk" | sha256sum --check -
           chmod +x "${RUNNER_TEMP}/bazelisk"
 
+      - name: Restore Bazel repository cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos/v1
+          key: bazel-repo-${{ github.sha }}
+          restore-keys: bazel-repo-
+
       - name: Show Bazel version
         run: |
           "${RUNNER_TEMP}/bazelisk" version
@@ -210,6 +217,13 @@ jobs:
             "https://github.com/bazelbuild/bazelisk/releases/download/v${BAZELISK_VERSION}/bazelisk-linux-amd64"
           echo "${BAZELISK_SHA256}  ${RUNNER_TEMP}/bazelisk" | sha256sum --check -
           chmod +x "${RUNNER_TEMP}/bazelisk"
+
+      - name: Restore Bazel repository cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos/v1
+          key: bazel-repo-${{ github.sha }}
+          restore-keys: bazel-repo-
 
       - name: Show Bazel version
         run: |
@@ -388,6 +402,13 @@ jobs:
           echo "${BAZELISK_SHA256}  ${RUNNER_TEMP}/bazelisk" | sha256sum --check -
           chmod +x "${RUNNER_TEMP}/bazelisk"
 
+      - name: Restore Bazel repository cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos/v1
+          key: bazel-repo-${{ github.sha }}
+          restore-keys: bazel-repo-
+
       - name: Show Bazel version
         run: |
           "${RUNNER_TEMP}/bazelisk" version
@@ -550,6 +571,13 @@ jobs:
           echo "${BAZELISK_SHA256}  ${RUNNER_TEMP}/bazelisk" | sha256sum --check -
           chmod +x "${RUNNER_TEMP}/bazelisk"
 
+      - name: Restore Bazel repository cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos/v1
+          key: bazel-repo-${{ github.sha }}
+          restore-keys: bazel-repo-
+
       - name: Bazel mod tidy
         run: |
           "${RUNNER_TEMP}/bazelisk" mod tidy
@@ -611,6 +639,13 @@ jobs:
           echo "${BAZELISK_SHA256}  ${RUNNER_TEMP}/bazelisk" | sha256sum --check -
           chmod +x "${RUNNER_TEMP}/bazelisk"
 
+      - name: Restore Bazel repository cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos/v1
+          key: bazel-repo-${{ github.sha }}
+          restore-keys: bazel-repo-
+
       - name: Build
         shell: bash
         # The Documentation workflow builds the static site and generated
@@ -624,6 +659,16 @@ jobs:
             -//docs:gen_fern_reference \
             -//docs:docusynx_build \
             -//docs:publish
+          # Stop the server so its cache cleanup can't run while the cache is saved.
+          "${RUNNER_TEMP}/bazelisk" shutdown
+
+      # Only main writes the cache. PR and merge queue runs only restore it.
+      - name: Save Bazel repository cache
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos/v1
+          key: bazel-repo-${{ github.sha }}
 
   # Manual image targets are not included in bazel test //... or bazel build //... .
   # Build both architectures without pushing or requiring a local Docker daemon.
@@ -647,6 +692,13 @@ jobs:
             "https://github.com/bazelbuild/bazelisk/releases/download/v${BAZELISK_VERSION}/bazelisk-linux-amd64"
           echo "${BAZELISK_SHA256}  ${RUNNER_TEMP}/bazelisk" | sha256sum --check -
           chmod +x "${RUNNER_TEMP}/bazelisk"
+
+      - name: Restore Bazel repository cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos/v1
+          key: bazel-repo-${{ github.sha }}
+          restore-keys: bazel-repo-
 
       - name: Build Remediation Orchestrator image
         shell: bash
