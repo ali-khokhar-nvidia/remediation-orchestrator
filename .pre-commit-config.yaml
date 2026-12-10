@@ -13,7 +13,7 @@ repos:
         verbose: true
       - id: gazelle
         name: gazelle (update BUILD files)
-        entry: bazelisk run //tools/gazelle
+        entry: bash -c 'bazelisk run //tools/gazelle || exit; new=$(git ls-files --others --exclude-standard | grep -E "(^|/)BUILD(\.bazel)?$"); [ -z "$new" ] || { echo "Stage the BUILD files gazelle wrote:"; echo "$new"; exit 1; }'
         language: system
         pass_filenames: false
       - id: code-formatter
