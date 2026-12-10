@@ -659,12 +659,17 @@ jobs:
             -//docs:gen_fern_reference \
             -//docs:docusynx_build \
             -//docs:publish
-          # Stop the server so its cache cleanup can't run while the cache is saved.
-          "${RUNNER_TEMP}/bazelisk" shutdown
 
       # Only main writes the cache. PR and merge queue runs only restore it.
+      # A failed build still saves what it fetched.
+      - name: Stop Bazel
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        shell: bash
+        # Bazel cleans up its cache when idle, so stop it before the cache is saved.
+        run: '"${RUNNER_TEMP}/bazelisk" shutdown'
+
       - name: Save Bazel repository cache
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/bazel/_bazel_runner/cache/repos/v1
