@@ -54,6 +54,12 @@ authentication, enforced authorization, and deployment-wide `site:admin` access
 because caller-supplied object references have no trusted tenant identity;
 tenant-admin access alone is insufficient.
 
+The routes accept request bodies up to 4 MiB, and the payloads in one request may
+inflate to at most 32 MiB in total, including payloads read back from external
+storage. Temporal Web sends one event's payloads per request, which Temporal
+limits to 2 MiB by default. Workers and Maestro's own views decode without these
+limits.
+
 Use Temporal Web hosted under the same origin as Maestro (`/temporal`). Configure
 the UI's `TEMPORAL_CODEC_ENDPOINT` and `TEMPORAL_CODEC_INCLUDE_CREDENTIALS=true`,
 or its browser codec settings. Cross-origin access from Temporal Cloud's hosted UI

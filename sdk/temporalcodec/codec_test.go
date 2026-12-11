@@ -56,8 +56,8 @@ func TestCompressionIncludesMetadataOverhead(t *testing.T) {
 	}
 }
 
-// Reused compressors must write payloads that the SDK zlib codec, which still
-// decodes them, turns back into the originals.
+// Reused compressors must write the SDK zlib codec's format, so versions that
+// decode with the SDK codec can still read the payloads.
 func TestSDKCodecDecodesCompression(t *testing.T) {
 	var payloads []*commonpb.Payload
 	for _, value := range []string{strings.Repeat("node-registry-data", 1000), strings.Repeat("ssh", 100)} {

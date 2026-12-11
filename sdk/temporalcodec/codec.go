@@ -19,18 +19,18 @@ import (
 )
 
 type payloadCodec struct {
-	compress     bool
-	decoder      converter.PayloadCodec
-	source       string
-	metrics      func() (*codecMetrics, error)
-	activityType string
-	workflowType string
+	compress bool
+	// maxDecodedBytes caps the bytes one Decode call may inflate; zero means no cap.
+	maxDecodedBytes int64
+	source          string
+	metrics         func() (*codecMetrics, error)
+	activityType    string
+	workflowType    string
 }
 
 func newCodec(compress bool, source string) *payloadCodec {
 	return &payloadCodec{
 		compress: compress,
-		decoder:  converter.NewZlibCodec(converter.ZlibCodecOptions{}),
 		source:   source,
 		metrics:  loadMetrics,
 	}
@@ -136,7 +136,47 @@ func (c *payloadCodec) Decode(payloads []*commonpb.Payload) (decoded []*commonpb
 	}
 	start := time.Now()
 	defer func() { m.recordOperation(c.source, "decode", start, err) }()
-	return c.decoder.Decode(payloads)
+	return zlibDecode(payloads, c.maxDecodedBytes)
+}
+
+// zlibDecode reads the SDK zlib codec's format and passes other payloads
+// through. A positive limit caps the bytes inflated across all payloads, because
+// a few kilobytes of compressed input can otherwise expand to gigabytes.
+func zlibDecode(payloads []*commonpb.Payload, limit int64) ([]*commonpb.Payload, error) {
+	result := make([]*commonpb.Payload, len(payloads))
+	remaining := limit
+	for i, p := range payloads {
+		if string(p.GetMetadata()[converter.MetadataEncoding]) != "binary/zlib" {
+			result[i] = p
+			continue
+		}
+		r, err := zlib.NewReader(bytes.NewReader(p.GetData()))
+		if err != nil {
+			return nil, err
+		}
+		var src io.Reader = r
+		if limit > 0 {
+			src = io.LimitReader(r, remaining+1)
+		}
+		b, err := io.ReadAll(src)
+		if closeErr := r.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			return nil, err
+		}
+		if limit > 0 {
+			if int64(len(b)) > remaining {
+				return nil, fmt.Errorf("decoded payloads exceed %d bytes", limit)
+			}
+			remaining -= int64(len(b))
+		}
+		result[i] = &commonpb.Payload{}
+		if err := proto.Unmarshal(b, result[i]); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
 }
 
 // NewDataConverter returns a converter that reads both plain and zlib payloads.

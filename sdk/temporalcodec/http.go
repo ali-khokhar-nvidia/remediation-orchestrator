@@ -23,11 +23,23 @@ const (
 	operationDownload = "download"
 )
 
+const (
+	// maxRequestBytes fits one event's payload list, which is what Temporal UI
+	// sends per request: Temporal limits the list to 2 MiB by default, and base64
+	// in the JSON body adds a third.
+	maxRequestBytes = 4 << 20
+	// maxDecodedBytes caps what one request's payloads may inflate to, including
+	// payloads read back from external storage.
+	maxDecodedBytes = 32 << 20
+)
+
 // RegisterRoutes exposes payload transformations under application authorization.
 // External references have no verifiable tenant identity, so enabling storage
 // requires deployment-wide site-admin access to the codec endpoint.
 func RegisterRoutes(mux *authz.AuthorizedMux, compress bool, storage *converter.ExternalStorage) error {
-	options := converter.PayloadHTTPHandlerOptions{PreStorageCodecs: []converter.PayloadCodec{newCodec(compress, sourceHTTP)}}
+	codec := newCodec(compress, sourceHTTP)
+	codec.maxDecodedBytes = maxDecodedBytes
+	options := converter.PayloadHTTPHandlerOptions{PreStorageCodecs: []converter.PayloadCodec{codec}}
 	scope := rbac.ScopeWorkflowView
 	if storage != nil {
 		options.ExternalStorage = *storage
@@ -48,6 +60,7 @@ func RegisterRoutes(mux *authz.AuthorizedMux, compress bool, storage *converter.
 				return
 			}
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
 		handler.ServeHTTP(w, r)
 	})
 	for _, operation := range []string{operationEncode, operationDecode, operationDownload} {
