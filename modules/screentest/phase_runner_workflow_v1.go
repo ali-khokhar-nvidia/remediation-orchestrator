@@ -475,6 +475,7 @@ func PhaseRunnerWorkflow_v1(ctx workflow.Context, m *Module, input PhaseRunInput
 				FailureCount:           0,
 			}
 		}
+		filterUnexpectedValidatorNodes(ctx, gf.grp, nodeResults, &validatorResult)
 
 		// If the validator returned a failure, record the failure.
 		if !validatorResult.Result {
@@ -556,4 +557,24 @@ func PhaseRunnerWorkflow_v1(ctx workflow.Context, m *Module, input PhaseRunInput
 		Results:             results,
 		DispatchPublication: resultPublication,
 	}, combinedChildWorkflowErr
+}
+
+// The tracker rejects a whole group if any reported node is outside it. Keep the
+// validator's original report for diagnosis and filter only the tracker input.
+func filterUnexpectedValidatorNodes(ctx workflow.Context, group *tracker.NodeGroup, nodeResults map[string]tracker.NodeResult, validator *ValidatorResult) {
+	if len(nodeResults) == 0 {
+		return
+	}
+	members := group.NodeSet()
+	for node := range wfutil.DeterministicKeys(nodeResults) {
+		if members.Contains(node) {
+			continue
+		}
+		// Pre-marker histories returned every reported node to the parent.
+		if workflow.GetVersion(ctx, "screentest_filter_unexpected_validator_nodes", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+			return
+		}
+		delete(nodeResults, node)
+		validator.NonFatalErrors = append(validator.NonFatalErrors, fmt.Sprintf("validator reported unexpected hostname %q outside the tested group", node))
+	}
 }

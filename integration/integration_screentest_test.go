@@ -4956,6 +4956,79 @@ validation_timeout = "10s"`)
 	}
 }
 
+func TestScreenTest_Checkpoint_UnexpectedValidatorHostname(t *testing.T) {
+	t.Parallel()
+
+	const scriptName = "unexpected_hostname.star"
+	const script = `
+def validate(node_group):
+    """Report failures for an assigned node and an unexpected hostname.
+
+    Args:
+        node_group: screentest.NodeGroup, The group of nodes to validate.
+
+    Returns:
+        dict: containing the result of the validation
+    """
+    return {
+        "result": False,
+        "failure_reason": "hardware fault",
+        "failed_test": "memory_check",
+        "known_bad_nodes": {"node-a": "ECC error", "node-b": "ECC error"},
+        "non_fatal_errors": ["validator warning"],
+    }
+validator = register_workflow(validate)
+screentest.validator(validator)
+`
+
+	env := setupScreenTestEnv(t, scriptName, script, `validation_timeout = "10s"`)
+
+	nodes := []string{"node-a"}
+	SeedRegistryNodes(t, env, nodes...)
+
+	options := screentest.ScreenTestOptions{
+		NodeSelection:  &screentest.NodeSelectionConfig{ExplicitNodes: nodes},
+		EntrypointName: "screen_test_validate",
+		ScriptName:     scriptName,
+		FixedPhaseConfigs: []screentest.FixedPhaseConfig{{
+			PhaseName: "single",
+			PhaseType: "single",
+		}},
+	}
+
+	wfRun := env.RunDefaultTenantNativeWorkflow(screentest.ScreenTestOrchestrationWorkflowName, options)
+	if err := wfRun.Get(env.Context(), nil); err != nil {
+		t.Fatalf("workflow failed: %v", err)
+	}
+
+	runs := fetchNodeGroupRunInfos(t, env, wfRun.GetRunID())
+	if len(runs) != 1 {
+		t.Fatalf("node group run count: got %d, want 1", len(runs))
+	}
+	var result screentest.ValidatorResult
+	if err := json.Unmarshal(runs[0].validatorResult, &result); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"validator warning", `validator reported unexpected hostname "node-b" outside the tested group`}; !slices.Equal(result.NonFatalErrors, want) {
+		t.Errorf("saved warnings = %q, want %q", result.NonFatalErrors, want)
+	}
+
+	run := fetchScreenTestRun(t, env, wfRun.GetRunID())
+	if run.FailedNodeCount == nil {
+		t.Fatal("failed_node_count is nil")
+	}
+	if *run.FailedNodeCount != 1 {
+		t.Errorf("failed_node_count = %d, want 1", *run.FailedNodeCount)
+	}
+	var failures []tracker.ReasonNodeGroup
+	if err := json.Unmarshal(run.FailSummaries, &failures); err != nil {
+		t.Fatal(err)
+	}
+	if len(failures) != 1 || !slices.Equal(failures[0].Nodes, nodes) {
+		t.Errorf("saved failure summaries = %+v, want only node-a", failures)
+	}
+}
+
 // TestScreenTest_Checkpoint_NodeGroupRun_InfraFailure verifies that when the script workflow
 // itself fails (not a validator result), the node group run is recorded as FAILED/ERRORED.
 func TestScreenTest_Checkpoint_NodeGroupRun_InfraFailure(t *testing.T) {

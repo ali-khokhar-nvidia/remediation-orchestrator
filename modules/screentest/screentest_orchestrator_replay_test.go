@@ -23,6 +23,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/history"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/tracker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -134,25 +135,37 @@ func newReplayModule(t *testing.T) *Module {
 }
 
 func TestHashClampedScreenTestWorkflowIDReplaysPreMarkerHistory(t *testing.T) {
-	const (
-		workflowName = "screentest-workflow-id-pre-hash-marker"
-		taskQueue    = "screentest-workflow-id-replay"
-	)
 	workflowID := strings.Repeat("workflow-id-", 100)
 	nodes := []string{"node-001", "node-003"}
 	legacyID := generateWorkflowIDWithSlurmNodes(workflowID, nodes)
 
+	replayPreMarkerWorkflow(t, func(ctx workflow.Context) error {
+		got := screenTestWorkflowIDWithNodes(ctx, true, workflowID, nodes, postgresWorkflowIDBoundInWorkflow(ctx))
+		if got != legacyID {
+			return fmt.Errorf("pre-marker workflow ID = %q, want legacy ID %q", got, legacyID)
+		}
+		return nil
+	})
+}
+
+func TestUnexpectedValidatorHostnameReplaysPreMarkerHistory(t *testing.T) {
+	replayPreMarkerWorkflow(t, func(ctx workflow.Context) error {
+		group := tracker.NodeGroup{Nodes: []string{"node-a"}}
+		nodes := map[string]tracker.NodeResult{"node-a": {}, "node-b": {}}
+		var validator ValidatorResult
+		filterUnexpectedValidatorNodes(ctx, &group, nodes, &validator)
+		if _, ok := nodes["node-b"]; !ok || len(validator.NonFatalErrors) != 0 {
+			return fmt.Errorf("pre-marker result changed: nodes %v, warnings %v", nodes, validator.NonFatalErrors)
+		}
+		return nil
+	})
+}
+
+func replayPreMarkerWorkflow(t *testing.T, wf func(workflow.Context) error) {
+	t.Helper()
+	workflowName := t.Name()
 	replayer := temporalworker.NewWorkflowReplayer()
-	replayer.RegisterWorkflowWithOptions(
-		func(ctx workflow.Context) error {
-			got := screenTestWorkflowIDWithNodes(ctx, true, workflowID, nodes, postgresWorkflowIDBoundInWorkflow(ctx))
-			if got != legacyID {
-				return fmt.Errorf("pre-marker workflow ID = %q, want legacy ID %q", got, legacyID)
-			}
-			return nil
-		},
-		workflow.RegisterOptions{Name: workflowName},
-	)
+	replayer.RegisterWorkflowWithOptions(wf, workflow.RegisterOptions{Name: workflowName})
 
 	history := &historypb.History{Events: []*historypb.HistoryEvent{
 		{
@@ -161,7 +174,7 @@ func TestHashClampedScreenTestWorkflowIDReplaysPreMarkerHistory(t *testing.T) {
 			Attributes: &historypb.HistoryEvent_WorkflowExecutionStartedEventAttributes{
 				WorkflowExecutionStartedEventAttributes: &historypb.WorkflowExecutionStartedEventAttributes{
 					WorkflowType: &commonpb.WorkflowType{Name: workflowName},
-					TaskQueue:    &taskqueuepb.TaskQueue{Name: taskQueue},
+					TaskQueue:    &taskqueuepb.TaskQueue{Name: "screentest-replay"},
 				},
 			},
 		},
@@ -201,7 +214,7 @@ func TestHashClampedScreenTestWorkflowIDReplaysPreMarkerHistory(t *testing.T) {
 		temporallog.NewStructuredLogger(slogt.New(t)),
 		history,
 	); err != nil {
-		t.Fatalf("replaying pre-hash-marker workflow: %v", err)
+		t.Fatalf("replaying pre-marker workflow: %v", err)
 	}
 }
 
