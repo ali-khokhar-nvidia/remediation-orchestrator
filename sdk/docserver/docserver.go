@@ -45,6 +45,9 @@ func (ds *DocServer) RegisterRoutes(m *authz.AuthorizedMux) {
 	m.HandlePublic("GET /swagger/", httpSwagger.Handler(
 		httpSwagger.URL("/swagger/doc.json"),
 		httpSwagger.Layout(httpSwagger.BaseLayout),
+		httpSwagger.UIConfig(map[string]string{
+			"requestInterceptor": swaggerTenantInterceptor,
+		}),
 	))
 	m.HandlePublicFunc("GET /swagger/{$}", ds.serveAPIDocs)
 	m.HandlePublicFunc("GET /swagger/index.html", ds.serveAPIDocs)
@@ -53,6 +56,20 @@ func (ds *DocServer) RegisterRoutes(m *authz.AuthorizedMux) {
 	m.HandlePublicFunc("GET /docs", ds.serveDocs)
 	m.HandlePublicFunc("GET /api/v1/docs/starlark", ds.serveStarlarkDocsJSON)
 }
+
+const swaggerTenantInterceptor = `function (request) {
+    if (request.loadSpec) return request;
+
+    const tenant = window.frameElement?.getAttribute('data-tenant');
+    if (!tenant) return request;
+
+    const url = new URL(request.url, window.location.href);
+    if (url.origin === window.location.origin && !url.searchParams.get('tenant')?.trim()) {
+        url.searchParams.set('tenant', tenant);
+        request.url = url.href;
+    }
+    return request;
+}`
 
 func (ds *DocServer) serveAPIDocs(w http.ResponseWriter, r *http.Request) {
 	htmlutil.RenderTemplate(r.Context(), docsFS, "templates/api_docs.html", w, htmlutil.MapPage{

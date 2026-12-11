@@ -32,4 +32,27 @@ test('API docs appear within the application layout', async ({
         'invert(1) hue-rotate(180deg)'
     )
     await takeScreenshot(page, testInfo)
+
+    const path = '/api/v1/screen-test/metrics/catalog'
+    await explorer
+        .getByRole('button', { name: `get ${path}`, exact: true })
+        .click()
+    await explorer.getByRole('button', { name: 'Try it out' }).click()
+    // The layout adds the resolved tenant to the address bar after rendering.
+    await page.evaluate(() => {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('tenant')
+        window.history.replaceState(null, '', url)
+    })
+    const [response] = await Promise.all([
+        page.waitForResponse(
+            (response) => new URL(response.url()).pathname === path
+        ),
+        explorer.getByRole('button', { name: 'Execute' }).click(),
+    ])
+    expect(response.ok()).toBe(true)
+    expect(new URL(response.url()).searchParams.get('tenant')).toBe('default')
+    await expect(explorer.locator('.curl-command')).toContainText(
+        `${path}?tenant=default`
+    )
 })
