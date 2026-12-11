@@ -547,7 +547,10 @@ func (l *screenTestBatchLauncher) launch(ctx context.Context, args launchScreenT
 	run, err := l.executor.Execute(startCtx, l.temporalClient(ctx), workflowexec.TenantStartRequest{
 		ID: workflowexec.LogicalID(workflowID),
 		Options: client.StartWorkflowOptions{
-			TaskQueue: l.taskQueue,
+			// a module built by a tenant runtime holds a worker that names no
+			// queue, so the start runs on the queue this activity was scheduled
+			// on, the one the calling workflow runs on
+			TaskQueue: cmp.Or(l.taskQueue, activity.GetInfo(ctx).TaskQueue),
 			Memo: map[string]any{
 				MemoKeyScriptName:     options.ScriptName,
 				MemoKeyEntrypointName: options.EntrypointName,

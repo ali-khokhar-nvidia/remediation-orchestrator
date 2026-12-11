@@ -654,6 +654,35 @@ func TestLaunchScreenTestsPinsTheLoadedScriptVersion(t *testing.T) {
 	}
 }
 
+// A module built by a tenant runtime holds a capturing worker that names no
+// queue, and the frontend refuses a start without one
+func TestLaunchScreenTestsStartsOnTheActivityQueueWhenTheWorkerNamesNone(t *testing.T) {
+	t.Parallel()
+	h := newLaunchHarness(t)
+	launcher := h.launcher(singleTenantWorkflowExecutor())
+	launcher.taskQueue = ""
+	env := (&testsuite.WorkflowTestSuite{}).NewTestActivityEnvironment()
+	var activityQueue string
+	env.RegisterActivityWithOptions(func(ctx context.Context, args launchScreenTestsArgs) (*launchScreenTestsResult, error) {
+		activityQueue = activity.GetInfo(ctx).TaskQueue
+		return launcher.run(ctx, args)
+	}, activity.RegisterOptions{Name: launchTestActivity})
+	if _, err := env.ExecuteActivity(launchTestActivity, launchScreenTestsArgs{
+		Requests: []pipeline.LaunchScreenTestRequest{launchTestRequest("a", "a")},
+	}); err != nil {
+		t.Fatalf("launch call: %v", err)
+	}
+	if activityQueue == "" {
+		t.Fatal("the test environment ran the activity on no queue")
+	}
+	if len(h.starts) != 1 {
+		t.Fatalf("starts = %d, want 1", len(h.starts))
+	}
+	if got := h.starts[0].TaskQueue; got != activityQueue {
+		t.Errorf("start task queue = %q, want the launching activity's %q", got, activityQueue)
+	}
+}
+
 // The serial path is the reference: the same requests at the same second must
 // start under the IDs it starts, tenant prefix and clamp position included. A
 // launch whose ID names no suite adds its phase after the script
