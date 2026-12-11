@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -31,6 +32,59 @@ import (
 
 type recordingAuthorizer struct {
 	scopes []string
+}
+
+func TestAgentDetailFinishedUsage(t *testing.T) {
+	pool := dbtest.NewMaestroTestDB(t)
+	store := NewAgentIndexStore(pool)
+	mod := &Module{indexStore: store, logger: slogt.New(t)}
+	ctx := tenant.NewContext(t.Context(), &tenant.TenantContext{SelectedTenants: []uuid.UUID{tenant.DefaultTenantUUID}})
+	if err := store.InsertRun(ctx, AgentRunRow{WorkflowID: "usage", RunID: "run", AgentLabel: "usage", InitialPrompt: "test", Choices: []byte("{}"), Tools: []byte("[]"), Status: "COMPLETED", StartedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, status                     string
+		input, output                    *int64
+		model                            *string
+		wantInput, wantOutput, wantModel string
+	}{
+		{"legacy", "COMPLETED", nil, nil, nil, "Unavailable", "Unavailable", "Unavailable"},
+		{"known", "COMPLETED", ptr(int64(1240)), ptr(int64(287)), ptr("test-model"), "1240", "287", "test-model"},
+		{"zero", "ERROR", ptr(int64(0)), ptr(int64(0)), nil, "0", "0", "Unavailable"},
+		{"escaped", "TERMINATED", nil, nil, ptr("<img src=x>"), "Unavailable", "Unavailable", "&lt;img src=x&gt;"},
+		{"running", "RUNNING", ptr(int64(12)), ptr(int64(3)), ptr("test-model"), "", "", ""},
+	} {
+		if _, err := pool.Exec(ctx, "UPDATE agent_runs SET status=$1, model=$2, tokens_input=$3, tokens_output=$4 WHERE workflow_id='usage'", tc.status, tc.model, tc.input, tc.output); err != nil {
+			t.Fatal(err)
+		}
+		for _, partial := range []bool{false, true} {
+			req := httptest.NewRequest(http.MethodGet, "/system/agents/usage?run_id=run", nil).WithContext(ctx)
+			req.SetPathValue("workflowID", "usage")
+			if partial {
+				req.Header.Set("HX-Request", "true")
+			}
+			w := httptest.NewRecorder()
+			mod.getAgentDetailHandler(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("status=%d: %s", w.Code, w.Body.String())
+			}
+			if tc.status == "RUNNING" {
+				if strings.Contains(w.Body.String(), "Last model") {
+					t.Fatal("running run shows final usage")
+				}
+				continue
+			}
+			for label, value := range map[string]string{"Last model": tc.wantModel, "Input tokens": tc.wantInput, "Output tokens": tc.wantOutput} {
+				pattern := `<dt[^>]*>` + regexp.QuoteMeta(label) + `</dt>\s*<dd[^>]*>` + regexp.QuoteMeta(value) + `</dd>`
+				if !regexp.MustCompile(pattern).MatchString(w.Body.String()) {
+					t.Errorf("%s partial=%v: missing %s=%s", tc.name, partial, label, value)
+				}
+			}
+			if strings.Contains(w.Body.String(), "<img src=x>") {
+				t.Fatal("unescaped model HTML")
+			}
+		}
+	}
 }
 
 func TestUIServiceUnavailablePreservesAPIResponses(t *testing.T) {

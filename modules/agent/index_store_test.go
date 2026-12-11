@@ -15,11 +15,70 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
+
+func TestAgentCompletionUsagePreservesUnknownAndTenantIsolation(t *testing.T) {
+	store := NewAgentIndexStore(dbtest.NewMaestroTestDB(t))
+	mod := &Module{indexStore: store, logger: slogt.New(t)}
+	ctxA := tenantcontext.WithTenantUUIDInContext(t.Context(), "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+	ctxB := tenantcontext.WithTenantUUIDInContext(t.Context(), "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+	for _, ctx := range []context.Context{ctxA, ctxB} {
+		if err := store.InsertRun(ctx, AgentRunRow{WorkflowID: "usage", RunID: "run", AgentLabel: "usage", InitialPrompt: "test", Choices: []byte("{}"), Tools: []byte("[]"), Status: "RUNNING", StartedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, payload := range []string{
+		`{"workflow_id":"usage","run_id":"run","status":"COMPLETED","model":"test-model","tokens_input":1240,"tokens_output":287}`,
+		`{"workflow_id":"usage","run_id":"run","status":"COMPLETED","model":"test-model","tokens_input":1240,"tokens_output":287}`,
+		`{"workflow_id":"usage","run_id":"run","status":"COMPLETED"}`,
+	} {
+		var args indexCompleteArgs
+		if err := json.Unmarshal([]byte(payload), &args); err != nil {
+			t.Fatal(err)
+		}
+		args.CompletedAt = time.Now()
+		if _, err := mod.indexCompleteActivity(ctxA, args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var model *string
+	var input, output *int64
+	read := func(ctx context.Context) {
+		t.Helper()
+		run, _, err := store.GetRunWithMessages(ctx, "usage", "run")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Pool().QueryRow(ctx, "SELECT model, tokens_input, tokens_output FROM agent_runs WHERE id = $1", run.ID).Scan(&model, &input, &output); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(ctxA)
+	if model == nil || *model != "test-model" || input == nil || *input != 1240 || output == nil || *output != 287 {
+		t.Fatalf("usage not preserved: %v %v %v", model, input, output)
+	}
+	read(ctxB)
+	if model != nil || input != nil || output != nil {
+		t.Fatal("usage leaked across tenants")
+	}
+	var zero indexCompleteArgs
+	if err := json.Unmarshal([]byte(`{"workflow_id":"usage","run_id":"run","status":"ERROR","tokens_input":0,"tokens_output":0}`), &zero); err != nil {
+		t.Fatal(err)
+	}
+	zero.CompletedAt = time.Now()
+	if _, err := mod.indexCompleteActivity(ctxA, zero); err != nil {
+		t.Fatal(err)
+	}
+	read(ctxA)
+	if input == nil || *input != 0 || output == nil || *output != 0 || model == nil || *model != "test-model" {
+		t.Fatal("explicit zero did not replace counts or unknown model erased known model")
+	}
+}
 
 func TestAgentIndexStoreDefaultsMissingTenantAndUpserts(t *testing.T) {
 	store := NewAgentIndexStore(dbtest.NewMaestroTestDB(t))
@@ -174,13 +233,13 @@ func TestAgentIndexStoreTenantScopedMutations(t *testing.T) {
 	finalChoice := "PASS"
 	finalDescription := "tenant A completed"
 	totalErrors := 2
-	if err := store.UpdateRunCompletion(ctxA, workflowID, runID, "COMPLETED", completedAt, &elapsedSeconds, &finalChoice, &finalDescription, &totalErrors); err != nil {
+	if err := store.UpdateRunCompletion(ctxA, workflowID, runID, "COMPLETED", completedAt, &elapsedSeconds, &finalChoice, &finalDescription, &totalErrors, AgentRunUsage{}); err != nil {
 		t.Fatalf("UpdateRunCompletion for tenant A: %v", err)
 	}
 	if err := store.UpdateRunState(ctxC, workflowID, runID, 9, true, nil); err != nil {
 		t.Fatalf("unmatched UpdateRunState: %v", err)
 	}
-	if err := store.UpdateRunCompletion(ctxC, workflowID, runID, "FAILED", completedAt, nil, nil, nil, nil); err != nil {
+	if err := store.UpdateRunCompletion(ctxC, workflowID, runID, "FAILED", completedAt, nil, nil, nil, nil, AgentRunUsage{}); err != nil {
 		t.Fatalf("unmatched UpdateRunCompletion: %v", err)
 	}
 

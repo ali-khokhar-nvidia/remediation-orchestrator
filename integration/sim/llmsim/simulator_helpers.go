@@ -3,6 +3,13 @@
 
 package llmsim
 
+// SetTokenUsage supplies deterministic usage on subsequent model responses.
+func (s *LLMSimulator) SetTokenUsage(input, output int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.usage = &tokenUsage{PromptTokens: input, CompletionTokens: output, TotalTokens: input + output}
+}
+
 // Stop stops the simulator
 func (s *LLMSimulator) Stop() error {
 	if s.server != nil {

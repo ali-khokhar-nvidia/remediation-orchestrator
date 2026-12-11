@@ -605,6 +605,7 @@ func (mod *Module) getAgentDetailHandler(w http.ResponseWriter, r *http.Request)
 		"WorkflowID":          workflowID,
 		"RunID":               run.RunID,
 		"AgentLabel":          run.AgentLabel,
+		"Usage":               AgentRunUsage{Model: run.Model, TokensInput: run.TokensInput, TokensOutput: run.TokensOutput},
 		"Status":              status,
 		"ParentWorkflowID":    valueOrEmpty(run.ParentWorkflowID),
 		"ParentRunID":         valueOrEmpty(run.ParentRunID),

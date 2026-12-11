@@ -174,6 +174,26 @@
 
                         <nve-divider></nve-divider>
 
+                        {{if ne .Status `running`}}
+                        <dl
+                            nve-layout="row gap:lg align:wrap"
+                            aria-label="Run usage"
+                        >
+                            <div nve-layout="column gap:xs">
+                                <dt nve-text="label xs muted">Last model</dt>
+                                <dd nve-text="body semibold">{{if .Usage.Model}}{{.Usage.Model}}{{else}}Unavailable{{end}}</dd>
+                            </div>
+                            <div nve-layout="column gap:xs">
+                                <dt nve-text="label xs muted">Input tokens</dt>
+                                <dd nve-text="body semibold">{{if ne .Usage.TokensInput nil}}{{.Usage.TokensInput}}{{else}}Unavailable{{end}}</dd>
+                            </div>
+                            <div nve-layout="column gap:xs">
+                                <dt nve-text="label xs muted">Output tokens</dt>
+                                <dd nve-text="body semibold">{{if ne .Usage.TokensOutput nil}}{{.Usage.TokensOutput}}{{else}}Unavailable{{end}}</dd>
+                            </div>
+                        </dl>
+                        {{end}}
+
                         <!-- Iteration Info -->
                         <div nve-layout="column gap:sm">
                             <div nve-layout="row gap:md align:wrap">

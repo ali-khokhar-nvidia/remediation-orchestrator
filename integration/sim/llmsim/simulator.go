@@ -28,10 +28,18 @@ type LLMSimulator struct {
 	mu           sync.Mutex
 	moduleConfig string
 	models       []string
+	usage        *tokenUsage
+}
+
+type tokenUsage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
 }
 
 // ChatCompletionResponse matches the Azure/OpenAI style response expected by the provider
 type ChatCompletionResponse struct {
+	Usage   *tokenUsage `json:"usage,omitempty"`
 	Choices []struct {
 		Index   int `json:"index"`
 		Message struct {
@@ -114,6 +122,7 @@ func (s *LLMSimulator) handleChatCompletion(w http.ResponseWriter, r *http.Reque
 	response := s.provider.GetResponse(req)
 
 	var resp ChatCompletionResponse
+	resp.Usage = s.usage
 	resp.Choices = append(resp.Choices, struct {
 		Index   int `json:"index"`
 		Message struct {

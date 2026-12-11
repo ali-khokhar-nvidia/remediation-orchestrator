@@ -84,7 +84,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 			if err != nil {
 				desc := fmt.Sprintf("Failed to get initial feature flags: %v", err)
 				mod.recordChoiceMade(ctx, "ERROR", 0)
-				mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", desc, 1, workflowStartTime)
+				mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", desc, 1, workflowStartTime, recordedAgentUsage("", 0, 0))
 				return &AgentWorkflowResults{Choice: "ERROR", Description: desc, TotalErrors: 1}
 			}
 			initialFeatureFlags = flags.Flags
@@ -92,13 +92,13 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 		if err := scriptworkflow.SetupAmbientFeatureFlags(ctx, initialFeatureFlags); err != nil {
 			desc := fmt.Sprintf("Failed to setup ambient feature flags: %v", err)
 			mod.recordChoiceMade(ctx, "ERROR", 0)
-			mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", desc, 1, workflowStartTime)
+			mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", desc, 1, workflowStartTime, recordedAgentUsage("", 0, 0))
 			return &AgentWorkflowResults{Choice: "ERROR", Description: desc, TotalErrors: 1}
 		}
 		if err := scriptworkflow.RegisterAmbientFeatureFlagQueries(ctx); err != nil {
 			desc := fmt.Sprintf("Failed to register ambient feature flag queries: %v", err)
 			mod.recordChoiceMade(ctx, "ERROR", 0)
-			mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", desc, 1, workflowStartTime)
+			mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", desc, 1, workflowStartTime, recordedAgentUsage("", 0, 0))
 			return &AgentWorkflowResults{Choice: "ERROR", Description: desc, TotalErrors: 1}
 		}
 		threadModifiers = append(threadModifiers, scriptrt.WithFunctionHooks(scriptworkflow.CreateAmbientFeatureFlagHook()))
@@ -141,7 +141,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 	// Preload tools
 	if err := mod.preloadTools(repl, args.Tools, execOpts...); err != nil {
 		mod.recordChoiceMade(ctx, "ERROR", 0)
-		mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", fmt.Sprintf("Failed to preload tools: %v", err), 1, workflowStartTime)
+		mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", fmt.Sprintf("Failed to preload tools: %v", err), 1, workflowStartTime, recordedAgentUsage("", 0, 0))
 		return &AgentWorkflowResults{Choice: "ERROR", Description: fmt.Sprintf("Failed to preload tools: %v", err), TotalErrors: 1, AgentLabel: agentLabel}
 	}
 
@@ -149,14 +149,14 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 	maxIterations, err = mod.config.GetMaxIterations(ctx)
 	if err != nil {
 		mod.recordChoiceMade(ctx, "ERROR", 0)
-		mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", fmt.Sprintf("Failed to get max iterations: %v", err), 1, workflowStartTime)
+		mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", fmt.Sprintf("Failed to get max iterations: %v", err), 1, workflowStartTime, recordedAgentUsage("", 0, 0))
 		return &AgentWorkflowResults{Choice: "ERROR", Description: fmt.Sprintf("Failed to get max iterations: %v", err), TotalErrors: 1, AgentLabel: agentLabel}
 	}
 
 	requireApproval, err = mod.config.GetRequireApproval(ctx)
 	if err != nil {
 		mod.recordChoiceMade(ctx, "ERROR", 0)
-		mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", fmt.Sprintf("Failed to get require approval: %v", err), 1, workflowStartTime)
+		mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", fmt.Sprintf("Failed to get require approval: %v", err), 1, workflowStartTime, recordedAgentUsage("", 0, 0))
 		return &AgentWorkflowResults{Choice: "ERROR", Description: fmt.Sprintf("Failed to get require approval: %v", err), TotalErrors: 1, AgentLabel: agentLabel}
 	}
 
@@ -221,7 +221,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 				choice = "TIMEOUT"
 			}
 			mod.recordChoiceMade(ctx, choice, currentIteration)
-			mod.recordCompletion(ctx, enableIndexing, wfID, runID, choice, err.Error(), totalErrors+1, workflowStartTime)
+			mod.recordCompletion(ctx, enableIndexing, wfID, runID, choice, err.Error(), totalErrors+1, workflowStartTime, recordedAgentUsage(lastModel, totalTokensInput, totalTokensOutput))
 			return &AgentWorkflowResults{
 				Choice: choice, Description: err.Error(),
 				IterationsToChoice: currentIteration, TotalErrors: totalErrors + 1,
@@ -312,7 +312,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 					choice = "TIMEOUT"
 				}
 				mod.recordChoiceMade(ctx, choice, currentIteration)
-				mod.recordCompletion(ctx, enableIndexing, wfID, runID, choice, approvalErr.Error(), totalErrors+1, workflowStartTime)
+				mod.recordCompletion(ctx, enableIndexing, wfID, runID, choice, approvalErr.Error(), totalErrors+1, workflowStartTime, recordedAgentUsage(lastModel, totalTokensInput, totalTokensOutput))
 				return &AgentWorkflowResults{Choice: choice, Description: approvalErr.Error(), IterationsToChoice: currentIteration, TotalErrors: totalErrors + 1, TokensInput: totalTokensInput, TokensOutput: totalTokensOutput, Model: lastModel, EffortLevel: lastEffort, AgentLabel: agentLabel}
 			}
 		}
@@ -382,7 +382,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 		if choiceResult := extractChoiceFromValue(val); choiceResult != nil {
 			workflow.GetLogger(ctx).Info("Agent made final choice", "choice", choiceResult.Choice, "last_ran_at", lastRanAt)
 			mod.recordChoiceMade(ctx, choiceResult.Choice, currentIteration)
-			mod.recordCompletion(ctx, enableIndexing, wfID, runID, choiceResult.Choice, choiceResult.Description, totalErrors, workflowStartTime)
+			mod.recordCompletion(ctx, enableIndexing, wfID, runID, choiceResult.Choice, choiceResult.Description, totalErrors, workflowStartTime, recordedAgentUsage(lastModel, totalTokensInput, totalTokensOutput))
 			gaps, handoff := mod.reflectIfRequested(ctx, args, enableIndexing, wfID, runID, messages, choiceResult.Choice, choiceResult.Description)
 			return &AgentWorkflowResults{
 				Choice: choiceResult.Choice, Description: choiceResult.Description,
@@ -423,7 +423,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 	mod.recordMaxIterationsReached(ctx, maxIterations)
 	mod.recordChoiceMade(ctx, "ERROR", maxIterations)
 	maxIterDesc := "Agent failed to make a choice after maximum iterations"
-	mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", maxIterDesc, totalErrors, workflowStartTime)
+	mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", maxIterDesc, totalErrors, workflowStartTime, recordedAgentUsage(lastModel, totalTokensInput, totalTokensOutput))
 	// lets capture if agent has opinions about what gaps and handoff would have been if it had more iterations
 	gaps, handoff := mod.reflectIfRequested(ctx, args, enableIndexing, wfID, runID, messages, "ERROR", maxIterDesc)
 	return &AgentWorkflowResults{
@@ -459,7 +459,7 @@ func (mod *Module) updateState(ctx workflow.Context, wfID, runID string, iterati
 	}).Get(ctx)
 }
 
-func (mod *Module) recordCompletion(ctx workflow.Context, enabled bool, wfID, runID, choice, description string, totalErrors int, start time.Time) {
+func (mod *Module) recordCompletion(ctx workflow.Context, enabled bool, wfID, runID, choice, description string, totalErrors int, start time.Time, usage AgentRunUsage) {
 	if !enabled {
 		return
 	}
@@ -470,7 +470,8 @@ func (mod *Module) recordCompletion(ctx workflow.Context, enabled bool, wfID, ru
 	errCount := totalErrors
 
 	mod.indexComplete(ctx, indexCompleteArgs{
-		WorkflowID: wfID, RunID: runID, Status: mapCompletionStatus(choice),
+		AgentRunUsage: usage,
+		WorkflowID:    wfID, RunID: runID, Status: mapCompletionStatus(choice),
 		CompletedAt: completedAt, ElapsedSeconds: elapsed,
 		FinalChoice: &finalChoice, FinalDescription: &finalDesc, TotalErrors: &errCount,
 	}).Get(ctx)

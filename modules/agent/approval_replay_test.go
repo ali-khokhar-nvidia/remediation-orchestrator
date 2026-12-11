@@ -43,6 +43,7 @@ func TestAgentApprovalSerializedReplay(t *testing.T) {
 			}
 
 			boundMarker, completed, toolCalls := false, false, 0
+			legacyCompletion := false
 			for _, event := range history.Events {
 				if a := event.GetMarkerRecordedEventAttributes(); a != nil && a.MarkerName == "Version" {
 					if d := a.Details["change-id"]; d != nil {
@@ -55,6 +56,16 @@ func TestAgentApprovalSerializedReplay(t *testing.T) {
 				}
 				if event.GetWorkflowExecutionCompletedEventAttributes() != nil {
 					completed = true
+				}
+				if a := event.GetActivityTaskScheduledEventAttributes(); a != nil && a.ActivityType.Name == ModuleName+"/index_complete" {
+					var input indexCompleteArgs
+					if decodeErr := json.Unmarshal(a.Input.Payloads[0].Data, &input); decodeErr != nil {
+						t.Fatal(decodeErr)
+					}
+					if input.Model != nil || input.TokensInput != nil || input.TokensOutput != nil {
+						t.Fatal("expected old completion payload without usage")
+					}
+					legacyCompletion = true
 				}
 				if a := event.GetActivityTaskScheduledEventAttributes(); a != nil && a.ActivityType.Name == ModuleName+"/index_tool_call" {
 					var input indexToolCallArgs
@@ -71,6 +82,9 @@ func TestAgentApprovalSerializedReplay(t *testing.T) {
 			}
 			if completed == strings.Contains(name, "_pending") {
 				t.Fatalf("unexpected completion boundary in %s", name)
+			}
+			if completed && !legacyCompletion {
+				t.Fatal("completed replay fixture lacks old completion activity payload")
 			}
 			expectedCalls := 0
 			if strings.Contains(name, "_approve") {

@@ -24,6 +24,9 @@ const AgentIndexerVersion = 1
 
 // AgentRunRow represents a persisted agent run.
 type AgentRunRow struct {
+	Model              *string         `db:"model"`
+	TokensInput        *int64          `db:"tokens_input"`
+	TokensOutput       *int64          `db:"tokens_output"`
 	ID                 int64           `db:"id"`
 	WorkflowID         string          `db:"workflow_id"`
 	RunID              string          `db:"run_id"`
@@ -94,7 +97,7 @@ const agentRunSelectColumns = `id, workflow_id, run_id, parent_workflow_id, pare
        initial_prompt, choices, tools, debug_metadata, timeout_seconds, max_iterations, require_approval,
        status, current_iteration, waiting_for_approval, last_error,
        started_at, completed_at, last_activity_at, elapsed_seconds,
-       final_choice, final_description, total_errors,
+       final_choice, final_description, total_errors, model, tokens_input, tokens_output,
        indexed_by_version, created_at, updated_at`
 
 // AgentIndexStore handles persistence for self-indexed agent workflows.
@@ -188,7 +191,7 @@ WHERE tenant_uuid = @tenant_uuid AND workflow_id = @workflow_id AND run_id = @ru
 }
 
 // UpdateRunCompletion updates completion fields for an existing run.
-func (s *AgentIndexStore) UpdateRunCompletion(ctx context.Context, workflowID, runID string, status string, completedAt time.Time, elapsedSeconds *int64, finalChoice, finalDescription *string, totalErrors *int) error {
+func (s *AgentIndexStore) UpdateRunCompletion(ctx context.Context, workflowID, runID string, status string, completedAt time.Time, elapsedSeconds *int64, finalChoice, finalDescription *string, totalErrors *int, usage AgentRunUsage) error {
 	if s.pool == nil {
 		return fmt.Errorf("agent index store not configured")
 	}
@@ -202,6 +205,9 @@ UPDATE agent_runs SET
     final_choice = @final_choice,
     final_description = @final_description,
     total_errors = @total_errors,
+    model = COALESCE(NULLIF(@model, ''), model),
+    tokens_input = COALESCE(@tokens_input, tokens_input),
+    tokens_output = COALESCE(@tokens_output, tokens_output),
     updated_at = NOW()
 WHERE tenant_uuid = @tenant_uuid AND workflow_id = @workflow_id AND run_id = @run_id`
 
@@ -215,6 +221,9 @@ WHERE tenant_uuid = @tenant_uuid AND workflow_id = @workflow_id AND run_id = @ru
 		"final_choice":      finalChoice,
 		"final_description": finalDescription,
 		"total_errors":      totalErrors,
+		"model":             usage.Model,
+		"tokens_input":      usage.TokensInput,
+		"tokens_output":     usage.TokensOutput,
 	}
 
 	_, err := s.pool.Exec(ctx, query, args)

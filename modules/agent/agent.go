@@ -308,6 +308,7 @@ type indexStateUpdateArgs struct {
 }
 
 type indexCompleteArgs struct {
+	AgentRunUsage
 	WorkflowID       string    `json:"workflow_id"`
 	RunID            string    `json:"run_id"`
 	Status           string    `json:"status"`
@@ -741,7 +742,7 @@ func (mod *Module) indexCompleteActivity(ctx context.Context, args indexComplete
 		return nil, fmt.Errorf("index store not configured")
 	}
 
-	if err := mod.indexStore.UpdateRunCompletion(ctx, args.WorkflowID, args.RunID, args.Status, args.CompletedAt, args.ElapsedSeconds, args.FinalChoice, args.FinalDescription, args.TotalErrors); err != nil {
+	if err := mod.indexStore.UpdateRunCompletion(ctx, args.WorkflowID, args.RunID, args.Status, args.CompletedAt, args.ElapsedSeconds, args.FinalChoice, args.FinalDescription, args.TotalErrors, args.AgentRunUsage); err != nil {
 		return nil, fmt.Errorf("failed to update agent run completion: %w", err)
 	}
 

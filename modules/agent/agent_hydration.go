@@ -176,6 +176,8 @@ func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID str
 	var startTime time.Time
 	var completedAt *time.Time
 	var wfResult *AgentWorkflowResults
+	var usage AgentRunUsage
+	var completionUsage AgentRunUsage
 	var parentWorkflowID, parentRunID *string
 
 	// Collect messages and tool calls from activity events
@@ -189,9 +191,9 @@ func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID str
 	toolCallSeq := 0
 
 	for historyIter.HasNext() {
-		event, err := historyIter.Next()
-		if err != nil {
-			return fmt.Errorf("failed to read history: %w", err)
+		event, historyErr := historyIter.Next()
+		if historyErr != nil {
+			return fmt.Errorf("failed to read history: %w", historyErr)
 		}
 
 		switch event.EventType {
@@ -221,6 +223,16 @@ func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID str
 
 			if attrs.Input == nil || len(attrs.Input.Payloads) == 0 {
 				continue
+			}
+
+			if activityType == "agent/index_complete" {
+				var args indexCompleteArgs
+				if err := temporalcodec.FromPayload(attrs.Input.Payloads[0], &args); err != nil {
+					return fmt.Errorf("decode indexed completion: %w", err)
+				}
+				if args.WorkflowID == workflowID && args.RunID == runID {
+					completionUsage = args.AgentRunUsage
+				}
 			}
 
 			// Extract messages from index_message activities (new workflows)
@@ -289,9 +301,22 @@ func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID str
 		case enums.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED:
 			attrs := event.GetWorkflowExecutionCompletedEventAttributes()
 			if attrs != nil && attrs.Result != nil && len(attrs.Result.Payloads) > 0 {
-				wfResult = &AgentWorkflowResults{}
-				if err := temporalcodec.FromPayload(attrs.Result.Payloads[0], wfResult); err != nil {
+				var err error
+				wfResult, usage, err = decodeAgentWorkflowResult(attrs.Result.Payloads[0])
+				if err != nil {
 					return fmt.Errorf("decode workflow result: %w", err)
+				}
+				// Early completion can precede index_run. Its activity payload retains
+				// known zeros that the result omits. Results remain authoritative;
+				// synthetic failures and timeouts must not infer usage from this payload.
+				if usage.Model == nil {
+					usage.Model = completionUsage.Model
+				}
+				if usage.TokensInput == nil {
+					usage.TokensInput = completionUsage.TokensInput
+				}
+				if usage.TokensOutput == nil {
+					usage.TokensOutput = completionUsage.TokensOutput
 				}
 			}
 			if event.EventTime != nil {
@@ -444,7 +469,7 @@ func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID str
 		}
 		err := mod.indexStore.UpdateRunCompletion(
 			ctx, workflowID, runID, status, *completedAt, elapsedSeconds,
-			&wfResult.Choice, &wfResult.Description, &wfResult.TotalErrors,
+			&wfResult.Choice, &wfResult.Description, &wfResult.TotalErrors, usage,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to update completion: %w", err)

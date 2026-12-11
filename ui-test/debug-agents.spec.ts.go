@@ -7,11 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration"
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/llmsim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/agent"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 )
@@ -158,6 +160,7 @@ func init() {
 			panic("Failed to create LLM simulator: " + err.Error())
 		}
 
+		llmSimulator.SetTokenUsage(100, 20)
 		_, err = llmSimulator.Start(&testing.T{})
 		if err != nil {
 			panic("Failed to start LLM simulator: " + err.Error())
@@ -185,6 +188,22 @@ require_approval = true`),
 			env.T.Fatalf("Successful agent workflow failed: %v", err)
 		}
 		env.T.Logf("Successful workflow completed: %s / %s", wfRun.GetID(), wfRun.GetRunID())
+		query, err := env.TemporalService.GetClient().QueryWorkflow(ctx, wfRun.GetID(), wfRun.GetRunID(), "main_fn:"+scriptrt.WorkFlowQueryName)
+		if err != nil {
+			env.T.Fatal(err)
+		}
+		var result agent.AgentWorkflowResults
+		if err = query.Get(&result); err != nil {
+			env.T.Fatal(err)
+		}
+		if result.TokensInput != 300 || result.TokensOutput != 60 || result.Model != "test-model" {
+			env.T.Fatalf("unexpected agent result: %+v", result)
+		}
+		PassDataToPlaywrightTest(env.T, "debug-agents.spec.ts", map[string]string{
+			"AGENT_MODEL":         result.Model,
+			"AGENT_INPUT_TOKENS":  strconv.FormatInt(result.TokensInput, 10),
+			"AGENT_OUTPUT_TOKENS": strconv.FormatInt(result.TokensOutput, 10),
+		})
 
 		// Run the error workflow second - this one will have tool errors but still complete
 		errorWfRun := env.RunWorkflow("agent_error_test.star", "error_workflow", nil)

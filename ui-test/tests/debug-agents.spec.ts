@@ -54,7 +54,7 @@ test('Agent List Page shows both workflows', async ({ page }) => {
     })
 })
 
-test('Agent Detail Page - successful workflow', async ({ page }) => {
+test('Agent Detail Page - successful workflow', async ({ page, testData }) => {
     // Navigate directly to detail page (click navigation tested above)
     await page.goto('/system/agents')
     const row = await expectTableRow(page, {
@@ -71,6 +71,26 @@ test('Agent Detail Page - successful workflow', async ({ page }) => {
 
     const sidebar = page.locator('.agent-detail-sidebar')
     const conversationCard = page.locator('.agent-detail-conversation nve-card')
+
+    await test.step('usage matches the workflow query result', async () => {
+        const usage = sidebar.getByRole('definition')
+        for (const [label, key] of [
+            ['Last model', 'AGENT_MODEL'],
+            ['Input tokens', 'AGENT_INPUT_TOKENS'],
+            ['Output tokens', 'AGENT_OUTPUT_TOKENS'],
+        ]) {
+            const expected = testData[key]
+            if (!expected)
+                throw new Error(`Missing workflow result fixture: ${key}`)
+            await expect(
+                sidebar
+                    .getByText(label, { exact: true })
+                    .locator('..')
+                    .getByRole('definition')
+            ).toHaveText(expected)
+        }
+        await expect(usage).toHaveCount(3)
+    })
 
     await test.step('agent label and status', async () => {
         await expect
@@ -356,13 +376,14 @@ test('screenshot test', async ({ page }, testInfo) => {
     await takeScreenshot(page, testInfo)
 })
 
-test('screenshot test agent detail', async ({ page, testData }, testInfo) => {
-    const workflowId = testData['AGENT_WORKFLOW_ID']
-    if (!workflowId) {
-        testInfo.skip(true, 'AGENT_WORKFLOW_ID not seeded')
-        return
-    }
-    await page.goto(`/system/agents/${workflowId}`)
+test('screenshot test agent detail', async ({ page }, testInfo) => {
+    await page.goto('/system/agents')
+    const row = await expectTableRow(page, {
+        hasText: TEST_AGENT_LABEL,
+        ignoreStep: true,
+    })
+    await row.getByRole('link').first().click()
     await expectPageHeader(page)
+    await expect(page.getByText('Last model', { exact: true })).toBeVisible()
     await takeScreenshot(page, testInfo)
 })
