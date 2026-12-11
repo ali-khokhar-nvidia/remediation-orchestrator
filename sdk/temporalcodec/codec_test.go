@@ -85,6 +85,55 @@ func TestSDKCodecDecodesCompression(t *testing.T) {
 	}
 }
 
+// Histories written by the SDK zlib codec must still decode.
+func TestCodecDecodesSDKCompression(t *testing.T) {
+	payload, err := converter.GetDefaultDataConverter().ToPayload(strings.Repeat("node-registry-data", 1000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := converter.NewZlibCodec(converter.ZlibCodecOptions{}).Encode([]*commonpb.Payload{payload})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded[0].Metadata[converter.MetadataEncoding]) != "binary/zlib" {
+		t.Fatal("fixture was not compressed")
+	}
+	decoded, err := newCodec(false, sourceHistory).Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(decoded[0], payload) {
+		t.Fatal("SDK-compressed payload did not decode back to the original")
+	}
+}
+
+// Workers and history views read payloads that Temporal already accepted, so
+// only the codec HTTP endpoint limits how far a payload may inflate.
+func TestDataConvertersDecodePayloadsOverHTTPLimit(t *testing.T) {
+	want := strings.Repeat("x", 33<<20)
+	payload, err := NewDataConverter(true).ToPayload(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(payload.Metadata[converter.MetadataEncoding]) != "binary/zlib" {
+		t.Fatal("fixture was not compressed")
+	}
+	var got string
+	if err := NewDataConverter(true).FromPayload(payload, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatal("worker data converter returned a different value")
+	}
+	got = ""
+	if err := FromPayload(payload, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatal("history decoding returned a different value")
+	}
+}
+
 func BenchmarkEncode(b *testing.B) {
 	for name, value := range map[string]any{"side_effect_id": int64(7), "text": strings.Repeat("node-registry-data", 1000)} {
 		b.Run(name, func(b *testing.B) {
