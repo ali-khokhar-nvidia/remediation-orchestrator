@@ -251,7 +251,7 @@ func TestNewControllerRegistersHandlersWithoutRuntime(t *testing.T) {
 	if len(w.Workflows) != 1 || w.Workflows["breakfix/poll_fact_triggers"] == nil {
 		t.Fatalf("registered workflows = %v", w.Workflows)
 	}
-	if len(w.Activities) != 1 || w.Activities["breakfix/reconcile_fact_triggers"] == nil {
+	if len(w.Activities) != 2 || w.Activities["breakfix/reconcile_fact_triggers"] == nil || w.Activities["breakfix/transition_ingestion"] == nil {
 		t.Fatalf("registered activities = %v", w.Activities)
 	}
 	if specs := c.ScheduleSpecs(w.TaskQueue()); len(specs) != 0 {

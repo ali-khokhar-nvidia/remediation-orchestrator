@@ -16,6 +16,7 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
@@ -98,6 +99,72 @@ func (c *Controller) ScheduleSpecs(taskQueue string) []client.ScheduleOptions {
 		},
 		Overlap: enums.SCHEDULE_OVERLAP_POLICY_SKIP,
 	}}
+}
+
+type ingestionDecisionArgs struct {
+	WorkflowID string
+	RunID      string
+	State      IngestionState
+	Reason     string
+}
+
+// SetIngestionDecision schedules acceptance or skipping for the current workflow in
+// this controller's orchestration type. The activity checks the deadline and
+// atomically records the execution identity and decision. Identical retries
+// preserve the committed decision; conflicting decisions are rejected.
+func (c *Controller) SetIngestionDecision(ctx workflow.Context, state IngestionState, reason string) (*Run, error) {
+	info := workflow.GetInfo(ctx)
+	return c.setIngestionDecisionFn(ctx, ingestionDecisionArgs{
+		WorkflowID: info.WorkflowExecution.ID, RunID: info.WorkflowExecution.RunID,
+		State: state, Reason: reason,
+	}).Get(ctx)
+}
+
+func (c *Controller) activitySetIngestionDecision(ctx context.Context, args ingestionDecisionArgs) (*Run, error) {
+	runtime, err := c.requireRuntime(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if args.State != Accepted && args.State != Skipped {
+		return nil, temporal.NewNonRetryableApplicationError("workflow may only accept or skip admission", "invalid_admission", nil)
+	}
+	reason := strings.TrimSpace(args.Reason)
+	if reason == "" {
+		return nil, temporal.NewNonRetryableApplicationError("admission reason must not be empty", "invalid_admission", nil)
+	}
+	tx, err := runtime.Runs.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin ingestion transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	runs := NewRunStore(tx)
+	run, err := runs.GetForUpdate(ctx, c.orchestrationType, args.WorkflowID)
+	if err != nil {
+		if errors.Is(err, ErrRunNotFound) {
+			return nil, temporal.NewNonRetryableApplicationError("orchestration run not found for the current workflow", "orchestration_run_not_found", err)
+		}
+		return nil, err
+	}
+	if run.IngestionState == Ingesting && !time.Now().Before(run.IngestionDeadline) {
+		return nil, temporal.NewNonRetryableApplicationError("ingestion deadline expired", "ingestion_timeout", nil)
+	}
+	if _, err = runs.SetTemporalRunID(ctx, c.orchestrationType, args.WorkflowID, args.RunID); err != nil {
+		if errors.Is(err, ErrRunConflict) {
+			return nil, temporal.NewNonRetryableApplicationError("workflow execution conflicts with admission", "admission_conflict", err)
+		}
+		return nil, err
+	}
+	run, _, err = runs.TransitionIngestion(ctx, c.orchestrationType, args.WorkflowID, args.State, reason)
+	if err != nil {
+		if errors.Is(err, ErrRunConflict) {
+			return nil, temporal.NewNonRetryableApplicationError("ingestion already has a different decision", "admission_conflict", err)
+		}
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit ingestion transaction: %w", err)
+	}
+	return run, nil
 }
 
 func (c *Controller) reconcileFactTriggersWorkflow(ctx workflow.Context) error {

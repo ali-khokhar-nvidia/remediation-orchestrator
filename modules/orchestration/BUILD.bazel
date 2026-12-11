@@ -34,6 +34,7 @@ go_library(
         "@io_temporal_go_api//serviceerror",
         "@io_temporal_go_sdk//activity",
         "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//temporal",
         "@io_temporal_go_sdk//workflow",
     ],
 )
@@ -42,6 +43,7 @@ go_test(
     name = "orchestration_test",
     srcs = [
         "controller_test.go",
+        "ingestion_test.go",
         "orchestration_test.go",
         "reconcile_test.go",
         "run_test.go",
@@ -74,6 +76,7 @@ go_test(
         "@io_temporal_go_api//workflowservice/v1:workflowservice",
         "@io_temporal_go_sdk//activity",
         "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//temporal",
         "@io_temporal_go_sdk//testsuite",
         "@io_temporal_go_sdk//worker",
         "@io_temporal_go_sdk//workflow",

@@ -19,6 +19,7 @@ import (
 // runDB admits both a pool and a transaction, allowing acceptance to commit
 // with any module-specific record in the caller's transaction.
 type runDB interface {
+	Begin(context.Context) (pgx.Tx, error)
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }
 

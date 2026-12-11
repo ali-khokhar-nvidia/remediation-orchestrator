@@ -74,11 +74,12 @@ type Trigger struct {
 // execution for a fact-driven workflow module. LaunchLifecycle supplies the
 // module-specific preparation before a Temporal start.
 type Controller struct {
-	orchestrationType string
-	lifecycle         LaunchLifecycle
-	worker            worker.Worker
-	config            ControllerConfig
-	reconcileFn       temporalutil.ExecuteActivityFunc[struct{}, struct{}]
+	orchestrationType      string
+	lifecycle              LaunchLifecycle
+	worker                 worker.Worker
+	config                 ControllerConfig
+	reconcileFn            temporalutil.ExecuteActivityFunc[struct{}, struct{}]
+	setIngestionDecisionFn temporalutil.ExecuteActivityFunc[ingestionDecisionArgs, Run]
 }
 
 // NewController binds the orchestration type and lifecycle implementation
@@ -106,6 +107,8 @@ func NewController(orchestrationType string, lifecycle LaunchLifecycle, w worker
 	c.reconcileFn = temporalutil.RegisterActivity(w, c.orchestrationType,
 		"reconcile_fact_triggers", c.activityReconcileFactTriggers,
 		temporalutil.Timeout{StartToClose: config.ActivityTimeout, ScheduleToClose: config.ActivityTimeout})
+	c.setIngestionDecisionFn = temporalutil.RegisterActivity(w, c.orchestrationType,
+		"transition_ingestion", c.activitySetIngestionDecision, temporalutil.DefaultFastTimeout)
 	w.RegisterWorkflow(c.pollWorkflowName(), c.reconcileFactTriggersWorkflow)
 	return c, nil
 }

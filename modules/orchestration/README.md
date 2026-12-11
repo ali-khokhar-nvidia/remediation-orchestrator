@@ -50,8 +50,9 @@ named controller field, return it from the accessor, and forward its
 The module passes its orchestration type, `LaunchLifecycle`, worker, and
 `ControllerConfig` to `NewController`. Embedding the controller also supplies
 `ScheduleSpecs()`; the module loader installs the declared polling schedule.
-Construction registers the polling workflow and reconciliation activity on the
-worker, without creating schedules or starting execution. The declared schedule
+Construction registers the polling workflow and the reconciliation and ingestion
+decision activities on the worker, without creating schedules or starting
+execution. The declared schedule
 uses the `SKIP` overlap policy; the loader scopes its ID by tenant. Each scheduled
 pass reconciles existing pending runs before polling facts and considering launches.
 
@@ -127,10 +128,21 @@ the observed blocked version. If acceptance also creates a module-specific recor
 both changes must commit in the same database transaction. A separate
 module-specific record is optional.
 
-`TransitionIngestion` records the supplied decision without enforcing the deadline.
-Admission activities should lock the run with `GetForUpdate`, check its deadline
-and eligibility, and commit their decision in the same transaction. Reconciliation
-uses conditional transitions so a concurrent committed decision is preserved.
+`Controller.SetIngestionDecision(ctx, state, reason)` records `ACCEPTED` or
+`SKIPPED` from the current Temporal workflow. It schedules the shared
+`<module>/transition_ingestion` activity, which locks the current tenant's run,
+checks its ingestion deadline, and saves the Temporal execution ID and decision
+in one transaction. A nonempty reason is required. Identical retries preserve the
+committed decision and completion time, including after the deadline; conflicting
+decisions are rejected. Modules expose their own accept and skip bindings and
+determine eligibility in the workflow.
+
+`TransitionIngestion` remains available for module activities that need to commit
+their own records with admission. It records the supplied decision without
+enforcing the deadline. These activities should lock the run with `GetForUpdate`,
+check its deadline and eligibility, and commit their decision in the same
+transaction. Reconciliation uses conditional transitions so a concurrent
+committed decision is preserved.
 
 ## Controlling workflow launch
 
