@@ -69,6 +69,64 @@ func TestGraphQLRequest(t *testing.T) {
 	}
 }
 
+func TestLookupIDRequests(t *testing.T) {
+	for _, field := range []string{"device", "nvlink_domains"} {
+		t.Run(field, func(t *testing.T) {
+			requests := make(chan graphqlArgs, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var req graphqlArgs
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					http.Error(w, err.Error(), http.StatusBadRequest)
+					return
+				}
+				requests <- req
+				if field == "device" {
+					fmt.Fprint(w, `{"data":{"device":{"name":"host"}}}`)
+				} else {
+					fmt.Fprint(w, `{"data":{"nvlink_domains":[{"name":"domain"}]}}`)
+				}
+			}))
+			t.Cleanup(server.Close)
+			a := newGraphQLTestModule(t, server.URL).activities
+			var firstQuery string
+			for i, id := range []string{"device-1", `opaque "id"\2`} {
+				if field == "device" {
+					result, err := a.dcimGet(t.Context(), dcimGetArgs{Id: id})
+					if err != nil || result.Data.Device.Name != "host" {
+						t.Fatalf("dcimGet = %+v, %v", result, err)
+					}
+				} else {
+					result, err := a.getNvlinkDomain(t.Context(), GetNvlinkDomainArgs{Id: id})
+					if err != nil || len(result.Data.NvlinkDomains) != 1 || result.Data.NvlinkDomains[0].Name != "domain" {
+						t.Fatalf("getNvlinkDomain = %+v, %v", result, err)
+					}
+				}
+				var req graphqlArgs
+				select {
+				case req = <-requests:
+				default:
+					t.Fatal("lookup sent no HTTP request")
+				}
+				if i == 0 {
+					firstQuery = req.Query
+				} else if req.Query != firstQuery {
+					t.Errorf("query changed across IDs: %q vs %q", firstQuery, req.Query)
+				}
+				if field == "device" {
+					if !strings.Contains(req.Query, "$id: ID!") || !strings.Contains(req.Query, "device(id: $id)") || req.Variables["id"] != id {
+						t.Errorf("expected device lookup bound to %q, got %+v", id, req)
+					}
+				} else {
+					ids, ok := req.Variables["ids"].([]any)
+					if !strings.Contains(req.Query, "$ids: [String]") || !strings.Contains(req.Query, "nvlink_domains(id: $ids)") || !ok || len(ids) != 1 || ids[0] != id {
+						t.Errorf("expected domain filter bound to [%q], got %+v", id, req)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestGraphQLActivityValidation(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

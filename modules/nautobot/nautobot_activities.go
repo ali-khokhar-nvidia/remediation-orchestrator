@@ -280,9 +280,9 @@ type (
 )
 
 func (a *nautobotActivities) dcimGet(ctx context.Context, args dcimGetArgs) (*dcimGetResult, error) {
-	query := fmt.Sprintf(`query { device(id: "%s") { `+deviceFields+` } }`, args.Id)
+	const query = `query ($id: ID!) { device(id: $id) { ` + deviceFields + ` } }`
 	var result dcimGetResult
-	if err := a.callNautobotGraphQL(ctx, query, nil, &result); err != nil {
+	if err := a.callNautobotGraphQL(ctx, query, map[string]any{"id": args.Id}, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
@@ -518,8 +518,9 @@ type (
 )
 
 func (a *nautobotActivities) getNvlinkDomain(ctx context.Context, args GetNvlinkDomainArgs) (*GetNvlinkDomainResult, error) {
+	const query = `query ($ids: [String]) { nvlink_domains(id: $ids) { ` + nvlinkDomainFields + ` } }`
 	var result GetNvlinkDomainResult
-	if err := a.callNautobotGraphQL(ctx, ` query { nvlink_domains(id: "`+args.Id+`") { `+nvlinkDomainFields+` } }`, nil, &result); err != nil {
+	if err := a.callNautobotGraphQL(ctx, query, map[string]any{"ids": []string{args.Id}}, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
