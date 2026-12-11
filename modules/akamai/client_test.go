@@ -72,7 +72,7 @@ func TestRequestContracts(t *testing.T) {
 		{request{Action: "start_instance", InstanceID: 42}, "POST", "/v4/linode/instances/42/boot", `{}`},
 		{request{Action: "stop_instance", InstanceID: 42}, "POST", "/v4/linode/instances/42/shutdown", `{}`},
 		{request{Action: "recycle_lke_node", ClusterID: 7, NodeID: "7-opaque", InstanceID: 42}, "POST", "/v4/lke/clusters/7/nodes/7-opaque/recycle", `{}`},
-		{request{Action: "create_support_ticket", InstanceID: 42, Summary: "GPU fault", Description: "details", Severity: &severity}, "POST", "/v4/support/tickets", `{"description":"details","linode_id":42,"severity":2,"summary":"GPU fault"}`},
+		{request{Action: "create_support_ticket", InstanceID: 42, Summary: "GPU fault", Description: "details", Severity: &severity}, "POST", "/v4/support/tickets", `{"description":"details","linode_id":42,"request_type":"service_issue","severity":2,"summary":"GPU fault"}`},
 	} {
 		t.Run(tc.r.Action, func(t *testing.T) {
 			c := testClient(func(r *http.Request) (*http.Response, error) {

@@ -154,7 +154,11 @@ func (r request) spec() (requestSpec, error) {
 		if !textLength(r.Summary, 1, 64) || !textLength(r.Description, 1, 65000) {
 			return requestSpec{}, invalid("summary must be 1..64 characters and description 1..65000 characters")
 		}
-		body := map[string]any{"summary": r.Summary, "description": r.Description}
+		body := map[string]any{
+			"summary":      r.Summary,
+			"description":  r.Description,
+			"request_type": "service_issue",
+		}
 		if r.InstanceID > 0 {
 			body["linode_id"] = r.InstanceID
 		} else {
