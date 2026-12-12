@@ -87,7 +87,12 @@ func TestInspectNodeWorkloadJobsAndAllocation(t *testing.T) {
 			t.Fatalf("missing active job %v: %+v", states, got)
 		}
 	}
-	for _, states := range [][]string{{"MIXED"}, {"ALLOCATED"}, {"IDLE", "COMPLETING"}} {
+	for _, states := range [][]string{
+		{"MIXED"},
+		{"ALLOCATED"},
+		{"IDLE", "COMPLETING"},
+		{"IDLE", "DYNAMIC_NORM", "COMPLETING"},
+	} {
 		s := idleScheduler()
 		s.nodes = slurmList("nodes", nodeWithStates(states...))
 		s.inspect(t, "BUSY", false)
@@ -293,6 +298,8 @@ func TestInspectNodeWorkloadResponsiveIdle(t *testing.T) {
 		{"DOWN"},
 		{"IDLE", "NOT_RESPONDING"},
 		{"DRAIN", "IDLE", "NOT_RESPONDING"},
+		{"IDLE", "NOT_RESPONDING", "DYNAMIC_NORM"},
+		{"DYNAMIC_NORM"},
 		{"IDLE", "POWERED_DOWN"},
 		{"IDLE", "POWERING_UP"},
 		{"IDLE", "SOMETHING_NEW"},
@@ -312,9 +319,18 @@ func TestInspectNodeWorkloadResponsiveIdle(t *testing.T) {
 		s.inspect(t, "BUSY", false)
 	}
 	s := idleScheduler()
-	for _, states := range [][]string{{"IDLE"}, {"DRAIN", "IDLE"}, {"IDLE", "RESERVED"}} {
+	for _, states := range [][]string{
+		{"IDLE"},
+		{"DRAIN", "IDLE"},
+		{"IDLE", "RESERVED"},
+		{"IDLE", "DRAIN", "DYNAMIC_NORM"},
+		{"IDLE", "RESERVED", "DYNAMIC_NORM"},
+	} {
 		s.nodes = slurmList("nodes", nodeWithStates(states...))
-		s.inspect(t, "CLEAR", true)
+		got := summarizeWorkload(s.inspect(t, "CLEAR", true), localResult(t, "v2\ndone\n"))
+		if got.Status != "CLEAR" || !slices.Equal(got.Scheduler.NodeStates, states) {
+			t.Fatalf("idle node %v: %+v", states, got)
+		}
 	}
 	for _, key := range []string{"alloc_cpus", "alloc_memory", "tres_used", "state"} {
 		s.nodes = slurmList("nodes", strings.Replace(idleNode, key, "absent", 1))

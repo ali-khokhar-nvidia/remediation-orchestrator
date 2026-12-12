@@ -197,8 +197,8 @@ func (n *workloadNode) observation() *SchedulerWorkload {
 				responsive = false
 			}
 			idle = true
-		case "RESERVED", "DRAIN", "PLANNED":
-			// Admission restrictions say nothing about current work.
+		case "RESERVED", "DRAIN", "PLANNED", "DYNAMIC_NORM":
+			// Admission restrictions and dynamic registration say nothing about current work.
 		default:
 			responsive = false
 		}
