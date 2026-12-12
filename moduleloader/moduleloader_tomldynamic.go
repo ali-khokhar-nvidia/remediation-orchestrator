@@ -59,6 +59,9 @@ type ModuleInfra struct {
 	// Authorizer wraps each tenant mux into its AuthorizedMux. Modules never
 	// see it, since their routes carry scopes through RegisterAuthorizedRoutes.
 	Authorizer authz.Authorizer
+	// MCPServerOptions set the MCP tool backends that are not modules, such
+	// as the workflow analyzer. Modules never see them.
+	MCPServerOptions []mcpserver.ServerOption
 	// tenantID names the tenant a build is for and labels the loader's own
 	// warnings. Activity dispatch and the HTTP mux cache set it on their
 	// per-build copy, and the static loader leaves it empty. A module must not
@@ -421,7 +424,7 @@ func BuildHTTPMuxFromTOML(logger *slog.Logger, configTOML string, infra ModuleIn
 	// and MCP sessions are isolated per tenant by construction, since the
 	// session table lives inside the handler. The static registration in main
 	// is skipped in dynamic mode so this route is not shadowed.
-	mcpserver.NewMcpServer(mcpserver.NewModuleRegistryFromMap(mods)).RegisterRoutes(authMux)
+	mcpserver.NewMcpServer(mcpserver.NewModuleRegistryFromMap(mods), infra.MCPServerOptions...).RegisterRoutes(authMux)
 
 	setter, err := findMaintenanceModeSetter(slices.Collect(maps.Values(tenantRuntime.Features)))
 	if err != nil {

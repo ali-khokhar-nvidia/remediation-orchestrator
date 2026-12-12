@@ -48,6 +48,7 @@ type ScriptServer struct {
 
 	dynamicConfigFetcher  scriptworkflow.DynamicConfigFetcher
 	dynamicRuntimeBuilder scriptworkflow.RuntimeBuilder
+	workflowAnalyzer      *scriptworkflow.WorkflowAnalyzer
 }
 
 // runtimeForRequest returns the runtime used to load scripts. The default
@@ -375,6 +376,7 @@ func NewScriptServer(
 		grafanaBasePath:       workflowLogsBaseURL,
 		dynamicConfigFetcher:  dynamicConfigFetcher,
 		dynamicRuntimeBuilder: runtimeBuilder,
+		workflowAnalyzer:      scriptworkflow.NewWorkflowAnalyzer(log, m.Runtime, runtimeBuilder),
 	}
 
 	runner, err := scriptworkflow.NewWorkflowRunner(

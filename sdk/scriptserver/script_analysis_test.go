@@ -31,7 +31,7 @@ func TestWorkflowAnalysisDownloadFailuresAreNotAttachments(t *testing.T) {
 			}{
 				{name: "missing ID", status: http.StatusBadRequest, body: "workflow_id query parameter is required"},
 				{name: "missing history", workflowID: "workflow", describeErr: serviceerror.NewNotFound("expired"), status: http.StatusNotFound, body: "workflow not found"},
-				{name: "describe failure", workflowID: "workflow", describeErr: serviceerror.NewUnavailable("offline"), status: http.StatusInternalServerError, body: "Failed to describe workflow"},
+				{name: "describe failure", workflowID: "workflow", describeErr: serviceerror.NewUnavailable("offline"), status: http.StatusInternalServerError, body: "failed to describe workflow"},
 				{name: "replay failure", workflowID: "workflow", status: http.StatusInternalServerError, historyCalls: 1, body: "history is empty"},
 			} {
 				t.Run(tc.name, func(t *testing.T) {

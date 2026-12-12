@@ -50,6 +50,7 @@ type serverOptions struct {
 	nodeHistoryAdapter nodeHistoryAdapter
 	nodeEventQuerier   nodeEventQuerier
 	validationReader   validationReader
+	workflowAnalyzer   workflowAnalyzer
 	meterProvider      metric.MeterProvider
 	logger             *slog.Logger
 }
@@ -79,6 +80,12 @@ func WithNodeEventQuerier(q nodeEventQuerier) ServerOption {
 func WithValidationReader(r validationReader) ServerOption {
 	return func(o *serverOptions) {
 		o.validationReader = r
+	}
+}
+
+func WithWorkflowAnalyzer(a workflowAnalyzer) ServerOption {
+	return func(o *serverOptions) {
+		o.workflowAnalyzer = a
 	}
 }
 
@@ -141,8 +148,12 @@ func NewModuleRegistryFromMap(mods map[string]scriptrt.Module) ModuleRegistry {
 
 // NewMcpServer creates an MCP server with the Streamable HTTP handler and registered tools.
 // When reg is non-nil, the recidivism, history and screentest modules are looked up and wired as backends if present.
-func NewMcpServer(reg ModuleRegistry) *McpServer {
+// opts set the backends that do not come from modules.
+func NewMcpServer(reg ModuleRegistry, opts ...ServerOption) *McpServer {
 	var o serverOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
 	if reg != nil {
 		var recidivismMod *recidivism.Module
 		if mod, ok := reg.GetModule(moduleNameRecidivism); ok {
@@ -213,6 +224,9 @@ func newStreamableHTTPHandler(o serverOptions) http.Handler {
 		registerTool(server, &toolNames, validationRunFailuresTool, handleValidationRunFailures(o.validationReader))
 		registerTool(server, &toolNames, validationNodeGroupsTool, handleValidationNodeGroups(o.validationReader))
 		registerTool(server, &toolNames, validationNodeGroupRunTool, handleValidationNodeGroupRun(o.validationReader))
+	}
+	if o.workflowAnalyzer != nil {
+		registerTool(server, &toolNames, workflowTimelineTool, handleWorkflowTimeline(o.workflowAnalyzer))
 	}
 
 	meterProvider := o.meterProvider
