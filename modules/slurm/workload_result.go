@@ -89,7 +89,7 @@ func (r *LocalWorkload) Attrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"status":        scriptrt.MakeStarValue("Compute-node finding: BUSY, CLEAR or UNKNOWN.", r.Status),
 		"reason":        scriptrt.MakeStarValue("Reason for the finding. extern_only cannot distinguish a helper from an adopted session.", r.Reason),
-		"empty":         scriptrt.MakeStarValue("A complete scan found no populated user subtrees. This can be true even when process tracking is unverified.", r.Empty),
+		"empty":         scriptrt.MakeStarValue("A complete scan found no populated user subtrees. The local status remains UNKNOWN if the active scope or process tracking is unverified.", r.Empty),
 		"steps":         scriptrt.MakeStarValue("Observed steps, with populated user subtrees first.", r.Steps),
 		"truncated":     scriptrt.MakeStarValue("Whether the result size limit omitted step details.", r.OmittedSteps != 0),
 		"omitted_steps": scriptrt.MakeStarValue("Number of observed steps omitted from steps.", r.OmittedSteps),
@@ -113,11 +113,11 @@ func (r *WorkloadStep) Attrs() scriptrt.StarDict {
 
 func summarizeWorkload(scheduler *SchedulerWorkload, scan *LocalWorkload) *NodeWorkload {
 	local := *scan
-	// A persistent empty scope can exist even when the process tracker does
-	// not put job processes there. Verify tracking only for a negative.
+	// The controller reports its own configuration. An empty directory can
+	// persist after the compute node switches to a different slice.
 	if local.Empty {
 		switch {
-		case scheduler.Tracking == "verified" || (scheduler.Tracking == workloadNeedsSystemdScope && local.ActiveSystemdScope):
+		case scheduler.Tracking == workloadNeedsSystemdScope && local.ActiveSystemdScope:
 			local.Status, local.Reason = workloadClear, ""
 		case scheduler.Tracking == workloadNeedsSystemdScope:
 			local.Status, local.Reason = workloadUnknown, "scope_unverified"

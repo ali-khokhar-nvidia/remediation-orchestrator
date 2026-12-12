@@ -19,9 +19,10 @@ Synchronizes Slurm cluster state and supports node, reservation and topology ope
 
 - Configured [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history) and [command](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#command) modules.
 - Slurm control host with `scontrol` JSON support and management permissions.
-- For `inspect_node_workload` only: SSH and Bash on a current control host tagged with `scontrol_node_tag` and on one current compute node. The requested hostname must match Slurm's NodeName and NodeHostname and the compute node's `hostname` output exactly. The control host needs `squeue` and `scontrol` with Slurm 25.11-compatible JSON and access to `scontrol show config`.
+- For `inspect_node_workload` only: SSH and Bash on a current control host tagged with `scontrol_node_tag` and on one current compute node. The requested hostname must match Slurm's NodeName and NodeHostname and the compute node's `hostname` output exactly. The control host needs `squeue` and `scontrol` with Slurm 25.11-compatible `--json=latest` output, access to `scontrol show config` and `gzip` to compress the node inventory.
 - For `CLEAR`, job data must be unrestricted and the compute login must be able to enumerate `/sys/fs/cgroup/system.slice/slurmstepd.scope` and read step `user/cgroup.events` with `find`, GNU `stat` and `awk`. Requires cgroup v2, `ProctrackType=proctrack/cgroup`, `CgroupPlugin=cgroup/v2` or `autodetect`, and `CgroupMountpoint=/sys/fs/cgroup`.
-- The controller must report `CgroupSlice=system.slice` or `(null)`. For `(null)`, both `IgnoreSystemd` and `IgnoreSystemdOnFailure` must be `no`, and `systemctl show slurmstepd.scope` on the compute node must confirm an active unit in `system.slice` at `/system.slice/slurmstepd.scope`. A literal `/sys/fs/cgroup/(null)` directory prevents `CLEAR` in this case.
+- For `CLEAR`, the controller must report `CgroupSlice=system.slice` or `(null)`. For `(null)`, both `IgnoreSystemd` and `IgnoreSystemdOnFailure` must be `no`.
+- In both cases, `systemctl show slurmstepd.scope` on the compute node must confirm an active unit in `system.slice` at `/system.slice/slurmstepd.scope`. A directory or symbolic link at `/sys/fs/cgroup/(null)` prevents `CLEAR`.
 
 ### Setup
 
@@ -343,7 +344,7 @@ Check live Slurm jobs and allocations and inspect step user processes on one com
 </StarlarkParams>
 
 <StarlarkParams label="Returns">
-<StarlarkParam name="result" type="slurm.NodeWorkload">Snapshot with .status, .scheduler and .local. Check each source's .reason and .truncated before interpreting its details.</StarlarkParam>
+<StarlarkParam name="result" type="slurm.NodeWorkload">Check .scheduler.reason and .local.reason to interpret .status. A BUSY result can have incomplete job or step lists even when both .truncated flags are False. These flags report only details omitted to meet result size limits.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>

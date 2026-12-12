@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"slices"
 	"strings"
 	"time"
@@ -74,7 +75,7 @@ func (sm *Module) schedulerWorkload(ctx workflow.Context, hostname string) *Sche
 		!slices.Contains(nodes.Nodes[0].Tags, filters.Tags[0]) {
 		return &SchedulerWorkload{Status: workloadUnknown, Reason: "control_host_unavailable"}
 	}
-	host, err := sm.resolveScontrolHostFn(ctx, nodes.Nodes[0])
+	host, err := sm.resolveWorkloadHost(ctx, nodes.Nodes[0])
 	if err != nil || host == "" {
 		return &SchedulerWorkload{Status: workloadUnknown, Reason: "control_address_unavailable"}
 	}
@@ -96,7 +97,7 @@ func (sm *Module) localWorkload(ctx workflow.Context, hostname string) *LocalWor
 		!currentWorkloadHost(nodes.Nodes[0]) || nodes.Nodes[0].Hostname != hostname {
 		return &LocalWorkload{Status: workloadUnknown, Reason: "target_identity_unverified"}
 	}
-	host, err := sm.resolveScontrolHostFn(ctx, nodes.Nodes[0])
+	host, err := sm.resolveWorkloadHost(ctx, nodes.Nodes[0])
 	if err != nil || host == "" {
 		return &LocalWorkload{Status: workloadUnknown, Reason: "target_address_unavailable"}
 	}
@@ -111,8 +112,19 @@ func currentWorkloadHost(n *noderegistry.DatacenterNode) bool {
 	return n != nil && n.Sync.Status == noderegistry.SyncStatusCurrent && strings.TrimSpace(n.DatacenterNodeID) != ""
 }
 
+func (sm *Module) resolveWorkloadHost(ctx workflow.Context, node *noderegistry.DatacenterNode) (string, error) {
+	// Passing the ID would let SSH use a newer registry row whose control
+	// tag or compute hostname we didn't verify.
+	return sm.ssh.ResolveHostAddress(ctx, "", node.Hostname, node.IP)
+}
+
+const workloadSSHTimeoutType = "SlurmWorkloadSSHConnectionTimeout"
+
 func workloadFailure(err error, reason string) string {
 	if temporal.IsTimeoutError(err) || errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	if app, ok := errors.AsType[*temporal.ApplicationError](err); ok && app.Type() == workloadSSHTimeoutType {
 		return "timeout"
 	}
 	return reason
@@ -131,12 +143,20 @@ func workloadActivity[T any](sm *Module, inspect func(context.Context, string, w
 			return nil, ctx.Err()
 		}
 		if err != nil {
-			// Transport errors can contain host details. Only the observation
-			// or a fixed failure message belongs in workflow history.
-			return nil, errors.New("workload probe SSH connection failed")
+			return nil, workloadConnectionError(err)
 		}
 		return result, nil
 	}
+}
+
+// Temporal records the cause chain. Preserve the shorter SSH timeout
+// by type without putting the host details in workflow history.
+func workloadConnectionError(err error) error {
+	netErr, ok := errors.AsType[net.Error](err)
+	if errors.Is(err, context.DeadlineExceeded) || ok && netErr.Timeout() {
+		return temporal.NewApplicationError("workload probe SSH connection timed out", workloadSSHTimeoutType)
+	}
+	return errors.New("workload probe SSH connection failed")
 }
 
 // A full inventory can be large. Consume stdout while the command runs and

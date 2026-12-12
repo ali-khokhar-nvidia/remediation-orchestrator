@@ -33,8 +33,9 @@ directories() {
 
 echo v2
 directories "$scope" | while IFS= read -r -d '' job; do
-	# Slurm can keep a helper alive in system even between jobs.
-	if [[ "$job" == "$scope/system" ]]; then
+	# The system helper and a manually started slurmd can outlive all jobs.
+	if [[ "$job" == "$scope/system" || "$job" == "$scope/slurmd" ]]; then
+		[[ ! -L "$job" && -d "$job" ]] || echo incomplete
 		continue
 	fi
 	if [[ -L "$job" || ! ${job##*/} =~ ^job_[0-9]+$ ]]; then
@@ -65,23 +66,9 @@ directories "$scope" | while IFS= read -r -d '' job; do
 				echo incomplete
 			fi
 		done
-		# A job directory without steps may be mid-creation or teardown.
-		if [[ "$seen" == false ]]; then
-			echo incomplete
-		fi
-	}
+		# A job can disappear during teardown. A failed or empty listing
+		# rules out CLEAR, but a later job can still prove BUSY.
+		[[ "$seen" == true ]]
+	} || echo incomplete
 done
-
-# Slurm can reuse a literal "(null)" hierarchy even if an old systemd unit
-# is still active. Only a controller reporting "(null)" needs this extra proof.
-if [[ ! -e "$root/(null)" && ! -L "$root/(null)" ]] &&
-	systemctl --no-pager show slurmstepd.scope -p ActiveState -p Slice -p ControlGroup 2>/dev/null | awk '
-        $0 == "ActiveState=active" { active = 1 }
-        $0 == "Slice=system.slice" { slice = 1 }
-        $0 == "ControlGroup=/system.slice/slurmstepd.scope" { scope = 1 }
-        END { exit !(NR == 3 && active && slice && scope) }
-    '; then
-	echo 'done systemd'
-else
-	echo done
-fi
+echo done

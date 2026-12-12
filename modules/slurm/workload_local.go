@@ -40,8 +40,7 @@ func inspectLocal(ctx context.Context, hostname string, run workloadCommand) *Lo
 		incomplete := false
 		for s.Scan() {
 			line := s.Text()
-			if line == "done" || line == "done systemd" {
-				result.ActiveSystemdScope = line == "done systemd"
+			if line == "done" {
 				complete = !incomplete && !s.Scan()
 				break
 			}
@@ -73,11 +72,37 @@ func inspectLocal(ctx context.Context, hostname string, run workloadCommand) *Lo
 	case err != nil:
 		result.Reason = workloadFailure(err, result.Reason)
 	case complete:
-		// The controller's tracking configuration is checked separately.
+		// Only empty scans need unit evidence. A slow systemctl must not
+		// exhaust the activity deadline after we found live processes.
 		result.Empty, result.Reason = true, "tracking_unverified"
+		result.ActiveSystemdScope = hasActiveSystemdScope(ctx, run)
 	}
 	steps.finish(result, &result.Steps, &result.OmittedSteps)
 	return result
+}
+
+func hasActiveSystemdScope(ctx context.Context, run workloadCommand) bool {
+	// Slurm can reuse a literal "(null)" hierarchy while an old unit is active.
+	const check = `other="/sys/fs/cgroup/(null)"
+[[ ! -e "$other" && ! -L "$other" ]] &&
+    LC_ALL=C systemctl --no-pager show slurmstepd.scope -p ActiveState -p Slice -p ControlGroup`
+	required := map[string]bool{
+		"ActiveState=active":                          true,
+		"Slice=system.slice":                          true,
+		"ControlGroup=/system.slice/slurmstepd.scope": true,
+	}
+	err := run(ctx, "bash -c "+command.ShellQuote(check), func(r io.Reader) error {
+		s := bufio.NewScanner(r)
+		for s.Scan() {
+			property := s.Text()
+			if !required[property] {
+				return errors.New("unexpected systemd scope property")
+			}
+			delete(required, property)
+		}
+		return s.Err()
+	})
+	return err == nil && len(required) == 0
 }
 
 func parseWorkloadStep(line string) (*WorkloadStep, bool) {

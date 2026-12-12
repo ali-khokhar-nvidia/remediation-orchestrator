@@ -138,6 +138,7 @@ go_test(
         "//sdk/tenantstore",
         "//sdk/topology",
         "//sdk/worker",
+        "//sdk/workflowexec",
         "//third_party/starlark-go/starlark",
         "//third_party/starlark-go/syntax",
         "@com_github_google_uuid//:uuid",

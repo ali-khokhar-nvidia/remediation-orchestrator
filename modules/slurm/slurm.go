@@ -740,7 +740,12 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				"The reads are not atomic. Empty cgroups cannot prove every process was tracked, and new jobs can start after a read. "+
 				"No result authorizes a reset. Example: result = slurm.inspect_node_workload(\"node01\").",
 			[]scriptrt.Param{{Name: "hostname", Doc: "One literal hostname matching both NodeName and NodeHostname. Hostlists and localhost are invalid."}},
-			[]scriptrt.Return{{Name: "result", Doc: "Snapshot with .status, .scheduler and .local. Check each source's .reason and .truncated before interpreting its details."}},
+			[]scriptrt.Return{{
+				Name: "result",
+				Doc: "Check .scheduler.reason and .local.reason to interpret .status. " +
+					"A BUSY result can have incomplete job or step lists even when both .truncated flags are False. " +
+					"These flags report only details omitted to meet result size limits.",
+			}},
 			func(ctx workflow.Context, hostname string) (*NodeWorkload, error) {
 				result, err := sm.InspectNodeWorkload(ctx, hostname)
 				return result, meterFunctionResult(ctx, "inspect_node_workload", err)

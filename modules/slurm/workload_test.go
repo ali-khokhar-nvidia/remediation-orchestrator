@@ -8,12 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/neilotoole/slogt"
+	"go.opentelemetry.io/otel/metric/noop"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/converter"
@@ -21,11 +24,14 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/ssh"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/ratelimiter"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 )
 
 // The registry counts and fetches separately. The ordinary mock always returns
@@ -53,9 +59,15 @@ type inspectionFixture struct {
 	local                    *LocalWorkload
 	schedulerErr, localErr   error
 	schedulerRuns, localRuns int
+	wantControl, wantCompute string
 }
 
 func newInspection(t *testing.T) *inspectionFixture {
+	t.Helper()
+	return newInspectionWithTransport(t, false)
+}
+
+func newInspectionWithTransport(t *testing.T, useTeleport bool) *inspectionFixture {
 	t.Helper()
 	current := noderegistry.SyncInfo{Status: noderegistry.SyncStatusCurrent}
 	r := &inspectionRegistry{}
@@ -63,30 +75,47 @@ func newInspection(t *testing.T) *inspectionFixture {
 		{DatacenterNodeID: "control", Hostname: "management", Tags: []string{"control-host"}, Sync: current},
 		{DatacenterNodeID: "compute", Hostname: workloadTarget, Sync: current},
 	}
-	m := &Module{
-		noderegistry: r, scontrolNodeTag: "control-host", disableRateLimiter: true,
-		resolveScontrolHostFn: func(_ workflow.Context, n *noderegistry.DatacenterNode) (string, error) {
-			return "ssh-" + n.DatacenterNodeID, nil
-		},
+	w := worker.NewMockWorker()
+	nr, err := noderegistry.NewModule(w, nil, metrics.NewModule(w, noop.NewMeterProvider(), "test", slogt.New(t)),
+		nil, nil, nil, "", nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
+	if err != nil {
+		t.Fatal(err)
 	}
-	m.registerWorkloadActivities(worker.NewMockWorker())
+	transport, err := ssh.NewModule(&ssh.ModuleConfig{
+		User: "test", KnownHostsFile: "known_hosts", UseTeleport: &useTeleport,
+	}, w, nr, nil, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Module{noderegistry: r, ssh: transport, scontrolNodeTag: "control-host", disableRateLimiter: true}
+	m.resolveScontrolHostFn = m.resolveScontrolHost
+	m.registerWorkloadActivities(w)
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	f := &inspectionFixture{
 		sm: m, registry: r, env: env,
+		wantControl: "management", wantCompute: workloadTarget,
 		scheduler: idleScheduler().inspect(t, "CLEAR", true),
-		local:     localResult(t, "v2\ndone\n"),
+		local:     localResult(t, emptyScopeOutput),
 	}
+	// A sync after the filtered listing can change both the address and the tags.
+	env.RegisterActivityWithOptions(func(_ context.Context, args struct{ DatacenterNodeID string }) (map[string]any, error) {
+		t.Errorf("unexpected second lookup of %s by ID", args.DatacenterNodeID)
+		return map[string]any{"DatacenterNode": &noderegistry.DatacenterNode{
+			DatacenterNodeID: args.DatacenterNodeID, Version: 1, Sync: current,
+			Hostname: "changed-" + args.DatacenterNodeID, IP: netip.MustParseAddr("192.0.2.99"),
+		}}, nil
+	}, activity.RegisterOptions{Name: "noderegistry/get_node_by_id"})
 	env.RegisterActivityWithOptions(func(_ context.Context, args workloadProbeArgs) (*SchedulerWorkload, error) {
 		f.schedulerRuns++
-		if args.Host != "ssh-control" || args.Hostname != workloadTarget {
-			t.Errorf("scheduler destination: %+v", args)
+		if args.Host != f.wantControl || args.Hostname != workloadTarget {
+			t.Errorf("scheduler destination: %+v, want %s for %s", args, f.wantControl, workloadTarget)
 		}
 		return f.scheduler, f.schedulerErr
 	}, activity.RegisterOptions{Name: "slurm/inspect_scheduler_workload"})
 	env.RegisterActivityWithOptions(func(_ context.Context, args workloadProbeArgs) (*LocalWorkload, error) {
 		f.localRuns++
-		if args.Host != "ssh-compute" || args.Hostname != workloadTarget {
-			t.Errorf("local destination: %+v", args)
+		if args.Host != f.wantCompute || args.Hostname != workloadTarget {
+			t.Errorf("local destination: %+v, want %s for %s", args, f.wantCompute, workloadTarget)
 		}
 		return f.local, f.localErr
 	}, activity.RegisterOptions{Name: "slurm/inspect_local_workload"})
@@ -175,6 +204,35 @@ func TestInspectNodeWorkloadIdentity(t *testing.T) {
 	}
 }
 
+func TestInspectNodeWorkloadVerifiedAddresses(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		teleport bool
+		control  string
+		compute  string
+	}{
+		{"native SSH", false, "192.0.2.1", "192.0.2.2"},
+		{"Teleport", true, "management", workloadTarget},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newInspectionWithTransport(t, tc.teleport)
+			f.registry.Nodes[0].IP = netip.MustParseAddr("192.0.2.1")
+			f.registry.Nodes[1].IP = netip.MustParseAddr("192.0.2.2")
+			f.wantControl, f.wantCompute = tc.control, tc.compute
+			if got := f.run(t); got.Status != "CLEAR" || f.schedulerRuns != 1 || f.localRuns != 1 {
+				t.Fatalf("scheduler = %+v, local = %+v", got.Scheduler, got.Local)
+			}
+		})
+	}
+
+	f := newInspection(t)
+	f.registry.Nodes[0].Hostname = ""
+	f.local = localResult(t, "v2\n92 batch 1\ndone\n")
+	if got := f.run(t); f.schedulerRuns != 0 || got.Scheduler.Reason != "control_address_unavailable" || got.Status != "BUSY" {
+		t.Fatalf("missing control address: scheduler = %+v, local = %+v", got.Scheduler, got.Local)
+	}
+}
+
 func TestInspectNodeWorkloadOneAttempt(t *testing.T) {
 	for _, source := range []string{"scheduler", "local", "missing control", "missing tag"} {
 		f := newInspection(t)
@@ -204,6 +262,34 @@ func TestInspectNodeWorkloadOneAttempt(t *testing.T) {
 		}
 		if source == "local" && got.Local.Status != "UNKNOWN" || source != "local" && got.Scheduler.Status != "UNKNOWN" {
 			t.Fatalf("%s failure not reported: %+v", source, got)
+		}
+	}
+}
+
+func TestInspectNodeWorkloadConnectionFailure(t *testing.T) {
+	for _, tc := range []struct {
+		cause            error
+		scheduler, local string
+	}{
+		{context.DeadlineExceeded, "timeout", "timeout"},
+		{&net.DNSError{IsTimeout: true}, "timeout", "timeout"},
+		{errors.New("invalid timeout setting"), "scheduler_probe_failed", "local_probe_failed"},
+	} {
+		err := workloadConnectionError(fmt.Errorf("dial example-host: %w", tc.cause))
+		failure := temporal.GetDefaultFailureConverter().ErrorToFailure(err)
+		if strings.Contains(failure.GetMessage(), "example-host") || failure.GetCause() != nil || len(failure.GetApplicationFailureInfo().GetDetails().GetPayloads()) != 0 {
+			t.Errorf("transport details in activity failure: %v", failure)
+		}
+		f := newInspection(t)
+		f.schedulerErr = err
+		f.local = localResult(t, "v2\n92 batch 1\ndone\n")
+		if got := f.run(t); got.Status != "BUSY" || got.Scheduler.Status != "UNKNOWN" || got.Scheduler.Reason != tc.scheduler || f.schedulerRuns != 1 {
+			t.Errorf("scheduler connection (%v): %+v, %+v", tc.cause, got.Scheduler, got.Local)
+		}
+		f = newInspection(t)
+		f.localErr = err
+		if got := f.run(t); got.Status != "UNKNOWN" || got.Local.Status != "UNKNOWN" || got.Local.Reason != tc.local || f.localRuns != 1 {
+			t.Errorf("local connection (%v): %+v, %+v", tc.cause, got.Scheduler, got.Local)
 		}
 	}
 }
@@ -249,22 +335,25 @@ func TestInspectNodeWorkloadProbeDeadline(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	var calls int
-	result := inspectScheduler(ctx, workloadTarget, func(commandCtx context.Context, _ string, read func(io.Reader) error) error {
-		if commandCtx != ctx {
-			t.Error("probe renewed the command budget")
+	responses := idleScheduler().responses(t)
+	for _, timeoutAt := range []int{2, 3} {
+		var calls int
+		result := inspectScheduler(ctx, workloadTarget, func(commandCtx context.Context, _ string, read func(io.Reader) error) error {
+			if commandCtx != ctx {
+				t.Error("probe renewed the command budget")
+			}
+			calls++
+			if err := read(strings.NewReader(responses[calls-1])); err != nil {
+				return err
+			}
+			if calls == timeoutAt {
+				return context.DeadlineExceeded
+			}
+			return nil
+		})
+		if calls != timeoutAt || result.Status != "UNKNOWN" || result.Reason != "timeout" {
+			t.Fatalf("timeout on command %d: %d commands, result %+v", timeoutAt, calls, result)
 		}
-		calls++
-		if err := read(strings.NewReader([]string{emptyJobs, slurmList("nodes", idleNode), standardConfig}[calls-1])); err != nil {
-			return err
-		}
-		if calls == 3 {
-			return context.DeadlineExceeded
-		}
-		return nil
-	})
-	if calls != 3 || result.Status != "UNKNOWN" || result.Reason != "timeout" {
-		t.Fatalf("late config: %d commands, result %+v", calls, result)
 	}
 	f := newInspection(t)
 	f.env.ExecuteWorkflow(func(ctx workflow.Context) error {
@@ -334,11 +423,13 @@ func TestInspectNodeWorkloadBoundedDetails(t *testing.T) {
 			t.Fatalf("%s: returned %d jobs and omitted %d", tc.state, len(r.Jobs), r.OmittedJobs)
 		}
 		if tc.status == "CLEAR" {
-			if summarizeWorkload(r, localResult(t, "v2\ndone\n")).Status != "CLEAR" {
+			if summarizeWorkload(r, localResult(t, emptyScopeOutput)).Status != "CLEAR" {
 				t.Fatal("limited history changed the finding")
 			}
 			s.jobs = strings.TrimSuffix(s.jobs, "}")
-			s.inspect(t, "UNKNOWN", false)
+			if failed := s.inspect(t, "UNKNOWN", false); len(failed.Jobs) != 0 || failed.OmittedJobs != 0 {
+				t.Errorf("failed queue returned %d jobs and omitted %d", len(failed.Jobs), failed.OmittedJobs)
+			}
 		}
 	}
 	for _, label := range []string{"batch", "extern"} {

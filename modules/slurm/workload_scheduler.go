@@ -5,6 +5,7 @@ package slurm
 
 import (
 	"bufio"
+	"compress/gzip"
 	"context"
 	"io"
 	"regexp"
@@ -16,16 +17,24 @@ import (
 )
 
 func inspectScheduler(ctx context.Context, hostname string, run workloadCommand) *SchedulerWorkload {
+	// Bare --json inherits site parser flags such as +complex, which
+	// encodes empty tres_used as null instead of the expected "".
 	jobs := workloadQueue{hostname: hostname}
-	jobErr := run(ctx, workloadSlurmCommand("squeue --local --all --states=all --json -w "+command.ShellQuote(hostname)),
+	jobErr := run(ctx, workloadSlurmCommand("squeue --local --all --states=all --json=latest -w "+command.ShellQuote(hostname)),
 		func(r io.Reader) error { return readWorkloadList(r, "jobs", jobs.observe) })
 
 	// squeue -w accepts the first match by name OR hostname. A named
 	// scontrol query would hide a second record sharing that hostname.
+	// Compress the full inventory to keep the SSH transfer small.
 	var target *workloadNode
 	ambiguous := false
-	nodeErr := run(ctx, workloadSlurmCommand("scontrol --all --json show node"), func(r io.Reader) error {
-		return readWorkloadList(r, "nodes", func(node workloadNode) {
+	nodeErr := run(ctx, workloadSlurmCommand("scontrol --all --json=latest show node | gzip -c"), func(r io.Reader) error {
+		nodes, err := gzip.NewReader(r)
+		if err != nil {
+			return err
+		}
+		defer nodes.Close()
+		return readWorkloadList(nodes, "nodes", func(node workloadNode) {
 			switch {
 			case node.Name == "" || node.Hostname == "":
 				ambiguous = true
@@ -38,17 +47,26 @@ func inspectScheduler(ctx context.Context, hostname string, run workloadCommand)
 			}
 		})
 	})
-	if nodeErr != nil || ambiguous || target == nil {
-		return &SchedulerWorkload{Status: workloadUnknown, Reason: workloadFailure(nodeErr, "node_identity_unverified")}
+	if nodeErr != nil {
+		return &SchedulerWorkload{Status: workloadUnknown, Reason: workloadFailure(nodeErr, "node_read_failed")}
+	}
+	if ambiguous || target == nil {
+		return &SchedulerWorkload{Status: workloadUnknown, Reason: "node_identity_unverified"}
 	}
 	result := target.observation()
+	if jobErr != nil {
+		// A streamed job can precede a JSON error or a failed command exit.
+		// Only the independent node read can establish scheduler work here.
+		if result.Status != workloadBusy {
+			result.Status, result.Reason = workloadUnknown, workloadFailure(jobErr, "queue_read_failed")
+		}
+		return result
+	}
 	switch {
 	case result.Status == workloadBusy:
 		// A positive allocation does not require a visible job.
 	case jobs.active:
 		result.Status, result.Reason = workloadBusy, "active_job"
-	case jobErr != nil:
-		result.Status, result.Reason = workloadUnknown, workloadFailure(jobErr, "queue_read_failed")
 	case result.Status != workloadClear:
 		// Unavailability can cause Slurm to give up waiting for cleanup.
 	case jobs.completing:
@@ -80,7 +98,8 @@ func workloadSlurmCommand(cmd string) string {
 	// Both clients inherit selection filters (including SCONTROL_FUTURE).
 	// Preserve the host's configured Slurm installation and credentials.
 	const clearFilters = `unset -v SLURM_CLUSTERS "${!SQUEUE_@}" "${!SCONTROL_@}" && `
-	return "bash -c " + command.ShellQuote(clearFilters+cmd)
+	// A successful gzip must not mask a failed scontrol.
+	return "bash -o pipefail -c " + command.ShellQuote(clearFilters+cmd)
 }
 
 type workloadQueue struct {
@@ -119,7 +138,7 @@ func (q *workloadQueue) observe(row workloadJobRow) {
 	case slices.Contains(row.States, "COMPLETING"):
 		q.completing = true
 		priority = workloadCleanup
-	case base == "RUNNING" || base == "SUSPENDED" || slices.Contains(row.States, "CONFIGURING") || slices.Contains(row.States, "STOPPED"):
+	case base == "RUNNING" || base == "SUSPENDED" || slices.Contains(row.States, "CONFIGURING"):
 		q.active = true
 		priority = workloadDeciding
 	case base != "PENDING" && len(row.States) == 1:
@@ -127,6 +146,7 @@ func (q *workloadQueue) observe(row workloadJobRow) {
 		// an unflagged finished base is unambiguously historical.
 		priority = workloadInactive
 	default:
+		// A late SIGSTOP reply can set STOPPED even after cancellation.
 		q.unverified = true
 	}
 	q.details.add(&WorkloadJob{JobID: row.ID, States: row.States}, priority)
@@ -197,8 +217,9 @@ func (n *workloadNode) observation() *SchedulerWorkload {
 				responsive = false
 			}
 			idle = true
-		case "RESERVED", "DRAIN", "PLANNED", "DYNAMIC_NORM":
-			// Admission restrictions and dynamic registration say nothing about current work.
+		case "RESERVED", "MAINTENANCE", "BLOCKED", "DRAIN", "PLANNED", "DYNAMIC_NORM", "CLOUD":
+			// Admission and provisioning flags do not imply work.
+			// CLOUD can persist after power-up.
 		default:
 			responsive = false
 		}
@@ -272,15 +293,11 @@ func (c workloadConfig) tracking() string {
 	if c["CgroupMountpoint"] != "/sys/fs/cgroup" {
 		return "scope_unverified"
 	}
-	switch c["CgroupSlice"] {
-	case "system.slice":
-		return "verified"
-	case "(null)":
-		// The controller prints the same value for an unset and a literal
-		// slice. A systemd unit cannot verify a path Slurm may create itself.
-		if c["IgnoreSystemd"] == "no" && c["IgnoreSystemdOnFailure"] == "no" {
-			return workloadNeedsSystemdScope
-		}
+	// An unset slice and a literal "(null)" look identical. Only accept
+	// that value when Slurm cannot create the scope without systemd.
+	if c["CgroupSlice"] == "system.slice" ||
+		(c["CgroupSlice"] == "(null)" && c["IgnoreSystemd"] == "no" && c["IgnoreSystemdOnFailure"] == "no") {
+		return workloadNeedsSystemdScope
 	}
 	return "scope_unverified"
 }

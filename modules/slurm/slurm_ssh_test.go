@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os/exec"
@@ -139,5 +140,49 @@ func TestInspectNodeWorkloadSSH(t *testing.T) {
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation: %v", err)
+	}
+}
+
+func TestInspectNodeWorkloadInventoryGzip(t *testing.T) {
+	run := streamWorkloadCommand(newSlurmSSHClient(t))
+	rows := make([]string, 1000)
+	for i := range rows {
+		rows[i] = fmt.Sprintf(`{"name":"other%d","hostname":"other%d"}`, i, i)
+	}
+	nodes := slurmList("nodes", append(rows, idleNode)...)
+	t.Setenv("TEST_NODES", nodes)
+	t.Setenv("TEST_JOBS", slurmList("jobs", jobRow(42, "RUNNING")))
+	const prelude = `
+squeue() { printf '%s' "$TEST_JOBS"; }
+scontrol() { printf '%s' "$TEST_NODES"; return "$TEST_EXIT"; }
+export -f squeue scontrol
+`
+	for _, exit := range []string{"0", "7"} {
+		t.Run("scontrol exit "+exit, func(t *testing.T) {
+			t.Setenv("TEST_EXIT", exit)
+			var wire strings.Builder
+			got := inspectScheduler(t.Context(), workloadTarget, func(ctx context.Context, cmd string, read func(io.Reader) error) error {
+				if !strings.Contains(cmd, "show node") {
+					return run(ctx, prelude+cmd, read)
+				}
+				return run(ctx, prelude+cmd, func(r io.Reader) error {
+					if err := read(io.TeeReader(r, &wire)); err != nil {
+						t.Fatalf("expected a complete inventory before command exit: %v", err)
+					}
+					return nil
+				})
+			})
+			t.Logf("node inventory: %d bytes, %d bytes over SSH", len(nodes), wire.Len())
+			if wire.Len() == 0 || wire.Len() >= len(nodes) {
+				t.Error("expected compressed node inventory")
+			}
+			if exit == "0" {
+				if got.Status != "BUSY" || len(got.Jobs) != 1 || got.Jobs[0].JobID != 42 {
+					t.Fatalf("lost active job: %+v", got)
+				}
+			} else if got.Status != "UNKNOWN" || got.Reason != "node_read_failed" || len(got.Jobs) != 0 || got.AllocCPUs != nil {
+				t.Fatalf("accepted failed scontrol output: %+v", got)
+			}
+		})
 	}
 }
