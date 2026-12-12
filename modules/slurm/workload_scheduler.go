@@ -233,7 +233,8 @@ func (c workloadConfig) read(r io.Reader) error {
 		key, value, _ := strings.Cut(scanner.Text(), "=")
 		key = strings.TrimSpace(key)
 		switch key {
-		case "PrivateData", "ProctrackType", "CgroupPlugin", "CgroupMountpoint", "CgroupSlice":
+		case "PrivateData", "ProctrackType", "CgroupPlugin", "CgroupMountpoint", "CgroupSlice",
+			"IgnoreSystemd", "IgnoreSystemdOnFailure":
 			if _, duplicate := c[key]; duplicate {
 				value = ""
 			}
@@ -268,10 +269,18 @@ func (c workloadConfig) tracking() string {
 	if c["ProctrackType"] != "proctrack/cgroup" || (c["CgroupPlugin"] != "cgroup/v2" && c["CgroupPlugin"] != "autodetect") {
 		return "tracking_unverified"
 	}
-	// "(null)" can also be a literal slice name. The printed value alone
-	// cannot tell us that slurmd substituted its system.slice default.
-	if c["CgroupMountpoint"] != "/sys/fs/cgroup" || c["CgroupSlice"] != "system.slice" {
+	if c["CgroupMountpoint"] != "/sys/fs/cgroup" {
 		return "scope_unverified"
 	}
-	return "verified"
+	switch c["CgroupSlice"] {
+	case "system.slice":
+		return "verified"
+	case "(null)":
+		// The controller prints the same value for an unset and a literal
+		// slice. A systemd unit cannot verify a path Slurm may create itself.
+		if c["IgnoreSystemd"] == "no" && c["IgnoreSystemdOnFailure"] == "no" {
+			return workloadNeedsSystemdScope
+		}
+	}
+	return "scope_unverified"
 }

@@ -71,4 +71,17 @@ directories "$scope" | while IFS= read -r -d '' job; do
 		fi
 	}
 done
-echo done
+
+# Slurm can reuse a literal "(null)" hierarchy even if an old systemd unit
+# is still active. Only a controller reporting "(null)" needs this extra proof.
+if [[ ! -e "$root/(null)" && ! -L "$root/(null)" ]] &&
+	systemctl --no-pager show slurmstepd.scope -p ActiveState -p Slice -p ControlGroup 2>/dev/null | awk '
+        $0 == "ActiveState=active" { active = 1 }
+        $0 == "Slice=system.slice" { slice = 1 }
+        $0 == "ControlGroup=/system.slice/slurmstepd.scope" { scope = 1 }
+        END { exit !(NR == 3 && active && slice && scope) }
+    '; then
+	echo 'done systemd'
+else
+	echo done
+fi

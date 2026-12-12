@@ -14,6 +14,8 @@ const (
 	workloadBusy    = "BUSY"
 	workloadClear   = "CLEAR"
 	workloadUnknown = "UNKNOWN"
+
+	workloadNeedsSystemdScope = "needs_systemd_scope"
 )
 
 // NodeWorkload is a snapshot, not a lock against new allocations.
@@ -75,11 +77,12 @@ func (r *WorkloadJob) Attrs() scriptrt.StarDict {
 
 // LocalWorkload distinguishes an observed empty scope from an unsuccessful scan.
 type LocalWorkload struct {
-	Status       string          `json:"status"`
-	Reason       string          `json:"reason"`
-	Empty        bool            `json:"empty"`
-	Steps        []*WorkloadStep `json:"steps"`
-	OmittedSteps int             `json:"omitted_steps"`
+	Status             string          `json:"status"`
+	Reason             string          `json:"reason"`
+	Empty              bool            `json:"empty"`
+	Steps              []*WorkloadStep `json:"steps"`
+	OmittedSteps       int             `json:"omitted_steps"`
+	ActiveSystemdScope bool            `json:"active_systemd_scope,omitempty"`
 }
 
 func (r *LocalWorkload) Attrs() scriptrt.StarDict {
@@ -113,10 +116,12 @@ func summarizeWorkload(scheduler *SchedulerWorkload, scan *LocalWorkload) *NodeW
 	// A persistent empty scope can exist even when the process tracker does
 	// not put job processes there. Verify tracking only for a negative.
 	if local.Empty {
-		switch scheduler.Tracking {
-		case "verified":
+		switch {
+		case scheduler.Tracking == "verified" || (scheduler.Tracking == workloadNeedsSystemdScope && local.ActiveSystemdScope):
 			local.Status, local.Reason = workloadClear, ""
-		case "":
+		case scheduler.Tracking == workloadNeedsSystemdScope:
+			local.Status, local.Reason = workloadUnknown, "scope_unverified"
+		case scheduler.Tracking == "":
 			local.Status, local.Reason = workloadUnknown, "config_not_checked"
 		default:
 			local.Status, local.Reason = workloadUnknown, scheduler.Tracking

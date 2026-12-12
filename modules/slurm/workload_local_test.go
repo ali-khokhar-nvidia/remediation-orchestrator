@@ -38,13 +38,15 @@ func TestInspectNodeWorkloadExternOnly(t *testing.T) {
 	}
 }
 
-// Only the kernel filesystem and hostname are substituted. Exercise the actual
-// remote script so a failing traversal cannot look like an empty glob.
+// Exercise the remote script with a synthetic cgroup tree and systemd unit.
 type cgroupFixture struct {
-	root, hostname, magic, extra string
+	root, hostname, magic, unit, extra string
 }
 
-const stepScope = "system.slice/slurmstepd.scope"
+const (
+	stepScope      = "system.slice/slurmstepd.scope"
+	activeStepUnit = "Slice=system.slice\nControlGroup=/" + stepScope + "\nActiveState=active\n"
+)
 
 func newCgroupFixture(t *testing.T) *cgroupFixture {
 	t.Helper()
@@ -76,10 +78,15 @@ func (f *cgroupFixture) inspect(t *testing.T, want string) *LocalWorkload {
 		const shell = `
 hostname() { echo "$FAKE_HOST"; }
 stat() { echo "$FAKE_MAGIC"; }
-export -f hostname stat
+systemctl() {
+    [[ "$*" == "--no-pager show slurmstepd.scope -p ActiveState -p Slice -p ControlGroup" ]] || return 1
+    printf '%s' "$FAKE_UNIT"
+    return "${FAKE_UNIT_STATUS:-0}"
+}
+export -f hostname stat systemctl
 `
 		cmd := exec.CommandContext(ctx, "/bin/bash", "-c", shell+f.extra+strings.ReplaceAll(command, "/sys/fs/cgroup", f.root))
-		cmd.Env = append(os.Environ(), "FAKE_HOST="+f.hostname, "FAKE_MAGIC="+f.magic)
+		cmd.Env = append(os.Environ(), "FAKE_HOST="+f.hostname, "FAKE_MAGIC="+f.magic, "FAKE_UNIT="+f.unit)
 		out, err := cmd.Output()
 		if parseErr := read(bytes.NewReader(out)); parseErr != nil {
 			return parseErr
@@ -167,6 +174,7 @@ func TestInspectNodeWorkloadTracking(t *testing.T) {
 
 func TestInspectNodeWorkloadStandardScope(t *testing.T) {
 	f := newCgroupFixture(t)
+	f.unit = activeStepUnit
 	f.inspect(t, "CLEAR")
 	f.write(t, stepScope+"/job_17/step_batch/slurm/cgroup.events", "populated 1\n")
 	f.inspect(t, "UNKNOWN")
@@ -215,4 +223,58 @@ func TestInspectNodeWorkloadStandardScope(t *testing.T) {
 export -f find
 `
 	f.inspect(t, "UNKNOWN")
+}
+
+func TestInspectNodeWorkloadSystemdScope(t *testing.T) {
+	s := idleScheduler()
+	s.nodes = slurmList("nodes", nodeWithStates("IDLE", "RESERVED", "DRAIN"))
+	s.config = strings.Replace(standardConfig, "system.slice", "(null)\nIgnoreSystemd = no\nIgnoreSystemdOnFailure = no", 1)
+	scheduler := s.inspect(t, "CLEAR", true)
+	f := newCgroupFixture(t)
+	f.unit = activeStepUnit
+	empty := f.inspect(t, "CLEAR")
+
+	// Both observations must survive serialization through their separate activities.
+	inspection := newInspection(t)
+	inspection.scheduler, inspection.local = scheduler, empty
+	if got := inspection.run(t); got.Status != "CLEAR" || got.Local.Status != "CLEAR" || !got.Local.Empty || got.Local.Reason != "" {
+		t.Fatalf("active default scope: %s, local = %+v", got.Status, got.Local)
+	}
+
+	checkUnverified := func(t *testing.T, controller *SchedulerWorkload, scan *LocalWorkload) {
+		t.Helper()
+		got := summarizeWorkload(controller, scan)
+		if got.Status != "UNKNOWN" || got.Local.Status != "UNKNOWN" || !got.Local.Empty || got.Local.Reason != "scope_unverified" {
+			t.Fatalf("unverified default scope: %s, local = %+v", got.Status, got.Local)
+		}
+	}
+	for _, tc := range []struct{ name, unit, extra string }{
+		{"missing", "", ""},
+		{"failed", activeStepUnit, "export FAKE_UNIT_STATUS=1\n"},
+		{"inactive", strings.Replace(activeStepUnit, "=active", "=inactive", 1), ""},
+		{"wrong slice", strings.Replace(activeStepUnit, "Slice=system", "Slice=other", 1), ""},
+		{"wrong path", strings.Replace(activeStepUnit, "/slurmstepd.scope", "/node01_slurmstepd.scope", 1), ""},
+		{"partial", strings.TrimSuffix(activeStepUnit, "ActiveState=active\n"), ""},
+		{"duplicate", activeStepUnit + "ActiveState=active\n", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := newCgroupFixture(t)
+			tree.unit, tree.extra = tc.unit, tc.extra
+			// An explicit system.slice still works without systemd evidence.
+			checkUnverified(t, scheduler, tree.inspect(t, "CLEAR"))
+		})
+	}
+	for _, key := range []string{"IgnoreSystemd", "IgnoreSystemdOnFailure"} {
+		manual := idleScheduler()
+		manual.config = strings.Replace(s.config, key+" = no", key+" = yes", 1)
+		checkUnverified(t, manual.inspect(t, "CLEAR", true), empty)
+	}
+
+	// Slurm can reuse an existing path even when the standard unit is active.
+	f.write(t, "(null)/slurmstepd.scope/cgroup.events", "populated 1\n")
+	checkUnverified(t, scheduler, f.inspect(t, "CLEAR"))
+	f.write(t, stepScope+"/job_17/step_0/user/cgroup.events", "populated 1\n")
+	if got := summarizeWorkload(scheduler, f.inspect(t, "BUSY")); got.Status != "BUSY" || got.Local.Reason != "populated_step" {
+		t.Fatalf("lost populated step: %+v", got.Local)
+	}
 }

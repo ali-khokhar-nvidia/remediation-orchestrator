@@ -39,11 +39,13 @@ func inspectLocal(ctx context.Context, hostname string, run workloadCommand) *Lo
 		}
 		incomplete := false
 		for s.Scan() {
-			if s.Text() == "done" {
+			line := s.Text()
+			if line == "done" || line == "done systemd" {
+				result.ActiveSystemdScope = line == "done systemd"
 				complete = !incomplete && !s.Scan()
 				break
 			}
-			step, ok := parseWorkloadStep(s.Text())
+			step, ok := parseWorkloadStep(line)
 			if !ok {
 				incomplete = true
 				continue
