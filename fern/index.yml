@@ -660,12 +660,27 @@ navigation:
               - page: "slurm.BulkSetSlurmStateSummary"
                 slug: "slurm.bulksetslurmstatesummary"
                 path: ./pages/reference/starlark/types/slurm.bulksetslurmstatesummary.mdx
+              - page: "slurm.LocalWorkload"
+                slug: "slurm.localworkload"
+                path: ./pages/reference/starlark/types/slurm.localworkload.mdx
               - page: "slurm.Node"
                 slug: "slurm.node"
                 path: ./pages/reference/starlark/types/slurm.node.mdx
+              - page: "slurm.NodeWorkload"
+                slug: "slurm.nodeworkload"
+                path: ./pages/reference/starlark/types/slurm.nodeworkload.mdx
               - page: "slurm.ParsedDrainReason"
                 slug: "slurm.parseddrainreason"
                 path: ./pages/reference/starlark/types/slurm.parseddrainreason.mdx
+              - page: "slurm.SchedulerWorkload"
+                slug: "slurm.schedulerworkload"
+                path: ./pages/reference/starlark/types/slurm.schedulerworkload.mdx
+              - page: "slurm.WorkloadJob"
+                slug: "slurm.workloadjob"
+                path: ./pages/reference/starlark/types/slurm.workloadjob.mdx
+              - page: "slurm.WorkloadStep"
+                slug: "slurm.workloadstep"
+                path: ./pages/reference/starlark/types/slurm.workloadstep.mdx
               - page: "ssh.ExecuteResult"
                 slug: "ssh.executeresult"
                 path: ./pages/reference/starlark/types/ssh.executeresult.mdx

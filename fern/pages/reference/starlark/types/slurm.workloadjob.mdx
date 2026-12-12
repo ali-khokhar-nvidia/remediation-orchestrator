@@ -1,0 +1,29 @@
+---
+title: "slurm.WorkloadJob"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+One job listing the target in its allocation or cleanup list.
+
+## Members
+
+- [job_id](#job_id)
+- [states](#states)
+
+## job_id
+
+<StarlarkMember signature="slurm.WorkloadJob.job_id" type="int">
+Slurm job ID.
+</StarlarkMember>
+
+## states
+
+<StarlarkMember signature="slurm.WorkloadJob.states" type="list[string]">
+Job base state and flags, including any COMPLETING flag.
+</StarlarkMember>

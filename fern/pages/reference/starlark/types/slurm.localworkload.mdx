@@ -1,0 +1,57 @@
+---
+title: "slurm.LocalWorkload"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Observations from the target's Slurm cgroup v2 scope.
+
+## Members
+
+- [empty](#empty)
+- [omitted_steps](#omitted_steps)
+- [reason](#reason)
+- [status](#status)
+- [steps](#steps)
+- [truncated](#truncated)
+
+## empty
+
+<StarlarkMember signature="slurm.LocalWorkload.empty" type="bool">
+A complete scan found no populated user subtrees. This can be true even when process tracking is unverified.
+</StarlarkMember>
+
+## omitted_steps
+
+<StarlarkMember signature="slurm.LocalWorkload.omitted_steps" type="int">
+Number of observed steps omitted from steps.
+</StarlarkMember>
+
+## reason
+
+<StarlarkMember signature="slurm.LocalWorkload.reason" type="string">
+Reason for the finding. extern\_only cannot distinguish a helper from an adopted session.
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="slurm.LocalWorkload.status" type="string">
+Compute-node finding: BUSY, CLEAR or UNKNOWN.
+</StarlarkMember>
+
+## steps
+
+<StarlarkMember signature="slurm.LocalWorkload.steps" type="list[slurm.WorkloadStep]">
+Observed steps, with populated user subtrees first.
+</StarlarkMember>
+
+## truncated
+
+<StarlarkMember signature="slurm.LocalWorkload.truncated" type="bool">
+Whether the result size limit omitted step details.
+</StarlarkMember>

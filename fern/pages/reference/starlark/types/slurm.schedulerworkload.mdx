@@ -1,0 +1,78 @@
+---
+title: "slurm.SchedulerWorkload"
+---
+
+{/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */}
+
+import { StarlarkMember } from "../../../../components/StarlarkMember";
+
+Live job and allocation observations for the target.
+
+## Members
+
+- [alloc_cpus](#alloc_cpus)
+- [alloc_memory](#alloc_memory)
+- [jobs](#jobs)
+- [node_states](#node_states)
+- [omitted_jobs](#omitted_jobs)
+- [reason](#reason)
+- [status](#status)
+- [tres_used](#tres_used)
+- [truncated](#truncated)
+
+## alloc_cpus
+
+<StarlarkMember signature="slurm.SchedulerWorkload.alloc_cpus" type="int">
+Allocated CPUs, or None if unavailable.
+</StarlarkMember>
+
+## alloc_memory
+
+<StarlarkMember signature="slurm.SchedulerWorkload.alloc_memory" type="int">
+Allocated memory in MB, or None if unavailable.
+</StarlarkMember>
+
+## jobs
+
+<StarlarkMember signature="slurm.SchedulerWorkload.jobs" type="list[slurm.WorkloadJob]">
+Target jobs, including retained finished records. Deciding evidence comes first.
+</StarlarkMember>
+
+## node_states
+
+<StarlarkMember signature="slurm.SchedulerWorkload.node_states" type="list[string]">
+Target node state and flags.
+</StarlarkMember>
+
+## omitted_jobs
+
+<StarlarkMember signature="slurm.SchedulerWorkload.omitted_jobs" type="int">
+Number of observed jobs omitted from jobs.
+</StarlarkMember>
+
+## reason
+
+<StarlarkMember signature="slurm.SchedulerWorkload.reason" type="string">
+Reason for the finding, or an empty string for a complete negative.
+</StarlarkMember>
+
+## status
+
+<StarlarkMember signature="slurm.SchedulerWorkload.status" type="string">
+Scheduler finding: BUSY, CLEAR or UNKNOWN.
+</StarlarkMember>
+
+## tres_used
+
+<StarlarkMember signature="slurm.SchedulerWorkload.tres_used" type="string">
+Allocated trackable resources, or None if unavailable.
+</StarlarkMember>
+
+## truncated
+
+<StarlarkMember signature="slurm.SchedulerWorkload.truncated" type="bool">
+Whether size limits omitted node or job details.
+</StarlarkMember>

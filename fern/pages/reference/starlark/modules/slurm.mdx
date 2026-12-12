@@ -19,6 +19,8 @@ Synchronizes Slurm cluster state and supports node, reservation and topology ope
 
 - Configured [history](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#history) and [command](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#command) modules.
 - Slurm control host with `scontrol` JSON support and management permissions.
+- For `inspect_node_workload` only: SSH and Bash on a current control host tagged with `scontrol_node_tag` and on one current compute node. The requested hostname must match Slurm's NodeName and NodeHostname and the compute node's `hostname` output exactly. The control host needs `squeue` and `scontrol` with Slurm 25.11-compatible JSON and access to `scontrol show config`.
+- For `CLEAR`, job data must be unrestricted and the compute login must be able to enumerate `/sys/fs/cgroup/system.slice/slurmstepd.scope` and read step `user/cgroup.events` with `find`, GNU `stat` and `awk`. Requires cgroup v2, `ProctrackType=proctrack/cgroup`, `CgroupPlugin=cgroup/v2` or `autodetect`, `CgroupMountpoint=/sys/fs/cgroup` and an explicit `CgroupSlice=system.slice`. A missing slice or `(null)` cannot verify the path.
 
 ### Setup
 
@@ -60,6 +62,7 @@ This module provides functionality for interacting with slurm.
 - [get_nodes](#get_nodes)
 - [get_rack_name](#get_rack_name)
 - [get_scontrol_node](#get_scontrol_node)
+- [inspect_node_workload](#inspect_node_workload)
 - [on_drain_node](#on_drain_node)
 - [on_reserve_node](#on_reserve_node)
 - [parse_drain_reason](#parse_drain_reason)
@@ -325,6 +328,21 @@ Get a datacenter node that has scontrol available for executing slurm commands.
 
 <StarlarkParams label="Returns">
 <StarlarkParam name="node" type="noderegistry.DatacenterNode">The scontrol-capable datacenter node.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## inspect_node_workload
+
+<StarlarkMember signature="slurm.inspect_node_workload(hostname)">
+Check live Slurm jobs and allocations and inspect step user processes on one compute node over SSH. Use on demand: the control host reads the queue and the full node list. BUSY means either check found work. CLEAR requires both checks to complete and find none. Otherwise the result is UNKNOWN. The reads are not atomic. Empty cgroups cannot prove every process was tracked, and new jobs can start after a read. No result authorizes a reset. Example: result = slurm.inspect\_node\_workload("node01").
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="hostname" type="string">One literal hostname matching both NodeName and NodeHostname. Hostlists and localhost are invalid.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="result" type="slurm.NodeWorkload">Snapshot with .status, .scheduler and .local. Check each source's .reason and .truncated before interpreting its details.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>

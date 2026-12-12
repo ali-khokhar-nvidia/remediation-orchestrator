@@ -144,6 +144,8 @@ type Module struct {
 	// Activity functions
 	syncClusterDirectFn    temporalutil.ExecuteActivityFunc[syncClusterDirectArgs, struct{}]
 	readNodeStatesDirectFn temporalutil.ExecuteActivityFunc[readNodeStatesDirectArgs, readNodeStatesDirectResult]
+	inspectSchedulerFn     temporalutil.ExecuteActivityFunc[workloadProbeArgs, SchedulerWorkload]
+	inspectLocalFn         temporalutil.ExecuteActivityFunc[workloadProbeArgs, LocalWorkload]
 	// resolveScontrolHostFn seams out ssh.ResolveHostAddress (feature flags + registry) so unit
 	// tests can stub host resolution.
 	resolveScontrolHostFn               func(ctx workflow.Context, node *noderegistry.DatacenterNode) (string, error)
@@ -426,6 +428,7 @@ func NewModule(slurmCfg *ModuleConfig, w worker.Worker, s store.Store,
 		StartToClose:    2 * time.Minute,
 		ScheduleToClose: 10 * time.Minute,
 	})
+	sm.registerWorkloadActivities(w)
 	sm.resolveScontrolHostFn = sm.resolveScontrolHost
 
 	sm.getNodeByKeyFn = temporalutil.RegisterActivity(w, "slurm", "get_node_by_key", sa.getNodeByKey, temporalutil.Timeout{
@@ -715,6 +718,11 @@ func (sm *Module) GetLastUpdateTime(ctx context.Context) (time.Time, error) {
 func (sm *Module) StarTypes() []scriptrt.StarType {
 	return []scriptrt.StarType{
 		scriptrt.MakeStarType("A slurm node object.", &Node{}),
+		scriptrt.MakeStarType("Workload observations for one Slurm node.", &NodeWorkload{}),
+		scriptrt.MakeStarType("Live job and allocation observations for the target.", &SchedulerWorkload{}),
+		scriptrt.MakeStarType("One job listing the target in its allocation or cleanup list.", &WorkloadJob{}),
+		scriptrt.MakeStarType("Observations from the target's Slurm cgroup v2 scope.", &LocalWorkload{}),
+		scriptrt.MakeStarType("A step's user subtree on the target.", &WorkloadStep{}),
 		scriptrt.MakeStarType("Summary counts for a bulk Slurm state update.", &BulkSetSlurmStateSummary{}),
 		scriptrt.MakeStarType("Per-node result for a bulk Slurm state update.", &BulkSetSlurmStateNodeResult{}),
 		scriptrt.MakeStarType("Bulk Slurm state update result.", &BulkSetSlurmStateResult{}),
@@ -725,6 +733,19 @@ func (sm *Module) StarTypes() []scriptrt.StarType {
 
 func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
 	return scriptrt.StarDict{
+		"inspect_node_workload": scriptrt.MakeStarFn(
+			"Check live Slurm jobs and allocations and inspect step user processes on one compute node over SSH. "+
+				"Use on demand: the control host reads the queue and the full node list. "+
+				"BUSY means either check found work. CLEAR requires both checks to complete and find none. Otherwise the result is UNKNOWN. "+
+				"The reads are not atomic. Empty cgroups cannot prove every process was tracked, and new jobs can start after a read. "+
+				"No result authorizes a reset. Example: result = slurm.inspect_node_workload(\"node01\").",
+			[]scriptrt.Param{{Name: "hostname", Doc: "One literal hostname matching both NodeName and NodeHostname. Hostlists and localhost are invalid."}},
+			[]scriptrt.Return{{Name: "result", Doc: "Snapshot with .status, .scheduler and .local. Check each source's .reason and .truncated before interpreting its details."}},
+			func(ctx workflow.Context, hostname string) (*NodeWorkload, error) {
+				result, err := sm.InspectNodeWorkload(ctx, hostname)
+				return result, meterFunctionResult(ctx, "inspect_node_workload", err)
+			},
+		),
 		"get_cluster_id": scriptrt.MakeStarFn(
 			"Get the cluster ID from the Slurm module configuration",
 			[]scriptrt.Param{},
