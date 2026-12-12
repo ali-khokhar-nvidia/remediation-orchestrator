@@ -200,6 +200,8 @@ func makeListIterator(rt *Runtime, seq iter.Seq[reflect.Value], starType string)
 // clusterIDLogFunctions allowlists bindings for run-scoped cluster_id tracing,
 // keyed by the maestro_cluster_id_usage_total "function" label. Update manually.
 var clusterIDLogFunctions = map[string]bool{
+	"noderegistry.get_node_by_hostname":                true,
+	"noderegistry.get_node_by_system_node_id":          true,
 	"noderegistry.list_nodes.cluster_id_filter":        true,
 	"noderegistry.list_nodes.exact_cluster_ids_filter": true,
 	"slurm.add_node_to_reservation":                    true,
