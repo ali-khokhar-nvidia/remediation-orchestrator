@@ -33,11 +33,16 @@ const (
 )
 
 // ModuleConfig enables the module when its configuration table is present.
+//
+//moduleforms:title Fact-Driven Screen Tests
+//moduleforms:summary Accepts or skips provider facts and launches tracked screen tests
 type ModuleConfig struct{}
 
 func (ModuleConfig) Validate() error { return nil }
 
 func init() {
+	// An empty registration offers screentestfact in onboarding.
+	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{})
 	modules.RegisterConstruct(ModuleName, func(_ *ModuleConfig, _ *modules.Loader, infra modules.Infra, w worker.Worker) (scriptrt.Module, error) {
 		return NewModule(infra, w)
 	})

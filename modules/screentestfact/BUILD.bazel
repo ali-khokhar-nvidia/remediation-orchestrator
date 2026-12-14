@@ -8,6 +8,7 @@ go_library(
     name = "screentestfact",
     srcs = [
         "admission.go",
+        "form_generated.go",
         "launch.go",
         "module.go",
         "requests.go",

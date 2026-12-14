@@ -1383,6 +1383,13 @@
     ]
   },
   {
+    "ModuleName": "screentestfact",
+    "DisplayName": "Fact-Driven Screen Tests",
+    "Description": "Accepts or skips provider facts and launches tracked screen tests",
+    "FieldGroups": null,
+    "Dependencies": null
+  },
+  {
     "ModuleName": "firebird",
     "DisplayName": "Firebird Module",
     "Description": "Firebird bare-metal power operations and maintenance events",
