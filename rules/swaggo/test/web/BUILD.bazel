@@ -5,7 +5,11 @@ load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "web",
-    srcs = ["handler.go"],
+    srcs = [
+        "handler.go",
+        "templates.go",
+    ],
+    embedsrcs = ["templates/pet.txt"],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/rules/swaggo/test/web",
     visibility = ["//visibility:public"],
 )

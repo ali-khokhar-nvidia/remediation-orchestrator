@@ -25,6 +25,7 @@ go_swag(
     out = "swagger.json",
     main = ":test_lib",
     tags = ["no-remote"],
+    deps = ["//rules/swaggo/test/web"],
 )
 
 diff_test(

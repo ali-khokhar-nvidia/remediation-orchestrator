@@ -81,6 +81,12 @@ export PATH=$GOROOT/bin:$PWD/{godir}:$PATH
 # runs unsandboxed, so keep the build cache in a scratch directory.
 export GOCACHE=$(mktemp -d)
 trap 'rm -rf "$GOCACHE"' EXIT
+# Swag runs `go list` in each --dir to get its import path. In the sandbox the
+# GOPATH files are symlinks, which go:embed rejects, so `go list` fails and
+# swag parses the package a second time under a placeholder path. That makes
+# every type in the package a duplicate, and the generated names depend on map
+# order. -e makes `go list` print the import path despite the embed error.
+export GOFLAGS=-e
 {tool} init \
   --dir {swaggo_dirs} \
   --outputTypes json \
