@@ -1,0 +1,103 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Temporary diagnostic. Do not merge.
+# Compares the remotely cached //docs:build output with a build made on the
+# runner, and runs the docs portal UI test against each. Pull request runs
+# cannot write to the remote cache, so neither build changes it.
+name: Docs cache diagnostic
+
+on:
+  push:
+    branches:
+      - "pull-request/**"
+
+permissions:
+  contents: read
+  # The remote cache's credential helper requests an OIDC token.
+  id-token: write
+
+jobs:
+  diagnose:
+    name: Docs cache diagnostic
+    runs-on: linux-amd64-cpu32
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Bazel with APT downloads
+        uses: ./.github/actions/setup-bazel-apt-cache
+
+      - name: Build and test with the cached docs build
+        shell: bash
+        run: |
+          set -uo pipefail
+          out="${RUNNER_TEMP}/diag/cached"
+          mkdir -p "${out}"
+          "${RUNNER_TEMP}/bazelisk" build --config=ci --repository_cache="${BAZEL_APT_CACHE}" \
+            --execution_log_json_file="${out}/exec.json" \
+            --remote_download_outputs=toplevel \
+            //docs:build
+          echo "build_status=$?" | tee "${out}/status.txt"
+          jq -c 'select(.mnemonic == "Docusaurus")' "${out}/exec.json" > "${out}/docusaurus-spawn.json" || true
+          cat "${out}/docusaurus-spawn.json"
+          cp -RL out/bin/docs/build "${out}/docs-build"
+          "${RUNNER_TEMP}/bazelisk" test --config=ci --repository_cache="${BAZEL_APT_CACHE}" \
+            --test_env=CI=true --test_output=errors \
+            //ui-test/tests:docs-portal-ui-test
+          echo "test_status=$?" | tee -a "${out}/status.txt"
+          cp -RL out/testlogs/ui-test/tests/docs-portal-ui-test "${out}/testlogs" || true
+          exit 0
+
+      - name: Build and test with a docs build made on the runner
+        shell: bash
+        run: |
+          set -uo pipefail
+          out="${RUNNER_TEMP}/diag/fresh"
+          mkdir -p "${out}"
+          # Clean drops the outputs and the local action cache, so the
+          # Docusaurus action runs here instead of reusing the step above.
+          "${RUNNER_TEMP}/bazelisk" clean
+          flags=(--config=ci --repository_cache="${BAZEL_APT_CACHE}" --modify_execution_info=Docusaurus=+no-remote-cache)
+          "${RUNNER_TEMP}/bazelisk" build "${flags[@]}" \
+            --execution_log_json_file="${out}/exec.json" \
+            --remote_download_outputs=toplevel \
+            //docs:build
+          echo "build_status=$?" | tee "${out}/status.txt"
+          jq -c 'select(.mnemonic == "Docusaurus")' "${out}/exec.json" > "${out}/docusaurus-spawn.json" || true
+          cat "${out}/docusaurus-spawn.json"
+          cp -RL out/bin/docs/build "${out}/docs-build"
+          "${RUNNER_TEMP}/bazelisk" test "${flags[@]}" \
+            --test_env=CI=true --test_output=errors \
+            //ui-test/tests:docs-portal-ui-test
+          echo "test_status=$?" | tee -a "${out}/status.txt"
+          cp -RL out/testlogs/ui-test/tests/docs-portal-ui-test "${out}/testlogs" || true
+          exit 0
+
+      - name: Compare the two docs builds
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          diag="${RUNNER_TEMP}/diag"
+          cat "${diag}/cached/status.txt" "${diag}/fresh/status.txt"
+          for side in cached fresh; do
+            (cd "${diag}/${side}/docs-build" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "${diag}/${side}/files.sha256"
+            echo "${side}: $(wc -l < "${diag}/${side}/files.sha256") files, $(du -sb "${diag}/${side}/docs-build" | cut -f1) bytes"
+          done
+          diff "${diag}/cached/files.sha256" "${diag}/fresh/files.sha256" > "${diag}/files.diff"
+          echo "Differing lines: $(grep -c '^[<>]' "${diag}/files.diff")"
+          head -200 "${diag}/files.diff"
+          rm -f "${diag}"/*/exec.json
+          tar -C "${diag}" -czf "${RUNNER_TEMP}/docs-cache-diagnostic.tar.gz" .
+
+      - name: Upload the diagnostic
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: docs-cache-diagnostic
+          path: ${{ runner.temp }}/docs-cache-diagnostic.tar.gz
+          retention-days: 14
