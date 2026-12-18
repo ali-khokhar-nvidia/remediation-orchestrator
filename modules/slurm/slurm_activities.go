@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math/rand/v2"
 	"regexp"
 	"slices"
 	"strings"
@@ -35,12 +36,15 @@ import (
 )
 
 type slurmActivities struct {
-	store            store.Store
-	executeWorkflow  func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error)
-	executeFn        func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error)
-	pool             *pgxpool.Pool
-	metrics          *metrics.Module
-	breakfixPolicies BreakfixPoliciesConfig
+	store                      store.Store
+	executeWorkflow            func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error)
+	executeFn                  func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error)
+	pool                       *pgxpool.Pool
+	metrics                    *metrics.Module
+	breakfixPolicies           BreakfixPoliciesConfig
+	syncInterval               time.Duration
+	hasPollingIntervalOverride bool
+	jitterFraction             func() float64
 }
 
 const (
@@ -1196,6 +1200,13 @@ type (
 	checkIfLastUpdateAfterResult struct{}
 )
 
+const (
+	defaultSyncWaitPollingInterval = 5 * time.Second
+	syncWaitPollingJitterRatio     = 0.2
+	defaultSyncWaitFastPollWindow  = 10 * time.Minute
+	slurmSyncPendingErrorType      = "SlurmSyncPending"
+)
+
 func (sa *slurmActivities) checkIfLastUpdateAfter(ctx context.Context, args checkIfLastUpdateAfterArgs) (*checkIfLastUpdateAfterResult, error) {
 	result, err := sa.getLastUpdateTime(ctx, getLastUpdateTimeArgs{})
 	if err != nil {
@@ -1203,10 +1214,44 @@ func (sa *slurmActivities) checkIfLastUpdateAfter(ctx context.Context, args chec
 	}
 
 	if !result.LastUpdateTime.After(args.MinimumTime) {
-		return nil, fmt.Errorf("last update time %v is not after minimum time %v", result.LastUpdateTime, args.MinimumTime)
+		return nil, sa.syncPendingError(result.LastUpdateTime, args.MinimumTime, result.Now)
 	}
 
 	return &checkIfLastUpdateAfterResult{}, nil
+}
+
+func (sa *slurmActivities) syncPendingError(lastUpdateTime, minimumTime, now time.Time) error {
+	return temporal.NewApplicationErrorWithOptions(
+		fmt.Sprintf("last update time %v is not after minimum time %v", lastUpdateTime, minimumTime),
+		slurmSyncPendingErrorType,
+		temporal.ApplicationErrorOptions{
+			Category:       temporal.ApplicationErrorCategoryBenign,
+			NextRetryDelay: sa.syncWaitNextRetryDelay(now.Sub(minimumTime)),
+		},
+	)
+}
+
+// syncWaitNextRetryDelay returns a jittered ~5s retry delay while waiting for
+// a normal sync cycle to commit. Returning 0 defers to the activity retry
+// policy when polling_interval_override is configured or after two missed sync
+// cycles so prolonged outages back off instead of polling every 5s.
+func (sa *slurmActivities) syncWaitNextRetryDelay(elapsed time.Duration) time.Duration {
+	if sa.hasPollingIntervalOverride {
+		return 0
+	}
+	fastPollWindow := defaultSyncWaitFastPollWindow
+	if sa.syncInterval > 0 {
+		fastPollWindow = 2 * sa.syncInterval
+	}
+	if elapsed > fastPollWindow {
+		return 0
+	}
+	jitterUnit := rand.Float64()
+	if sa.jitterFraction != nil {
+		jitterUnit = sa.jitterFraction()
+	}
+	scale := 1 - syncWaitPollingJitterRatio + 2*syncWaitPollingJitterRatio*jitterUnit
+	return time.Duration(float64(defaultSyncWaitPollingInterval) * scale)
 }
 
 // RackUnhealthyDistributionRow represents a row of rack unhealthy distribution data

@@ -3082,6 +3082,78 @@ func TestLastUpdateChecksScopeByTenant(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestCheckIfLastUpdateAfterErrorClassification(t *testing.T) {
+	pool := dbtest.NewMaestroTestDB(t)
+	ctx := context.Background()
+
+	_, err := pool.Exec(ctx, `
+		INSERT INTO slurm_nodes (cluster_id, node_id, scontrol_state, updated_at)
+		VALUES ('cluster-1', 'node-1', ARRAY['IDLE'], now() - interval '8 minutes')
+	`)
+	require.NoError(t, err)
+
+	baseActivities := &slurmActivities{pool: pool, syncInterval: 3 * time.Minute}
+	wait, err := baseActivities.getLastUpdateTime(ctx, getLastUpdateTimeArgs{})
+	require.NoError(t, err)
+
+	t.Run("normal pending returns benign error with jittered delay", func(t *testing.T) {
+		seen := make(map[time.Duration]struct{})
+		for range 20 {
+			_, err := baseActivities.checkIfLastUpdateAfter(ctx, checkIfLastUpdateAfterArgs{MinimumTime: wait.minimumTime()})
+			require.Error(t, err)
+
+			var appErr *temporal.ApplicationError
+			require.True(t, errors.As(err, &appErr), "expected temporal.ApplicationError, got %T", err)
+			require.Equal(t, slurmSyncPendingErrorType, appErr.Type())
+			require.Equal(t, temporal.ApplicationErrorCategoryBenign, appErr.Category())
+			require.GreaterOrEqual(t, appErr.NextRetryDelay(), 4*time.Second)
+			require.LessOrEqual(t, appErr.NextRetryDelay(), 6*time.Second)
+			seen[appErr.NextRetryDelay()] = struct{}{}
+		}
+		require.Greater(t, len(seen), 1, "expected jittered retry delays to vary")
+	})
+
+	t.Run("polling interval override defers retry delay to policy", func(t *testing.T) {
+		sa := &slurmActivities{
+			pool:                       pool,
+			syncInterval:               3 * time.Minute,
+			hasPollingIntervalOverride: true,
+		}
+		_, err := sa.checkIfLastUpdateAfter(ctx, checkIfLastUpdateAfterArgs{MinimumTime: wait.minimumTime()})
+		require.Error(t, err)
+
+		var appErr *temporal.ApplicationError
+		require.True(t, errors.As(err, &appErr))
+		require.Equal(t, temporal.ApplicationErrorCategoryBenign, appErr.Category())
+		require.Zero(t, appErr.NextRetryDelay())
+	})
+
+	t.Run("stalled wait beyond two sync intervals defers to backoff policy", func(t *testing.T) {
+		_, err := baseActivities.checkIfLastUpdateAfter(ctx, checkIfLastUpdateAfterArgs{
+			MinimumTime: wait.Now.Add(-7 * time.Minute),
+		})
+		require.Error(t, err)
+
+		var appErr *temporal.ApplicationError
+		require.True(t, errors.As(err, &appErr))
+		require.Equal(t, temporal.ApplicationErrorCategoryBenign, appErr.Category())
+		require.Zero(t, appErr.NextRetryDelay())
+	})
+
+	t.Run("database error stays non-benign without custom retry delay", func(t *testing.T) {
+		canceledCtx, cancel := context.WithCancel(ctx)
+		cancel()
+
+		_, err := baseActivities.checkIfLastUpdateAfter(canceledCtx, checkIfLastUpdateAfterArgs{
+			MinimumTime: wait.minimumTime(),
+		})
+		require.Error(t, err)
+
+		var appErr *temporal.ApplicationError
+		require.False(t, errors.As(err, &appErr), "expected plain error on DB failure, got ApplicationError")
+	})
+}
+
 // TestGetNodesWithPaginationMultiplePages verifies that the pagination loop pattern
 // correctly fetches all nodes across multiple pages. This validates the fix for a bug
 // where the loop condition exited prematurely, missing nodes beyond the first few pages.
