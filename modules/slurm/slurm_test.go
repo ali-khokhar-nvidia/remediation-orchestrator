@@ -3990,3 +3990,172 @@ func TestScontrolHostFiltersAreShared(t *testing.T) {
 		t.Errorf("host = %q, want scontrol-1", id)
 	}
 }
+
+func TestSyncWaitPollingRetryPolicy(t *testing.T) {
+	t.Parallel()
+
+	var defaultOpts workflow.ActivityOptions
+	syncWaitPollingRetryPolicy("")(&defaultOpts)
+	if defaultOpts.RetryPolicy == nil {
+		t.Fatal("default RetryPolicy = nil, want non-nil")
+	}
+	if defaultOpts.RetryPolicy.InitialInterval != 5*time.Second {
+		t.Errorf("InitialInterval = %v, want 5s", defaultOpts.RetryPolicy.InitialInterval)
+	}
+	if defaultOpts.RetryPolicy.BackoffCoefficient != 1 {
+		t.Errorf("BackoffCoefficient = %v, want 1", defaultOpts.RetryPolicy.BackoffCoefficient)
+	}
+	if defaultOpts.RetryPolicy.MaximumInterval != 5*time.Second {
+		t.Errorf("MaximumInterval = %v, want 5s", defaultOpts.RetryPolicy.MaximumInterval)
+	}
+	if defaultOpts.RetryPolicy.MaximumAttempts != 0 {
+		t.Errorf("MaximumAttempts = %d, want 0 (unlimited)", defaultOpts.RetryPolicy.MaximumAttempts)
+	}
+
+	var overrideOpts workflow.ActivityOptions
+	syncWaitPollingRetryPolicy("200ms")(&overrideOpts)
+	if overrideOpts.RetryPolicy == nil {
+		t.Fatal("override RetryPolicy = nil, want non-nil")
+	}
+	if overrideOpts.RetryPolicy.InitialInterval != 200*time.Millisecond ||
+		overrideOpts.RetryPolicy.BackoffCoefficient != 1 ||
+		overrideOpts.RetryPolicy.MaximumInterval != 200*time.Millisecond {
+		t.Errorf("override RetryPolicy = %+v, want fixed 200ms", overrideOpts.RetryPolicy)
+	}
+}
+
+func TestWaitForSlurmUpdatesPollingDoesNotBackOff(t *testing.T) {
+	t.Parallel()
+
+	var testSuite testsuite.WorkflowTestSuite
+	env := testSuite.NewTestWorkflowEnvironment()
+
+	cfg := &ModuleConfig{
+		ClusterID:         "test-cluster",
+		SyncInterval:      "5m",
+		ScontrolNodeTag:   "scontrol-host",
+		BreakfixBatchSize: 1,
+	}
+	sm, err := NewModule(
+		cfg,
+		worker.NewMockWorker(),
+		nil,
+		nil,
+		nil,
+		nil,
+		&history.Module{},
+		metrics.NewModule(worker.NewMockWorker(), noop.NewMeterProvider(), "test-datacenter", slogt.New(t)),
+		&command.Module{},
+		&noderegistry.Module{},
+		nil,
+		&ssh.Module{},
+	)
+	if err != nil {
+		t.Fatalf("NewModule: %v", err)
+	}
+
+	base := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	env.SetStartTime(base)
+
+	var attemptTimes []time.Time
+	env.RegisterActivityWithOptions(
+		func(_ context.Context, _ getLastUpdateTimeArgs) (*getLastUpdateTimeResult, error) {
+			return &getLastUpdateTimeResult{LastUpdateTime: base, Now: base}, nil
+		},
+		activity.RegisterOptions{Name: "slurm/get_last_update_time"},
+	)
+	env.RegisterActivityWithOptions(
+		func(_ context.Context, _ checkIfLastUpdateAfterArgs) (*checkIfLastUpdateAfterResult, error) {
+			attemptTimes = append(attemptTimes, env.Now())
+			// Temporal's TestWorkflowEnvironment caps unlimited retries at 10 attempts;
+			// 9 attempts is enough to catch any exponential backoff (5s -> 7s -> ... -> 52s).
+			if len(attemptTimes) < 9 {
+				return nil, fmt.Errorf("not synced yet (attempt %d)", len(attemptTimes))
+			}
+			return &checkIfLastUpdateAfterResult{}, nil
+		},
+		activity.RegisterOptions{Name: "slurm/poll_until_last_update_after"},
+	)
+
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		return sm.WaitForSlurmUpdates(ctx, 1)
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatalf("WaitForSlurmUpdates failed: %v", err)
+	}
+	if len(attemptTimes) != 9 {
+		t.Fatalf("poll attempts = %d, want 9", len(attemptTimes))
+	}
+	for i := 1; i < len(attemptTimes); i++ {
+		gap := attemptTimes[i].Sub(attemptTimes[i-1])
+		if gap != 5*time.Second {
+			t.Fatalf("retry gap between attempt %d and %d = %v, want 5s", i, i+1, gap)
+		}
+	}
+}
+
+func TestWaitForSlurmUpdatesHonorsPollingIntervalOverride(t *testing.T) {
+	t.Parallel()
+
+	var testSuite testsuite.WorkflowTestSuite
+	env := testSuite.NewTestWorkflowEnvironment()
+
+	cfg := &ModuleConfig{
+		ClusterID:               "test-cluster",
+		SyncInterval:            "5m",
+		ScontrolNodeTag:         "scontrol-host",
+		BreakfixBatchSize:       1,
+		PollingIntervalOverride: "200ms",
+	}
+	sm, err := NewModule(
+		cfg,
+		worker.NewMockWorker(),
+		nil,
+		nil,
+		nil,
+		nil,
+		&history.Module{},
+		metrics.NewModule(worker.NewMockWorker(), noop.NewMeterProvider(), "test-datacenter", slogt.New(t)),
+		&command.Module{},
+		&noderegistry.Module{},
+		nil,
+		&ssh.Module{},
+	)
+	if err != nil {
+		t.Fatalf("NewModule: %v", err)
+	}
+
+	base := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	env.SetStartTime(base)
+
+	var attemptTimes []time.Time
+	env.RegisterActivityWithOptions(
+		func(_ context.Context, _ getLastUpdateTimeArgs) (*getLastUpdateTimeResult, error) {
+			return &getLastUpdateTimeResult{LastUpdateTime: base, Now: base}, nil
+		},
+		activity.RegisterOptions{Name: "slurm/get_last_update_time"},
+	)
+	env.RegisterActivityWithOptions(
+		func(_ context.Context, _ checkIfLastUpdateAfterArgs) (*checkIfLastUpdateAfterResult, error) {
+			attemptTimes = append(attemptTimes, env.Now())
+			if len(attemptTimes) < 5 {
+				return nil, fmt.Errorf("not synced yet")
+			}
+			return &checkIfLastUpdateAfterResult{}, nil
+		},
+		activity.RegisterOptions{Name: "slurm/poll_until_last_update_after"},
+	)
+
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		return sm.WaitForSlurmUpdates(ctx, 1)
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatalf("WaitForSlurmUpdates failed: %v", err)
+	}
+	for i := 1; i < len(attemptTimes); i++ {
+		gap := attemptTimes[i].Sub(attemptTimes[i-1])
+		if gap != 200*time.Millisecond {
+			t.Fatalf("retry gap between attempt %d and %d = %v, want 200ms", i, i+1, gap)
+		}
+	}
+}

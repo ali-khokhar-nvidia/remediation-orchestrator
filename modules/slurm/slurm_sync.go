@@ -625,12 +625,15 @@ func (sw *slurmSyncWriter) setSlurmDB(ctx context.Context, rowContents SlurmDBRo
 		return err
 	}
 
-	if err := sw.syncToKnowledgeGraph(ctx, rowContents); err != nil {
-		return fmt.Errorf("failed to sync to knowledge graph: %w", err)
-	}
-
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Knowledge graph writes use their own pool connections outside tx, so run
+	// them after commit to expose the fresh Slurm snapshot to waiters promptly
+	// and avoid holding two pool connections at once.
+	if err := sw.syncToKnowledgeGraph(ctx, rowContents); err != nil {
+		return fmt.Errorf("failed to sync to knowledge graph: %w", err)
 	}
 
 	if sw.metrics != nil {

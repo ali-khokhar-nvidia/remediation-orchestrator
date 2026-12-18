@@ -5,6 +5,7 @@ package slurm
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
@@ -652,4 +654,54 @@ func slurmNodeReasonAndReservationEnd(t *testing.T, pool *pgxpool.Pool, tenantUU
 		t.Fatalf("failed to query Slurm node and reservation state: %v", err)
 	}
 	return reason, endTime
+}
+
+type hookKnowledgeGraph struct {
+	knowledge.Graph
+	insert func(ctx context.Context, facts []*knowledge.Fact, opts ...knowledge.InsertOption) (*knowledge.InsertStats, error)
+}
+
+func (g *hookKnowledgeGraph) Insert(ctx context.Context, facts []*knowledge.Fact, opts ...knowledge.InsertOption) (*knowledge.InsertStats, error) {
+	return g.insert(ctx, facts, opts...)
+}
+
+func TestSetSlurmDBCommitsBeforeKnowledgeGraphSync(t *testing.T) {
+	pool := dbtest.NewMaestroTestDB(t)
+	ctx := tenantcontext.WithTenantUUIDInContext(context.Background(), tenant.DefaultTenantUUID.String())
+	sa := &slurmActivities{pool: pool}
+	readAt := time.Date(2026, 12, 17, 12, 34, 56, 0, time.UTC)
+
+	var seenBeforeKG bool
+	kgErr := errors.New("knowledge graph unavailable")
+	writer := &slurmSyncWriter{
+		pool: pool,
+		kg: &hookKnowledgeGraph{
+			Graph: knowledge.NewNoop(),
+			insert: func(ctx context.Context, _ []*knowledge.Fact, _ ...knowledge.InsertOption) (*knowledge.InsertStats, error) {
+				got, err := sa.getLastUpdateTime(ctx, getLastUpdateTimeArgs{})
+				if err != nil {
+					t.Errorf("getLastUpdateTime during KG sync: %v", err)
+					return nil, err
+				}
+				seenBeforeKG = got.LastUpdateTime.Equal(readAt)
+				return nil, kgErr
+			},
+		},
+	}
+
+	err := writer.setSlurmDB(ctx, SlurmDBRowsContent{
+		ClusterID: "cluster-1",
+		ReadAt:    readAt,
+		NodeRows: []NodeRowContent{{
+			ClusterID:     "cluster-1",
+			NodeID:        "node-01",
+			ScontrolState: []string{"IDLE"},
+		}},
+	})
+	if !errors.Is(err, kgErr) {
+		t.Fatalf("setSlurmDB err = %v, want %v", err, kgErr)
+	}
+	if !seenBeforeKG {
+		t.Fatalf("slurm_nodes updated_at=%v was not committed before syncToKnowledgeGraph started", readAt)
+	}
 }

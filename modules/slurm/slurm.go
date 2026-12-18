@@ -510,7 +510,7 @@ func NewModule(slurmCfg *ModuleConfig, w worker.Worker, s store.Store,
 	sm.pollUntilLastUpdateAfterFn = temporalutil.RegisterActivity(w, "slurm", "poll_until_last_update_after", sa.checkIfLastUpdateAfter, temporalutil.Timeout{
 		StartToClose:    5 * time.Minute,
 		ScheduleToClose: 30 * 24 * time.Hour,
-	}, pollingRetryPolicy(slurmCfg.PollingIntervalOverride))
+	}, syncWaitPollingRetryPolicy(slurmCfg.PollingIntervalOverride))
 
 	sm.writeTopologyToDbFn = temporalutil.RegisterActivity(w, "slurm", "write_topology_to_db", sm.writeTopologyToDB, temporalutil.DefaultFastTimeout)
 	sm.getTopologyFn = temporalutil.RegisterActivity(w, "slurm", "get_topology", sm.getTopology, temporalutil.DefaultFastTimeout)
@@ -518,6 +518,23 @@ func NewModule(slurmCfg *ModuleConfig, w worker.Worker, s store.Store,
 	w.RegisterWorkflow(SyncSlurmDBWorkflowName, sm.syncNodesTableFromSlurm)
 
 	return sm, nil
+}
+
+const defaultSyncWaitPollingInterval = 5 * time.Second
+
+// syncWaitPollingRetryPolicy returns the retry policy for
+// pollUntilLastUpdateAfterFn. Sync waits unblock as soon as the periodic Slurm
+// sync commits, so retries stay at a fixed interval instead of backing off to
+// minutes.
+func syncWaitPollingRetryPolicy(pollingIntervalOverride string) temporalutil.ActivityOption {
+	if pollingIntervalOverride != "" {
+		return pollingRetryPolicy(pollingIntervalOverride)
+	}
+	return temporalutil.WithActivityRetryPolicy(&temporal.RetryPolicy{
+		InitialInterval:    defaultSyncWaitPollingInterval,
+		BackoffCoefficient: 1,
+		MaximumInterval:    defaultSyncWaitPollingInterval,
+	})
 }
 
 // pollingRetryPolicy returns the retry policy of the activities that poll
