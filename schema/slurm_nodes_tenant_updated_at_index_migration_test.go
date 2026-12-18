@@ -57,7 +57,7 @@ func TestMigrateTo279_AddsSlurmNodesTenantUpdatedAtIndex(t *testing.T) {
 		t.Fatalf("begin explain tx: %v", err)
 	}
 	defer tx.Rollback(t.Context())
-	if _, err := tx.Exec(t.Context(), "SET LOCAL enable_seqscan = off"); err != nil {
+	if _, err = tx.Exec(t.Context(), "SET LOCAL enable_seqscan = off"); err != nil {
 		t.Fatalf("disable seqscan: %v", err)
 	}
 
@@ -75,16 +75,16 @@ func TestMigrateTo279_AddsSlurmNodesTenantUpdatedAtIndex(t *testing.T) {
 	var planLines []string
 	for rows.Next() {
 		var line string
-		if err := rows.Scan(&line); err != nil {
+		if err = rows.Scan(&line); err != nil {
 			t.Fatalf("scan explain line: %v", err)
 		}
 		planLines = append(planLines, line)
 	}
-	if err := rows.Err(); err != nil {
+	if err = rows.Err(); err != nil {
 		t.Fatalf("iterate explain rows: %v", err)
 	}
 	rows.Close()
-	if err := tx.Rollback(t.Context()); err != nil {
+	if err = tx.Rollback(t.Context()); err != nil {
 		t.Fatalf("rollback explain tx: %v", err)
 	}
 
