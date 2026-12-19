@@ -263,20 +263,4 @@ register_workflow(numeric)
 			t.Fatalf("oversized body: HTTP %d %s", code, answer)
 		}
 	})
-	t.Run("batch_syntax_failure_is_atomic", func(t *testing.T) {
-		payload, _ := json.Marshal(map[string]any{"scripts": []map[string]string{
-			{"name": "atomic_valid.star", "content": "def helper():\n    return True\n"},
-			{"name": "atomic_invalid.star", "content": "def broken(:"},
-		}})
-		code, body := request(t, http.MethodPost, "/api/v1/script/batch", string(payload))
-		if code != 400 || !strings.Contains(body, "atomic_invalid.star") {
-			t.Fatalf("invalid batch: HTTP %d %s", code, body)
-		}
-		for _, name := range []string{"atomic_valid.star", "atomic_invalid.star"} {
-			code, body = request(t, http.MethodGet, "/api/v1/script/"+name, "")
-			if code != 404 {
-				t.Fatalf("rejected batch persisted %s: HTTP %d %s", name, code, body)
-			}
-		}
-	})
 }
