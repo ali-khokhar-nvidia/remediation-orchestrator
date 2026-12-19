@@ -1,39 +1,6 @@
 {
   "basePath": "/",
   "definitions": {
-    "AddNewScriptsBatchRequest": {
-      "properties": {
-        "scripts": {
-          "items": {
-            "$ref": "#/definitions/AddNewScriptsBatchScript"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
-    "AddNewScriptsBatchResponse": {
-      "properties": {
-        "applied": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
-    "AddNewScriptsBatchScript": {
-      "properties": {
-        "content": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
     "ClassificationCategoryOption": {
       "properties": {
         "label": {
@@ -3471,58 +3438,6 @@
         "summary": "List screen test results",
         "tags": [
           "screen-test"
-        ]
-      }
-    },
-    "/api/v1/script/batch": {
-      "post": {
-        "consumes": [
-          "application/json"
-        ],
-        "description": "Uploads multiple scripts atomically. The server parses load() deps, validates all scripts, topo-sorts in-batch dependencies, and persists in order. If any script fails validation, the entire batch is rejected. Dependencies not present in the batch must already exist in storage.",
-        "parameters": [
-          {
-            "description": "Batch of scripts",
-            "in": "body",
-            "name": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/AddNewScriptsBatchRequest"
-            }
-          }
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "schema": {
-              "$ref": "#/definitions/AddNewScriptsBatchResponse"
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "summary": "Add Scripts (Batch)",
-        "tags": [
-          "scripts"
         ]
       }
     },
