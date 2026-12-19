@@ -102,6 +102,44 @@ func TestEnvironmentExecutesAndReplaysFunction(t *testing.T) {
 	}
 }
 
+func TestSeedScriptsRefreshesChangedDependencies(t *testing.T) {
+	scripts := map[string]string{
+		"caller.star":    "load(\"lib/value.star\", \"value\")\ndef read():\n    return value\n",
+		"lib/value.star": "value = 1\n",
+	}
+	env, setupErr := New(t.Context(), slogt.New(t), Config{TestName: t.Name(), MockDB: true, Scripts: scripts})
+	if setupErr != nil {
+		t.Fatal(setupErr)
+	}
+	t.Cleanup(func() {
+		if err := env.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if err := env.SeedScripts(scripts); err != nil {
+		t.Fatal(err)
+	}
+	for name := range scripts {
+		versions, err := env.Store.GetAllScripts(t.Context(), name)
+		if err != nil || len(versions) != 1 {
+			t.Fatalf("unchanged %s has %d versions, want 1, error = %v", name, len(versions), err)
+		}
+	}
+
+	// An unchanged caller must pick up a dependency updated outside its fixture set.
+	if err := env.SeedScripts(map[string]string{"lib/value.star": "value = 2\n"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.SeedScripts(map[string]string{"caller.star": scripts["caller.star"]}); err != nil {
+		t.Fatal(err)
+	}
+	result, _, err := ExecuteStarlarkFunction[int](env, "caller.star", "read", nil)
+	if err != nil || result != 2 {
+		t.Fatalf("caller returned %d, want 2, error = %v", result, err)
+	}
+}
+
 func TestEnvironmentCleansAbortedInitialization(t *testing.T) {
 	for _, mode := range []string{"panic", "goexit", "http-panic", "http-goexit"} {
 		t.Run(mode, func(t *testing.T) {
