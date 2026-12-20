@@ -31,6 +31,42 @@ func testScriptGeneration(t *testing.T, s *pgxstore.PGXStore, tenantUUID uuid.UU
 	return generation
 }
 
+func TestScheduleCleanupUsesTheTenantGenerationReadBeforeSync(t *testing.T) {
+	db := newTestStore(t)
+	ctx := t.Context()
+	const kind = scriptrt.EntrypointTypeHTTP
+	_, generation, err := db.ScheduleEntrypoints(ctx, kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := uuid.New()
+	insertTestTenant(t, db, other)
+	otherCtx := tenantcontext.WithTenantUUIDInContext(ctx, other.String())
+	if _, err = db.AddNewScript(otherCtx, "other.star", "value = 1", "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.CheckScheduleCleanup(ctx, kind, generation); err != nil {
+		t.Fatalf("another tenant's edit blocked cleanup: %v", err)
+	}
+	script, err := db.AddNewScript(ctx, "local.star", "value = 1", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.CheckScheduleCleanup(ctx, kind, generation); err == nil {
+		t.Fatal("cleanup accepted a stale script generation")
+	}
+	// An indexed declaration missing after evaluation is an incomplete read.
+	if err = db.AddOrUpdateEntrypoint(ctx, scriptrt.NewTestEntrypoint("missing", kind, script.ID, script.Name)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = db.ScheduleEntrypoints(ctx, kind); err == nil {
+		t.Fatal("missing declaration treated as a complete empty set")
+	}
+	if _, err = db.GetLatestEntrypoints(ctx, kind); err != nil {
+		t.Fatalf("best-effort reader changed: %v", err)
+	}
+}
+
 func insertTestScriptRelease(
 	t *testing.T,
 	s *pgxstore.PGXStore,

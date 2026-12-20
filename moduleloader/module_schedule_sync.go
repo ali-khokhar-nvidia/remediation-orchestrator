@@ -125,6 +125,7 @@ type (
 		DesiredScheduleIDs           []string                      `json:"desired_schedule_ids"`
 		UpdatedScheduleIDs           []string                      `json:"updated_schedule_ids"`
 		DeletedScheduleIDs           []string                      `json:"deleted_schedule_ids"`
+		EntrypointScopes             []entrypointScheduleScope     `json:"entrypoint_scopes,omitempty"`
 		SkipStaleScheduleCleanup     bool                          `json:"skip_stale_schedule_cleanup"`
 		Errors                       []string                      `json:"errors"`
 		MaterializedViewDeclarations []materializedViewDeclaration `json:"materialized_view_declarations,omitempty"`
@@ -150,6 +151,23 @@ func (a *moduleScheduleSyncActivities) updateModuleSchedules(ctx context.Context
 	var errs []string
 
 	skipStaleScheduleCleanup := false
+	var scopes []entrypointScheduleScope
+	syncModule := func(name string, mod scriptrt.Module) {
+		if !a.syncModuleSchedules(ctx, tc, taskQueue, name, mod, args, &desiredScheduleIDs, &updatedScheduleIDs, &errs, a.tenantWorkflowExecutor.CreateOrUpdateSchedule) {
+			skipStaleScheduleCleanup = true
+		}
+		if provider, ok := mod.(core.EntrypointScheduleProvider); ok {
+			scope, ids, err := a.syncEntrypointProvider(ctx, tc, taskQueue, name, provider, args)
+			desiredScheduleIDs = append(desiredScheduleIDs, ids...)
+			updatedScheduleIDs = append(updatedScheduleIDs, ids...)
+			if err != nil {
+				errs = append(errs, fmt.Sprintf("sync entrypoint schedules for %s: %v", name, err))
+				skipStaleScheduleCleanup = true
+				return
+			}
+			scopes = append(scopes, scope)
+		}
+	}
 
 	if !isDefault {
 		// Dynamic module
@@ -164,9 +182,7 @@ func (a *moduleScheduleSyncActivities) updateModuleSchedules(ctx context.Context
 					materializedViewDeclarationsForTenant,
 					materializedViewDeclarations(features.Name, features.Module, args)...,
 				)
-				if !a.syncModuleSchedules(ctx, tc, taskQueue, features.Name, features.Module, args, &desiredScheduleIDs, &updatedScheduleIDs, &errs, a.tenantWorkflowExecutor.CreateOrUpdateSchedule) {
-					skipStaleScheduleCleanup = true
-				}
+				syncModule(features.Name, features.Module)
 			}
 		}
 	} else {
@@ -182,9 +198,7 @@ func (a *moduleScheduleSyncActivities) updateModuleSchedules(ctx context.Context
 					materializedViewDeclarations(name, mod, args)...,
 				)
 			}
-			if !a.syncModuleSchedules(ctx, tc, taskQueue, name, mod, args, &desiredScheduleIDs, &updatedScheduleIDs, &errs, a.tenantWorkflowExecutor.CreateOrUpdateSchedule) {
-				skipStaleScheduleCleanup = true
-			}
+			syncModule(name, mod)
 		}
 		if a.dynamicLoading {
 			loaded, err := a.loadTenantModules(ctx, args)
@@ -202,9 +216,7 @@ func (a *moduleScheduleSyncActivities) updateModuleSchedules(ctx context.Context
 					// schedules for the default tenant. Other providers keep their
 					// existing behavior until general schedule support is fixed.
 					if fallback, ok := features.Module.(defaultTenantScheduleFallback); ok && fallback.DefaultTenantScheduleFallback() {
-						if !a.syncModuleSchedules(ctx, tc, taskQueue, features.Name, features.Module, args, &desiredScheduleIDs, &updatedScheduleIDs, &errs, a.tenantWorkflowExecutor.CreateOrUpdateSchedule) {
-							skipStaleScheduleCleanup = true
-						}
+						syncModule(features.Name, features.Module)
 					}
 				}
 			}
@@ -231,6 +243,7 @@ func (a *moduleScheduleSyncActivities) updateModuleSchedules(ctx context.Context
 		DesiredScheduleIDs:           desiredScheduleIDs,
 		UpdatedScheduleIDs:           updatedScheduleIDs,
 		SkipStaleScheduleCleanup:     skipStaleScheduleCleanup,
+		EntrypointScopes:             scopes,
 		Errors:                       errs,
 		MaterializedViewDeclarations: materializedViewDeclarationsForTenant,
 	}, nil
@@ -327,28 +340,43 @@ func dynamicModuleWorkflowName(moduleName, workflowName string) string {
 
 type (
 	deleteStaleSchedulesArgs struct {
-		LatestScheduleIDs  []string `json:"latest_schedule_ids"`
-		TenantUUID         string   `json:"tenant_uuid"`
-		TenantID           string   `json:"tenant_id"`
-		AllTenantSchedules bool     `json:"all_tenant_schedules"`
+		LatestScheduleIDs  []string                  `json:"latest_schedule_ids"`
+		EntrypointScopes   []entrypointScheduleScope `json:"entrypoint_scopes,omitempty"`
+		TenantUUID         string                    `json:"tenant_uuid"`
+		TenantID           string                    `json:"tenant_id"`
+		AllTenantSchedules bool                      `json:"all_tenant_schedules"`
 	}
 	deleteStaleSchedulesResult struct {
 		DeletedScheduleIDs []string `json:"deleted_schedule_ids"`
+		Errors             []string `json:"errors,omitempty"`
 	}
 )
 
-// deleteStaleSchedules deletes all managed schedules (both module and entrypoint) that
-// belong to the tenant and are not in the LatestScheduleIDs list. It queries both
-// CreatedBy values to cover schedules created by either the moduleloader or the temporal module.
+// Older activity results carry no scopes and cannot authorize cleanup for an
+// entrypoint provider, even if the delete runs on a newer worker.
 func (a *moduleScheduleSyncActivities) deleteStaleSchedules(ctx context.Context, args deleteStaleSchedulesArgs) (*deleteStaleSchedulesResult, error) {
-	return deleteTenantSchedules(ctx, activity.GetClient(ctx), args)
-}
-
-func deleteTenantSchedules(ctx context.Context, tc client.Client, args deleteStaleSchedulesArgs) (*deleteStaleSchedulesResult, error) {
+	tc := activity.GetClient(ctx)
 	query := fmt.Sprintf("%s = '%s' OR %s = '%s'", core.SearchAttributeCreatedBy, moduleScheduleCreatedByKey, core.SearchAttributeCreatedBy, temporalmod.ScheduleCreatedByKey)
 	if args.AllTenantSchedules {
 		query = fmt.Sprintf("%s = '%s'", workflowexec.SearchAttributeTenantUUID, args.TenantUUID)
 	}
+	result, err := a.deleteTenantSchedules(ctx, tc, args, query, nil)
+	if err != nil || args.AllTenantSchedules {
+		return result, err
+	}
+	for _, scope := range args.EntrypointScopes {
+		query := fmt.Sprintf("%s = '%s' AND %s = '%s'", core.SearchAttributeCreatedBy, scope.owner(), workflowexec.SearchAttributeTenantUUID, args.TenantUUID)
+		pruned, err := a.deleteTenantSchedules(ctx, tc, args, query, &scope)
+		if err != nil {
+			return nil, err
+		}
+		result.DeletedScheduleIDs = append(result.DeletedScheduleIDs, pruned.DeletedScheduleIDs...)
+		result.Errors = append(result.Errors, pruned.Errors...)
+	}
+	return result, nil
+}
+
+func (a *moduleScheduleSyncActivities) deleteTenantSchedules(ctx context.Context, tc client.Client, args deleteStaleSchedulesArgs, query string, scope *entrypointScheduleScope) (*deleteStaleSchedulesResult, error) {
 	schedules, err := tc.ScheduleClient().List(ctx, client.ScheduleListOptions{
 		Query: query,
 	})
@@ -362,6 +390,7 @@ func deleteTenantSchedules(ctx context.Context, tc client.Client, args deleteSta
 	}
 
 	var deletedSchedules []string
+	checked := false
 	for schedules.HasNext() {
 		schedule, err := schedules.Next()
 		if err != nil {
@@ -375,6 +404,25 @@ func deleteTenantSchedules(ctx context.Context, tc client.Client, args deleteSta
 		}
 		if latestIDs[schedule.ID] {
 			continue
+		}
+		if scope != nil {
+			// Visibility can lag a change in ownership. Check the live schedule.
+			desc, err := tc.ScheduleClient().GetHandle(ctx, schedule.ID).Describe(ctx)
+			if temporalutil.IsScheduleNotFound(err) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !scope.owns(desc, args.TenantUUID) {
+				continue
+			}
+			if !checked {
+				if err := scope.checkCleanup(ctx, a.store, args.TenantUUID); err != nil {
+					return &deleteStaleSchedulesResult{Errors: []string{err.Error()}}, nil
+				}
+				checked = true
+			}
 		}
 		if err := temporalutil.DeleteSchedule(ctx, tc, schedule.ID); err != nil {
 			return nil, fmt.Errorf("couldn't delete schedule %s: %w", schedule.ID, err)
@@ -420,6 +468,7 @@ func (m *ModuleScheduleSyncWorkflow) syncTenantModuleSchedules(wctx workflow.Con
 	if !result.SkipStaleScheduleCleanup {
 		deleteResult, err := m.deleteStaleSchedulesFn(wctx, deleteStaleSchedulesArgs{
 			LatestScheduleIDs:  result.DesiredScheduleIDs,
+			EntrypointScopes:   result.EntrypointScopes,
 			TenantUUID:         args.TenantUUID,
 			TenantID:           args.TenantID,
 			AllTenantSchedules: args.PruneOnly,
@@ -428,6 +477,7 @@ func (m *ModuleScheduleSyncWorkflow) syncTenantModuleSchedules(wctx workflow.Con
 			return nil, fmt.Errorf("couldn't delete stale schedules for tenant %s: %w", args.TenantUUID, err)
 		}
 		result.DeletedScheduleIDs = deleteResult.DeletedScheduleIDs
+		result.Errors = append(result.Errors, deleteResult.Errors...)
 	}
 
 	return result, nil

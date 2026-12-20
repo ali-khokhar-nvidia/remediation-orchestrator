@@ -49,11 +49,17 @@ func (e *TenantExecutor) NewScheduleAction(ctx context.Context, request TenantSc
 // CreateOrUpdateSchedule creates or updates a tenant-owned schedule and returns
 // its physical schedule ID.
 func (e *TenantExecutor) CreateOrUpdateSchedule(ctx context.Context, temporalClient client.Client, request TenantScheduleRequest) (string, error) {
+	return e.CreateOrUpdateScheduleIf(ctx, temporalClient, request, nil)
+}
+
+// CreateOrUpdateScheduleIf checks the current schedule against the resolved
+// options in Temporal's update callback. Returning an error leaves it unchanged.
+func (e *TenantExecutor) CreateOrUpdateScheduleIf(ctx context.Context, temporalClient client.Client, request TenantScheduleRequest, checkUpdate func(client.ScheduleDescription, client.ScheduleOptions) error) (string, error) {
 	preparedContext, options, err := e.prepareSchedule(ctx, request)
 	if err != nil {
 		return "", err
 	}
-	if err := createOrUpdateSchedule(preparedContext, temporalClient, options); err != nil {
+	if err := createOrUpdateSchedule(preparedContext, temporalClient, options, checkUpdate); err != nil {
 		return options.ID, err
 	}
 	return options.ID, nil

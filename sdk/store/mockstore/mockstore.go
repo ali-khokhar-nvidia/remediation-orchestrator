@@ -45,7 +45,8 @@ type mockCircuitBreakerState struct {
 }
 
 type MockStore struct {
-	mu *sync.RWMutex
+	mu               *sync.RWMutex
+	scriptGeneration int64
 	// this is guaranteed to stay in creation order
 	scriptNameToScripts   map[string][]*scriptrt.Script
 	scriptIDToScript      map[uuid.UUID]*scriptrt.Script
@@ -235,6 +236,7 @@ func (ms *MockStore) AddNewScript(ctx context.Context, scriptName string, script
 	defer ms.mu.Unlock()
 
 	ms.scriptNameToScripts[scriptName] = append(ms.scriptNameToScripts[scriptName], &newScript)
+	ms.scriptGeneration++
 	ms.scriptIDToScript[newScript.ID] = &newScript
 	clone := newScript
 	return &clone, nil
@@ -455,6 +457,7 @@ func (ms *MockStore) ArchiveScriptsByName(ctx context.Context, scriptName string
 	if !archivedAny {
 		return store.ErrRowNotFound
 	}
+	ms.scriptGeneration++
 	for _, script := range scripts {
 		delete(ms.versionConfigs, script.ID)
 	}
@@ -499,10 +502,28 @@ func (ms *MockStore) GetScriptDeletionSummary(ctx context.Context, scriptName st
 	return summary, nil
 }
 
-func (ms *MockStore) GetLatestEntrypoints(ctx context.Context, entrypointType scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error) {
-	ms.mu.Lock()
-	defer ms.mu.Unlock()
+func (ms *MockStore) ScheduleEntrypoints(ctx context.Context, et scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, int64, error) {
+	ms.mu.RLock()
+	defer ms.mu.RUnlock()
+	return ms.latestEntrypoints(et), ms.scriptGeneration, nil
+}
 
+func (ms *MockStore) CheckScheduleCleanup(ctx context.Context, et scriptrt.EntrypointType, generation int64) error {
+	ms.mu.RLock()
+	defer ms.mu.RUnlock()
+	if ms.scriptGeneration != generation {
+		return fmt.Errorf("script generation changed from %d to %d", generation, ms.scriptGeneration)
+	}
+	return nil
+}
+
+func (ms *MockStore) GetLatestEntrypoints(ctx context.Context, entrypointType scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error) {
+	ms.mu.RLock()
+	defer ms.mu.RUnlock()
+	return ms.latestEntrypoints(entrypointType), nil
+}
+
+func (ms *MockStore) latestEntrypoints(entrypointType scriptrt.EntrypointType) []*scriptrt.Entrypoint {
 	// get all latest script IDs, excluding archived scripts
 	scriptIDs := make([]uuid.UUID, 0)
 	for _, scripts := range ms.scriptNameToScripts {
@@ -529,7 +550,7 @@ func (ms *MockStore) GetLatestEntrypoints(ctx context.Context, entrypointType sc
 		}
 	}
 
-	return entrypoints, nil
+	return entrypoints
 }
 
 func (ms *MockStore) GetAllEntrypoints(ctx context.Context) ([]*store.Entrypoint, error) {
@@ -626,6 +647,7 @@ func (ms *MockStore) AddOrUpdateEntrypoint(ctx context.Context, e *scriptrt.Entr
 	defer ms.mu.Unlock()
 
 	key := e.ScriptID()
+	ms.scriptGeneration++
 	entrypoints, ok := ms.scriptIDToEntrypoints[key]
 	if !ok {
 		ms.scriptIDToEntrypoints[key] = []*scriptrt.Entrypoint{e}

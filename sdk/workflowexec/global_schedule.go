@@ -23,7 +23,7 @@ func (GlobalExecutor) CreateOrUpdateSchedule(ctx context.Context, temporalClient
 	if err != nil {
 		return err
 	}
-	return createOrUpdateSchedule(ctx, temporalClient, options)
+	return createOrUpdateSchedule(ctx, temporalClient, options, nil)
 }
 
 func prepareGlobalSchedule(ctx context.Context, request GlobalScheduleRequest) (context.Context, client.ScheduleOptions, error) {

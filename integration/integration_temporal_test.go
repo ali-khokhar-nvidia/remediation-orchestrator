@@ -4,20 +4,32 @@
 package integration
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
 	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	commonpb "go.temporal.io/api/common/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
+	sdktemporal "go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/temporal"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptbundle"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptbundleapi"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
@@ -285,6 +297,241 @@ temporal.schedule("my_schedule_to_delete", wf, ["0 1 * * *"])
 	triggerSync(t, env, 1, 1)
 
 	assertScriptScheduleDoesNotExist(t, env, scriptName, scheduleName)
+}
+
+// reportSchedules runs a native workflow for each registered script function.
+type reportSchedules struct{}
+
+func (reportSchedules) Doc() string { return "Report schedules" }
+func (reportSchedules) ToStarDict(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+	return nil
+}
+
+func (reportSchedules) ScheduleEntrypointType() scriptrt.EntrypointType {
+	return scriptrt.EntrypointTypeHTTP
+}
+
+func (reportSchedules) ScheduleForEntrypoint(queue string, ep *scriptrt.Entrypoint) (workflowexec.TenantScheduleRequest, error) {
+	interval := time.Hour
+	if ep.ScriptName() == "daily.star" {
+		interval = 24 * time.Hour
+	}
+	return workflowexec.TenantScheduleRequest{
+		ID:       workflowexec.LogicalID(ep.Name() + "_schedule"),
+		ActionID: workflowexec.LogicalID(ep.Name()),
+		Options: client.ScheduleOptions{
+			Spec: client.ScheduleSpec{Intervals: []client.ScheduleIntervalSpec{{Every: interval}}},
+			Action: &client.ScheduleWorkflowAction{
+				Workflow: "reports/run", TaskQueue: queue, Args: []any{ep.Name()},
+			},
+		},
+	}, nil
+}
+
+func withReportSchedules() TestOption {
+	return WithSetupEnvBeforeWorkerStartHook(func(env *TestEnvironment) error {
+		scriptrt.WithModule("reports", reportSchedules{})(env.LoadedModules)
+		env.TemporalWorker.RegisterWorkflow("legacyCleanup", func(ctx workflow.Context, _ any) error {
+			ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute})
+			return workflow.ExecuteActivity(ctx, "moduleloader/delete_stale_schedules", map[string]any{
+				"tenant_id": tenant.DefaultTenantID, "tenant_uuid": tenant.DefaultTenantUUID.String(),
+				"latest_schedule_ids": []string{},
+			}).Get(ctx, nil)
+		})
+		return nil
+	})
+}
+
+func syncReports(t *testing.T, env *TestEnvironment) {
+	t.Helper()
+	if res := triggerModuleScheduleSync(t, env); len(res.Errors) != 0 {
+		t.Fatalf("sync schedules: %v", res.Errors)
+	}
+}
+
+const (
+	reportScript = "def report():\n    pass\nregister_workflow(report)\n"
+	totalsScript = "def totals():\n    pass\nregister_workflow(totals)\n"
+)
+
+func TestModuleEntrypointSchedules(t *testing.T) {
+	t.Parallel()
+	env := NewTestEnvironment(t, withReportSchedules())
+	bundle := func(method, path, name, contents, etag string, want int) string {
+		t.Helper()
+		body, err := json.Marshal(scriptbundle.ScriptBundlePayload{
+			SchemaVersion: scriptbundle.PayloadSchemaVersion,
+			Manifest:      scriptbundle.ScriptBundleManifest{SchemaVersion: scriptbundle.ManifestSchemaVersion, Scripts: scriptbundle.ScriptSelection{Root: "scripts"}},
+			Files:         []scriptbundle.ScriptBundleFile{{Path: "scripts/" + name, Content: contents}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(method, "/api/v1/tenant/default/"+path, bytes.NewReader(body))
+		req.Header.Set("Content-Type", scriptbundleapi.MediaType)
+		req.Header.Set("If-Match", etag)
+		resp := httptest.NewRecorder()
+		env.MaestroMux.ServeHTTP(resp, req)
+		if resp.Code != want {
+			t.Fatalf("%s %s: %d, want %d: %s", method, path, resp.Code, want, resp.Body)
+		}
+		return resp.Header().Get("ETag")
+	}
+	tag := scriptbundleapi.GenerationETag(0)
+	bundle(http.MethodPost, "bundle/plan", "hourly.star", reportScript, tag, http.StatusOK)
+	syncReports(t, env)
+	assertScheduleIDDoesNotExist(t, env, "report_schedule")
+	tag = bundle(http.MethodPut, "edit/bundle", "hourly.star", reportScript+totalsScript, tag, http.StatusOK)
+	assertScheduleIDDoesNotExist(t, env, "report_schedule")
+	syncReports(t, env)
+	schedule := assertScheduleIDExists(t, env, "report_schedule")
+	action := schedule.Action.(*client.ScheduleWorkflowAction)
+	if action.ID != "report" || action.Workflow != "reports/run" || action.TaskQueue != env.TemporalWorker.TaskQueue() || schedule.Spec.Intervals[0].Every != time.Hour {
+		t.Fatalf("unexpected action or interval: %+v, %+v", action, schedule.Spec)
+	}
+	assertScheduleIDExists(t, env, "totals_schedule")
+	if err := temporalutil.PauseSchedule(t.Context(), env.TemporalService.GetClient(), "report_schedule"); err != nil {
+		t.Fatal(err)
+	}
+	bundle(http.MethodPut, "edit/bundle", "daily.star", "bad syntax", tag, http.StatusUnprocessableEntity)
+	syncReports(t, env)
+	assertScheduleIDExists(t, env, "totals_schedule")
+	tag = bundle(http.MethodPut, "edit/bundle", "daily.star", reportScript, tag, http.StatusOK)
+	syncReports(t, env)
+	schedule = assertScheduleIDExists(t, env, "report_schedule")
+	if !schedule.State.Paused || schedule.Spec.Intervals[0].Every != 24*time.Hour {
+		t.Fatalf("expected a paused daily schedule, got %+v", schedule)
+	}
+	assertScheduleIDDoesNotExist(t, env, "totals_schedule")
+	bundle(http.MethodPut, "edit/bundle", "daily.star", "value = 1\n", tag, http.StatusOK)
+	syncReports(t, env)
+	assertScheduleIDDoesNotExist(t, env, "report_schedule")
+}
+
+func TestModuleEntrypointSchedulesSurviveIncompleteReads(t *testing.T) {
+	t.Parallel()
+	env := NewTestEnvironment(t, withReportSchedules())
+	if err := env.AddScript("hourly.star", reportScript+totalsScript); err != nil {
+		t.Fatal(err)
+	}
+	syncReports(t, env)
+	// A worker processing a pre-upgrade cleanup request has no provider scopes.
+	if err := env.RunGlobalNativeWorkflow("legacyCleanup", nil).Get(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	assertScheduleIDExists(t, env, "report_schedule")
+	// Stop a single-script upload after the new version becomes visible but
+	// before its entrypoint markers have been written.
+	ctx := env.Context()
+	next, err := env.Store.AddNewScript(ctx, "hourly.star", reportScript, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkDeferred := func() {
+		t.Helper()
+		if res := triggerModuleScheduleSync(t, env); len(res.Errors) == 0 {
+			t.Fatal("expected an incomplete read to defer deletion")
+		}
+		assertScheduleIDExists(t, env, "report_schedule")
+		assertScheduleIDExists(t, env, "totals_schedule")
+	}
+	checkDeferred()
+	session, err := env.Runtime.LoadScript(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = core.PersistEntrypoints(ctx, env.Store, session); err != nil {
+		t.Fatal(err)
+	}
+	bad, err := env.Store.AddNewScript(ctx, "bad.star", "invalid syntax", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = env.Store.AddOrUpdateEntrypoint(ctx, scriptrt.NewTestEntrypoint("bad", scriptrt.EntrypointTypeHTTP, bad.ID, bad.Name)); err != nil {
+		t.Fatal(err)
+	}
+	checkDeferred()
+	if err = env.DeleteScript("bad.star"); err != nil {
+		t.Fatal(err)
+	}
+	syncReports(t, env)
+	assertScheduleIDExists(t, env, "report_schedule")
+	assertScheduleIDDoesNotExist(t, env, "totals_schedule")
+}
+
+func TestModuleEntrypointSchedulesOwnership(t *testing.T) {
+	t.Parallel()
+	env := NewTestEnvironment(t, WithMockDB(), WithTenantWorkflowMode(workflowexec.ModeMulti), withReportSchedules())
+	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), tenant.DefaultTenantUUID.String())
+	ctx = tenantcontext.WithTenantIDInContext(ctx, tenant.DefaultTenantID)
+	tc := env.TemporalService.GetClient()
+	seed := func(ctx context.Context, name, workflowName, owner string) string {
+		t.Helper()
+		var attrs sdktemporal.SearchAttributes
+		if owner != "" {
+			attrs = sdktemporal.NewSearchAttributes(sdktemporal.NewSearchAttributeKeyKeyword(core.SearchAttributeCreatedBy).ValueSet(owner))
+		}
+		id, err := env.TenantWorkflowExecutor.CreateOrUpdateSchedule(ctx, tc, workflowexec.TenantScheduleRequest{
+			ID:       workflowexec.LogicalID(name + "_schedule"),
+			ActionID: workflowexec.LogicalID(name),
+			Options: client.ScheduleOptions{
+				TypedSearchAttributes: attrs,
+				Spec:                  client.ScheduleSpec{Intervals: []client.ScheduleIntervalSpec{{Every: 2 * time.Hour}}},
+				Action:                &client.ScheduleWorkflowAction{Workflow: workflowName, TaskQueue: env.TemporalWorker.TaskQueue()},
+				Paused:                true,
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	owned := seed(ctx, "report", "reports/run", "")
+	foreign := seed(ctx, "totals", "other/run", "")
+	otherProvider := seed(ctx, "weekly", "reports/run", "moduleloader.entrypoint.other")
+	otherCtx := tenantcontext.WithTenantUUIDInContext(t.Context(), uuid.NewString())
+	otherCtx = tenantcontext.WithTenantIDInContext(otherCtx, "other")
+	otherTenant := seed(otherCtx, "report", "reports/run", "moduleloader.entrypoint.reports")
+	if err := env.AddScript("hourly.star", reportScript); err != nil {
+		t.Fatal(err)
+	}
+	syncReports(t, env)
+	if s := assertScheduleIDExists(t, env, owned); !s.State.Paused || s.Spec.Intervals[0].Every != time.Hour {
+		t.Fatalf("matching schedule was not adopted in place: %+v", s)
+	}
+	assertScheduleIDExists(t, env, foreign)
+
+	// The same logical ID in two scripts must not pick a winner by iteration order.
+	if err := env.AddScript("daily.star", reportScript); err != nil {
+		t.Fatal(err)
+	}
+	if res := triggerModuleScheduleSync(t, env); len(res.Errors) == 0 {
+		t.Fatal("expected conflicting declarations to be reported")
+	}
+	if s := assertScheduleIDExists(t, env, owned); s.Spec.Intervals[0].Every != time.Hour {
+		t.Fatal("conflicting declaration changed the existing interval")
+	}
+	if err := env.DeleteScript("daily.star"); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.AddScript("hourly.star", totalsScript); err != nil {
+		t.Fatal(err)
+	}
+	if res := triggerModuleScheduleSync(t, env); len(res.Errors) == 0 {
+		t.Fatal("expected the update to reject an unrelated workflow")
+	}
+	assertScheduleIDExists(t, env, owned)
+	if s := assertScheduleIDExists(t, env, foreign); s.Action.(*client.ScheduleWorkflowAction).Workflow != "other/run" {
+		t.Fatal("overwrote unrelated workflow")
+	}
+	if err := env.DeleteScript("hourly.star"); err != nil {
+		t.Fatal(err)
+	}
+	syncReports(t, env)
+	assertScheduleIDDoesNotExist(t, env, owned)
+	assertScheduleIDExists(t, env, foreign)
+	assertScheduleIDExists(t, env, otherProvider)
+	assertScheduleIDExists(t, env, otherTenant)
 }
 
 func TestModuleScheduleSyncWorkflowSyncsEntrypointSchedules(t *testing.T) {

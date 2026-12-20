@@ -15,7 +15,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 )
 
-func createOrUpdateSchedule(ctx context.Context, temporalClient client.Client, options client.ScheduleOptions) error {
+func createOrUpdateSchedule(ctx context.Context, temporalClient client.Client, options client.ScheduleOptions, checkUpdate func(client.ScheduleDescription, client.ScheduleOptions) error) error {
 	if temporalClient == nil {
 		return fmt.Errorf("client is nil")
 	}
@@ -35,6 +35,11 @@ func createOrUpdateSchedule(ctx context.Context, temporalClient client.Client, o
 	}
 	if err := handle.Update(ctx, client.ScheduleUpdateOptions{
 		DoUpdate: func(input client.ScheduleUpdateInput) (*client.ScheduleUpdate, error) {
+			if checkUpdate != nil {
+				if err := checkUpdate(input.Description, options); err != nil {
+					return nil, err
+				}
+			}
 			return buildScheduleUpdate(input, options), nil
 		},
 	}); err != nil {

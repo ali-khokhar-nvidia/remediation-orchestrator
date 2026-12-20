@@ -5,6 +5,9 @@ package core
 
 import (
 	"go.temporal.io/sdk/client"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 )
 
 // ScheduleProvider is implemented by modules that declare Temporal schedules.
@@ -20,6 +23,14 @@ import (
 // that intent to a concrete queue.
 type ScheduleProvider interface {
 	ScheduleSpecs(taskQueue string) []client.ScheduleOptions
+}
+
+// EntrypointScheduleProvider describes one tenant schedule per active script
+// entrypoint of the requested type. The module supplies stable logical IDs and
+// a named workflow action. The reconciler owns all store and Temporal I/O.
+type EntrypointScheduleProvider interface {
+	ScheduleEntrypointType() scriptrt.EntrypointType
+	ScheduleForEntrypoint(taskQueue string, ep *scriptrt.Entrypoint) (workflowexec.TenantScheduleRequest, error)
 }
 
 // EntrypointSyncResult contains the outcome of syncing entrypoint schedules.

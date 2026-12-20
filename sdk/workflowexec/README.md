@@ -35,6 +35,7 @@ not attach tenant ownership to a global operation.
 | Global-to-tenant child fan-out | `TenantExecutor.ExecuteTenantChildFromGlobal` | Not applicable |
 | Scheduled workflow action | `TenantExecutor.NewScheduleAction` | `Global().NewScheduleAction` |
 | Create or update schedule | `TenantExecutor.CreateOrUpdateSchedule` | `Global().CreateOrUpdateSchedule` |
+| Check ownership before updating an existing schedule | `TenantExecutor.CreateOrUpdateScheduleIf` | — |
 | Resolve a physical ID | `TenantExecutor.ResolveID` or `ResolveIDInWorkflow` | Not needed; global IDs are already physical |
 | Scope a visibility query | `TenantExecutor.ScopeVisibilityQuery` | Not needed; global visibility is unscoped |
 

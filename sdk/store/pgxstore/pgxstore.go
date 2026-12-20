@@ -843,6 +843,60 @@ func (p *PGXStore) Pool() *pgxpool.Pool {
 }
 
 func (p *PGXStore) GetLatestEntrypoints(ctx context.Context, entrypointType scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error) {
+	return p.readEntrypoints(ctx, entrypointType, bestEffort)
+}
+
+type entrypointRead int
+
+const (
+	bestEffort entrypointRead = iota
+	scheduleDeclarations
+	unindexedLegacyScripts
+)
+
+func (p *PGXStore) scriptGeneration(ctx context.Context) (int64, error) {
+	var generation int64
+	err := p.getQuerier(ctx).QueryRow(ctx, `
+		SELECT script_generation FROM tenants
+		WHERE uuid = @tenant_uuid AND deleted_at IS NULL`,
+		pgx.NamedArgs{"tenant_uuid": tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID)},
+	).Scan(&generation)
+	return generation, err
+}
+
+// ScheduleEntrypoints fails the whole read if a declaration cannot be loaded.
+// Capture the generation first so any concurrent edit invalidates cleanup.
+func (p *PGXStore) ScheduleEntrypoints(ctx context.Context, et scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, int64, error) {
+	generation, err := p.scriptGeneration(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read script generation: %w", err)
+	}
+	entries, err := p.readEntrypoints(ctx, et, scheduleDeclarations)
+	return entries, generation, err
+}
+
+// CheckScheduleCleanup runs only when there are stale schedules. Legacy uploads
+// publish scripts before their entrypoint markers. Check the unindexed source
+// for declarations in that window. Bundle releases publish both atomically.
+func (p *PGXStore) CheckScheduleCleanup(ctx context.Context, et scriptrt.EntrypointType, generation int64) error {
+	entries, err := p.readEntrypoints(ctx, et, unindexedLegacyScripts)
+	if err != nil {
+		return err
+	}
+	if len(entries) != 0 {
+		return fmt.Errorf("script %q has unpublished %s entrypoints", entries[0].ScriptName(), et)
+	}
+	current, err := p.scriptGeneration(ctx)
+	if err != nil {
+		return fmt.Errorf("read script generation: %w", err)
+	}
+	if current != generation {
+		return fmt.Errorf("script generation changed from %d to %d", generation, current)
+	}
+	return nil
+}
+
+func (p *PGXStore) readEntrypoints(ctx context.Context, entrypointType scriptrt.EntrypointType, mode entrypointRead) ([]*scriptrt.Entrypoint, error) {
 	tenantUUID := tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID)
 	q := p.getQuerier(ctx)
 	// Return entrypoints only from scripts in the tenant's active set.
@@ -854,12 +908,13 @@ func (p *PGXStore) GetLatestEntrypoints(ctx context.Context, entrypointType scri
 			COALESCE(visible.created_by, '') AS created_by,
 			COALESCE(visible.archived_by, '') AS archived_by,
 			visible.tenant_uuid
-		FROM entrypoints_table
-		INNER JOIN tenant_visible_scripts visible
-			ON entrypoints_table.script_id = visible.id
-		WHERE entrypoints_table.entrypoint_type = @entrypointType
-		  AND visible.tenant_uuid = @tenant_uuid`,
-		pgx.NamedArgs{"entrypointType": entrypointType, "tenant_uuid": tenantUUID},
+		FROM tenant_visible_scripts visible
+		LEFT JOIN entrypoints_table ep
+			ON ep.script_id = visible.id AND ep.entrypoint_type = @entrypointType
+		WHERE visible.tenant_uuid = @tenant_uuid
+		  AND ((NOT @unindexed AND ep.script_id IS NOT NULL)
+		    OR (@unindexed AND visible.script_release_id IS NULL AND ep.script_id IS NULL))`,
+		pgx.NamedArgs{"entrypointType": entrypointType, "tenant_uuid": tenantUUID, "unindexed": mode == unindexedLegacyScripts},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to start query from DB: %w", err)
@@ -870,30 +925,43 @@ func (p *PGXStore) GetLatestEntrypoints(ctx context.Context, entrypointType scri
 		return nil, fmt.Errorf("failed to collect row(s) from DB: %w", err)
 	}
 
-	rt, err := p.runtimeForTenant(ctx, tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID).String())
+	rt, err := p.runtimeForTenant(ctx, tenantUUID.String())
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve runtime: %w", err)
 	}
 
 	entrypoints := make([]*scriptrt.Entrypoint, 0)
-
+	var opts []scriptrt.SessionOption
+	if mode != bestEffort {
+		opts = append(opts, scriptrt.WithMetadataValidationSession())
+	}
 	for _, script := range scripts {
-		s, err := scriptrt.LoadScriptWithPinnedDependencies(ctx, rt, p, &script)
+		s, err := scriptrt.LoadScriptWithPinnedDependencies(ctx, rt, p, &script, opts...)
 		if err != nil {
+			if mode != bestEffort {
+				return nil, fmt.Errorf("load script %q: %w", script.Name, err)
+			}
 			p.logger.Error("failed to load script", slog.String("script_name", script.Name), slog.Any("error", err))
 			continue
 		}
 
 		entries, err := s.GetEntrypoints()
 		if err != nil {
+			if mode != bestEffort {
+				return nil, fmt.Errorf("get entrypoints for %q: %w", script.Name, err)
+			}
 			p.logger.Error("failed to get entrypoints", slog.String("script_name", script.Name), slog.Any("error", err))
 			continue
 		}
 
+		before := len(entrypoints)
 		for _, e := range entries {
 			if e.Type() == entrypointType {
 				entrypoints = append(entrypoints, e)
 			}
+		}
+		if mode == scheduleDeclarations && len(entrypoints) == before {
+			return nil, fmt.Errorf("script %q did not declare its indexed %s entrypoints", script.Name, entrypointType)
 		}
 	}
 
