@@ -483,6 +483,11 @@ func recordDeprecatedArguments(rt *Runtime, thread *starlark.Thread, functionNam
 }
 
 func convertStarArgument(value starlark.Value, target reflect.Type) (reflect.Value, error) {
+	// A callback can request the concrete Starlark value itself. Converting
+	// it to Go first would turn a *starlark.Dict into a map, for example.
+	if reflect.TypeOf(value) == target {
+		return reflect.ValueOf(value), nil
+	}
 	switch target {
 	case reflect.TypeFor[starlark.Value](), reflect.TypeFor[starlark.IterableMapping](), reflect.TypeFor[starlark.Iterable]():
 		// A Go slice or map would lose the original Starlark interfaces.
@@ -569,7 +574,7 @@ func (copies defaultCopies) clone(v reflect.Value) reflect.Value {
 		dst := reflect.MakeMapWithSize(v.Type(), v.Len())
 		copies[ref] = dst
 		for it := v.MapRange(); it.Next(); {
-			dst.SetMapIndex(it.Key(), copies.clone(it.Value()))
+			dst.SetMapIndex(copies.clone(it.Key()), copies.clone(it.Value()))
 		}
 		return dst
 	case reflect.Slice:
