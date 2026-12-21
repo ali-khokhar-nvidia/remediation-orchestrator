@@ -29,7 +29,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/toposort"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 
 	"github.com/google/uuid"
@@ -71,20 +70,6 @@ func (ss *ScriptServer) runtimeForRequest(ctx context.Context) (*scriptrt.Runtim
 	return ss.dynamicRuntimeBuilder(cfg)
 }
 
-// AddNewScriptsBatchRequest is the request body for POST /api/v1/script/batch.
-type AddNewScriptsBatchRequest struct {
-	Scripts []AddNewScriptsBatchScript `json:"scripts"`
-}
-
-type AddNewScriptsBatchScript struct {
-	Name    string `json:"name"`
-	Content string `json:"content"`
-}
-
-type AddNewScriptsBatchResponse struct {
-	Applied []string `json:"applied"`
-}
-
 // reservedScriptNameChecker is implemented by the smokescripts overlay store to
 // report script names reserved for embedded smoke-test scripts. Defined at the
 // point of use so the script server doesn't depend on the overlay's concrete
@@ -95,249 +80,10 @@ type reservedScriptNameChecker interface {
 
 // isReservedScriptName reports whether name is reserved by an embedded
 // smoke-test script. Uploading such a name would let the overlay shadow the
-// stored script on read, so the create/batch handlers reject it.
+// stored script on read, so the upload handler rejects it.
 func (ss *ScriptServer) isReservedScriptName(name string) bool {
 	rc, ok := ss.m.Store.(reservedScriptNameChecker)
 	return ok && rc.IsReservedScriptName(name)
-}
-
-// @Summary Add Scripts (Batch)
-// @Description Uploads multiple scripts atomically. The server parses load() deps, validates all scripts, topo-sorts in-batch dependencies, and persists in order. If any script fails validation, the entire batch is rejected. Dependencies not present in the batch must already exist in storage.
-// @Tags scripts
-// @Accept  json
-// @Produce  json
-// @Param body body AddNewScriptsBatchRequest true "Batch of scripts"
-// @Success 200 {object} AddNewScriptsBatchResponse "OK"
-// @Failure 400 {string} string "Bad Request"
-// @Failure 409 {string} string "Conflict"
-// @Failure 500 {string} string "Internal Server Error"
-// @Router /api/v1/script/batch [post]
-func (ss *ScriptServer) addNewScriptsBatch(w http.ResponseWriter, r *http.Request) {
-	user := router.UserFromRequest(r)
-
-	var req AddNewScriptsBatchRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, fmt.Sprintf("invalid JSON: %v", err), http.StatusBadRequest)
-		return
-	}
-	if len(req.Scripts) == 0 {
-		http.Error(w, "no scripts provided", http.StatusBadRequest)
-		return
-	}
-
-	contentsByName := make(map[string]string, len(req.Scripts))
-	deps := make(map[string][]string, len(req.Scripts))
-	for _, s := range req.Scripts {
-		name := strings.TrimSpace(s.Name)
-		if name == "" {
-			http.Error(w, "script name must be non-empty", http.StatusBadRequest)
-			return
-		}
-		if !strings.HasSuffix(name, ".star") {
-			http.Error(w, fmt.Sprintf("filename %q must have .star extension", name), http.StatusBadRequest)
-			return
-		}
-		if ss.isReservedScriptName(name) {
-			http.Error(w, fmt.Sprintf("script name %q is reserved for an embedded smoke test", name), http.StatusBadRequest)
-			return
-		}
-		if strings.Count(name, ".") != 1 {
-			http.Error(w, fmt.Sprintf("filename %q must have exactly one period", name), http.StatusBadRequest)
-			return
-		}
-		if _, exists := contentsByName[name]; exists {
-			http.Error(w, fmt.Sprintf("duplicate script name %q in batch", name), http.StatusBadRequest)
-			return
-		}
-		if strings.TrimSpace(s.Content) == "" {
-			http.Error(w, fmt.Sprintf("script %q content must be non-empty", name), http.StatusBadRequest)
-			return
-		}
-		contentsByName[name] = s.Content
-
-		depNames, err := scriptrt.ExtractLoadScriptNames(name, s.Content)
-		if err != nil {
-			http.Error(w, fmt.Sprintf("script %q: %v", name, err), http.StatusBadRequest)
-			return
-		}
-		for _, dep := range depNames {
-			if dep == name {
-				http.Error(w, fmt.Sprintf("script %q cannot load itself", name), http.StatusBadRequest)
-				return
-			}
-		}
-		deps[name] = depNames
-	}
-
-	externalDepIDs := make(map[string]uuid.UUID)
-	for name, depNames := range deps {
-		for _, dep := range depNames {
-			if _, inBatch := contentsByName[dep]; inBatch {
-				continue
-			}
-			if _, done := externalDepIDs[dep]; done {
-				continue
-			}
-			latest, err := ss.m.Store.GetLatestVersionOfScript(r.Context(), dep)
-			if err != nil {
-				http.Error(w, fmt.Sprintf("script %q depends on missing script %q: %v", name, dep, err), http.StatusBadRequest)
-				return
-			}
-			externalDepIDs[dep] = latest.ID
-		}
-	}
-
-	order, err := toposort.Sort(deps)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	runtime, err := ss.runtimeForRequest(r.Context())
-	if err != nil {
-		http.Error(w, fmt.Sprintf("failed to get script runtime: %v", err), http.StatusInternalServerError)
-		return
-	}
-
-	batchSource := func(_ context.Context, scriptName string) (*scriptrt.Script, error) {
-		if c, ok := contentsByName[scriptName]; ok {
-			return &scriptrt.Script{
-				ID:             uuid.New(),
-				CreatedAt:      time.Now(),
-				Name:           scriptName,
-				Contents:       c,
-				ContentsSHA256: scriptrt.ContentsToHash(c),
-			}, nil
-		}
-		if id, ok := externalDepIDs[scriptName]; ok {
-			return ss.m.Store.GetScript(r.Context(), id)
-		}
-		return ss.m.Store.GetLatestVersionOfScript(r.Context(), scriptName)
-	}
-
-	scriptsNeedingWrite := make(map[string]struct{}, len(contentsByName))
-	latestIDs := make(map[string]uuid.UUID, len(contentsByName))
-	desiredEdgesByName := make(map[string][]scriptrt.DependencyEdge, len(contentsByName))
-	for _, name := range order {
-		content := contentsByName[name]
-		contentHash := scriptrt.ContentsToHash(content)
-
-		validationScript := &scriptrt.Script{
-			ID:             uuid.New(),
-			CreatedAt:      time.Now(),
-			Name:           name,
-			Contents:       content,
-			ContentsSHA256: contentHash,
-		}
-		_, err = runtime.LoadScript(
-			validationScript,
-			scriptrt.WithValidationSession(),
-			scriptrt.WithScriptSource(batchSource),
-		)
-		if err != nil {
-			http.Error(w, fmt.Sprintf("script %q failed validation: %v", name, err), http.StatusBadRequest)
-			return
-		}
-
-		desiredEdges, err := ss.batchDependencyEdges(r.Context(), name, deps[name], externalDepIDs, scriptsNeedingWrite, latestIDs)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		desiredEdgesByName[name] = desiredEdges
-
-		latest, err := ss.m.Store.GetLatestVersionOfScript(r.Context(), name)
-		if err != nil && !errors.Is(err, store.ErrRowNotFound) {
-			http.Error(w, fmt.Sprintf("script %q: %v", name, err), http.StatusInternalServerError)
-			return
-		}
-		if err != nil {
-			scriptsNeedingWrite[name] = struct{}{}
-			continue
-		}
-
-		currentEdges, err := ss.m.Store.GetScriptDependencies(r.Context(), latest.ID)
-		if err != nil {
-			http.Error(w, fmt.Sprintf("script %q: failed to get current dependencies: %v", name, err), http.StatusInternalServerError)
-			return
-		}
-		if latest.ContentsSHA256 == contentHash && scriptrt.DependencyEdgesEqual(currentEdges, desiredEdges) {
-			latestIDs[name] = latest.ID
-			continue
-		}
-		scriptsNeedingWrite[name] = struct{}{}
-	}
-
-	writes := make([]store.ScriptWrite, 0, len(order))
-	for _, name := range order {
-		if _, ok := scriptsNeedingWrite[name]; !ok {
-			continue
-		}
-
-		latestPercentage, err := ss.resolveLatestTrafficPercentage(r.Context(), name)
-		if err != nil {
-			http.Error(w, fmt.Sprintf("script %q: %v", name, err), http.StatusInternalServerError)
-			return
-		}
-
-		writes = append(writes, store.ScriptWrite{
-			ScriptName:              name,
-			ScriptContents:          contentsByName[name],
-			DependencyEdges:         desiredEdgesByName[name],
-			LatestTrafficPercentage: latestPercentage,
-		})
-	}
-
-	if len(writes) > 0 {
-		persistedScripts, err := ss.m.Store.WriteScriptsAtomically(r.Context(), writes, user)
-		if err != nil {
-			writeScriptMutationError(w, err)
-			return
-		}
-
-		for _, script := range persistedScripts {
-			session, err := scriptrt.LoadScriptWithPinnedDependencies(r.Context(), runtime, ss.m.Store, script)
-			if err != nil {
-				http.Error(w, fmt.Sprintf("script %q: failed to load: %v", script.Name, err), http.StatusInternalServerError)
-				return
-			}
-			if err := core.PersistEntrypoints(r.Context(), ss.m.Store, session); err != nil {
-				writeScriptMutationError(w, fmt.Errorf("script %q: failed to persist entrypoints: %w", script.Name, err))
-				return
-			}
-		}
-	}
-
-	resp := AddNewScriptsBatchResponse{
-		Applied: order,
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	if err := json.NewEncoder(w).Encode(resp); err != nil {
-		ss.logger.Error("failed to encode batch response", "error", err)
-	}
-}
-
-func (ss *ScriptServer) batchDependencyEdges(ctx context.Context, scriptName string, depNames []string, externalDepIDs map[string]uuid.UUID, scriptsNeedingWrite map[string]struct{}, latestIDs map[string]uuid.UUID) ([]scriptrt.DependencyEdge, error) {
-	edges := make([]scriptrt.DependencyEdge, len(depNames))
-	for i, depName := range depNames {
-		edge := scriptrt.DependencyEdge{Name: depName}
-		if id, ok := externalDepIDs[depName]; ok {
-			edge.DependencyScriptID = id
-		} else if _, willWrite := scriptsNeedingWrite[depName]; !willWrite {
-			if id, ok := latestIDs[depName]; ok {
-				edge.DependencyScriptID = id
-			} else {
-				latest, err := ss.m.Store.GetLatestVersionOfScript(ctx, depName)
-				if err != nil {
-					return nil, fmt.Errorf("script %q: failed to resolve dependency %q: %w", scriptName, depName, err)
-				}
-				edge.DependencyScriptID = latest.ID
-			}
-		}
-		edges[i] = edge
-	}
-	return edges, nil
 }
 
 // resolveLatestTrafficPercentage determines what traffic percentage a newly
@@ -425,7 +171,6 @@ func (ss *ScriptServer) RegisterRoutes(m *authz.AuthorizedMux) {
 	m.HandleFunc("GET /script/timeline", rbac.ScopeScriptRead, ss.workflowAnalysisPageHandler("Workflow Timeline", "timeline"))
 
 	// API v1 endpoints
-	m.HandleFunc("POST /api/v1/script/batch", rbac.ScopeScriptWrite, ss.addNewScriptsBatch)
 	m.HandleFunc("GET /api/v1/scripts", rbac.ScopeScriptRead, ss.getScriptsListAPI)
 	m.HandleFunc("GET /api/v1/scripts/{name}/versions", rbac.ScopeScriptRead, ss.getScriptVersionsAPI)
 	m.HandleFunc("GET /api/v1/scripts/{name}/deletion-summary", rbac.ScopeScriptAdmin, ss.getScriptDeletionSummary)
