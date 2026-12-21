@@ -482,44 +482,40 @@ func recordDeprecatedArguments(rt *Runtime, thread *starlark.Thread, functionNam
 	}
 }
 
+func convertStarArgument(value starlark.Value, target reflect.Type) (reflect.Value, error) {
+	switch target {
+	case reflect.TypeFor[starlark.Value](), reflect.TypeFor[starlark.IterableMapping](), reflect.TypeFor[starlark.Iterable]():
+		// A Go slice or map would lose the original Starlark interfaces.
+		return convertReflectValue(reflect.ValueOf(value), target)
+	}
+	v, err := FromStarValue(value)
+	if err != nil {
+		return reflect.Value{}, err
+	}
+	return convertReflectValue(reflect.ValueOf(v), target)
+}
+
 // toGoFnArguments runs only after binding so conversion cannot influence
 // which Starlark signature is accepted.
 func toGoFnArguments(functionName string, paramTypes []reflect.Type, signature starFnSignature, bound starFnArgs) ([]reflect.Value, error) {
-	requiredArgs := bound.requiredValues
-	vals, err := fromTuple(requiredArgs)
-	if err != nil {
-		return nil, fmt.Errorf("error in %s: couldn't convert args from starlark tuple: %w", functionName, err)
-	}
-
 	// Leave room for the workflow context and thread supplied after conversion.
 	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+2)
-	for i, v := range vals {
-		switch paramTypes[i] {
-		case reflect.TypeFor[starlark.Value](), reflect.TypeFor[starlark.IterableMapping](), reflect.TypeFor[starlark.Iterable]():
-			rvs[i] = reflect.ValueOf(requiredArgs[i])
-		default:
-			rvs[i], err = convertReflectValue(reflect.ValueOf(v), paramTypes[i])
-			if err != nil {
-				return nil, fmt.Errorf("error in %s: couldn't convert arg %d: %w", functionName, i, err)
-			}
+	for i, arg := range bound.requiredValues {
+		value, err := convertStarArgument(arg, paramTypes[i])
+		if err != nil {
+			return nil, fmt.Errorf("error in %s: couldn't convert arg %d: %w", functionName, i, err)
 		}
+		rvs[i] = value
 	}
 
-	optional := rvs[len(vals):]
+	optional := rvs[len(bound.requiredValues):]
 	for _, kwarg := range bound.optionalKeywords {
 		param := signature.optionalParams[kwarg.index]
-		fromVal, err := FromStarValue(kwarg.value)
-		if err != nil {
-			return nil, fmt.Errorf("error in %s: couldn't convert from starlark value for kwarg %q: %w", functionName, param.Name, err)
-		}
-		if param.ReflectType == reflect.TypeFor[starlark.Value]() {
-			optional[kwarg.index] = reflect.ValueOf(kwarg.value)
-			continue
-		}
-		optional[kwarg.index], err = convertReflectValue(reflect.ValueOf(fromVal), param.ReflectType)
+		value, err := convertStarArgument(kwarg.value, param.ReflectType)
 		if err != nil {
 			return nil, fmt.Errorf("error in %s: couldn't convert reflect value for kwarg %q: %w", functionName, param.Name, err)
 		}
+		optional[kwarg.index] = value
 	}
 
 	copies := make(defaultCopies)
@@ -587,18 +583,29 @@ func (copies defaultCopies) clone(v reflect.Value) reflect.Value {
 
 	switch src := v.Interface().(type) {
 	case *starlark.List:
+		if src.IsFrozen() {
+			return v
+		}
 		items := make([]starlark.Value, src.Len())
 		copies[ref] = reflect.ValueOf(starlark.NewList(items))
 		for i := range items {
 			items[i] = copies.cloneStarValue(src.Index(i))
 		}
 	case *starlark.Dict:
+		if src.IsFrozen() {
+			return v
+		}
 		dst := starlark.NewDict(src.Len())
 		copies[ref] = reflect.ValueOf(dst)
 		for _, item := range src.Items() {
 			// The source dictionary has already checked that the key is hashable.
 			_ = dst.SetKey(item[0], copies.cloneStarValue(item[1]))
 		}
+	case *starlark.Set:
+		if src.IsFrozen() {
+			return v
+		}
+		copies[ref] = reflect.ValueOf(src.Clone())
 	default:
 		return v
 	}
