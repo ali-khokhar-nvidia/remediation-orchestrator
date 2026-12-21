@@ -154,8 +154,107 @@ func TestRuntime_ExecuteSimpleScriptWithModule(t *testing.T) {
 	}
 }
 
+func TestStarFnPureCallbacks(t *testing.T) {
+	greet := MakeStarFn("Greet someone.", []Param{
+		{Name: "prefix", Doc: "The greeting."},
+		{Name: "name", Doc: "Who to greet.", Optional: true, Default: "world"},
+	}, []Return{{Name: "greeting", Doc: "The greeting."}},
+		func(prefix, name string) (string, error) { return prefix + " " + name, nil })
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
+		WithBuiltin(ModuleFunc("Greetings.", func(*Session, *slog.Logger) StarDict {
+			return StarDict{
+				"greet": greet,
+				"prefix": MakeStarFn("Get the prefix.", nil, []Return{{Name: "prefix", Doc: "The prefix."}},
+					func() (string, error) { return "hello", nil }),
+			}
+		})),
+	))
+	s, err := rt.LoadScript(&Script{Name: "test.star", Contents: `
+first = greet(prefix())
+second = greet(name="Ada", prefix=prefix())
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.globals["first"] != starlark.String("hello world") || s.globals["second"] != starlark.String("hello Ada") {
+		t.Fatalf("unexpected greetings: %v", s.globals)
+	}
+	params, err := greet.Params(rt)
+	if err != nil || len(params) != 2 || params[0].Name != "prefix" || params[1].Default != "world" {
+		t.Fatalf("greet parameters = %+v, %v", params, err)
+	}
+}
+
+func TestStarFnRejectsInvalidInputs(t *testing.T) {
+	rt := NewRuntime(slogt.New(t))
+	for name, fn := range map[string]any{
+		"missing argument": func() error { return nil },
+		"misplaced thread": func(string, *starlark.Thread) error { return nil },
+		"variadic":         func(...string) error { return nil },
+	} {
+		binding := MakeStarFn("Invalid inputs.", []Param{{Name: "value", Doc: "Value."}}, nil, fn)
+		if _, err := binding.ToStarValue(rt, name); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}
+
+func TestStarFnDefaultsPerCall(t *testing.T) {
+	rt := NewRuntime(slogt.New(t))
+	names := []string{"original"}
+	labels := map[string]any{"names": names, "alias": names}
+	options := starlark.NewDict(1)
+	if err := options.SetKey(starlark.String("names"), starlark.NewList(nil)); err != nil {
+		t.Fatal(err)
+	}
+	fn := MakeStarFn("Change the defaults.", []Param{
+		{Name: "labels", Doc: "Labels.", Optional: true, Default: labels},
+		{Name: "options", Doc: "Options.", Optional: true, Default: options},
+		{Name: "tags", Doc: "Tags.", Optional: true, Default: []string(nil)},
+	}, nil, func(_ *starlark.Thread, labels map[string]any, options starlark.Value, tags []string) error {
+		names := labels["names"].([]string)
+		dict := options.(*starlark.Dict)
+		value, _, err := dict.Get(starlark.String("names"))
+		if err != nil {
+			return err
+		}
+		list := value.(*starlark.List)
+		if len(labels) != 2 || names[0] != "original" || dict.Len() != 1 || list.Len() != 0 || tags != nil {
+			return fmt.Errorf("unexpected defaults: %v, %v, %#v", labels, dict, tags)
+		}
+		labels["extra"] = true
+		names[0] = "changed"
+		if labels["alias"].([]string)[0] != "changed" {
+			return fmt.Errorf("copied the same list twice within a call")
+		}
+		if err := dict.SetKey(starlark.String("extra"), starlark.True); err != nil {
+			return err
+		}
+		return list.Append(starlark.True)
+	})
+	builtin, err := fn.ToStarValue(rt, "change")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(t *testing.T) {
+		t.Helper()
+		if _, err := starlark.Call(&starlark.Thread{}, builtin, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call(t)
+	call(t)
+	for range 8 {
+		t.Run("concurrent", func(t *testing.T) {
+			t.Parallel()
+			call(t)
+		})
+	}
+}
+
 func TestRuntime_ExecuteSimpleScriptWithModuleWithoutWorkflowContext(t *testing.T) {
 	script := "example.coolfunc()"
+	called := false
 	_, err := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("example", ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
@@ -164,6 +263,7 @@ func TestRuntime_ExecuteSimpleScriptWithModuleWithoutWorkflowContext(t *testing.
 					[]Param{},
 					[]Return{},
 					func(ctx workflow.Context) error {
+						called = true
 						return nil
 					},
 				),
@@ -171,10 +271,8 @@ func TestRuntime_ExecuteSimpleScriptWithModuleWithoutWorkflowContext(t *testing.
 		})),
 	)).
 		LoadScript(&Script{Name: "test.star", Contents: script})
-	if err == nil {
-		// we expect an error because the function requires a workflow context
-		// and we don't have one here
-		t.Fatal("expected error, got none")
+	if called || err == nil || !strings.Contains(err.Error(), "cannot call example.coolfunc from outside temporal workflow") {
+		t.Fatalf("wanted a missing workflow context error before calling Go, called=%v, err=%v", called, err)
 	}
 }
 
