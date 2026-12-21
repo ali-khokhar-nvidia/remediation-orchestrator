@@ -132,6 +132,7 @@ func (sd *ServiceDesk) Attrs() scriptrt.StarDict {
 					RequestTypeID:   id,
 					RequestTypeName: name,
 				}, nil
-			}),
+			},
+			scriptrt.AllowDuringValidation()),
 	}
 }

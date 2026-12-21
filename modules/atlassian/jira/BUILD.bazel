@@ -98,6 +98,7 @@ go_test(
         "//modules/atlassian",
         "//modules/messaging",
         "//modules/signalstore",
+        "//modules/workflows",
         "//sdk/scriptrt",
         "//sdk/worker",
         "//sdk/worker/workertest",

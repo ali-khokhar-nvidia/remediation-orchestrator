@@ -92,7 +92,8 @@ func (s *Space) Attrs() scriptrt.StarDict {
 					IssueTypeID:    id,
 					IssueTypeName:  name,
 				}, nil
-			}),
+			},
+			scriptrt.AllowDuringValidation()),
 	}
 }
 

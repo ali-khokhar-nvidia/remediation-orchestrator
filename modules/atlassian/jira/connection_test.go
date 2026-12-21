@@ -13,10 +13,56 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
+
+func TestScopeBuildersLoadDuringMetadataValidation(t *testing.T) {
+	tests := []struct {
+		name     string
+		contents string
+		wantErr  string
+	}{
+		{name: "assets", contents: `scope = jira.open("site").assets("workspace")`},
+		{name: "space", contents: `scope = jira.open("site").space("DEMO")`},
+		{name: "service_desk", contents: `scope = jira.open("site").service_desk(1)`},
+		{name: "work_type", contents: `scope = jira.open("site").space("DEMO").work_type("Bug")`},
+		{name: "request_type", contents: `scope = jira.open("site").service_desk(1).request_type("Hardware")`},
+		{
+			name:     "leaf method",
+			contents: `info = jira.open("site").space("DEMO").info()`,
+			wantErr:  "(*jira.Space).info is not allowed while collecting script metadata",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+				scriptrt.WithBuiltin(workflows.NewModule(nil)),
+				scriptrt.WithModule("messaging", messaging.New()),
+				scriptrt.WithModule(ModuleName, &Module{}),
+			))
+			_, err := rt.LoadScript(
+				&scriptrt.Script{Name: "scope.star", Contents: test.contents},
+				scriptrt.WithMetadataValidationSession(),
+			)
+			if test.wantErr == "" {
+				if err != nil {
+					t.Fatalf("LoadScript() error = %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("LoadScript() error = %v, want %q", err, test.wantErr)
+			}
+		})
+	}
+}
 
 func TestEnsureWorkItemReadsBareKeyDirectly(t *testing.T) {
 	tests := []struct {

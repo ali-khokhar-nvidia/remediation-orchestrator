@@ -234,7 +234,8 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 					ConnectionName: conn.Name,
 					ProjectKey:     key,
 				}, nil
-			}),
+			},
+			scriptrt.AllowDuringValidation()),
 
 		"assets": scriptrt.MakeStarFn("Get an Atlassian Assets workspace scope.",
 			[]scriptrt.Param{
@@ -244,7 +245,8 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 				{Doc: "An AssetsWorkspace handle.", Name: "workspace"},
 			}, func(t *starlark.Thread, workspaceID string) (*AssetsWorkspace, error) {
 				return &AssetsWorkspace{ConnectionName: conn.Name, WorkspaceID: workspaceID}, nil
-			}),
+			},
+			scriptrt.AllowDuringValidation()),
 
 		"service_desk": scriptrt.MakeStarFn("Get a JSM service desk handle. Entry point for SM-portal operations (creating customer requests, looking up by request type). For non-JSM projects, use space() instead.",
 			[]scriptrt.Param{
@@ -264,7 +266,8 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 					ConnectionName: conn.Name,
 					ServiceDeskID:  sdID,
 				}, nil
-			}),
+			},
+			scriptrt.AllowDuringValidation()),
 	}
 	attrs["start_workflow_when"] = scriptrt.MakeStarFn(
 		"Schedule a callback for each work item that matches a JQL query. The query runs against this connection's Jira instance unmodified — write the full JQL including any project / issue-type / request-type clauses you need.",
