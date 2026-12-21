@@ -288,6 +288,57 @@ func TestStarFnIterableArguments(t *testing.T) {
 	}
 }
 
+func TestStarFnConcreteArguments(t *testing.T) {
+	rt := NewRuntime(slogt.New(t))
+	dict := starlark.NewDict(0)
+	number := starlark.MakeInt(42)
+	check := func(fields *starlark.Dict, count starlark.Int, ordinary any) error {
+		n, ok := count.Int64()
+		if fields == nil || !ok || n != 42 || ordinary != int64(42) {
+			return fmt.Errorf("got %v, %v, %T(%v)", fields, count, ordinary, ordinary)
+		}
+		return nil
+	}
+	for name, fn := range map[string]any{
+		"pure": check,
+		"thread": func(_ *starlark.Thread, fields *starlark.Dict, count starlark.Int, ordinary any) error {
+			return check(fields, count, ordinary)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			required := MakeStarFn("Check arguments.", []Param{
+				{Name: "fields", Doc: "Fields."},
+				{Name: "count", Doc: "Count."},
+				{Name: "ordinary", Doc: "Ordinary Go value."},
+			}, nil, fn)
+			optional := MakeStarFn("Check defaults.", []Param{
+				{Name: "fields", Doc: "Fields.", Optional: true, Default: dict},
+				{Name: "count", Doc: "Count.", Optional: true, Default: number},
+				{Name: "ordinary", Doc: "Ordinary Go value.", Optional: true, Default: int64(42)},
+			}, nil, fn)
+			for _, tc := range []struct {
+				fn     *starFn
+				args   starlark.Tuple
+				kwargs []starlark.Tuple
+			}{
+				{required, starlark.Tuple{dict, number, number}, nil},
+				{optional, nil, nil},
+				{optional, nil, []starlark.Tuple{{starlark.String("fields"), dict}}},
+				{optional, nil, []starlark.Tuple{{starlark.String("count"), number}}},
+				{optional, nil, []starlark.Tuple{{starlark.String("ordinary"), number}}},
+			} {
+				builtin, err := tc.fn.ToStarValue(rt, "check")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := starlark.Call(&starlark.Thread{}, builtin, tc.args, tc.kwargs); err != nil {
+					t.Errorf("args=%v kwargs=%v: %v", tc.args, tc.kwargs, err)
+				}
+			}
+		})
+	}
+}
+
 func TestStarFnFrozenDefaults(t *testing.T) {
 	list, dict, set := starlark.NewList(nil), starlark.NewDict(0), starlark.NewSet(0)
 	list.Freeze()
@@ -361,7 +412,10 @@ func TestStarFnDefaultsPerCall(t *testing.T) {
 	if err := set.Insert(starlark.String("original")); err != nil {
 		t.Fatal(err)
 	}
-	labels := map[string]any{"names": names, "alias": names, "set": set}
+	labels := map[string]any{
+		"names": names, "alias": names, "set": set,
+		"index": map[starlark.Value]string{set: "marker"},
+	}
 	options := starlark.NewDict(1)
 	if err := options.SetKey(starlark.String("names"), starlark.NewList(nil)); err != nil {
 		t.Fatal(err)
@@ -379,12 +433,15 @@ func TestStarFnDefaultsPerCall(t *testing.T) {
 			return err
 		}
 		list := value.(*starlark.List)
-		if len(labels) != 3 || names[0] != "original" || dict.Len() != 1 || list.Len() != 0 || tags != nil {
+		if len(labels) != 4 || names[0] != "original" || dict.Len() != 1 || list.Len() != 0 || tags != nil {
 			return fmt.Errorf("unexpected defaults: %v, %v, %#v", labels, dict, tags)
 		}
 		got := flags.(*starlark.Set)
 		if found, _ := got.Has(starlark.String("original")); !found || got.Len() != 1 || got == set || labels["set"] != got {
 			return fmt.Errorf("expected one isolated set shared by both defaults, got %v", got)
+		}
+		if labels["index"].(map[starlark.Value]string)[got] != "marker" {
+			return fmt.Errorf("map key and argument refer to different sets")
 		}
 		if err := got.Insert(starlark.String("extra")); err != nil {
 			return err
@@ -411,6 +468,11 @@ func TestStarFnDefaultsPerCall(t *testing.T) {
 	}
 	call(t)
 	call(t)
+	t.Cleanup(func() {
+		if set.Len() != 1 {
+			t.Errorf("callback changed the original map key: %v", set)
+		}
+	})
 	for range 8 {
 		t.Run("concurrent", func(t *testing.T) {
 			t.Parallel()
