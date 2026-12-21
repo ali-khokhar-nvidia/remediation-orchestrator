@@ -627,7 +627,7 @@ func TestBindStarFnArgs_DeprecatedPositions(t *testing.T) {
 					wantDeprecated = []starlark.Value{ignored}
 					wantSignatureSize = 3
 				}
-				signature, bound, err := bindStarFnArgs("example", params, nil, args, nil)
+				signature, bound, err := bindStarFnArgs("example", starFnSignatures(params, nil), args, nil)
 				if err != nil {
 					t.Fatalf("bindStarFnArgs() error = %v", err)
 				}
@@ -653,7 +653,8 @@ func TestBindStarFnArgs_DeprecatedWithOptionalArgument(t *testing.T) {
 	optionalParams := []ArgType{
 		{Name: "optional_arg", Optional: true, Default: "default", ReflectType: reflect.TypeFor[string]()},
 	}
-	goFunction := reflect.ValueOf(func(_ *starlark.Thread, currentArg, optionalArg string) {})
+	signatures := starFnSignatures(requiredParams, optionalParams)
+	inputs := parseStarFnInputs(reflect.TypeOf(func(_ *starlark.Thread, currentArg, optionalArg string) {}))
 
 	tests := []struct {
 		name              string
@@ -701,14 +702,14 @@ func TestBindStarFnArgs_DeprecatedWithOptionalArgument(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			signature, bound, err := bindStarFnArgs("example", requiredParams, optionalParams, test.args, test.kwargs)
+			signature, bound, err := bindStarFnArgs("example", signatures, test.args, test.kwargs)
 			if err != nil {
 				t.Fatalf("bindStarFnArgs() error = %v", err)
 			}
 			if len(signature.requiredParams) != test.wantSignatureSize {
 				t.Errorf("selected signature has %d parameters, want %d", len(signature.requiredParams), test.wantSignatureSize)
 			}
-			goArguments, err := toGoFnArguments("example", goFunction, signature, bound)
+			goArguments, err := toGoFnArguments("example", inputs.explicit, signature, bound)
 			if err != nil {
 				t.Fatalf("toGoFnArguments() error = %v", err)
 			}
@@ -789,6 +790,24 @@ func TestBindArguments_DuplicateOptionalKeyword(t *testing.T) {
 	_, err := bindArguments("example", signature, nil, kwargs)
 	if err == nil || !strings.Contains(err.Error(), `multiple values for argument "suffix"`) {
 		t.Fatalf("bindArguments() error = %v, want duplicate suffix", err)
+	}
+}
+
+func TestStarFnOptionalConversionOrder(t *testing.T) {
+	fn := MakeStarFn("Test keyword order.", []Param{
+		{Name: "first", Doc: "First.", Optional: true, Default: ""},
+		{Name: "second", Doc: "Second.", Optional: true, Default: ""},
+	}, nil, func(_ *starlark.Thread, first, second string) error { return nil })
+	builtin, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = starlark.Call(&starlark.Thread{}, builtin, nil, []starlark.Tuple{
+		{starlark.String("second"), starlark.True},
+		{starlark.String("first"), starlark.True},
+	})
+	if err == nil || !strings.Contains(err.Error(), `kwarg "second"`) {
+		t.Fatalf("wanted a conversion error for the first keyword supplied, got %v", err)
 	}
 }
 
