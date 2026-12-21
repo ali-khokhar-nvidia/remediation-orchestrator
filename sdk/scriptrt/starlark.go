@@ -186,7 +186,12 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 	}
 
 	nDeprecated := 0
+	names := make(map[string]bool, len(s.params))
 	for _, p := range s.params {
+		if names[p.Name] {
+			return nil, fmt.Errorf("duplicate parameter name %q", p.Name)
+		}
+		names[p.Name] = true
 		if p.Deprecated {
 			nDeprecated++
 		}
@@ -263,13 +268,21 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 	return paramTypes, nil
 }
 
-func (s *starFn) Returns(rt *Runtime) ([]ArgType, error) {
-	if s.gofn.Type().NumOut() < 1 {
-		return nil, fmt.Errorf("expected at least 1 output in go function for the error, got %d", s.gofn.Type().NumOut())
+func (s *starFn) validateReturnSignature() error {
+	fn := s.gofn.Type()
+	n := fn.NumOut()
+	if n == 0 {
+		return fmt.Errorf("expected at least 1 output in go function for the error, got %d", n)
 	}
+	if last := fn.Out(n - 1); last != reflectErrType {
+		return fmt.Errorf("expected last output in go function to be an error type, got %s", last)
+	}
+	return nil
+}
 
-	if s.gofn.Type().Out(s.gofn.Type().NumOut()-1) != reflectErrType {
-		return nil, fmt.Errorf("expected last output in go function to be an error type, got %s", s.gofn.Type().Out(s.gofn.Type().NumOut()-1))
+func (s *starFn) Returns(rt *Runtime) ([]ArgType, error) {
+	if err := s.validateReturnSignature(); err != nil {
+		return nil, err
 	}
 
 	if len(s.returns) != s.gofn.Type().NumOut()-1 {
@@ -313,7 +326,10 @@ func (s *starFn) MarshalJSON() ([]byte, error) {
 func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 	paramTypes, err := s.Params(rt)
 	if err != nil {
-		return nil, fmt.Errorf("couldn't get param types: %w", err)
+		return nil, fmt.Errorf("couldn't get param types for %s: %w", name, err)
+	}
+	if err := s.validateReturnSignature(); err != nil {
+		return nil, fmt.Errorf("invalid return signature for %s: %w", name, err)
 	}
 
 	requiredParams := make([]ArgType, 0)
@@ -340,8 +356,10 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - Document the script arguments in order, omitting the implicit parameters.
 //   - Optional parameters must come after required parameters.
 //   - Optional parameters must provide default values except for *starlark.Function and starlark.Callable.
-//     Use immutable values or containers of such values. Each call gets its own
-//     copy of default maps, slices, Starlark lists and dictionaries.
+//     Use immutable values or containers of such values. Each call gets private copies of
+//     mutable Go maps and slices and Starlark lists, dictionaries and sets. Frozen containers
+//     stay read-only. Slice copies include only visible elements. Identical slice views share
+//     one copy within a call. Distinct overlapping views are copied independently.
 //   - Return docs must be provided for all returns, excluding the error, and in the order that they are defined.
 func MakeStarFn(doc string, params []Param, out []Return, fn interface{}, opts ...StarFnOption) *starFn {
 	gofn := reflect.ValueOf(fn)

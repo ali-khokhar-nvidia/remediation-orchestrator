@@ -871,6 +871,7 @@ func (d *Dict) SetKey(k, v Value) error                         { return d.ht.in
 func (d *Dict) String() string                                  { return toString(d) }
 func (d *Dict) Type() string                                    { return "dict" }
 func (d *Dict) Freeze()                                         { d.ht.freeze() }
+func (d *Dict) IsFrozen() bool                                  { return d.ht.frozen }
 func (d *Dict) Truth() Bool                                     { return d.Len() > 0 }
 func (d *Dict) Hash() (uint32, error)                           { return 0, fmt.Errorf("unhashable type: dict") }
 
@@ -927,6 +928,8 @@ type List struct {
 // NewList returns a list containing the specified elements.
 // Callers should not subsequently modify elems.
 func NewList(elems []Value) *List { return &List{elems: elems} }
+
+func (l *List) IsFrozen() bool { return l.frozen }
 
 func (l *List) Freeze() {
 	if !l.frozen {
@@ -1149,6 +1152,7 @@ func (s *Set) Iterate() Iterator                   { return s.ht.iterate() }
 func (s *Set) String() string                      { return toString(s) }
 func (s *Set) Type() string                        { return "set" }
 func (s *Set) Freeze()                             { s.ht.freeze() }
+func (s *Set) IsFrozen() bool                      { return s.ht.frozen }
 func (s *Set) Hash() (uint32, error)               { return 0, fmt.Errorf("unhashable type: set") }
 func (s *Set) Truth() Bool                         { return s.Len() > 0 }
 
@@ -1221,7 +1225,8 @@ func setFromIterator(iter Iterator) (*Set, error) {
 	return set, nil
 }
 
-func (s *Set) clone() *Set {
+// Clone returns a mutable copy of the set.
+func (s *Set) Clone() *Set {
 	set := new(Set)
 	for e := s.ht.head; e != nil; e = e.next {
 		set.Insert(e.key) // can't fail
@@ -1230,7 +1235,7 @@ func (s *Set) clone() *Set {
 }
 
 func (s *Set) Union(iter Iterator) (Value, error) {
-	set := s.clone()
+	set := s.Clone()
 	var x Value
 	for iter.Next(&x) {
 		if err := set.Insert(x); err != nil {
@@ -1251,7 +1256,7 @@ func (s *Set) InsertAll(iter Iterator) error {
 }
 
 func (s *Set) Difference(other Iterator) (Value, error) {
-	diff := s.clone()
+	diff := s.Clone()
 	var x Value
 	for other.Next(&x) {
 		if _, err := diff.Delete(x); err != nil {
@@ -1302,7 +1307,7 @@ func (s *Set) Intersection(other Iterator) (Value, error) {
 }
 
 func (s *Set) SymmetricDifference(other Iterator) (Value, error) {
-	diff := s.clone()
+	diff := s.Clone()
 	var x Value
 	for other.Next(&x) {
 		found, err := diff.Delete(x)

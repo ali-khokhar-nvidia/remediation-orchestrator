@@ -187,22 +187,181 @@ second = greet(name="Ada", prefix=prefix())
 
 func TestStarFnRejectsInvalidInputs(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
-	for name, fn := range map[string]any{
-		"missing argument": func() error { return nil },
-		"misplaced thread": func(string, *starlark.Thread) error { return nil },
-		"variadic":         func(...string) error { return nil },
+	param := Param{Name: "value", Doc: "Value."}
+	for _, tc := range []struct {
+		name   string
+		params []Param
+		fn     any
+		want   string
+	}{
+		{"missing argument", []Param{param}, func() error { return nil }, "expected 0 non-deprecated params"},
+		{"misplaced thread", []Param{param, {Name: "thread", Doc: "Thread."}}, func(string, *starlark.Thread) error { return nil }, "implicit parameter *starlark.Thread"},
+		{"variadic", []Param{param}, func(...string) error { return nil }, "non-variadic"},
+		{"duplicate", []Param{param, param}, func(string, string) error { return nil }, `duplicate parameter name "value"`},
 	} {
-		binding := MakeStarFn("Invalid inputs.", []Param{{Name: "value", Doc: "Value."}}, nil, fn)
-		if _, err := binding.ToStarValue(rt, name); err == nil {
-			t.Errorf("accepted %s", name)
+		t.Run(tc.name, func(t *testing.T) {
+			binding := MakeStarFn("Invalid inputs.", tc.params, nil, tc.fn)
+			_, err := binding.ToStarValue(rt, "example.check")
+			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "example.check") {
+				t.Fatalf("got %v, want example.check and %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestStarFnReturnSignature(t *testing.T) {
+	rt := NewRuntime(slogt.New(t))
+	for _, tc := range []struct {
+		name  string
+		fn    any
+		valid bool
+	}{
+		{"pure", func() error { return nil }, true},
+		{"thread", func(*starlark.Thread) error { return nil }, true},
+		{"no results", func() {}, false},
+		{"missing error", func() int { return 42 }, false},
+		{"thread missing error", func(*starlark.Thread) int { return 42 }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			binding := MakeStarFn("Check results.", nil, nil, tc.fn)
+			_, docErr := binding.Returns(rt)
+			_, bindErr := binding.ToStarValue(rt, "check")
+			if tc.valid {
+				if docErr != nil || bindErr != nil {
+					t.Fatalf("documentation: %v, binding: %v", docErr, bindErr)
+				}
+				return
+			}
+			if docErr == nil || bindErr == nil || !strings.Contains(bindErr.Error(), docErr.Error()) {
+				t.Fatalf("documentation: %v, binding: %v", docErr, bindErr)
+			}
+		})
+	}
+}
+
+func TestStarFnIterableArguments(t *testing.T) {
+	for _, thread := range []bool{false, true} {
+		t.Run(fmt.Sprintf("thread=%t", thread), func(t *testing.T) {
+			calls := 0
+			process := func(items starlark.Iterable, fields starlark.IterableMapping) error {
+				calls++
+				return nil
+			}
+			var fn any = process
+			if thread {
+				fn = func(_ *starlark.Thread, items starlark.Iterable, fields starlark.IterableMapping) error {
+					return process(items, fields)
+				}
+			}
+			params := []Param{{Name: "items", Doc: "Items."}, {Name: "fields", Doc: "Fields."}}
+			optional := []Param{
+				{Name: "items", Doc: "Items.", Optional: true, Default: starlark.NewList(nil)},
+				{Name: "fields", Doc: "Fields.", Optional: true, Default: starlark.NewDict(0)},
+			}
+			rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Example.", func(*Session, *slog.Logger) StarDict {
+				return StarDict{
+					"required": MakeStarFn("Process.", params, nil, fn),
+					"optional": MakeStarFn("Process.", optional, nil, fn),
+				}
+			}))))
+			for _, tc := range []struct{ script, want string }{
+				{"required([], {})", ""},
+				{"required(items=[], fields={})", ""},
+				{"optional()", ""},
+				{"optional(items=[], fields={})", ""},
+				{"required(True, {})", "expected type starlark.Iterable"},
+				{"required([], [])", "expected type starlark.IterableMapping"},
+				{"optional(items=True)", "expected type starlark.Iterable"},
+				{"optional(fields=[])", "expected type starlark.IterableMapping"},
+			} {
+				calls = 0
+				_, err := rt.LoadScript(&Script{Name: "args.star", Contents: tc.script})
+				if tc.want == "" {
+					if err != nil || calls != 1 {
+						t.Errorf("%s: calls=%d, err=%v", tc.script, calls, err)
+					}
+				} else if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "panic") || calls != 0 {
+					t.Errorf("%s: calls=%d, err=%v, want argument error containing %q", tc.script, calls, err, tc.want)
+				}
+			}
+		})
+	}
+}
+
+func TestStarFnFrozenDefaults(t *testing.T) {
+	list, dict, set := starlark.NewList(nil), starlark.NewDict(0), starlark.NewSet(0)
+	list.Freeze()
+	dict.Freeze()
+	set.Freeze()
+	nested := starlark.NewList([]starlark.Value{list, dict, set})
+	check := func(l, d, s starlark.Value) error {
+		if l.(*starlark.List).Append(starlark.True) == nil {
+			return fmt.Errorf("a frozen list became writable")
 		}
+		if d.(*starlark.Dict).SetKey(starlark.True, starlark.True) == nil {
+			return fmt.Errorf("a frozen dictionary became writable")
+		}
+		if s.(*starlark.Set).Insert(starlark.True) == nil {
+			return fmt.Errorf("a frozen set became writable")
+		}
+		return nil
+	}
+	fn := MakeStarFn("Check frozen defaults.", []Param{
+		{Name: "names", Doc: "Names.", Optional: true, Default: list},
+		{Name: "labels", Doc: "Labels.", Optional: true, Default: dict},
+		{Name: "tags", Doc: "Tags.", Optional: true, Default: set},
+		{Name: "nested", Doc: "Nested.", Optional: true, Default: nested},
+	}, nil, func(names, labels, tags, container starlark.Value) error {
+		if err := check(names, labels, tags); err != nil {
+			return err
+		}
+		values := container.(*starlark.List)
+		if err := values.Append(starlark.None); err != nil {
+			return err
+		}
+		return check(values.Index(0), values.Index(1), values.Index(2))
+	})
+	builtin, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = starlark.Call(&starlark.Thread{}, builtin, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStarFnSliceDefaults(t *testing.T) {
+	backing := []string{"a", "b", "c"}
+	fn := MakeStarFn("Check slice copies.", []Param{
+		{Name: "first", Doc: "First.", Optional: true, Default: backing[:2]},
+		{Name: "second", Doc: "Second.", Optional: true, Default: backing[1:]},
+	}, nil, func(first, second []string) error {
+		if len(first) != 2 || cap(first) != 2 || first[0] != "a" || first[1] != "b" {
+			return fmt.Errorf("unexpected first slice %v, capacity %d", first, cap(first))
+		}
+		first[1] = "changed"
+		if !reflect.DeepEqual(second, []string{"b", "c"}) || backing[1] != "b" {
+			return fmt.Errorf("write leaked: second=%v, original=%v", second, backing)
+		}
+		return nil
+	})
+	builtin, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = starlark.Call(&starlark.Thread{}, builtin, nil, nil); err != nil {
+		t.Fatal(err)
 	}
 }
 
 func TestStarFnDefaultsPerCall(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	names := []string{"original"}
-	labels := map[string]any{"names": names, "alias": names}
+	set := starlark.NewSet(1)
+	if err := set.Insert(starlark.String("original")); err != nil {
+		t.Fatal(err)
+	}
+	labels := map[string]any{"names": names, "alias": names, "set": set}
 	options := starlark.NewDict(1)
 	if err := options.SetKey(starlark.String("names"), starlark.NewList(nil)); err != nil {
 		t.Fatal(err)
@@ -211,7 +370,8 @@ func TestStarFnDefaultsPerCall(t *testing.T) {
 		{Name: "labels", Doc: "Labels.", Optional: true, Default: labels},
 		{Name: "options", Doc: "Options.", Optional: true, Default: options},
 		{Name: "tags", Doc: "Tags.", Optional: true, Default: []string(nil)},
-	}, nil, func(_ *starlark.Thread, labels map[string]any, options starlark.Value, tags []string) error {
+		{Name: "flags", Doc: "Flags.", Optional: true, Default: set},
+	}, nil, func(_ *starlark.Thread, labels map[string]any, options starlark.Value, tags []string, flags starlark.Value) error {
 		names := labels["names"].([]string)
 		dict := options.(*starlark.Dict)
 		value, _, err := dict.Get(starlark.String("names"))
@@ -219,8 +379,15 @@ func TestStarFnDefaultsPerCall(t *testing.T) {
 			return err
 		}
 		list := value.(*starlark.List)
-		if len(labels) != 2 || names[0] != "original" || dict.Len() != 1 || list.Len() != 0 || tags != nil {
+		if len(labels) != 3 || names[0] != "original" || dict.Len() != 1 || list.Len() != 0 || tags != nil {
 			return fmt.Errorf("unexpected defaults: %v, %v, %#v", labels, dict, tags)
+		}
+		got := flags.(*starlark.Set)
+		if found, _ := got.Has(starlark.String("original")); !found || got.Len() != 1 || got == set || labels["set"] != got {
+			return fmt.Errorf("expected one isolated set shared by both defaults, got %v", got)
+		}
+		if err := got.Insert(starlark.String("extra")); err != nil {
+			return err
 		}
 		labels["extra"] = true
 		names[0] = "changed"
