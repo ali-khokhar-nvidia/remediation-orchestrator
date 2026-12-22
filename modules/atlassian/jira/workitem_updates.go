@@ -120,6 +120,10 @@ type workItemUpdates struct {
 	Attachments        []*scriptrt.File               `json:"-"`
 	AttachmentMediaIDs map[string]*scriptrt.File      `json:"-"`
 	RemoteLinks        []*models.RemoteLinkScheme     `json:"-"`
+
+	// matchEmptyIDs treats two missing identifiers as equal when matching a value to
+	// a field's options, which picks the first option. Only for recorded histories.
+	matchEmptyIDs bool
 }
 
 func (u *workItemUpdates) IsEmpty() bool {
@@ -633,6 +637,13 @@ func (u *workItemUpdates) AddRevision(meta *atlassian.WorkItemFieldMetadata, can
 						}
 						avids, err := getStandardIDs(av)
 						if err != nil || avids.Empty() {
+							continue
+						}
+
+						if !u.matchEmptyIDs {
+							if str, ok := v.(string); ok && avids.matchesAny(str) || !ok && avids.Matches(ids) {
+								return av
+							}
 							continue
 						}
 

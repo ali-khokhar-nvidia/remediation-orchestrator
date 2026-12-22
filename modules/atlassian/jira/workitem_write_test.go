@@ -10,10 +10,17 @@ import (
 	"testing"
 
 	"github.com/ctreminiom/go-atlassian/v2/pkg/infra/models"
+	"github.com/neilotoole/slogt"
+	commonpb "go.temporal.io/api/common/v1"
+	enumspb "go.temporal.io/api/enums/v1"
+	historypb "go.temporal.io/api/history/v1"
+	taskqueuepb "go.temporal.io/api/taskqueue/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/converter"
+	temporallog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
@@ -320,5 +327,50 @@ func TestProcessRevisionsRejectsInvalidAssignmentBeforeWriting(t *testing.T) {
 		if revisionErr == nil || result != nil {
 			t.Fatalf("processRevisions returned %#v, %v; want a conversion error", result, revisionErr)
 		}
+	}
+}
+
+// Before options were matched by the identifiers present, an unknown option was written as
+// the first allowed one instead of failing. A run recorded then must still find its edit.
+func TestProcessRevisionsReplaysUnknownOptionWrite(t *testing.T) {
+	const workflowName = "jira-option-write-replay"
+	wi := &WorkItem{Key: "DEMO-1", ID: "1", ConnectionName: "example"}
+	replayer := worker.NewWorkflowReplayer()
+	replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
+		_, err := processRevisions(ctx, &config{
+			WorkItem: wi,
+			FieldsMetadata: map[string]*atlassian.WorkItemFieldMetadata{"customfield_1": {
+				Key: "customfield_1", Operations: []string{"set"},
+				Schema:        &models.IssueFieldSchemaScheme{Type: "option"},
+				AllowedValues: []any{map[string]any{"id": "1", "value": "Memory"}},
+			}},
+		}, []*messaging.Revision{messaging.Field("customfield_1",
+			messaging.SetContent(messaging.FormatText, map[string]any{"value": "Network"}))})
+		return err
+	}, workflow.RegisterOptions{Name: workflowName})
+
+	history := &historypb.History{Events: []*historypb.HistoryEvent{
+		{
+			EventId: 1, EventType: enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
+			Attributes: &historypb.HistoryEvent_WorkflowExecutionStartedEventAttributes{WorkflowExecutionStartedEventAttributes: &historypb.WorkflowExecutionStartedEventAttributes{
+				WorkflowType: &commonpb.WorkflowType{Name: workflowName}, TaskQueue: &taskqueuepb.TaskQueue{Name: "test"},
+			}},
+		},
+		jiraStatusReplayWorkflowTaskScheduledEvent(2),
+		jiraStatusReplayWorkflowTaskStartedEvent(3),
+		jiraStatusReplayWorkflowTaskCompletedEvent(4, 2, 3),
+		jiraStatusReplayActivityTaskScheduledEvent(t, 5, 4, "test", ModuleName+"/"+ActivityWorkItemUpdate, nil),
+		jiraStatusReplayActivityTaskStartedEvent(6, 5),
+		jiraStatusReplayActivityTaskCompletedEvent(t, 7, 5, 6, &workItemEditResult{WorkItem: wi}),
+		jiraStatusReplayWorkflowTaskScheduledEvent(8),
+		jiraStatusReplayWorkflowTaskStartedEvent(9),
+		jiraStatusReplayWorkflowTaskCompletedEvent(10, 8, 9),
+		{
+			EventId: 11, EventType: enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED,
+			Attributes: &historypb.HistoryEvent_WorkflowExecutionCompletedEventAttributes{WorkflowExecutionCompletedEventAttributes: &historypb.WorkflowExecutionCompletedEventAttributes{WorkflowTaskCompletedEventId: 10}},
+		},
+	}}
+	if err := replayer.ReplayWorkflowHistory(temporallog.NewStructuredLogger(slogt.New(t)), history); err != nil {
+		t.Fatalf("replaying a recorded option write: %v", err)
 	}
 }

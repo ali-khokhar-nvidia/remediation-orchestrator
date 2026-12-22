@@ -88,7 +88,9 @@ func shouldSkipCommentRevision(rev *messaging.Revision, privateComments bool, pu
 }
 
 func processRevisions(ctx workflow.Context, cfg *config, revisions []*messaging.Revision) (*WorkItem, error) {
-	update := new(workItemUpdates)
+	update := &workItemUpdates{
+		matchEmptyIDs: workflow.GetVersion(ctx, "jira-match-option-ids", workflow.DefaultVersion, 1) == workflow.DefaultVersion,
+	}
 
 	var reverrs []error
 	// go through all of the revisions and convert them to field updates

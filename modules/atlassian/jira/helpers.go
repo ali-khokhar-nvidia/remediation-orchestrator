@@ -6,6 +6,7 @@ package jira
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/ctreminiom/go-atlassian/v2/pkg/infra/models"
 
@@ -58,6 +59,18 @@ type standardIdentifiers struct {
 
 func (i standardIdentifiers) Empty() bool {
 	return i.ID == "" && i.AccountID == "" && i.Value == "" && i.Name == "" && i.DisplayName == "" && i.Key == ""
+}
+
+// Matches reports whether any identifier present on both sides is equal, ignoring case.
+func (i standardIdentifiers) Matches(other standardIdentifiers) bool {
+	eq := func(a, b string) bool { return a != "" && strings.EqualFold(a, b) }
+	return eq(i.ID, other.ID) || eq(i.AccountID, other.AccountID) || eq(i.Value, other.Value) ||
+		eq(i.Name, other.Name) || eq(i.DisplayName, other.DisplayName) || eq(i.Key, other.Key)
+}
+
+// matchesAny reports whether s equals any identifier present in i, ignoring case.
+func (i standardIdentifiers) matchesAny(s string) bool {
+	return i.Matches(standardIdentifiers{ID: s, AccountID: s, Value: s, Name: s, DisplayName: s, Key: s})
 }
 
 func getStandardIDs(v any) (standardIdentifiers, error) {
