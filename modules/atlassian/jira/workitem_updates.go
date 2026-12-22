@@ -122,7 +122,8 @@ type workItemUpdates struct {
 	RemoteLinks        []*models.RemoteLinkScheme     `json:"-"`
 
 	// matchEmptyIDs treats two missing identifiers as equal when matching a value to
-	// a field's options, which picks the first option. Only for recorded histories.
+	// a field's options, which picks the first option. It also lets a list that matches
+	// no option clear the field. Only for recorded histories.
 	matchEmptyIDs bool
 }
 
@@ -674,7 +675,10 @@ func (u *workItemUpdates) AddRevision(meta *atlassian.WorkItemFieldMetadata, can
 							result = append(result, el)
 						}
 					}
-					return result, nil
+					// Only an empty list may clear the field.
+					if len(result) > 0 || rv.Len() == 0 || u.matchEmptyIDs {
+						return result, nil
+					}
 				default:
 					if el := getval(v); el != nil {
 						// If the field schema is an array type but the caller provided a
