@@ -16,7 +16,6 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -26,7 +25,6 @@ func loadValidatorContractEntrypoint(t *testing.T, args string) (*scriptrt.Entry
 	t.Helper()
 	m := &Module{config: &ModuleConfig{}}
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(m.Doc(), func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
 			return m.ToStarDict(session, logger)
 		}, m.StarTypes()...)),

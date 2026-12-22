@@ -78,7 +78,7 @@ func TestCoreScriptSourcesPreserveTenantContext(t *testing.T) {
 	root, err := db.AddNewScript(activityCtx, "child.star", `load("verification.star", "verify")
 def child():
     return verify()
-testmod.register(child)
+testmod.register(register_workflow(child, max_concurrency=5))
 `, store.DefaultUser)
 	if err != nil {
 		t.Fatal(err)
@@ -242,18 +242,10 @@ func TestExecuteWorkflowDoesNotReloadTheEntrypointScript(t *testing.T) {
 		func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"register": scriptrt.MakeStarFn(
-					"Register the given function as a drain callback entrypoint under its own name.",
-					[]scriptrt.Param{
-						{Name: "fn", Doc: "The Starlark function to register."},
-						{Name: "id_fn", Doc: "The Starlark function that returns the workflow ID."},
-					},
-					[]scriptrt.Return{},
-					func(_ *starlark.Thread, fn, idFn *starlark.Function) error {
-						wf, err := s.RegisterWorkflow(fn, idFn, nil, nil, nil, 0, nil)
-						if err != nil {
-							return err
-						}
-						return RegisterEntrypoint(s, wf, fn.Name(), scriptrt.EntrypointTypeOnDrainNode, nil, nil)
+					"Register a drain callback.",
+					[]scriptrt.Param{{Name: "workflow", Doc: "The drain workflow."}}, nil,
+					func(wf *scriptrt.Workflow) error {
+						return RegisterEntrypoint(s, wf, wf.Name, scriptrt.EntrypointTypeOnDrainNode, nil, nil)
 					},
 				),
 			}
@@ -277,7 +269,7 @@ def callback(node):
     """
     return None
 
-testmod.register(callback, callback_id)
+testmod.register(register_workflow(callback, workflow_id=callback_id))
 `, store.DefaultUser)
 	if err != nil {
 		t.Fatal(err)
@@ -299,12 +291,9 @@ testmod.register(callback, callback_id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	entrypoints, err := session.GetEntrypoints()
+	entrypoint, err := session.GetEntrypoint(scriptrt.EntrypointTypeOnDrainNode, "callback")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(entrypoints) != 1 {
-		t.Fatalf("entrypoints = %d, want 1", len(entrypoints))
 	}
 	args := map[string]any{"node": "node-1"}
 
@@ -317,12 +306,12 @@ testmod.register(callback, callback_id)
 	}{
 		{"entrypoint callback", func(ctx context.Context) WorkflowExecutionRequest {
 			return NewEntrypointWorkflowExecutionRequestFromActivity(ctx, "task-queue", &FilteredEntrypoint{
-				Entrypoint: entrypoints[0], Args: args,
+				Entrypoint: entrypoint, Args: args,
 			}, false)
 		}, 0, "node-1-pinned", ""},
 		{"entrypoint callback with authoritative identity", func(ctx context.Context) WorkflowExecutionRequest {
 			req := NewEntrypointWorkflowExecutionRequestFromActivity(ctx, "task-queue", &FilteredEntrypoint{
-				Entrypoint: entrypoints[0], Args: args,
+				Entrypoint: entrypoint, Args: args,
 			}, false)
 			req.WorkflowID = "controller-owned"
 			req.Options = append(req.Options, WithAuthoritativeWorkflowID())
@@ -330,7 +319,7 @@ testmod.register(callback, callback_id)
 		}, 0, "controller-owned", ""},
 		{"entrypoint callback with empty authoritative identity", func(ctx context.Context) WorkflowExecutionRequest {
 			req := NewEntrypointWorkflowExecutionRequestFromActivity(ctx, "task-queue", &FilteredEntrypoint{
-				Entrypoint: entrypoints[0], Args: args,
+				Entrypoint: entrypoint, Args: args,
 			}, false)
 			req.WorkflowID = ""
 			req.Options = append(req.Options, WithAuthoritativeWorkflowID())
@@ -341,14 +330,14 @@ testmod.register(callback, callback_id)
 		}, 2, "node-1-latest", ""},
 		{"entrypoint callback with pinned config", func(ctx context.Context) WorkflowExecutionRequest {
 			req := NewEntrypointWorkflowExecutionRequestFromActivity(ctx, "task-queue", &FilteredEntrypoint{
-				Entrypoint: entrypoints[0], Args: args,
+				Entrypoint: entrypoint, Args: args,
 			}, false)
 			req.ConfigRef = tenant.ConfigRef{ConfigID: 31}
 			return req
 		}, 0, "", "does not support pinned config 31"},
 		{"entrypoint callback with a different workflow name", func(ctx context.Context) WorkflowExecutionRequest {
 			req := NewEntrypointWorkflowExecutionRequestFromActivity(ctx, "task-queue", &FilteredEntrypoint{
-				Entrypoint: entrypoints[0], Args: args,
+				Entrypoint: entrypoint, Args: args,
 			}, false)
 			req.WorkflowName = "other"
 			return req
@@ -399,7 +388,7 @@ testmod.register(callback, callback_id)
 			TenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
 		}
 		_, executeErr := m.ExecuteWorkflow(t.Context(), NewEntrypointWorkflowExecutionRequestFromActivity(t.Context(), "task-queue", &FilteredEntrypoint{
-			Entrypoint: entrypoints[0], Args: args,
+			Entrypoint: entrypoint, Args: args,
 		}, false))
 		wantErr := "loaded workflow definition needs an activity context"
 		if executeErr == nil || !strings.Contains(executeErr.Error(), wantErr) {

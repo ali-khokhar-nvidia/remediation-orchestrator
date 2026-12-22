@@ -29,7 +29,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/ssh"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
@@ -439,7 +438,6 @@ def main():
 func (f *inspectionFixture) runStarlark(t *testing.T, contents string) {
 	t.Helper()
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(f.sm.Doc(), f.sm.ToStarDict, f.sm.StarTypes()...))))
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "workload.star", Contents: contents})
 	if err != nil {

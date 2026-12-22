@@ -21,7 +21,6 @@ import (
 	kubernetesTesting "k8s.io/client-go/testing"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
@@ -233,7 +232,6 @@ kube_config_path = "/etc/maestro/kubeconfig"
 		return scriptrt.StarDict{}
 	})
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule(ModuleName, emptyModule),
 	))
 	session, err := runtime.LoadScript(&scriptrt.Script{

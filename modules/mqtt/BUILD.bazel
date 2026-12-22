@@ -68,7 +68,6 @@ go_test(
     deps = [
         "//modules",
         "//modules/signalstore",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/identity",
         "//sdk/scriptrt",

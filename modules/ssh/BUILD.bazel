@@ -83,7 +83,6 @@ go_test(
         "//modules/featureflags",
         "//modules/metrics",
         "//modules/noderegistry",
-        "//modules/workflows",
         "//sdk/identity",
         "//sdk/scriptrt",
         "//sdk/sshexec",

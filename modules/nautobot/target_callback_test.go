@@ -13,7 +13,6 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/worker"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/pgxstore"
@@ -52,7 +51,6 @@ func TestTargetFilterUsesRegistrationRuntime(t *testing.T) {
 			t.Fatal(err)
 		}
 		rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(
-			scriptrt.WithBuiltin(workflows.NewModule(nil)),
 			scriptrt.WithModule(alias, &Module{}),
 		))
 		runtimes[id] = rt

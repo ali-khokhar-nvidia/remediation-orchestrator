@@ -19,7 +19,6 @@ go_library(
         "//moduleloader",
         "//modules",
         "//modules/builtins",
-        "//modules/workflows",
         "//sdk/scriptrt",
         "//sdk/worker",
         "//third_party/starlark-go/starlark",

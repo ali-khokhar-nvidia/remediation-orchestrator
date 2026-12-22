@@ -390,7 +390,6 @@ go_test(
         "//modules/slurm",
         "//modules/slurm/slurmutil",
         "//modules/testresultstore/routes",
-        "//modules/workflows",
         "//sdk/auth/authz",
         "//sdk/auth/rbac",
         "//sdk/auth/token",

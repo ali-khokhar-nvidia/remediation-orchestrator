@@ -75,7 +75,6 @@ go_test(
     embed = [":temporal"],
     deps = [
         "//modules",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/htmlutil",
         "//sdk/identity",

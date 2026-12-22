@@ -10,9 +10,30 @@ import (
 	"io/fs"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
+
+// enableImports returns the cleanup for the evaluating file or REPL command.
+// Clones share Load, so clearing the field on the original thread is insufficient.
+func (s *Session) enableImports(thread *starlark.Thread) func() {
+	var active atomic.Pointer[Session]
+	active.Store(s)
+	thread.Load = func(caller *starlark.Thread, name string) (starlark.StringDict, error) {
+		current := active.Load()
+		if current == nil || caller != thread {
+			return nil, errors.New("load() requires active file evaluation or a REPL command")
+		}
+		return current.depScriptLoader.Load(current, caller, name)
+	}
+	return func() { active.Store(nil) }
+}
+
+type loadedDependency struct {
+	script  *Script
+	globals starlark.StringDict
+}
 
 type dependencyScriptLoader struct {
 	mu sync.Mutex
@@ -24,13 +45,13 @@ type dependencyScriptLoader struct {
 	source ScriptSource
 
 	// cache and stack are mutated during Load() and must be accessed under mu.
-	cache map[string]starlark.StringDict
+	cache map[string]loadedDependency
 	stack []string
 }
 
 func newDependencyScriptLoader() *dependencyScriptLoader {
 	return &dependencyScriptLoader{
-		cache: make(map[string]starlark.StringDict),
+		cache: make(map[string]loadedDependency),
 	}
 }
 
@@ -43,7 +64,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	sl.mu.Lock()
 	if env, ok := sl.cache[scriptName]; ok {
 		sl.mu.Unlock()
-		return env, nil
+		return env.globals, nil
 	}
 	if idx := indexOf(sl.stack, scriptName); idx >= 0 {
 		// cycle: stack[idx:] + scriptName
@@ -72,8 +93,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	loadedSession := &Session{
 		rt:                 s.rt,
 		script:             loadedScript,
-		entrypoints:        make(map[string]*Entrypoint),
-		workflows:          make(map[string]*Workflow),
+		declarations:       newDeclarations(),
 		validation:         s.validation,
 		metadataValidation: s.metadataValidation,
 		wctx:               s.wctx,
@@ -91,7 +111,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	}
 
 	sl.mu.Lock()
-	sl.cache[scriptName] = loadedSession.globals
+	sl.cache[scriptName] = loadedDependency{script: loadedScript, globals: loadedSession.globals}
 	sl.mu.Unlock()
 
 	return loadedSession.globals, nil

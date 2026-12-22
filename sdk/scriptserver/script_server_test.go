@@ -20,7 +20,6 @@ import (
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/rbac"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/token"
@@ -61,7 +60,6 @@ func setupScriptServerTest(t *testing.T) (*ScriptServer, *mockstore.MockStore, *
 	logger := slogt.New(t)
 	rt := scriptrt.NewRuntime(logger)
 	mockStore := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt.LoadModules(scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(mockStore))))
 
 	mockTenantStore := tenantstore.NewMockTenantStore()
 	mockTenantStore.UpsertDefaultTenant(context.Background(), tenant.DefaultTenantUUID, "default", "")
@@ -253,7 +251,6 @@ func TestAddNewScript(t *testing.T) {
 	logger := slogt.New(t)
 	rt := scriptrt.NewRuntime(logger)
 	mockStore := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt.LoadModules(scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(mockStore))))
 
 	maestro := core.New(mockStore, rt, worker.NewMockWorker(), nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	mockTenantStore := tenantstore.NewMockTenantStore()

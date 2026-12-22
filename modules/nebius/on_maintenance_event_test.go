@@ -14,7 +14,6 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
@@ -23,7 +22,6 @@ import (
 func TestMaintenanceFiltersUseRegisteredFunctions(t *testing.T) {
 	m := &module{listInstancesFn: temporalutil.NewExecuteActivityFunc[listInstancesArgs, listInstancesResult]("test", "list", nil, temporalutil.DefaultFastTimeout)}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("nebius", m),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "repair.star", Contents: `

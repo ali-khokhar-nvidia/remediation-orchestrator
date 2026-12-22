@@ -69,5 +69,4 @@ import (
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/teleport"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/temporal"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/validation"
-	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 )

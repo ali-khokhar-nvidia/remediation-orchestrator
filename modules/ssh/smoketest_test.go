@@ -13,7 +13,6 @@ import (
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
@@ -151,7 +150,6 @@ func TestSmokeStarRegistersWorkflow(t *testing.T) {
 		return scriptrt.StarDict{}
 	})
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("ssh", emptyModule),
 		scriptrt.WithModule("command", emptyModule),
 	))

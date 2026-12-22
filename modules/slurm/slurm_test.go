@@ -31,7 +31,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/ssh"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/commandtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/ratelimiter"
@@ -3352,7 +3351,6 @@ func TestSyncNodesTableFromSlurmRoutesSeenNodeRecordingByVersion(t *testing.T) {
 func TestOnReserveNodeInvalidReservationPattern(t *testing.T) {
 	sm := &Module{}
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
 			"slurm module",
 			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {

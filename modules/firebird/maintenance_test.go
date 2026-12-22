@@ -19,7 +19,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
@@ -118,7 +117,6 @@ func TestMaintenancePollersPreserveCallbackPolicies(t *testing.T) {
 	)
 
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 			m.Doc(),
 			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
@@ -326,7 +324,6 @@ func TestOnMaintenanceEventRejectsAmbiguousSerializedWorkflowID(t *testing.T) {
 
 	m := &module{}
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 			m.Doc(),
 			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
@@ -362,7 +359,6 @@ func TestOnMaintenanceEventRejectsInvalidSerializedWorkflowIDKey(t *testing.T) {
 
 	m := &module{}
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 			m.Doc(),
 			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
@@ -459,7 +455,6 @@ func TestOnMaintenanceEventOnlyRegistersOutsideWorkflow(t *testing.T) {
 	t.Parallel()
 	m := &module{}
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(m.Doc(), m.ToStarDict, m.StarTypes()...)),
 	))
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `

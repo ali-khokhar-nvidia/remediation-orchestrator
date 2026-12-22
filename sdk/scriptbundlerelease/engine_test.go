@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/neilotoole/slogt"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptbundle"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
@@ -247,7 +246,7 @@ func workflowRuntime(t *testing.T) RuntimeBuilder {
 	return func(context.Context, uuid.UUID, string) (*scriptrt.Runtime, error) {
 		return scriptrt.NewRuntimeWithModules(
 			slogt.New(t),
-			scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(nil))),
+			scriptrt.NewModules(),
 		), nil
 	}
 }

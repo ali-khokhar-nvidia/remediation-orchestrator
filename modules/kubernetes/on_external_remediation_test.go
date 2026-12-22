@@ -30,7 +30,6 @@ import (
 	temporalworker "go.temporal.io/sdk/worker"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
@@ -221,7 +220,7 @@ func TestExternalRemediationDispatchThroughCore(t *testing.T) {
 			tc := temporalmocks.NewClient(t)
 			ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: tc})
 			m := core.NewMinimal(ctx, mockstore.NewMockStore(mockstore.MockStoreData{}),
-				scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()),
+				scriptrt.NewRuntime(slogt.New(t)),
 				worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
 			entrypoint := testExternalRemediationEntrypoint(t, "handoff", false, DefaultExternalRemediationGVR(), scenario.customID)
 			original := *entrypoint.Workflow()
@@ -536,7 +535,6 @@ func testExternalRemediationEntrypoint(t *testing.T, name string, allClusters bo
 	}
 	km := &Module{}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc("kubernetes module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict { return km.ToStarDict(s, l) }, km.StarTypes()...)),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{ID: uuid.New(), Name: "remediate.star", Contents: `
@@ -588,7 +586,6 @@ func TestCRDispatchUIDCompatibility(t *testing.T) {
 				}
 				km := &Module{}
 				runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-					scriptrt.WithBuiltin(workflows.NewModule(nil)),
 					scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc("kubernetes module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict { return km.ToStarDict(s, l) }, km.StarTypes()...)),
 				))
 				source := fmt.Sprintf(`

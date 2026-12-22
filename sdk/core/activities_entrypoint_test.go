@@ -19,15 +19,50 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
+
+func TestPersistWorkflowFromImportedHelper(t *testing.T) {
+	ctx := t.Context()
+	rt := scriptrt.NewRuntime(slogt.New(t))
+	shared := &scriptrt.Script{Name: "shared.star", Contents: `
+def declare(fn):
+    return register_workflow(fn)
+`}
+	for _, call := range []string{"wf = register_workflow(repair)", "wf = declare(repair)", "declare(repair)"} {
+		t.Run(call, func(t *testing.T) {
+			st := mockstore.NewMockStore(mockstore.MockStoreData{})
+			root, err := st.AddNewScript(ctx, "breakfix.star", `load("shared.star", "declare")
+def repair():
+    pass
+`+call, store.DefaultUser)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, err := rt.LoadScript(root, scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{shared.Name: shared}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = PersistEntrypoints(ctx, st, s); err != nil {
+				t.Fatal(err)
+			}
+			entries, err := st.GetEntrypointsByScriptID(ctx, root.ID, scriptrt.EntrypointTypeHTTP)
+			if err != nil || len(entries) != 1 || entries[0].Name != "repair" {
+				t.Fatalf("HTTP entrypoints = %v, %v", entries, err)
+			}
+			workflows, err := st.GetWorkflows(ctx)
+			if err != nil || len(workflows) != 1 || workflows[0].WorkflowName != "repair" {
+				t.Fatalf("catalog = %v, %v", workflows, err)
+			}
+		})
+	}
+}
 
 func TestPersistEntrypointsSynchronizesWorkflowCatalog(t *testing.T) {
 	ctx := t.Context()
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt := scriptrt.NewRuntime(slogt.New(t))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), testScheduleRegistrar())
 
-	persist := func(contents string, entrypointTypes ...scriptrt.EntrypointType) {
+	persist := func(contents string) {
 		t.Helper()
 		script, err := st.AddNewScript(ctx, "script.star", contents, store.DefaultUser)
 		if err != nil {
@@ -37,31 +72,12 @@ func TestPersistEntrypointsSynchronizesWorkflowCatalog(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(entrypointTypes) > 0 {
-			value, err := session.GetGlobal("workflow")
-			if err != nil {
-				t.Fatal(err)
-			}
-			fn, ok := value.(*starlark.Function)
-			if !ok {
-				t.Fatalf("workflow global has type %T, want *starlark.Function", value)
-			}
-			workflow, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 5, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, entrypointType := range entrypointTypes {
-				if err := RegisterEntrypoint(session, workflow, string(entrypointType), entrypointType, nil, nil); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
 		if err := PersistEntrypoints(ctx, st, session); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	persist("def workflow():\n    pass\n", scriptrt.EntrypointTypeHTTP, scriptrt.EntrypointTypeSchedule)
+	persist("def workflow():\n    pass\ntestmod.register(register_workflow(workflow, max_concurrency=5))\n")
 	workflows, err := st.GetWorkflows(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +86,7 @@ func TestPersistEntrypointsSynchronizesWorkflowCatalog(t *testing.T) {
 		t.Fatalf("workflows = %+v, want one deduplicated workflow", workflows)
 	}
 
-	persist("def workflow():\n    return None\n", scriptrt.EntrypointTypeHTTP)
+	persist("def workflow():\n    return None\nregister_workflow(workflow, max_concurrency=5)\n")
 	workflows, err = st.GetWorkflows(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -279,30 +295,17 @@ func TestEntrypointExistsSupportsRecordedEntrypointPayloads(t *testing.T) {
 
 const getEntrypointsFromStoreActivityName = "core/get_entrypoints_from_store"
 
-// testScheduleRegistrar is a minimal inline module exposing a "register"
-// builtin that calls RegisterWorkflow+RegisterEntrypoint, so a script's own
-// top-level Starlark code can self-register a schedule entrypoint the same
-// way production modules do. This is required for
-// loadEntrypointsWithDeps to resolve an entrypoint on a freshly reloaded
-// session: entrypoints live in a session's in-memory map populated only by
-// executing the script, never by copying an earlier session's registrations.
+// Reloading a script must recreate the schedule from its top-level code.
 func testScheduleRegistrar() *scriptrt.Modules {
 	return scriptrt.NewModules(scriptrt.WithModule("testmod", scriptrt.ModuleFunc(
 		"Test-only helper for registering a schedule entrypoint.",
 		func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"register": scriptrt.MakeStarFn(
-					"Register the given function as a schedule entrypoint under its own name.",
-					[]scriptrt.Param{
-						{Name: "fn", Doc: "The Starlark function to register."},
-					},
-					[]scriptrt.Return{},
-					func(_ *starlark.Thread, fn *starlark.Function) error {
-						wf, err := s.RegisterWorkflow(fn, nil, nil, nil, nil, 5, nil)
-						if err != nil {
-							return err
-						}
-						return RegisterEntrypoint(s, wf, fn.Name(), scriptrt.EntrypointTypeSchedule, nil, nil)
+					"Schedule a registered workflow.",
+					[]scriptrt.Param{{Name: "workflow", Doc: "The scheduled workflow."}}, nil,
+					func(wf *scriptrt.Workflow) error {
+						return RegisterEntrypoint(s, wf, wf.Name, scriptrt.EntrypointTypeSchedule, nil, nil)
 					},
 				),
 			}
@@ -316,7 +319,7 @@ func testScheduleRegistrar() *scriptrt.Modules {
 // the same way PersistEntrypoints indexes a production script's registrations.
 func persistScheduleEntrypoint(t *testing.T, ctx context.Context, st store.Store, rt *scriptrt.Runtime, scriptName, entrypointName string) {
 	t.Helper()
-	contents := fmt.Sprintf("def %s():\n    pass\n\ntestmod.register(%s)\n", entrypointName, entrypointName)
+	contents := fmt.Sprintf("def %s():\n    pass\n\ntestmod.register(register_workflow(%s, max_concurrency=5))\n", entrypointName, entrypointName)
 	script, err := st.AddNewScript(ctx, scriptName, contents, store.DefaultUser)
 	if err != nil {
 		t.Fatalf("AddNewScript(%s) error = %v", scriptName, err)

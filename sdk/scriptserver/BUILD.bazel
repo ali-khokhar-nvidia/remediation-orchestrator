@@ -72,7 +72,6 @@ go_test(
         "no-remote-exec",
     ],
     deps = [
-        "//modules/workflows",
         "//sdk/auth/authz",
         "//sdk/auth/rbac",
         "//sdk/auth/token",

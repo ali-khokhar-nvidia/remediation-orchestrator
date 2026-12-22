@@ -23,7 +23,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // TestGetDynamicConfig_ForwardsConfigRef guards the worker-side half of the
@@ -259,15 +258,6 @@ func newProbeRuntime(t *testing.T, label string, executed *string) *scriptrt.Run
 	t.Helper()
 	mod := scriptrt.ModuleFunc("test probe module", func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 		return scriptrt.StarDict{
-			"register": scriptrt.MakeStarFn(
-				"Registers a workflow.",
-				[]scriptrt.Param{{Name: "fn", Doc: "Workflow function."}},
-				nil,
-				func(_ *starlark.Thread, fn *starlark.Function) error {
-					_, err := s.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
-					return err
-				},
-			),
 			"mark": scriptrt.MakeStarFn(
 				"Marks execution.",
 				nil,
@@ -306,7 +296,7 @@ func TestGetScriptWorkflowDefinition_WithTenantRuntimeBuilder(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			st := mockstore.NewMockStore(mockstore.MockStoreData{})
-			script, err := st.AddNewScript(context.Background(), "probe.star", "def run():\n    probe.mark()\nprobe.register(run)\n", "test-user")
+			script, err := st.AddNewScript(context.Background(), "probe.star", "def run():\n    probe.mark()\nregister_workflow(run)\n", "test-user")
 			if err != nil {
 				t.Fatalf("AddNewScript: %v", err)
 			}

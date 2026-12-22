@@ -331,6 +331,25 @@ func (s *starFn) MarshalJSON() ([]byte, error) {
 }
 
 func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
+	signatures, err := s.signatures(rt, name)
+	if err != nil {
+		return nil, err
+	}
+	return starlark.NewBuiltin(name, func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+		if isMetadataValidationThread(thread) && !s.allowedDuringValidation {
+			return starlark.None, fmt.Errorf("%s is not allowed while collecting script metadata", name)
+		}
+		kwargs, opts := extractMaestroOptions(kwargs)
+		goArgs, bindErr := s.bindArguments(rt, name, signatures, thread, args, kwargs)
+		if bindErr != nil {
+			return starlark.None, bindErr
+		}
+		value, callErr := makeStarOut(rt, s.gofn.Call(goArgs))
+		return wrapCallResult(name, value, callErr, opts)
+	}), nil
+}
+
+func (s *starFn) signatures(rt *Runtime, name string) ([]starFnSignature, error) {
 	paramTypes, err := s.Params(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get param types for %s: %w", name, err)
@@ -350,7 +369,7 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 		}
 	}
 
-	return makeStarFnWithKwargs(rt, name, s.gofn, s.inputs, requiredParams, optionalParams, s.allowedDuringValidation), nil
+	return starFnSignatures(requiredParams, optionalParams), nil
 }
 
 // MakeStarFn creates a builtin Starlark function from a Go function.

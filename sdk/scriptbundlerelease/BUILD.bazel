@@ -27,7 +27,6 @@ go_test(
     srcs = ["engine_test.go"],
     embed = [":scriptbundlerelease"],
     deps = [
-        "//modules/workflows",
         "//sdk/scriptbundle",
         "//sdk/scriptrt",
         "@com_github_google_uuid//:uuid",

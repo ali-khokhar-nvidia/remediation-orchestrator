@@ -15,7 +15,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/builtins"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
@@ -67,7 +66,6 @@ func Generate(specDocs SpecDocs, moduleConfigTOML ...string) (*Reference, error)
 
 	rt.LoadModules(scriptrt.NewModules(
 		scriptrt.WithBuiltin(builtinModule),
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 	))
 
 	docs, err := generateDocs(rt)

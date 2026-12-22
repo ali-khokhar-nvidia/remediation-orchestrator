@@ -121,7 +121,6 @@ go_test(
         "//modules/slurm/slurmseed",
         "//modules/slurm/slurmutil",
         "//modules/ssh",
-        "//modules/workflows",
         "//sdk/auth/authz",
         "//sdk/auth/rbac",
         "//sdk/auth/token",

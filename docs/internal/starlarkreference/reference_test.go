@@ -143,7 +143,7 @@ func TestWritePagesUsesCategoryRoutes(t *testing.T) {
 		"globals/constants.mdx": pageGeneratorSourcePath,
 		"globals/maestro.mdx":   referenceGeneratorSourcePath,
 		"modules/math.mdx":      coreBuiltinDocsSourcePath,
-		"types/workflow.mdx":    "modules/workflows/workflows.go",
+		"types/workflow.mdx":    "sdk/scriptrt/scriptrt.go",
 	}
 	for generatedFile, sourcePath := range expectedEditSources {
 		content, err := os.ReadFile(filepath.Join(dir, generatedFile))

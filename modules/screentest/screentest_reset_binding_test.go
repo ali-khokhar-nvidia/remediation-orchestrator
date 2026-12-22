@@ -18,7 +18,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -66,7 +65,6 @@ func runResetStarlark(t *testing.T, starBody string) resetBindingRun {
 	env.RegisterActivityWithOptions(resetTestsFn, activity.RegisterOptions{Name: "screentest/reset_pipeline_domain_test"})
 
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {

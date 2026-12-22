@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"go.temporal.io/sdk/workflow"
@@ -284,37 +283,18 @@ func (rt *Runtime) logDeprecatedClusterIDArg(thread *starlark.Thread, function, 
 	rt.LogClusterIDFilterUsage(wctx, function, clusterID)
 }
 
-// makeStarFnWithKwargs keeps execution separate from binding so accepted
-// signatures share conversion, execution context, and result handling.
-func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, inputs starFnInputs, requiredParams, optionalParams []ArgType, allowedDuringValidation bool) *starlark.Builtin {
-	signatures := starFnSignatures(requiredParams, optionalParams)
-	return starlark.NewBuiltin(name, func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-		if isMetadataValidationThread(thread) && !allowedDuringValidation {
-			return starlark.None, fmt.Errorf("%s is not allowed while collecting script metadata", name)
-		}
-
-		kwargs, maestroOptions := extractMaestroOptions(kwargs)
-		matchedStarFnSignature, boundStarFnArgs, err := bindStarFnArgs(name, signatures, args, kwargs)
-		if err != nil {
-			return starlark.None, err
-		}
-
-		recordDeprecatedArguments(rt, thread, name, boundStarFnArgs.deprecatedValues)
-
-		goArguments, err := toGoFnArguments(thread, name, inputs.explicit, matchedStarFnSignature, boundStarFnArgs)
-		if err != nil {
-			return starlark.None, err
-		}
-
-		goArguments, err = inputs.prependContext(name, thread, goArguments)
-		if err != nil {
-			return starlark.None, err
-		}
-
-		results := gofn.Call(goArguments)
-
-		return fromGoFnResults(rt, name, results, maestroOptions)
-	})
+// bindArguments checks the script arguments and supplies implicit inputs before invoking Go.
+func (s *starFn) bindArguments(rt *Runtime, name string, signatures []starFnSignature, thread *starlark.Thread, args starlark.Tuple, kwargs []starlark.Tuple) ([]reflect.Value, error) {
+	signature, bound, err := bindStarFnArgs(name, signatures, args, kwargs)
+	if err != nil {
+		return nil, err
+	}
+	recordDeprecatedArguments(rt, thread, name, bound.deprecatedValues)
+	goArgs, err := toGoFnArguments(thread, name, s.inputs.explicit, signature, bound)
+	if err != nil {
+		return nil, err
+	}
+	return s.inputs.prependContext(name, thread, goArgs)
 }
 
 // newStarFnSignature gives each binding attempt complete lookup rules without
@@ -498,14 +478,11 @@ func convertStarArgument(thread *starlark.Thread, value starlark.Value, target r
 		if fn == nil {
 			return reflect.Value{}, fmt.Errorf("expected function, got a nil function pointer")
 		}
-		var owner *callbackOwner
-		if active, ok := thread.Local(callbackOwnerKey).(*atomic.Pointer[callbackOwner]); ok {
-			owner = active.Load()
-		}
-		if owner == nil {
+		active := currentEvaluation(thread)
+		if active == nil {
 			return reflect.Value{}, fmt.Errorf("binding a callback requires active file evaluation")
 		}
-		return reflect.ValueOf(&Callback{fn: fn, owner: *owner}), nil
+		return reflect.ValueOf(&Callback{fn: fn, owner: active.owner}), nil
 	case reflect.TypeFor[starlark.Value](), reflect.TypeFor[starlark.IterableMapping](), reflect.TypeFor[starlark.Iterable]():
 		// A Go slice or map would lose the original Starlark interfaces.
 		return convertReflectValue(reflect.ValueOf(value), target)
@@ -656,11 +633,8 @@ func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, 
 	return args, nil
 }
 
-// fromGoFnResults keeps function errors eligible for Result wrapping without
-// wrapping argument-binding or conversion failures.
-func fromGoFnResults(rt *Runtime, functionName string, out []reflect.Value, maestroOpts map[string]interface{}) (starlark.Value, error) {
-	outVal, err := makeStarOut(rt, out)
-
+// Only results of permitted calls are eligible for Result wrapping.
+func wrapCallResult(functionName string, outVal starlark.Value, err error, maestroOpts map[string]interface{}) (starlark.Value, error) {
 	// Check if we should wrap in Result type
 	if maestroOpts != nil {
 		if useResult, ok := maestroOpts["use_result"].(bool); ok && useResult {

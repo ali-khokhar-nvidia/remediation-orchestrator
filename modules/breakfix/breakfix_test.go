@@ -26,7 +26,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/orchestration"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
@@ -119,7 +118,7 @@ breakfix.on_fact("repair_candidate", wf, "inventory", inventory.facts.asset_heal
 				t.Fatal(catalogErr)
 			}
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-				scriptrt.WithBuiltin(workflows.NewModule(nil)), scriptrt.WithModule("breakfix", m),
+				scriptrt.WithModule("breakfix", m),
 				scriptrt.WithModule("inventory", scriptrt.ModuleFunc("Inventory facts", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 					return scriptrt.StarDict{"facts": scriptrt.MakeStarValue("Facts", catalog)}
 				}, knowledgestar.StarTypes()...)),
@@ -325,7 +324,7 @@ func TestOnFactWorkflowParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)), scriptrt.WithModule("breakfix", m),
+		scriptrt.WithModule("breakfix", m),
 		scriptrt.WithModule("inventory", scriptrt.ModuleFunc("Inventory facts", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"facts": scriptrt.MakeStarValue("Facts", catalog)}
 		}, knowledgestar.StarTypes()...)),
@@ -417,7 +416,7 @@ func TestRepairShapeAfterSerialization(t *testing.T) {
 		t.Fatal(err)
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)), scriptrt.WithModule("breakfix", m),
+		scriptrt.WithModule("breakfix", m),
 	))
 	const repairDoc = "Args:\n        repair: dict[string:any], Triggering observation."
 	const regionDoc = "\n    Kwargs:\n        region: string, Optional region."

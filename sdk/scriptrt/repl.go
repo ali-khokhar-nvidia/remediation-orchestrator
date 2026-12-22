@@ -120,7 +120,11 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 
 	var output strings.Builder
 
-	thread := s.getThread()
+	thread := &starlark.Thread{}
+	if s.depScriptLoader != nil {
+		command := &Session{rt: s.rt, logger: s.logger, script: &Script{Name: "<repl>"}, depScriptLoader: s.depScriptLoader}
+		defer command.enableImports(thread)()
+	}
 	// Local and imported functions print to the command that calls them.
 	thread.Print = func(_ *starlark.Thread, msg string) {
 		output.WriteString(msg)
@@ -245,6 +249,7 @@ func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
 	// Add help() builtin for documentation
 	builtIns["help"] = MakeHelpBuiltin(s.rt)
 
+	builtIns[registerWorkflowName] = s.rt.registration.value
 	return builtIns, nil
 }
 
@@ -263,30 +268,6 @@ func (s *REPLSession) buildNamedModule(name string, module Module, builtIns star
 	}
 	builtIns[name] = starlarkstruct.FromStringDict(starlarkstruct.Default, starDict)
 	return nil
-}
-
-// getThread creates a new thread for REPL execution
-func (s *REPLSession) getThread() *starlark.Thread {
-	t := &starlark.Thread{
-		Print: func(thread *starlark.Thread, msg string) {
-			s.logger.Info(msg, slog.String("session", "repl"))
-		},
-	}
-	if s.depScriptLoader != nil {
-		loader := s.depScriptLoader
-		stubSession := &Session{
-			rt:              s.rt,
-			logger:          s.logger,
-			script:          &Script{Name: "<repl>"},
-			entrypoints:     make(map[string]*Entrypoint),
-			workflows:       make(map[string]*Workflow),
-			depScriptLoader: loader,
-		}
-		t.Load = func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
-			return loader.Load(stubSession, thread, scriptName)
-		}
-	}
-	return t
 }
 
 // Reset clears the session state, keeping only the builtin modules

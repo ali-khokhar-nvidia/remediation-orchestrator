@@ -31,7 +31,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm/slurmutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -3384,7 +3383,6 @@ slurm.on_drain_node(
 	}
 	slurmModule := &Module{}
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
 			"slurm module",
 			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
@@ -3847,7 +3845,6 @@ func testSlurmCallbackActivities(
 	store := mockstore.NewMockStore(mockstore.MockStoreData{Scripts: []scriptrt.Script{script}})
 	slurmModule := &Module{}
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Observe the handler.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"record_handler": scriptrt.MakeStarFn("Record a call.", nil, nil, func() error {
 				if recordHandler != nil {

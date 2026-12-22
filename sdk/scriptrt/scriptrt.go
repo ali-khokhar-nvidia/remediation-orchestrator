@@ -51,7 +51,7 @@ var (
 	temporalLocalKey             = "temporal-context"
 	localStorageInWorkflowCtxKey = "workflow-context-local-storage"
 	metadataValidationLocalKey   = "metadata-validation"
-	callbackOwnerKey             = "scriptrt.callbackOwner"
+	evaluationKey                = "scriptrt.evaluation"
 )
 
 const (
@@ -83,7 +83,8 @@ func WithThreadLocalStorageInContext(ctx workflow.Context, localStorage *ThreadL
 }
 
 type Runtime struct {
-	logger *slog.Logger
+	registration *workflowBinding
+	logger       *slog.Logger
 
 	moduleMu       sync.RWMutex
 	namedModules   map[string]Module
@@ -121,11 +122,7 @@ type Session struct {
 
 	wctx workflow.Context
 
-	entrypoints map[string]*Entrypoint
-	etLock      sync.RWMutex
-
-	workflows map[string]*Workflow
-	wfLock    sync.Mutex
+	declarations *declarations
 
 	validation         bool
 	metadataValidation bool
@@ -137,6 +134,8 @@ func NewRuntime(logger *slog.Logger) *Runtime {
 		starTypes: make(map[string]*customStarType),
 	}
 
+	rt.registerStarType("", MakeStarTypeWithName("A workflow object.", &Workflow{}, "workflows.Workflow"))
+	rt.registration = newWorkflowBinding(rt)
 	return rt
 }
 
@@ -277,6 +276,9 @@ func (rt *Runtime) StarModules() map[string]*StarModule {
 		modules[name] = mod
 	}
 	addDocOnlyBuiltins(modules[""])
+	delete(modules, registerWorkflowName)
+	delete(modules[""].Constants, registerWorkflowName)
+	modules[""].Functions[registerWorkflowName] = rt.registration
 
 	return modules
 }
@@ -451,8 +453,7 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 	s := &Session{
 		rt:              rt,
 		script:          script,
-		entrypoints:     make(map[string]*Entrypoint),
-		workflows:       make(map[string]*Workflow),
+		declarations:    newDeclarations(),
 		depScriptLoader: newDependencyScriptLoader(),
 	}
 
@@ -543,14 +544,7 @@ func (s *Session) executeGlobal() error {
 			return
 		}
 
-		thread := s.getThread()
-		// A cloned thread shares this reference and can outlive evaluation.
-		// Expire the reference without changing an owner already in use.
-		var active atomic.Pointer[callbackOwner]
-		active.Store(&callbackOwner{rt: s.rt, name: s.script.Name})
-		thread.SetLocal(callbackOwnerKey, &active)
-		defer active.Store(nil)
-		globals, err = prog.Init(thread, builtIns)
+		globals, err = s.evaluate(prog, builtIns)
 		//workflowcheck:ignore freezing Starlark globals iterates a map in order-independent fashion, matching starlark.ExecFileOptions
 		globals.Freeze()
 		if err != nil {
@@ -570,6 +564,25 @@ func (s *Session) executeGlobal() error {
 	s.globals = globals
 
 	return nil
+}
+
+// evaluate limits both registration and imports to this call, even if a
+// module saves the thread, a clone or the loader itself.
+func (s *Session) evaluate(prog *starlark.Program, builtIns starlark.StringDict) (starlark.StringDict, error) {
+	thread := s.getThread()
+	defer s.enableImports(thread)()
+	var active atomic.Pointer[fileEvaluation]
+	active.Store(&fileEvaluation{
+		thread:       thread,
+		owner:        callbackOwner{rt: s.rt, name: s.script.Name},
+		script:       s.script,
+		declarations: s.declarations,
+		validation:   s.validation,
+		dependencies: s.depScriptLoader,
+	})
+	thread.SetLocal(evaluationKey, &active)
+	defer active.Store(nil)
+	return prog.Init(thread, builtIns)
 }
 
 func (s *Session) constructBuiltIns() (starlark.StringDict, error) {
@@ -618,6 +631,7 @@ func (s *Session) constructBuiltIns() (starlark.StringDict, error) {
 	// Add param builtin for passing parameters to functions used in agent workflows
 	builtIns["param"] = MakeParamBuiltin()
 
+	builtIns[registerWorkflowName] = s.rt.registration.value
 	return builtIns, nil
 }
 
@@ -717,125 +731,16 @@ func (s *Session) GetGlobal(key string) (starlark.Value, error) {
 	return s.globals[key], nil
 }
 
-func (s *Session) GetWorkflow(name string) (*Workflow, error) {
-	wf, ok := s.workflows[name]
-	if !ok {
-		return nil, fmt.Errorf("workflow %s not found", name)
-	}
-
-	return wf, nil
-}
-
-func (s *Session) RegisterWorkflow(
-	fn *starlark.Function,
-	idFn *starlark.Function,
-	onErrorFn *starlark.Function,
-	onCancelFn *starlark.Function,
-	queryFn *starlark.Function,
-	maxConcurrency int,
-	cbConfig *CircuitBreaker,
-) (*Workflow, error) {
-	s.wfLock.Lock()
-	defer s.wfLock.Unlock()
-
-	if _, ok := s.workflows[fn.Name()]; ok {
-		return nil, fmt.Errorf("workflow %s already registered", fn.Name())
-	}
-
-	wf := &Workflow{
-		Name:           fn.Name(),
-		Script:         s.script.Name,
-		MainFn:         fn,
-		IDFn:           idFn,
-		OnErrorFn:      onErrorFn,
-		OnCancelFn:     onCancelFn,
-		QueryFn:        queryFn,
-		MaxConcurrency: maxConcurrency,
-		CircuitBreaker: cbConfig,
-	}
-
-	s.workflows[wf.Name] = wf
-	return wf, nil
-}
-
-func (s *Session) GetEntrypoints() ([]*Entrypoint, error) {
-	s.etLock.RLock()
-	defer s.etLock.RUnlock()
-
-	entrypoints := make([]*Entrypoint, 0)
-	for _, e := range s.entrypoints {
-		entrypoints = append(entrypoints, e)
-	}
-
-	return entrypoints, nil
-}
-
-func (s *Session) GetEntrypoint(et EntrypointType, name string) (*Entrypoint, error) {
-	s.etLock.RLock()
-	defer s.etLock.RUnlock()
-
-	id := fmt.Sprintf("%s_%s", et, name)
-	e, ok := s.entrypoints[id]
-	if !ok {
-		return nil, fmt.Errorf("entrypoint %s not found", name)
-	}
-
-	return e, nil
-}
-
-func (s *Session) RegisterEntrypoint(wf *Workflow, name string, et EntrypointType, args map[string]any, opts map[string]any) (*Entrypoint, error) {
-	s.etLock.Lock()
-	defer s.etLock.Unlock()
-
-	argTypes, err := NewArgTypes(s.rt, wf.MainFn)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create arg types: %w", err)
-	}
-
-	if opts == nil {
-		opts = make(map[string]any)
-	}
-
-	e := &Entrypoint{
-		name:         name,
-		et:           et,
-		workflowName: wf.MainFn.Name(),
-		workflow:     wf,
-		baseArgs:     args,
-		argTypes:     &argTypes,
-		scriptID:     s.script.ID,
-		scriptName:   s.script.Name,
-		opts:         opts,
-	}
-
-	// temporary ID to make sure entrypoints are unique for the same type within a script
-	id := fmt.Sprintf("%s_%s", et, name)
-
-	if _, ok := s.entrypoints[id]; ok {
-		return nil, fmt.Errorf("entrypoint %s already registered", id)
-	}
-
-	s.entrypoints[id] = e
-	return e, nil
-}
-
 func (s *Session) getThread() *starlark.Thread {
+	logger, filename := s.logger, s.script.Name
 	printFn := func(thread *starlark.Thread, msg string) {
-		s.logger.Info(msg, slog.String("script_filename", s.script.Name))
+		logger.Info(msg, slog.String("script_filename", filename))
 	}
 	if s.validation {
 		printFn = func(*starlark.Thread, string) {}
 	}
 
-	t := &starlark.Thread{
-		Print: printFn,
-		Load: func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
-			if s.depScriptLoader == nil {
-				return nil, errors.New("load() is not configured for this session")
-			}
-			return s.depScriptLoader.Load(s, thread, scriptName)
-		},
-	}
+	t := &starlark.Thread{Print: printFn}
 	if s.metadataValidation {
 		t.SetMaxExecutionSteps(metadataValidationMaxSteps)
 		t.OnMaxSteps = func(thread *starlark.Thread) {

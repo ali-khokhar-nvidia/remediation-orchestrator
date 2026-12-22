@@ -24,7 +24,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
@@ -112,7 +111,6 @@ func TestSendPipelineNotificationStarlarkDispatchesWithoutSlackSender(t *testing
 	env.RegisterActivityWithOptions(activityFn, activity.RegisterOptions{Name: "screentest/send_pipeline_notification"})
 
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
@@ -196,7 +194,6 @@ func TestSendPipelineNotificationsStarlarkDispatchesOneActivity(t *testing.T) {
 	env.RegisterActivityWithOptions(activityFn, activity.RegisterOptions{Name: "screentest/send_pipeline_notifications"})
 
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {

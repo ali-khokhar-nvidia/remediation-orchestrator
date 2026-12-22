@@ -10,7 +10,6 @@ import (
 	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/client"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
@@ -23,9 +22,7 @@ func TestAnalysisReplayerOptionsApplyIndexerFiltersOnly(t *testing.T) {
 	logger := slogt.New(t)
 	temporalClient := temporaltest.SetupInProcessTestTemporal(t).GetClient()
 	store := mockstore.NewMockStore(mockstore.MockStoreData{})
-	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(store)),
-	))
+	runtime := scriptrt.NewRuntime(logger)
 	script, err := store.AddNewScript(t.Context(), "analysis-filtering.star", `
 def ignored_helper(value):
     return value

@@ -13,7 +13,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
@@ -56,7 +55,6 @@ func TestSetNodeRegistryPopulatorInMetadataValidationSession(t *testing.T) {
 	runtime := scriptrt.NewRuntimeWithModules(
 		slogt.New(t),
 		scriptrt.NewModules(
-			scriptrt.WithBuiltin(workflows.NewModule(nil)),
 			scriptrt.WithModule("scriptnoderegistrypopulator", module),
 		),
 	)

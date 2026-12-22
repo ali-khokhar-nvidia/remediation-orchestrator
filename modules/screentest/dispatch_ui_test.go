@@ -18,7 +18,6 @@ import (
 	"go.temporal.io/sdk/mocks"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/sharedresultstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
@@ -30,7 +29,6 @@ func registeredDispatchScript(t *testing.T) (*scriptrt.Runtime, *mockstore.MockS
 	logger := slogt.New(t)
 	registrationModule := &Module{config: &ModuleConfig{}}
 	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(registrationModule.Doc(), func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
 			return registrationModule.ToStarDict(session, logger)
 		}, registrationModule.StarTypes()...)),

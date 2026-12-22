@@ -87,7 +87,6 @@ Modules and named families inherit the Experimental project default unless they 
 | [`testing`](#testing) | Experimental |
 | [`touchless`](#touchless) | Experimental |
 | [`validation`](#validation) | Experimental |
-| [`workflows`](#workflows) | Experimental |
 
 Names are configuration registrations. They can differ from Go package names. Named families accept operator-chosen suffixes. The family lifecycle applies to those instances. Exact registrations use their own overrides or the project default. Builtins and auto-loaded registrations also appear in this inventory.
 
@@ -1412,17 +1411,3 @@ Aggregates existing validation results into stored reports.
 ```toml
 [modules.validation]
 ```
-
-### workflows
-
-**Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
-
-Registers Starlark functions as workflows that can be started through HTTP.
-
-#### Prerequisites
-
-- None.
-
-#### Setup
-
-- Loads automatically; no configuration needed.

@@ -172,15 +172,7 @@ func TestExecuteWorkflowPinnedDependencyPreparation(t *testing.T) {
 			addScript(leaf.Name, workflowSource("asset"))
 			addScript(library.Name, workflowSource("asset"))
 
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-				scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
-					return scriptrt.StarDict{"register_workflow": scriptrt.MakeStarFn("Register a workflow.",
-						[]scriptrt.Param{{Name: "fn", Doc: "Workflow function."}}, nil,
-						func(_ *starlark.Thread, fn *starlark.Function) error {
-							_, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
-							return err
-						})}
-				}))))
+			rt := scriptrt.NewRuntime(slogt.New(t))
 			startReached := errors.New("start reached")
 			tc := &fakeTemporalClient{describeErr: serviceerror.NewNotFound("not started"), executeErr: startReached}
 			ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: tc, TaskQueue: ScriptWorkflowName})
@@ -305,21 +297,7 @@ func newScriptMaestro(t *testing.T, ctx context.Context) *Maestro {
 	return NewMinimal(
 		ctx,
 		workflowStore,
-		scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-			scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
-				return scriptrt.StarDict{
-					"register_workflow": scriptrt.MakeStarFn(
-						"Register a workflow.",
-						[]scriptrt.Param{{Name: "workflow_function", Doc: "The workflow function."}},
-						[]scriptrt.Return{},
-						func(_ *starlark.Thread, fn *starlark.Function) error {
-							_, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
-							return err
-						},
-					),
-				}
-			})),
-		)),
+		scriptrt.NewRuntime(slogt.New(t)),
 		worker.NewMockWorker(),
 		workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
 	)

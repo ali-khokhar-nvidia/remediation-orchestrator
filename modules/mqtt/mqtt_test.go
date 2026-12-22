@@ -15,7 +15,6 @@ import (
 	"go.temporal.io/sdk/client"
 
 	signalstoremod "github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -84,7 +83,6 @@ func TestOnMachineStateRegisters(t *testing.T) {
 
 	m := &Module{}
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("mqtt", scriptrt.ModuleFunc(
 			"mqtt module",
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
@@ -204,7 +202,6 @@ func TestOnMachineStateRegistersAndRoutesAssignedFailures(t *testing.T) {
 
 	m := &Module{}
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("mqtt", scriptrt.ModuleFunc(
 			"mqtt module",
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {

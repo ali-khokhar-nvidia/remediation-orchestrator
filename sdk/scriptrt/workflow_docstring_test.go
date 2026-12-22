@@ -1,30 +1,25 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-package workflows
+package scriptrt
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/neilotoole/slogt"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
 func TestRegisterWorkflowInMetadataValidationSession(t *testing.T) {
-	rt := scriptrt.NewRuntimeWithModules(
-		slogt.New(t),
-		scriptrt.NewModules(scriptrt.WithBuiltin(NewModule(nil))),
-	)
+	rt := NewRuntime(slogt.New(t))
 	session, err := rt.LoadScript(
-		&scriptrt.Script{Name: "workflow.star", Contents: `
+		&Script{Name: "workflow.star", Contents: `
 def repair():
     """Repair a system."""
 
 register_workflow(repair)
 `},
-		scriptrt.WithMetadataValidationSession(),
+		WithMetadataValidationSession(),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +29,7 @@ register_workflow(repair)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entrypoints) != 1 || entrypoints[0].Type() != scriptrt.EntrypointTypeHTTP {
+	if len(entrypoints) != 1 || entrypoints[0].Type() != EntrypointTypeHTTP {
 		t.Fatalf("entrypoints = %+v", entrypoints)
 	}
 }
@@ -89,12 +84,12 @@ register_workflow(check)`, ""},
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, metadata := range []bool{false, true} {
-				rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(NewModule(nil))))
-				option := scriptrt.WithValidationSession()
+				rt := NewRuntime(slogt.New(t))
+				option := WithValidationSession()
 				if metadata {
-					option = scriptrt.WithMetadataValidationSession()
+					option = WithMetadataValidationSession()
 				}
-				_, err := rt.LoadScript(&scriptrt.Script{Name: "check.star", Contents: tc.source}, option)
+				_, err := rt.LoadScript(&Script{Name: "check.star", Contents: tc.source}, option)
 				if tc.wantErr == "" {
 					if err != nil {
 						t.Fatalf("metadata=%v: %v", metadata, err)
@@ -108,8 +103,8 @@ register_workflow(check)`, ""},
 }
 
 func TestPreviouslyAcceptedWorkflowRemainsLoadable(t *testing.T) {
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(NewModule(nil))))
-	script := &scriptrt.Script{Name: "previous.star", Contents: `
+	rt := NewRuntime(slogt.New(t))
+	script := &Script{Name: "previous.star", Contents: `
 def check(node_id):
     return {"node_id": node_id}
 register_workflow(check)
@@ -121,7 +116,7 @@ register_workflow(check)
 	if _, err := session.GetWorkflow("check"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rt.LoadScript(script, scriptrt.WithMetadataValidationSession()); err == nil {
+	if _, err := rt.LoadScript(script, WithMetadataValidationSession()); err == nil {
 		t.Fatal("new uploads must reject undocumented workflow parameters")
 	}
 }

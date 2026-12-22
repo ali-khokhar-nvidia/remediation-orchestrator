@@ -25,7 +25,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline/pipelinetest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/sharedresultstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -108,7 +107,6 @@ func TestPipelineEligibleNodesFilterStarlarkHelpers(t *testing.T) {
 	env.RegisterActivityWithOptions(getActivity, activity.RegisterOptions{Name: "screentest/get_pipeline_eligible_nodes_filter"})
 
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
@@ -377,7 +375,6 @@ func TestPipelineDomainThresholdOverrideStarlarkHelpers(t *testing.T) {
 	env.RegisterActivityWithOptions(markActivity, activity.RegisterOptions{Name: "screentest/mark_pipeline_domain_threshold_overrides_used"})
 
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
@@ -721,7 +718,6 @@ func TestE2EDynamicThresholdTagsStarlarkHelpers(t *testing.T) {
 	env.RegisterActivityWithOptions(getActivity, activity.RegisterOptions{Name: "screentest/get_e2e_dynamic_threshold_tags"})
 
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
@@ -1614,7 +1610,6 @@ def main():
 			env.RegisterActivityWithOptions(getActivity, activity.RegisterOptions{Name: "screentest/get_pipeline"})
 
 			modules := scriptrt.NewModules(
-				scriptrt.WithBuiltin(workflows.NewModule(nil)),
 				scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 					m.Doc(),
 					func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {

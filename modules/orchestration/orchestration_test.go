@@ -16,7 +16,6 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	knowledgestar "github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge/starlark"
@@ -60,7 +59,7 @@ func (*testModule) FactLaunchFailed(context.Context, *PreparedLaunch, error) err
 
 func factRuntime(t *testing.T) *scriptrt.Runtime {
 	t.Helper()
-	options := []scriptrt.ModuleOptions{scriptrt.WithBuiltin(workflows.NewModule(nil))}
+	var options []scriptrt.ModuleOptions
 	for _, name := range []string{"breakfix", "screentest"} {
 		module := &testModule{}
 		controller, err := NewController(name, module, workertest.NewRecordingWorker(), ControllerConfig{}, nil)

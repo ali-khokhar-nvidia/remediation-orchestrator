@@ -71,7 +71,6 @@ go_library(
         "//modules/teleport",
         "//modules/temporal",
         "//modules/validation",
-        "//modules/workflows",
     ],
 )
 

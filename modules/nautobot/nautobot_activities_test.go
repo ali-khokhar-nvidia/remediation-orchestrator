@@ -19,7 +19,6 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/testsuite"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
@@ -231,7 +230,7 @@ register_workflow(on_device)
 	if _, err := scripts.AddNewScript(ctx, "callbacks.star", script, store.DefaultUser); err != nil {
 		t.Fatalf("AddNewScript() error = %v", err)
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(nil))))
+	rt := scriptrt.NewRuntime(slogt.New(t))
 	m := core.NewMinimal(ctx, scripts, rt, worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	a := &nautobotActivities{executeWorkflow: m.ExecuteWorkflow}
 	callback := scriptrt.NewTestEntrypoint("on_device", targetCallbackEntrypointType, uuid.Nil, "callbacks.star")

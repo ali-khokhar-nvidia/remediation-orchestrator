@@ -6,7 +6,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -28,7 +27,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // cancelRecorder stands in for the cancel_workflows activity.
@@ -113,21 +111,7 @@ func newLaunchTest(t *testing.T) (*Maestro, *testsuite.TestWorkflowEnvironment, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := NewWorkflowMinimal(scripts, scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
-			return scriptrt.StarDict{
-				"register_workflow": scriptrt.MakeStarFn(
-					"Register a workflow.",
-					[]scriptrt.Param{{Name: "workflow_function", Doc: "The workflow function."}},
-					[]scriptrt.Return{},
-					func(_ *starlark.Thread, fn *starlark.Function) error {
-						_, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
-						return err
-					},
-				),
-			}
-		})),
-	)), worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
+	m := NewWorkflowMinimal(scripts, scriptrt.NewRuntime(slogt.New(t)), worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()

@@ -39,7 +39,6 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -851,7 +850,6 @@ func testOnTaintEntrypoint(t *testing.T, scriptName, callbackName, clusterName, 
 	rt := scriptrt.NewRuntimeWithModules(
 		slogt.New(t),
 		scriptrt.NewModules(
-			scriptrt.WithBuiltin(workflows.NewModule(nil)),
 			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 				"kubernetes module",
 				func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
@@ -902,7 +900,6 @@ func testOnCordonEntrypoint(t *testing.T, scriptName, callbackName, clusterName 
 	rt := scriptrt.NewRuntimeWithModules(
 		slogt.New(t),
 		scriptrt.NewModules(
-			scriptrt.WithBuiltin(workflows.NewModule(nil)),
 			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 				"kubernetes module",
 				func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {

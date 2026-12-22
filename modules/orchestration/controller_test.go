@@ -30,7 +30,6 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	temporalworker "go.temporal.io/sdk/worker"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
@@ -202,7 +201,7 @@ breakfix.on_fact("repair_drain", wf, "slurm", slurm.facts.node_state, match={"st
 		t.Fatal(err)
 	}
 	rt = scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)), scriptrt.WithModule("breakfix", f.controller),
+		scriptrt.WithModule("breakfix", f.controller),
 		scriptrt.WithModule("other", otherController),
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc("Slurm facts", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"facts": scriptrt.MakeStarValue("Facts", catalog)}

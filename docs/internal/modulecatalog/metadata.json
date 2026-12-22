@@ -398,11 +398,5 @@
         "prerequisites": "- Configured [objectstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#objectstore) module for result aggregation.",
         "guidance": "Aggregates existing validation results into stored reports.",
         "setup": "- Enable the module:\n\n```toml\n[modules.validation]\n```"
-    },
-    {
-        "name": "workflows",
-        "prerequisites": "- None.",
-        "guidance": "Registers Starlark functions as workflows that can be started through HTTP.",
-        "setup": "- Loads automatically; no configuration needed."
     }
 ]

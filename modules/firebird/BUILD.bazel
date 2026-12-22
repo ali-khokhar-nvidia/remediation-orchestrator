@@ -64,7 +64,6 @@ go_test(
     embed = [":firebird"],
     deps = [
         "//modules/signalstore",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/knowledge",
         "//sdk/scriptrt",

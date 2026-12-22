@@ -5,13 +5,13 @@ package temporal
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/neilotoole/slogt"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -36,7 +36,6 @@ func TestScheduleRegistersDuringMetadataValidation(t *testing.T) {
 		t.Fatalf("NewModule() error = %v", err)
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("temporal", temporalModule),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{
@@ -78,13 +77,62 @@ temporal.schedule("hourly", wf, ["0 * * * *"])
 	}
 }
 
+func TestScheduleInImportedRegistrationHelper(t *testing.T) {
+	tm, err := NewModule("", "", worker.NewMockWorker())
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared := &scriptrt.Script{Name: "shared.star", Contents: `
+def declare(fn):
+    wf = register_workflow(fn)
+    temporal.schedule("hourly", wf, ["0 * * * *"])
+`}
+	var dependency *scriptrt.Session
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+		scriptrt.WithModule("temporal", tm),
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Observe the dependency.", func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+			if s != nil && s.Script() == shared {
+				dependency = s
+			}
+			return nil
+		})),
+	))
+	root, err := rt.LoadScript(&scriptrt.Script{Name: "breakfix.star", Contents: `
+load("shared.star", "declare")
+def repair():
+    pass
+declare(repair)
+`}, scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{shared.Name: shared}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wf, err := root.GetWorkflow("repair")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if http, lookupErr := root.GetEntrypoint(scriptrt.EntrypointTypeHTTP, "repair"); lookupErr != nil || http.Workflow() != wf || wf.Script != "breakfix.star" {
+		t.Fatalf("root workflow %v, HTTP %v, error %v", wf, http, lookupErr)
+	}
+	// Until schedule returns its declaration to ScriptRT, it still writes
+	// to the file that defined the helper. Only the root is persisted.
+	if _, lookupErr := root.GetEntrypoint(scriptrt.EntrypointTypeSchedule, "hourly"); lookupErr == nil {
+		t.Fatal("schedule reached the root, update this test with the schedule migration")
+	}
+	if dependency == nil {
+		t.Fatal("missing dependency session")
+	}
+	schedule, err := dependency.GetEntrypoint(scriptrt.EntrypointTypeSchedule, "hourly")
+	if err != nil || schedule.Workflow() != wf || schedule.ScriptName() != shared.Name {
+		t.Fatalf("dependency schedule %v, error %v", schedule, err)
+	}
+}
+
 func TestCreateOrUpdateEntrypointScheduleReturnsPhysicalIDOnArgsFailure(t *testing.T) {
 	temporalModule, err := NewModule("", "", worker.NewMockWorker())
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("temporal", temporalModule),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{
@@ -158,7 +206,6 @@ func TestScheduleRegistersExplicitPollingPolicy(t *testing.T) {
 		t.Fatalf("NewModule() error = %v", err)
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("temporal", temporalModule),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{
@@ -195,7 +242,6 @@ func TestScheduleRejectsUnsafePollingPolicy(t *testing.T) {
 		t.Fatalf("NewModule() error = %v", err)
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("temporal", temporalModule),
 	))
 	_, err = rt.LoadScript(&scriptrt.Script{

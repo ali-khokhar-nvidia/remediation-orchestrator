@@ -50,7 +50,6 @@ go_test(
     embed = [":orchestration"],
     tags = ["cpu:2"],
     deps = [
-        "//modules/workflows",
         "//schema",
         "//sdk/core",
         "//sdk/dbtest",

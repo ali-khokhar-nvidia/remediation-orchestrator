@@ -6,7 +6,6 @@ package core
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -20,19 +19,10 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestAuthoritativeWorkflowIDAndPinnedRevision(t *testing.T) {
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
-			return scriptrt.StarDict{"register_workflow": scriptrt.MakeStarFn("Register", []scriptrt.Param{
-				{Name: "fn", Doc: "Workflow function."}, {Name: "id_fn", Doc: "Workflow identity function."},
-			}, nil, func(_ *starlark.Thread, fn, idFn *starlark.Function) error {
-				_, err := session.RegisterWorkflow(fn, idFn, nil, nil, nil, 0, nil)
-				return err
-			})}
-		}))))
+	rt := scriptrt.NewRuntime(slogt.New(t))
 	original := scriptrt.Script{ID: uuid.New(), Name: "repair.star", Contents: `
 def repair():
     pass
@@ -40,7 +30,7 @@ def repair():
 def identity():
     return "script-owned-id"
 
-register_workflow(repair, identity)
+register_workflow(repair, workflow_id=identity)
 `}
 	store := mockstore.NewMockStore(mockstore.MockStoreData{Scripts: []scriptrt.Script{original}})
 	tc := &fakeTemporalClient{describeErr: serviceerror.NewNotFound("not started"), executeErr: errors.New("start reached")}

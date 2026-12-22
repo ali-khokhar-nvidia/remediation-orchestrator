@@ -905,33 +905,33 @@ func TestHandleCreateNewTenant_RejectsInvalidRuntimeModuleConfig(t *testing.T) {
 	}
 }
 
-// workflows registers a constructor and no descriptor, so onboarding must
+// builtins registers a constructor and no descriptor, so onboarding must
 // reject a raw create that names it.
 func TestHandleCreateNewTenant_RejectsAModuleWithOnlyAConstructor(t *testing.T) {
-	if _, ok := modules.LookupConstruct("workflows"); !ok {
-		t.Fatal("workflows has no registered constructor in this binary, so a 400 here would prove nothing")
+	if _, ok := modules.LookupConstruct("builtins"); !ok {
+		t.Fatal("builtins has no registered constructor in this binary, so a 400 here would prove nothing")
 	}
 	srv := NewServer(slogt.New(t), &failingTenantStore{})
 	for name, field := range map[string]struct {
 		key   string
 		value any
 	}{
-		"module_configs":      {"module_configs", []map[string]any{{"module": "workflows", "config": map[string]any{}}}},
-		"module_configs_toml": {"module_configs_toml", "[workflows]\n"},
+		"module_configs":      {"module_configs", []map[string]any{{"module": "builtins", "config": map[string]any{}}}},
+		"module_configs_toml": {"module_configs_toml", "[builtins]\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := map[string]any{
-				"id":           "tenant-workflows-only",
-				"display_name": "Workflows Only Tenant",
-				"cluster_name": "workflows-only-cluster",
+				"id":           "tenant-builtins-only",
+				"display_name": "Builtins Only Tenant",
+				"cluster_name": "builtins-only-cluster",
 				"created_by":   "ops@example.com",
 				field.key:      field.value,
 			}
 
 			rec := postJSON(t, srv, http.MethodPost, "/api/v1/tenant", body)
 
-			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unknown module: workflows") {
-				t.Fatalf("got status %d %q, want %d naming unknown module: workflows", rec.Code, rec.Body.String(), http.StatusBadRequest)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unknown module: builtins") {
+				t.Fatalf("got status %d %q, want %d naming unknown module: builtins", rec.Code, rec.Body.String(), http.StatusBadRequest)
 			}
 		})
 	}

@@ -80,6 +80,5 @@ Modules and named families inherit the Experimental project default unless they 
 | `testing` | Experimental |
 | `touchless` | Experimental |
 | `validation` | Experimental |
-| `workflows` | Experimental |
 
 Names are configuration registrations. They can differ from Go package names. Named families accept operator-chosen suffixes. The family lifecycle applies to those instances. Exact registrations use their own overrides or the project default. Builtins and auto-loaded registrations also appear in this inventory.

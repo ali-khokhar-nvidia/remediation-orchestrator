@@ -20,7 +20,6 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -362,7 +361,6 @@ def main():
 			m := newGraphQLTestModule(t, server.URL)
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 				scriptrt.WithModule("nautobot", m),
-				scriptrt.WithModule("workflows", workflows.NewModule(nil)),
 			))
 			session, err := rt.LoadScript(&scriptrt.Script{Name: "graphql.star", Contents: tc.script})
 			if err != nil {
@@ -404,7 +402,6 @@ func TestGraphQLDocumentation(t *testing.T) {
 	m := newGraphQLTestModule(t, "https://nautobot.example.com")
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("nautobot", m),
-		scriptrt.WithModule("workflows", workflows.NewModule(nil)),
 	))
 	for _, tc := range []struct {
 		name      string

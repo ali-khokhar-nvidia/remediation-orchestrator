@@ -15,7 +15,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/breakfix"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/orchestration"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	knowledgestar "github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge/starlark"
@@ -32,7 +31,7 @@ func TestSlurmNodeStateFactRegistration(t *testing.T) {
 	sm := &Module{factCatalog: catalog}
 	provider := scriptrt.WithModule("slurm", sm)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		provider, scriptrt.WithBuiltin(workflows.NewModule(nil)),
+		provider,
 	))
 	_, loadErr := rt.LoadScript(&scriptrt.Script{Name: "catalog.star", Contents: `
 def check_catalog():
@@ -52,7 +51,7 @@ check_catalog()
 		t.Fatal(constructErr)
 	}
 	rt = scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		provider, scriptrt.WithModule("breakfix", bm), scriptrt.WithBuiltin(workflows.NewModule(nil)),
+		provider, scriptrt.WithModule("breakfix", bm),
 	))
 	session, registrationErr := rt.LoadScript(&scriptrt.Script{Name: "repair.star", Contents: `
 def repair_node(repair):
@@ -123,7 +122,6 @@ func TestSlurmKnowledgeGraphPrepopulatePublishesNonDefaultTenant(t *testing.T) {
 		t.Fatal(catalogErr)
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("slurm", &Module{factCatalog: catalog}),
 	))
 	session, loadErr := rt.LoadScript(&scriptrt.Script{Name: "selector.star", Contents: "selector = slurm.facts.node_state"})

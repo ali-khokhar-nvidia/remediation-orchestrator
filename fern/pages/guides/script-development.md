@@ -75,9 +75,18 @@ Supported return types: `dict`, `list`, `tuple`, `int`, `int64`, `float`, `float
 
 ## Registering entrypoints
 
-`register_workflow` exposes a function as an HTTP-triggerable workflow. All
-optional arguments are functions that receive the same parameters as the main
-function.
+`register_workflow` exposes a function as an HTTP-triggerable workflow. Call it
+while the script loads. Calling it from a running workflow or its ID function
+stops execution, even with `maestro={"use_result": True}`.
+
+When a script calls an imported helper that runs `register_workflow`, the
+calling script owns the workflow and its HTTP entrypoint. Earlier versions
+could silently drop both. Before activating an existing script, check which
+functions it will expose over HTTP.
+
+Keep trigger calls such as `temporal.schedule` in the calling file. A schedule
+created inside an imported helper still belongs to the imported file and
+will be missing from the caller’s schedules.
 
 ```starlark
 register_workflow(

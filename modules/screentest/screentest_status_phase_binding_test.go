@@ -19,7 +19,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/history"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -73,7 +72,6 @@ func runStatusPhaseStarlark(t *testing.T, body string, version *workflow.Version
 	env.RegisterActivityWithOptions(byID, activity.RegisterOptions{Name: "screentest/get_history_events_by_datacenter_node_ids"})
 	env.RegisterActivityWithOptions(hostname, activity.RegisterOptions{Name: "screentest/get_latest_event_for_all_screen_test_runs"})
 	modules := scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(m.Doc(), func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
 			return m.ToStarDict(s, logger)
 		}, m.StarTypes()...)),

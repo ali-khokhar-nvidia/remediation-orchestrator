@@ -30,7 +30,6 @@ go_test(
     embed = [":scriptnoderegistrypopulator"],
     deps = [
         "//modules/noderegistry",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/scriptrt",
         "//sdk/tenant",
