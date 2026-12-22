@@ -172,7 +172,7 @@ func TestNewModuleDoesNotInitializeComputeClient(t *testing.T) {
 		},
 		InstanceCompartmentOCIDs: []string{"compartment"},
 		PollInterval:             time.Minute.String(),
-	}, w, nil, newTestSignalstore(w), nil, nil, LegacyTemporalModuleName)
+	}, w, newTestSignalstore(w), nil, nil, LegacyTemporalModuleName)
 	if err != nil {
 		t.Fatalf("NewModule returned error: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestSignalstorePollerSchedule(t *testing.T) {
 				},
 				InstanceCompartmentOCIDs: []string{"compartment"},
 				PollInterval:             (2 * time.Minute).String(),
-			}, w, nil, newTestSignalstore(w), nil, nil, tt.pollerModuleName)
+			}, w, newTestSignalstore(w), nil, nil, tt.pollerModuleName)
 			if err != nil {
 				t.Fatalf("NewModule returned error: %v", err)
 			}
@@ -828,7 +828,7 @@ func TestNewModuleRegistersCanonicalAndLegacyActivities(t *testing.T) {
 		},
 		InstanceCompartmentOCIDs: []string{"compartment"},
 		PollInterval:             (2 * time.Minute).String(),
-	}, w, nil, signalstoremod.New(&signalstoremod.ModuleConfig{}, w, nil, nil, ""), nil, nil, LegacyTemporalModuleName)
+	}, w, signalstoremod.New(&signalstoremod.ModuleConfig{}, w, nil, nil, ""), nil, nil, LegacyTemporalModuleName)
 	if err != nil {
 		t.Fatalf("NewModule returned error: %v", err)
 	}

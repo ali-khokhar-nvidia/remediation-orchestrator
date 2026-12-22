@@ -2037,7 +2037,6 @@ func TestNewModuleUsesResolvedClusterID(t *testing.T) {
 		nil,
 		nil,
 		nil,
-		nil,
 		&history.Module{},
 		metrics.NewModule(worker.NewMockWorker(), noop.NewMeterProvider(), "test-datacenter", slogt.New(t)),
 		&command.Module{},

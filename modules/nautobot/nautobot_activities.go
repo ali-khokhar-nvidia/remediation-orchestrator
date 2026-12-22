@@ -21,7 +21,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -89,7 +88,6 @@ type nautobotActivities struct {
 	pollInterval    time.Duration
 	store           store.Store
 	executeWorkflow func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error)
-	executeFn       func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error)
 
 	addTagFn       temporalutil.ExecuteActivityFunc[tagArgs, tagResult]
 	removeTagFn    temporalutil.ExecuteActivityFunc[tagArgs, tagResult]
@@ -687,7 +685,7 @@ func (a *nautobotActivities) processCallback(ctx context.Context, filterable Fil
 		return fmt.Errorf("filter function is nil for callback %s", callback.Name())
 	}
 
-	handle, err := a.executeFn(ctx, opts.FilterFn, map[string]any{"target": filterable})
+	handle, err := opts.FilterFn.ExecuteInActivity(ctx, map[string]any{"target": filterable})
 	if err != nil {
 		return fmt.Errorf("failed to filter target for callback %s: %w", callback.Name(), err)
 	}

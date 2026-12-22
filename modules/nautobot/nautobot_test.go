@@ -18,7 +18,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -110,9 +110,6 @@ func TestNautobot_NewModule(t *testing.T) {
 			mockS := mockstore.NewMockStore(mockstore.MockStoreData{})
 			m, err := NewModule(cfg, mockW, mockS, nil,
 				func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
-				func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
-					return nil, nil
-				},
 			)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
@@ -180,9 +177,7 @@ func TestNautobot_Workflows_Passing(t *testing.T) {
 	defer mockServer.Close()
 	cfg.URL = server.URL
 
-	mod, err := NewModule(cfg, maestro.Worker, maestro.Store, nil, maestro.ExecuteWorkflow,
-		maestro.ExecuteFn,
-	)
+	mod, err := NewModule(cfg, maestro.Worker, maestro.Store, nil, maestro.ExecuteWorkflow)
 	if err != nil {
 		t.Fatalf("failed to create module: %v", err)
 	}
@@ -295,9 +290,6 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 			&ModuleConfig{URL: server.URL, Token: testToken, Locations: locations, Vlans: vlans, ComputeModels: computeModels},
 			mockW, mockS, nil,
 			func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
-			func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
-				return nil, nil
-			},
 		)
 		if err != nil {
 			t.Fatalf("NewModule() error = %v", err)
@@ -406,9 +398,6 @@ func TestNautobot_Workflows_Failing(t *testing.T) {
 	mock := &mockErrorActivities{}
 	mod, err := NewModule(cfg, mockW, nil, nil,
 		func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
-		func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
-			return nil, nil
-		},
 	)
 	if err != nil {
 		t.Fatalf("failed to create module: %v", err)

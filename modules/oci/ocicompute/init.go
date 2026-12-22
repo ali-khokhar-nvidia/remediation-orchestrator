@@ -24,6 +24,6 @@ func init() {
 			// Single-tenant histories recorded the legacy name; keep them replayable.
 			temporalName = LegacyTemporalModuleName
 		}
-		return NewModule(cfg, w, infra.Runtime, sig, m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow, temporalName)
+		return NewModule(cfg, w, sig, m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow, temporalName)
 	})
 }

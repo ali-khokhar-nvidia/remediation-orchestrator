@@ -40,7 +40,6 @@ var (
 )
 
 type module struct {
-	rt     *scriptrt.Runtime
 	config ModuleConfig
 	kg     knowledge.Graph
 
@@ -68,7 +67,6 @@ type module struct {
 // NewModule validates the Firebird configuration and registers its activities and workflows.
 func NewModule(
 	cfg *ModuleConfig,
-	rt *scriptrt.Runtime,
 	w worker.Worker,
 	signalstoreModule *signalstore.Module,
 	kg knowledge.Graph,
@@ -84,7 +82,7 @@ func NewModule(
 		registry = NewClientRegistry()
 	}
 	a := newActivities(registry)
-	m := &module{rt: rt, config: resolved, kg: kg}
+	m := &module{config: resolved, kg: kg}
 
 	m.listBMsFn = temporalutil.RegisterActivity(w, ModuleName, "list_bms", func(ctx context.Context, args projectArgs) (*listBMsResult, error) {
 		return a.listBMs(ctx, resolved, args)
