@@ -6,6 +6,7 @@ package agent
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,11 +32,12 @@ type queriedApprovalState struct {
 }
 
 type approvalWorkflowFixture struct {
-	t       *testing.T
-	env     *testsuite.TestWorkflowEnvironment
-	mod     *Module
-	args    AgentWorkflowArgs
-	effects int
+	t          *testing.T
+	env        *testsuite.TestWorkflowEnvironment
+	mod        *Module
+	args       AgentWorkflowArgs
+	effects    int
+	lastPrompt string
 }
 
 func newApprovalWorkflowFixture(t *testing.T, codes ...string) *approvalWorkflowFixture {
@@ -46,6 +48,7 @@ func newApprovalWorkflowFixture(t *testing.T, codes ...string) *approvalWorkflow
 	}))))
 	f.mod = &Module{config: ModuleConfig{MaxIterations: len(codes), RequireApproval: true, WorkflowTimeout: 10 * time.Minute}, runtime: rt}
 	generate := func(_ context.Context, args generateCodeArgs) (*generateCodeResult, error) {
+		f.lastPrompt = args.Messages[len(args.Messages)-1].Content
 		iteration := (len(args.Messages) - 2) / 2
 		return &generateCodeResult{StarlarkCode: codes[iteration]}, nil
 	}
@@ -88,6 +91,18 @@ func (f *approvalWorkflowFixture) execute() AgentWorkflowResults {
 		f.t.Fatalf("pending after completion: %+v", state)
 	}
 	return result
+}
+
+func TestAgentPreloadedToolPrintInCurrentCommand(t *testing.T) {
+	f := newApprovalWorkflowFixture(t, "act()", `choose("DONE", "Done")`)
+	f.args.Tools[0].ApprovalRequired = false
+	f.args.Tools[0].Source = "def act():\n    print(42)\n"
+	if result := f.execute(); result.Choice != "DONE" {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if !strings.Contains(f.lastPrompt, "```console\n42\n") {
+		t.Errorf("missing tool output in next prompt: %q", f.lastPrompt)
+	}
 }
 
 func TestAgentCallApprovalWaitDenyAndApproveEffects(t *testing.T) {
