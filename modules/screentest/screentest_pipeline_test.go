@@ -35,15 +35,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func newTestRuntime(t *testing.T, logger *slog.Logger, modules *scriptrt.Modules) *scriptrt.Runtime {
-	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(logger, modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
 func TestPipelineEligibleNodesFilterStarlarkHelpers(t *testing.T) {
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()
@@ -124,7 +115,7 @@ func TestPipelineEligibleNodesFilterStarlarkHelpers(t *testing.T) {
 			m.StarTypes()...,
 		)),
 	)
-	rt := newTestRuntime(t, slogt.New(t), modules)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     appended = screentest.append_e2e_eligible_nodes_filter(
@@ -392,7 +383,7 @@ func TestPipelineDomainThresholdOverrideStarlarkHelpers(t *testing.T) {
 			m.StarTypes()...,
 		)),
 	)
-	rt := newTestRuntime(t, slogt.New(t), modules)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     created = screentest.create_e2e_domain_threshold_override(
@@ -735,7 +726,7 @@ func TestE2EDynamicThresholdTagsStarlarkHelpers(t *testing.T) {
 			m.StarTypes()...,
 		)),
 	)
-	rt := newTestRuntime(t, slogt.New(t), modules)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     stored = screentest.set_e2e_dynamic_threshold_tags("gb200", "fw-580.126.20", reason = "initial")
@@ -921,7 +912,7 @@ func TestSharedPipelineApplyTransitionBatchLeavesUnresolvableDomainBlank(t *test
 			},
 		)),
 	)
-	rt := newTestRuntime(t, slogt.New(t), modules)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def _apply_transition_batch(transition_args, state_args, hostnames):
     """Dispatch a test transition batch.
@@ -1627,7 +1618,7 @@ def main():
 					m.StarTypes()...,
 				)),
 			)
-			rt := newTestRuntime(t, slogt.New(t), modules)
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 			session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: tt.script})
 			if err != nil {
 				t.Fatalf("load script: %v", err)

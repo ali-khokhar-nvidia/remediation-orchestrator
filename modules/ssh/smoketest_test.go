@@ -149,13 +149,10 @@ func TestSmokeStarRegistersWorkflow(t *testing.T) {
 	emptyModule := scriptrt.ModuleFunc("test stand-in", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 		return scriptrt.StarDict{}
 	})
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("ssh", emptyModule),
 		scriptrt.WithModule("command", emptyModule),
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	session, err := rt.LoadScript(&scriptrt.Script{Name: connectivitySmokeScriptName, Contents: string(contents)})
 	if err != nil {

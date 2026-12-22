@@ -500,9 +500,7 @@ func constructTenantRuntime(
 			moduleOpts = append(moduleOpts, scriptrt.WithModule(features.Name, features.Module))
 		}
 	}
-	if err := rt.LoadModules(scriptrt.NewModules(moduleOpts...)); err != nil {
-		return tenantRuntimeResult{}, fmt.Errorf("install modules: %w", err)
-	}
+	rt.LoadModules(scriptrt.NewModules(moduleOpts...))
 	return tenantRuntimeResult{Runtime: rt, Features: featuresByName, Skipped: configuredButSkipped(l, parsed, loaded)}, nil
 }
 

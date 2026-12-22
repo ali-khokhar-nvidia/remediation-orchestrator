@@ -376,7 +376,7 @@ The following groups are a navigation aid, with examples from the catalog:
 
 | Area | Example modules |
 | --- | --- |
-| Scripting and workflow primitives | `builtins`, `patterns`, `workflows`, `childworkflows` |
+| Scripting and workflow primitives | `builtins`, `patterns`, `childworkflows` |
 | Node and fleet inventory | `noderegistry`, `nautobot`, `teleport` |
 | Remote execution and infrastructure | `command`, `ssh`, `redfish`, `enroot`, `kubernetes`, `gcp`, `oci` |
 | Scheduler and cluster management | `slurm`, `bcm` |

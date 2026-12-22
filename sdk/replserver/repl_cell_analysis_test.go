@@ -138,7 +138,7 @@ func TestFilterCellAnalysisLogStreamsSelectedTimeRange(t *testing.T) {
 func TestReplayAndFilterCellUsesExternalAnalysisLog(t *testing.T) {
 	logger := slogt.New(t)
 	temporalClient := temporaltest.SetupInProcessTestTemporal(t).GetClient()
-	runtime := newTestRuntime(t, logger, scriptrt.NewModules())
+	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
 	store := mockstore.NewMockStore(mockstore.MockStoreData{})
 	temporalWorker := worker.NewTemporalWorker(temporalClient, "repl-cell-analysis-test")
 	server := NewREPLServer(temporalWorker, runtime, false, store, nil, testSingleTenantWorkflowExecutor(t))

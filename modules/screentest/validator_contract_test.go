@@ -24,7 +24,7 @@ import (
 func loadValidatorContractEntrypoint(t *testing.T, args string) (*scriptrt.Entrypoint, error) {
 	t.Helper()
 	m := &Module{config: &ModuleConfig{}}
-	runtime := newTestRuntime(t, slogt.New(t), scriptrt.NewModules(
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(m.Doc(), func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
 			return m.ToStarDict(session, logger)
 		}, m.StarTypes()...)),

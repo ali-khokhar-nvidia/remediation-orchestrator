@@ -334,14 +334,11 @@ func TestTypedRequestResolvesSecretsOnlyInsideActivity(t *testing.T) {
 		t.Fatalf("NewModule() error = %v", err)
 	}
 	types := append([]scriptrt.StarType{scriptrt.MakeStarType(module.Doc(), module), common.StarlarkRetryPolicyType()}, module.StarTypes()...)
-	runtime, err := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
+	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
 		"Test NICo namespace.", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"grpc": scriptrt.MakeStarValue(module.Doc(), module)}
 		}, types...,
 	))))
-	if err != nil {
-		t.Fatal(err)
-	}
 	environment.RegisterActivityWithOptions(worker.Activities["nico/grpc/echo"], activity.RegisterOptions{Name: "nico/grpc/echo"})
 	activities := 0
 	environment.SetOnActivityStartedListener(func(_ *activity.Info, _ context.Context, args converter.EncodedValues) {
@@ -402,13 +399,9 @@ func unusedDataHallRouter(workflow.Context, string) (string, error) {
 func newModuleRuntime(t *testing.T, module *Module) *scriptrt.Runtime {
 	t.Helper()
 	types := append([]scriptrt.StarType{scriptrt.MakeStarTypeWithName(module.Doc(), module, "nico.grpc"), common.StarlarkRetryPolicyType()}, module.StarTypes()...)
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
+	return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
 		"Module test namespace.", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"grpc": scriptrt.MakeStarValue(module.Doc(), module)}
 		}, types...,
 	))))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
 }

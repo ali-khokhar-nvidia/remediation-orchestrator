@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
@@ -524,7 +525,7 @@ func newRoutingModule(t *testing.T) *Module {
 
 func runRoutingScript(t *testing.T, mod *Module, env *testsuite.TestWorkflowEnvironment, call string) error {
 	t.Helper()
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	script := "def main():\n    return " + call + "\n"
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		session, err := rt.LoadScript(&scriptrt.Script{Name: "routing.star", Contents: script}, scriptrt.WithWorkflowContext(ctx))
@@ -558,7 +559,7 @@ var nonRoutedBindings = map[string]bool{
 // the first argument after the workflow context.
 func TestEveryNICoBindingLeadsWithRequiredDataHall(t *testing.T) {
 	mod := newRoutingModule(t)
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	functions := mod.ToStarDict(nil, nil).Functions()
 	routed := 0
 	for name, fn := range functions {
@@ -863,7 +864,7 @@ func TestLiveScriptShapesBindAndRoute(t *testing.T) {
 		return env
 	}
 
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	const script = `
 def main():
     m = nico.get_machine("dh-direct", "machine-1", maestro = {"use_result": True})

@@ -880,9 +880,7 @@ func TestOCISR_CreateSubscribeAndCloseIncident(t *testing.T) {
 	chTimeout := 30 * time.Second
 	ch := make(chan string, 1)
 	defer close(ch)
-	if err = env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout)); err != nil {
-		t.Fatal(err)
-	}
+	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
 
 	if err = env.AddScript(scriptName, ocisrCreateSubscribeAndCloseIncidentScript); err != nil {
 		t.Fatalf("failed to add script: %v", err)

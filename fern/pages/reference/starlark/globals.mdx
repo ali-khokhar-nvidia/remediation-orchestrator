@@ -127,7 +127,7 @@ Print a message to the Temporal UI.
 ## register_workflow
 
 <StarlarkMember signature="register_workflow(workflow_function, workflow_id?, on_failure?, on_cancel?, query?, max_concurrency?, circuit_breaker?)">
-Register a workflow.
+Register a workflow during file evaluation. A later call stops the current invocation even with use\_result. An enclosing operation can handle the callback error with its own use\_result.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="workflow_function" type="function">The Starlark function to register as a workflow. The function must have a docstring with argument and return types.</StarlarkParam>

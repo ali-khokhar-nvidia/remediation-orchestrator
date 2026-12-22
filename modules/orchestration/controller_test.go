@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/neilotoole/slogt"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
@@ -199,7 +200,7 @@ breakfix.on_fact("repair_drain", wf, "slurm", slurm.facts.node_state, match={"st
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt = newTestRuntime(t, scriptrt.NewModules(
+	rt = scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("breakfix", f.controller),
 		scriptrt.WithModule("other", otherController),
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc("Slurm facts", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {

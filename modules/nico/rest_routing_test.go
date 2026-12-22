@@ -97,7 +97,7 @@ func TestGeneratedRESTSelectsConnectionAndPreservesPagination(t *testing.T) {
 				selected.callHome = &callHomeRESTClient{dispatcher: dispatcher, cluster: "selected-hall", requestTimeout: time.Second}
 			}
 
-			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", module)))
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", module)))
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			tenantUUID := uuid.New()
 			env.SetWorkerOptions(temporalworker.Options{BackgroundActivityContext: tenantcontext.WithTenantUUIDInContext(t.Context(), tenantUUID.String())})
@@ -150,7 +150,7 @@ func TestGeneratedRESTRejectsAmbiguousAndUnknownConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer module.Close()
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", module)))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", module)))
 	for _, tc := range []struct{ argument, want string }{
 		{``, "data_hall is required"},
 		{`, data_hall="missing"`, "unknown data hall"},

@@ -24,15 +24,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
-	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
 func TestFieldsToRevisions(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -147,7 +138,7 @@ func TestWaitForChangeLifecycle(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			var retry *starlark.Function
 			if tc.callback != "" {
-				rt := newTestRuntime(t, scriptrt.NewModules())
+				rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 				session, err := rt.LoadScript(&scriptrt.Script{Name: "retry.star", Contents: tc.callback})
 				if err != nil {
 					t.Fatal(err)
@@ -516,7 +507,7 @@ func TestCommentRevisionToLegacy(t *testing.T) {
 
 func TestWaitForChangeRetryReceivesOriginalRequest(t *testing.T) {
 	var captured *LegacyRequest
-	rt := newTestRuntime(t, scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithBuiltin(scriptrt.ModuleFunc(
 			"Test callback capture.",
 			func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
@@ -601,7 +592,7 @@ func TestWaitForChangeReusesRegistration(t *testing.T) {
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	created, removed := 0, 0
 	callbacks := 0
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithBuiltin(scriptrt.ModuleFunc(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(scriptrt.ModuleFunc(
 		"Test retry callback.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"retry_pause": scriptrt.MakeStarFn("Allow a signal during the retry callback.", nil, []scriptrt.Return{{Name: "retry"}}, func(ctx workflow.Context) (bool, error) {
 				callbacks++

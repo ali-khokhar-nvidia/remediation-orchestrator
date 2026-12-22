@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neilotoole/slogt"
 	coreV1 "k8s.io/api/core/v1"
 	metaV1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -230,7 +231,7 @@ kube_config_path = "/etc/maestro/kubeconfig"
 	emptyModule := scriptrt.ModuleFunc("test stand-in", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 		return scriptrt.StarDict{}
 	})
-	runtime := newTestRuntime(t, scriptrt.NewModules(
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule(ModuleName, emptyModule),
 	))
 	session, err := runtime.LoadScript(&scriptrt.Script{

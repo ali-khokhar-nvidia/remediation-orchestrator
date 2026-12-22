@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/neilotoole/slogt"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
@@ -69,7 +71,7 @@ func TestHostHealthTriageIdentity(t *testing.T) {
 			if !tc.registered {
 				return
 			}
-			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("runbooks", scriptrt.ModuleFunc("", (&Module{}).ToStarDict, (&Module{}).StarTypes()...))))
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("runbooks", scriptrt.ModuleFunc("", (&Module{}).ToStarDict, (&Module{}).StarTypes()...))))
 			for _, form := range []struct {
 				value any
 				wire  string

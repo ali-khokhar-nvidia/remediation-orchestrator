@@ -359,13 +359,10 @@ func (env *Environment) ReplayExecuteFunctionWorkflow(cr client.WorkflowRun) err
 	return err
 }
 
-func (env *Environment) AddModule(moduleName string, module scriptrt.Module) error {
+func (env *Environment) AddModule(moduleName string, module scriptrt.Module) {
 	opt := scriptrt.WithModule(moduleName, module)
-	if err := env.Runtime.LoadModules(scriptrt.NewModules(opt)); err != nil {
-		return err
-	}
 	env.Config.AdditionalModules = append(env.Config.AdditionalModules, opt)
-	return nil
+	env.Runtime.LoadModules(scriptrt.NewModules(opt))
 }
 
 // Context returns the test environment's context with timeout

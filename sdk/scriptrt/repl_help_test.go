@@ -63,12 +63,10 @@ func TestHelpBuiltinResolvesCorrectModule(t *testing.T) {
 	}
 
 	rt := NewRuntime(slog.Default())
-	if err := rt.LoadModules(NewModules(
+	rt.LoadModules(NewModules(
 		WithModule("alpha", alphaModule),
 		WithModule("beta", betaModule),
-	)); err != nil {
-		t.Fatal(err)
-	}
+	))
 
 	repl := NewREPLSession(rt, nil)
 	if err := repl.initialize(); err != nil {
@@ -123,9 +121,7 @@ func TestHelpBuiltinResolvesNestedBindings(t *testing.T) {
 		types: []StarType{MakeStarType("Nested bindings.", nested)},
 	}
 	rt := NewRuntime(slog.Default())
-	if err := rt.LoadModules(NewModules(WithModule("example", module))); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(NewModules(WithModule("example", module)))
 	repl := NewREPLSession(rt, nil)
 	if err := repl.initialize(); err != nil {
 		t.Fatalf("initialize REPL: %v", err)

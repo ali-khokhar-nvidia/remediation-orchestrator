@@ -238,13 +238,10 @@ func runtimeWithREST(t *testing.T, client RESTClient) (*scriptrt.Runtime, *worke
 		t.Fatal(err)
 	}
 	types := append([]scriptrt.StarType{scriptrt.MakeStarTypeWithName(module.Doc(), module, "nico.rest"), common.StarlarkRetryPolicyType()}, module.StarTypes()...)
-	runtime, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
 		"Module test namespace.", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"rest": scriptrt.MakeStarValue(module.Doc(), module)}
 		}, types...,
 	))))
-	if err != nil {
-		t.Fatal(err)
-	}
 	return runtime, w
 }

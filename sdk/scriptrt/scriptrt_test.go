@@ -23,15 +23,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func newTestRuntime(t *testing.T, logger *slog.Logger, modules *Modules) *Runtime {
-	t.Helper()
-	rt, err := NewRuntimeWithModules(logger, modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
 func TestRuntime_NestedTypeNamespaces(t *testing.T) {
 	tests := []struct {
 		name           string
@@ -59,7 +50,7 @@ func TestRuntime_NestedTypeNamespaces(t *testing.T) {
 			if test.moduleName != "" {
 				option = WithModule(test.moduleName, module)
 			}
-			runtime := newTestRuntime(t, slogt.New(t), NewModules(option))
+			runtime := NewRuntimeWithModules(slogt.New(t), NewModules(option))
 			wantName, nameErr := want.StarType(runtime)
 			if nameErr != nil {
 				t.Fatal(nameErr)
@@ -109,7 +100,7 @@ func TestRuntime_NestedTypesDoNotOverwriteEachOther(t *testing.T) {
 	topLevel := MakeStarTypeWithName("Top-level request.", &validStarArgType{}, "scriptrt.Request")
 	nestedRequest := MakeStarTypeWithName("Nested request.", &File{}, "scriptrt.grpc.Request")
 	nestedResponse := MakeStarTypeWithName("Nested response.", &someNestedStructType{}, "scriptrt.grpc.Response")
-	runtime := newTestRuntime(t, slogt.New(t), NewModules(
+	runtime := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("abc", ModuleFunc("Example module.", func(*Session, *slog.Logger) StarDict {
 			return StarDict{}
 		}, topLevel, nestedRequest, nestedResponse)),
@@ -128,7 +119,7 @@ func TestRuntime_NestedTypesDoNotOverwriteEachOther(t *testing.T) {
 
 func TestRuntime_ExecuteSimpleScript(t *testing.T) {
 	script := "print('Hello World')"
-	_, err := newTestRuntime(t, slogt.New(t), NewModules()).
+	_, err := NewRuntimeWithModules(slogt.New(t), NewModules()).
 		LoadScript(&Script{Name: "test.star", Contents: script})
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +129,7 @@ func TestRuntime_ExecuteSimpleScript(t *testing.T) {
 func TestRuntime_ExecuteSimpleScriptWithModule(t *testing.T) {
 	script := "example.coolfunc()"
 	called := false
-	_, err := newTestRuntime(t, slogt.New(t), NewModules(
+	_, err := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("example", ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"coolfunc": MakeStarFn(
@@ -169,7 +160,7 @@ func TestStarFnPureCallbacks(t *testing.T) {
 		{Name: "name", Doc: "Who to greet.", Optional: true, Default: "world"},
 	}, []Return{{Name: "greeting", Doc: "The greeting."}},
 		func(prefix, name string) (string, error) { return prefix + " " + name, nil })
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithBuiltin(ModuleFunc("Greetings.", func(*Session, *slog.Logger) StarDict {
 			return StarDict{
 				"greet": greet,
@@ -267,7 +258,7 @@ func TestStarFnIterableArguments(t *testing.T) {
 				{Name: "items", Doc: "Items.", Optional: true, Default: starlark.NewList(nil)},
 				{Name: "fields", Doc: "Fields.", Optional: true, Default: starlark.NewDict(0)},
 			}
-			rt := newTestRuntime(t, slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Example.", func(*Session, *slog.Logger) StarDict {
+			rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Example.", func(*Session, *slog.Logger) StarDict {
 				return StarDict{
 					"required": MakeStarFn("Process.", params, nil, fn),
 					"optional": MakeStarFn("Process.", optional, nil, fn),
@@ -493,7 +484,7 @@ func TestStarFnDefaultsPerCall(t *testing.T) {
 func TestRuntime_ExecuteSimpleScriptWithModuleWithoutWorkflowContext(t *testing.T) {
 	script := "example.coolfunc()"
 	called := false
-	_, err := newTestRuntime(t, slogt.New(t), NewModules(
+	_, err := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("example", ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"coolfunc": MakeStarFn(
@@ -519,7 +510,7 @@ func TestRuntime_ExecuteSimpleScriptWithModuleWithWorkflowContext(t *testing.T) 
 def main():
 	example.coolfunc()
 `
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("example", ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"coolfunc": MakeStarFn(
@@ -571,7 +562,7 @@ def main():
 	example.coolfunc("value")
 `
 	called := false
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("example", ModuleFunc("some module", func(*Session, *slog.Logger) StarDict {
 			return StarDict{
 				"coolfunc": MakeStarFn(
@@ -616,7 +607,7 @@ def entrypoint():
 	# we want this script to fail to load because this module doesn't exist
 	unloadedmodule.run_thing()`
 
-	_, err := newTestRuntime(t, slogt.New(t), NewModules()).
+	_, err := NewRuntimeWithModules(slogt.New(t), NewModules()).
 		LoadScript(&Script{Name: "test.star", Contents: script})
 	if err == nil {
 		t.Fatal("expected error, got none")
@@ -664,7 +655,7 @@ def greet():
 	
 register(greet)`
 
-	s, err := newTestRuntime(t, slogt.New(t), modules).
+	s, err := NewRuntimeWithModules(slogt.New(t), modules).
 		LoadScript(&Script{Name: "test.star", Contents: script})
 	if err != nil {
 		t.Fatal(err)
@@ -770,9 +761,7 @@ register(test_things)
 		}
 	})))
 
-	if err := rt.LoadModules(modules); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(modules)
 
 	s, err := rt.LoadScript(&Script{Name: "test.star", Contents: script})
 	if err != nil {
@@ -788,7 +777,7 @@ register(test_things)
 func TestRuntime_FailedListCallReturnsItsError(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	rt.registerStarType("scriptrt", MakeStarType("This is a thing.", &Thing{}))
-	if err := rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
 		return StarDict{
 			"get_things": MakeStarFn(
 				"This fails to list things.",
@@ -799,9 +788,7 @@ func TestRuntime_FailedListCallReturnsItsError(t *testing.T) {
 				},
 			),
 		}
-	})))); err != nil {
-		t.Fatal(err)
-	}
+	}))))
 
 	_, err := rt.LoadScript(&Script{Name: "test.star", Contents: "get_things()\n"})
 	if err == nil || !strings.Contains(err.Error(), "listing failed") {
@@ -934,9 +921,7 @@ do_thing(thing)`
 		}
 	})))
 
-	if err := rt.LoadModules(modules); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(modules)
 
 	_, err := rt.LoadScript(&Script{Name: "test.star", Contents: script})
 	if err != nil {
@@ -1019,9 +1004,7 @@ func TestRuntime_Module(t *testing.T) {
 
 	module := &testModule{}
 	modules := NewModules(WithModule("scriptrt", module))
-	if err := rt.LoadModules(modules); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(modules)
 
 	docs, err := GenerateModuleDocs(rt, MarkdownDocGenerator())
 	if err != nil {
@@ -1100,9 +1083,7 @@ func TestRuntime_ThreadLocalHook(t *testing.T) {
 			}
 		})),
 	)
-	if err := rt.LoadModules(modules); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(modules)
 
 	script := `
 def main():
@@ -1165,7 +1146,7 @@ func (fn sessionCleanerModuleFunc) ToStarDict(s *Session, l *slog.Logger) StarDi
 func TestSession_CleanupSimpleScript(t *testing.T) {
 	script := "fail('this is a test')"
 	called := 0
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("cleaner", sessionCleanerModuleFunc(func(ctx workflow.Context) error {
 			info := workflow.GetInfo(ctx)
 			if info.WorkflowExecution.ID != "default-test-workflow-id" {
@@ -1214,7 +1195,7 @@ def main():
   fail("expected failure")
 `
 	called := 0
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("cleaner", sessionCleanerModuleFunc(func(ctx workflow.Context) error {
 			info := workflow.GetInfo(ctx)
 			if info.WorkflowExecution.ID != "default-test-workflow-id" {
@@ -1327,9 +1308,7 @@ result = [alice_info, bob_info, alice.type]`,
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rt := NewRuntime(slogt.New(t))
-			if err := rt.LoadModules(NewModules()); err != nil {
-				t.Fatal(err)
-			}
+			rt.LoadModules(NewModules())
 
 			script := &Script{
 				Name:     tt.name + ".star",
@@ -1383,7 +1362,7 @@ def test_function(required_arg, optional_arg=None):
     return "required: {required_arg}, optional: {optional_arg}".format(required_arg=required_arg, optional_arg=val)
 `
 
-	rt := newTestRuntime(t, slogt.New(t), NewModules())
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
 
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()
@@ -1523,9 +1502,7 @@ def main():
 		}
 	})))
 
-	if err := rt.LoadModules(modules); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(modules)
 
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()
@@ -1729,7 +1706,7 @@ def test():
 test()`
 
 	var callCount int
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("example", ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"returns_string": MakeStarFn(
@@ -1786,7 +1763,7 @@ normal_result = example.returns_string()
 assert(normal_result == "hello")
 `
 
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
@@ -1858,7 +1835,7 @@ assert(default_result.value == None)
 assert(default_result.error == None)
 `
 
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
@@ -1909,7 +1886,7 @@ assert(result_err.error == "division by zero")
 # since Starlark doesn't have try/except
 `
 
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
@@ -1987,7 +1964,7 @@ result5 = example.process("required", maestro={}, optional="positional")
 assert(result5 == "processed: required with positional")
 `
 
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
@@ -2048,7 +2025,7 @@ assert(normal[0] == "first")
 assert(normal[1] == 42)
 `
 
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithBuiltin(ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
@@ -2098,7 +2075,7 @@ assert(c == set(["foo", "bar", "baz"]))
 assert(c - a == set(["baz"]))
 `
 
-	rt := newTestRuntime(t, slogt.New(t), NewModules(
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithBuiltin(ModuleFunc("assert", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
 				"assert": MakeStarFn(
@@ -2185,7 +2162,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 
 	run := func(t *testing.T, script string) (capture, error) {
 		var c capture
-		_, err := newTestRuntime(t, slogt.New(t), NewModules(
+		_, err := NewRuntimeWithModules(slogt.New(t), NewModules(
 			WithBuiltin(ModuleFunc("deprecated_param_test_module", func(s *Session, l *slog.Logger) StarDict {
 				return StarDict{
 					"drain_node": MakeStarFn(
@@ -2444,7 +2421,7 @@ func TestThreadLocalStorageRunningWorkflow(t *testing.T) {
 // a call cancelled has no other way in
 func TestExecuteFnInActivityAppliesCallerThreadModifiers(t *testing.T) {
 	t.Parallel()
-	rt := newTestRuntime(t, slogt.New(t), NewModules())
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
 	ses, err := rt.LoadScript(&Script{Name: "test.star", Contents: "def answer():\n    return 1\n"})
 	if err != nil {
 		t.Fatalf("load script: %v", err)
@@ -2461,76 +2438,5 @@ func TestExecuteFnInActivityAppliesCallerThreadModifiers(t *testing.T) {
 	}, activity.RegisterOptions{Name: "execute_fn"})
 	if _, err := env.ExecuteActivity("execute_fn"); err == nil || !strings.Contains(err.Error(), "cancelled by the caller") {
 		t.Errorf("execute = %v, want the caller's modifier to cancel the thread", err)
-	}
-}
-
-func TestGlobalTypeIdentity(t *testing.T) {
-	original := MakeStarTypeWithName("Original.", &someStructType{}, "first.Record")
-	for _, tc := range []struct {
-		name  string
-		value any
-		match bool
-	}{
-		{"first.Record", someStructType{}, true},
-		{"first.Record", someNestedStructType{}, false},
-		{"second.Record", someStructType{}, false},
-		{"second.Record", someNestedStructType{}, false},
-	} {
-		next := MakeStarTypeWithName("Replacement.", tc.value, tc.name)
-		first := WithBuiltin(&helpTestModule{types: []StarType{original}})
-		second := WithBuiltin(&helpTestModule{types: []StarType{next}})
-		rt, err := NewRuntimeWithModules(slogt.New(t), NewModules(first))
-		if err != nil {
-			t.Fatal(err)
-		}
-		err = rt.LoadModules(NewModules(second))
-		if (err == nil) != tc.match {
-			t.Fatalf("install %s (%T) after first.Record: %v", tc.name, tc.value, err)
-		}
-		if got := rt.StarModules()[""].Types["Record"]; got != original {
-			t.Fatalf("original descriptor replaced by %v", got)
-		}
-		for _, modules := range []*Modules{NewModules(first, second), NewModules(second, first)} {
-			built, err := NewRuntimeWithModules(slogt.New(t), modules)
-			if (err == nil) != tc.match || (built != nil) != tc.match {
-				t.Fatalf("batch with %s (%T) = %p, %v", tc.name, tc.value, built, err)
-			}
-		}
-	}
-}
-
-func TestRejectedGlobalTypeLeavesRuntimeIntact(t *testing.T) {
-	type Rejected struct{}
-	early := MakeStarType("Rejected.", &Rejected{})
-	conflict := MakeStarTypeWithName("Another workflow.", &someStructType{}, "other.Workflow")
-	module := &helpTestModule{
-		dict:  StarDict{"unexpected": MakeStarValue("Unexpected.", 1)},
-		types: []StarType{early, conflict},
-	}
-	rt := NewRuntime(slogt.New(t))
-	err := rt.LoadModules(NewModules(WithModule("extra", module), WithBuiltin(module)))
-	if err == nil || !strings.Contains(err.Error(), "workflows.Workflow") || !strings.Contains(err.Error(), "other.Workflow") {
-		t.Fatalf("installation error = %v", err)
-	}
-	if rt.ModuleLoaded("extra") || rt.StarModules()[""].Constants["unexpected"] != nil {
-		t.Fatal("rejected module was installed")
-	}
-	if _, err := rt.GetStarType("Rejected"); err == nil {
-		t.Fatal("rejected type is visible")
-	}
-	typedValueRegistryMu.RLock()
-	_, registered := typedValueRegistry[typeToString(early.ReflectType())]
-	typedValueRegistryMu.RUnlock()
-	if registered {
-		t.Fatal("rejected type is registered for durable values")
-	}
-	if err := rt.LoadModules(NewModules(WithModule("extra", &helpTestModule{types: []StarType{conflict}}))); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := rt.GetStarType("extra.Workflow"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := rt.LoadScript(&Script{Name: "root.star", Contents: "def repair(): pass\nwf = register_workflow(repair)"}); err != nil {
-		t.Fatal(err)
 	}
 }

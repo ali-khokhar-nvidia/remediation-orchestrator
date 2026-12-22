@@ -227,12 +227,9 @@ func TestWaitRejectsInvalidTimeoutBeforeCleanup(t *testing.T) {
 
 func TestStarlarkWaitAcceptsTimeout(t *testing.T) {
 	m := testStarlarkModule()
-	runtime, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule(ModuleName, m),
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
 	session, err := runtime.LoadScript(&scriptrt.Script{
 		Name: "timed_wait.star",
 		Contents: `
@@ -393,12 +390,9 @@ func TestDeliverReturnsFalseForMissingWorkflow(t *testing.T) {
 
 func TestStarlarkQueryExposesOnlyMatchingFields(t *testing.T) {
 	m := testStarlarkModule()
-	runtime, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule(ModuleName, m),
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
 	session, err := runtime.LoadScript(&scriptrt.Script{
 		Name: "signalstore.star",
 		Contents: `

@@ -71,7 +71,7 @@ func (r *cancelRecorder) register(env *testsuite.TestWorkflowEnvironment) {
 
 func newTestMaestro(t *testing.T) *Maestro {
 	t.Helper()
-	return NewWorkflowMinimal(mockstore.NewMockStore(mockstore.MockStoreData{}), newTestRuntime(t, slogt.New(t), scriptrt.NewModules()), worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
+	return NewWorkflowMinimal(mockstore.NewMockStore(mockstore.MockStoreData{}), scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()), worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 }
 
 // fakeChild is a child whose start and close the test controls.

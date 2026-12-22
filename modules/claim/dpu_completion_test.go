@@ -93,10 +93,7 @@ func TestDpuCompletionRejectsDictionaryEvidence(t *testing.T) {
 		calls++
 		return &completeDpuRecoveryResult{Completed: true}, nil
 	}, activity.RegisterOptions{Name: "claim/complete_dpu_recovery"})
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("claim", m)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("claim", m)))
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
 		_, _, err := repl.Execute(`claim.complete_dpu_recovery({"recovered": True})`)

@@ -124,7 +124,7 @@ func (m *mockWorkflowRun) GetID() string { return m.id }
 func TestStartWorkflowPropagatesIdentity(t *testing.T) {
 	mockCli := &mockClient{}
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, nil, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 	server := NewREPLServer(mockWorker, rt, true, ms, nil, testSingleTenantWorkflowExecutor(t))
 
@@ -152,7 +152,7 @@ func TestStartWorkflowPropagatesIdentity(t *testing.T) {
 func TestStartWorkflowPropagatesTenantIdentity(t *testing.T) {
 	mockCli := &mockClient{}
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, nil, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 	server := NewREPLServer(mockWorker, rt, true, ms, nil, testTenantWorkflowExecutor(t, workflowexec.ModeMulti))
 
@@ -187,7 +187,7 @@ func TestStartWorkflowPropagatesTenantIdentity(t *testing.T) {
 func TestStartREPLHandler_InitialMessage(t *testing.T) {
 	mockCli := &mockClient{}
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, nil, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 	server := NewREPLServer(mockWorker, rt, false, ms, nil, testSingleTenantWorkflowExecutor(t))
 
@@ -281,7 +281,7 @@ func TestSessionDetailHandlerTemporalUIBaseURL(t *testing.T) {
 
 func TestGetCompletionsHandler(t *testing.T) {
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, nil, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 	server := NewREPLServer(mockWorker, rt, false, ms, nil, testSingleTenantWorkflowExecutor(t))
 
@@ -315,7 +315,7 @@ func TestGetCompletionsHandler(t *testing.T) {
 
 func TestGetCompletionsHandler_MissingWorkflowID(t *testing.T) {
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, nil, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 	server := NewREPLServer(mockWorker, rt, false, ms, nil, testSingleTenantWorkflowExecutor(t))
 
@@ -334,7 +334,7 @@ func TestGetCompletionsHandler_MissingWorkflowID(t *testing.T) {
 
 func TestGetVariablesHandler_MissingWorkflowID(t *testing.T) {
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, nil, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 	server := NewREPLServer(mockWorker, rt, false, ms, nil, testSingleTenantWorkflowExecutor(t))
 
@@ -371,7 +371,7 @@ func TestStartREPLHandler_ConfigTOMLFromTenantContext(t *testing.T) {
 
 	mockCli := &mockClient{}
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, nil, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 
 	rb := RuntimeBuilder(func(_ string) (*scriptrt.Runtime, error) {
@@ -412,7 +412,7 @@ func TestStartREPLHandler_NoConfigTOMLWithoutRuntimeBuilder(t *testing.T) {
 
 	mockCli := &mockClient{}
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, nil, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 
 	// nil RuntimeBuilder — tenant TOML must not be forwarded to the workflow.

@@ -42,9 +42,7 @@ binding = register_workflow
 	if loadErr != nil {
 		t.Fatal(loadErr)
 	}
-	if err := rt.LoadModules(NewModules()); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(NewModules())
 	check := func(rt *Runtime, name string, reuse bool) {
 		t.Helper()
 		script := &Script{ID: uuid.New(), Name: name, Contents: `load("shared.star", "declare", "own", "binding")
@@ -97,7 +95,7 @@ wf.script != own.script or fail(wf.script)
 
 func TestWorkflowRegistrationConflictAddsNothing(t *testing.T) {
 	var original *Entrypoint
-	rt := newTestRuntime(t, slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Seed a conflict.", func(s *Session, _ *slog.Logger) StarDict {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Seed a conflict.", func(s *Session, _ *slog.Logger) StarDict {
 		return StarDict{"occupy": MakeStarFn("Reserve a name.", []Param{{Name: "workflow", Doc: "Target."}}, nil, func(w *Workflow) error {
 			var err error
 			original, err = s.RegisterEntrypoint(w, "repair", EntrypointTypeHTTP, nil, nil)
@@ -204,14 +202,12 @@ func TestWorkflowRegistrationThreadLifetime(t *testing.T) {
 		requireLoadError(t, err)
 		return nil
 	})
-	if err := rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Observe.", func(s *Session, _ *slog.Logger) StarDict {
+	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Observe.", func(s *Session, _ *slog.Logger) StarDict {
 		if s != nil && s.Script() != nil && s.Script().Name == "root.star" {
 			session = weak.Make(s)
 		}
 		return StarDict{"observe": observe}
-	})))); err != nil {
-		t.Fatal(err)
-	}
+	}))))
 	for _, suffix := range []string{`fail("stop")`, ""} {
 		s, err := rt.LoadScript(&Script{Name: "root.star", Contents: `
 load("shared.star","x")
@@ -251,7 +247,7 @@ func TestRegisterWorkflowBuiltinAndREPL(t *testing.T) {
 	conflict := ModuleFunc("Conflict.", func(*Session, *slog.Logger) StarDict {
 		return StarDict{"register_workflow": MakeStarValue("Conflicting constant.", 42)}
 	})
-	rt := newTestRuntime(t, slogt.New(t), NewModules(WithBuiltin(conflict), WithModule("register_workflow", conflict)))
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(conflict), WithModule("register_workflow", conflict)))
 	shared := &Script{Name: "shared.star", Contents: `
 def repair():
     pass
@@ -337,7 +333,7 @@ func TestREPLModuleHasEmptyDeclarations(t *testing.T) {
 			if name == "named" {
 				option, expr = WithModule("mod", module), "mod.observe"
 			}
-			rt := newTestRuntime(t, slogt.New(t), NewModules(option))
+			rt := NewRuntimeWithModules(slogt.New(t), NewModules(option))
 			if _, _, err := NewREPLSession(rt, nil).Execute(expr); err != nil {
 				t.Fatal(err)
 			}
@@ -363,32 +359,84 @@ func TestWorkflowDependencyNames(t *testing.T) {
 	root := &Script{Name: "root.star", Contents: `load("shared.star", "repair")
 load("alias.star", imported="repair")
 register_workflow(imported)`}
-	for name, mode := range map[string]SessionOption{
-		"validation": WithValidationSession(),
-		"metadata":   WithMetadataValidationSession(),
+	for name, source := range map[string]func(map[string]*Script) SessionOption{
+		"pinned": WithDependencyScripts,
+		"dynamic": func(files map[string]*Script) SessionOption {
+			return WithScriptSource(func(_ context.Context, name string) (*Script, error) { return files[name], nil })
+		},
 	} {
-		t.Run(name, func(t *testing.T) {
-			rt := NewRuntime(slogt.New(t))
-			load := func(first, second *Script) error {
-				_, err := rt.LoadScript(root, mode, WithDependencyScripts(map[string]*Script{
-					"shared.star": first, "alias.star": second,
-				}))
-				return err
+		for validation, mode := range map[string]SessionOption{
+			"validation": WithValidationSession(),
+			"metadata":   WithMetadataValidationSession(),
+		} {
+			t.Run(name+"/"+validation, func(t *testing.T) {
+				rt := NewRuntime(slogt.New(t))
+				load := func(first, second *Script) error {
+					_, err := rt.LoadScript(root, mode, source(map[string]*Script{
+						"shared.star": first, "alias.star": second,
+					}))
+					return err
+				}
+				// The definitions have identical source positions. The second
+				// must never borrow the first file's docstring validation.
+				if err := load(other, shared); err == nil || !strings.Contains(err.Error(), "alias.star") || !strings.Contains(err.Error(), "shared.star") {
+					t.Fatalf("duplicate source name error = %v", err)
+				}
+				wrong := &Script{Name: "other.star", Contents: other.Contents}
+				if err := load(wrong, shared); err == nil || !strings.Contains(err.Error(), "other.star") || !strings.Contains(err.Error(), "shared.star") {
+					t.Fatalf("misleading key error = %v", err)
+				}
+				if err := load(other, &Script{Name: "alias.star", Contents: shared.Contents}); err == nil || !strings.Contains(err.Error(), "Returns") {
+					t.Fatalf("missing Returns error = %v", err)
+				}
+				if err := load(other, &Script{Name: "alias.star", Contents: other.Contents}); err != nil {
+					t.Fatalf("symbol alias: %v", err)
+				}
+			})
+		}
+	}
+}
+
+func TestWorkflowTypeWithExtension(t *testing.T) {
+	other := MakeStarTypeWithName("An extension's workflow.", &someStructType{}, "other.Workflow")
+	module := ModuleFunc("Extension.", func(*Session, *slog.Logger) StarDict {
+		return StarDict{"make_other": MakeStarFn("Make a workflow.", nil, []Return{{Name: "workflow", Doc: "The extension's workflow."}}, func() (*someStructType, error) {
+			return &someStructType{}, nil
+		})}
+	}, other)
+	for _, mode := range []string{"builtin", "later", "named"} {
+		t.Run(mode, func(t *testing.T) {
+			options, call := NewModules(WithBuiltin(module)), "make_other()"
+			if mode == "named" {
+				options, call = NewModules(WithModule("other", module)), "other.make_other()"
 			}
-			// The definitions have identical source positions. The second
-			// must never borrow the first file's docstring validation.
-			if err := load(other, shared); err == nil || !strings.Contains(err.Error(), "alias.star") || !strings.Contains(err.Error(), "shared.star") {
-				t.Fatalf("duplicate source name error = %v", err)
+			var rt *Runtime
+			if mode == "later" {
+				rt = NewRuntime(slogt.New(t))
+				if _, err := rt.GetStarType("Workflow"); err != nil {
+					t.Fatal(err)
+				}
+				rt.LoadModules(options)
+			} else {
+				rt = NewRuntimeWithModules(slogt.New(t), options)
 			}
-			wrong := &Script{Name: "other.star", Contents: other.Contents}
-			if err := load(wrong, shared); err == nil || !strings.Contains(err.Error(), "other.star") || !strings.Contains(err.Error(), "shared.star") {
-				t.Fatalf("misleading key error = %v", err)
+			_, err := rt.LoadScript(&Script{Name: "root.star", Contents: `def repair(): pass
+type(register_workflow(repair)) == "workflows.Workflow" or fail("wrong workflow type")
+type(` + call + `) == "other.Workflow" or fail("wrong extension type")`})
+			if err != nil {
+				t.Fatal(err)
 			}
-			if err := load(other, &Script{Name: "alias.star", Contents: shared.Contents}); err == nil || !strings.Contains(err.Error(), "Returns") {
-				t.Fatalf("missing Returns error = %v", err)
+			wf, err := rt.GetStarType("workflows.Workflow")
+			if err != nil {
+				t.Fatal(err)
 			}
-			if err := load(other, &Script{Name: "alias.star", Contents: other.Contents}); err != nil {
-				t.Fatalf("symbol alias: %v", err)
+			for key, want := range map[string]StarType{"Workflow": wf, "other.Workflow": other} {
+				if got, err := rt.GetStarType(key); err != nil || got != want {
+					t.Errorf("GetStarType(%q) = %v, %v, want %v", key, got, err, want)
+				}
+			}
+			if rt.StarModules()[""].Types["Workflow"] != wf {
+				t.Error("global help should document ScriptRT's Workflow")
 			}
 		})
 	}

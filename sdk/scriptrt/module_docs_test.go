@@ -81,9 +81,7 @@ func TestJSONDocWithLocationGenerator(t *testing.T) {
 			"MY_CONST": MakeStarValue("A constant.", "value"),
 		}
 	})))
-	if err := rt.LoadModules(modules); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(modules)
 
 	docs, err := GenerateModuleDocs(rt, JSONDocWithLocationGenerator())
 	if err != nil {
@@ -141,9 +139,7 @@ func TestJSONDocGenerator_NoLocationField(t *testing.T) {
 			}),
 		}
 	})))
-	if err := rt.LoadModules(modules); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(modules)
 
 	docs, err := GenerateModuleDocs(rt, JSONDocGenerator())
 	if err != nil {
@@ -189,9 +185,7 @@ func TestJSONDocGenerators_DeprecatedParameterIsOptional(t *testing.T) {
 					}),
 				}
 			})))
-			if err := rt.LoadModules(modules); err != nil {
-				t.Fatal(err)
-			}
+			rt.LoadModules(modules)
 
 			docs, err := GenerateModuleDocs(rt, generator)
 			if err != nil {
@@ -224,9 +218,7 @@ func TestJSONDocGenerators_DeprecatedParameterIsOptional(t *testing.T) {
 
 func TestCoreBuiltinModulesInJSONDocs(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
-	if err := rt.LoadModules(NewModules()); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(NewModules())
 
 	docs, err := GenerateModuleDocs(rt, JSONDocGenerator())
 	if err != nil {
@@ -367,9 +359,7 @@ func TestCoreBuiltinModulesInJSONDocs(t *testing.T) {
 
 func TestCoreBuiltinModuleFunctionParams(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
-	if err := rt.LoadModules(NewModules()); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(NewModules())
 
 	docs, err := GenerateModuleDocs(rt, JSONDocGenerator())
 	if err != nil {
@@ -477,9 +467,7 @@ func TestDocGeneratorMultiInstanceTypeNames(t *testing.T) {
 			}
 		}, fileType)),
 	)
-	if err := rt.LoadModules(modules); err != nil {
-		t.Fatal(err)
-	}
+	rt.LoadModules(modules)
 
 	docs, err := GenerateModuleDocs(rt, JSONDocGenerator())
 	if err != nil {

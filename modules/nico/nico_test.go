@@ -482,7 +482,10 @@ func TestPowerBindingRequiresExplicitAttachedInstanceAcknowledgement(t *testing.
 			temporalutil.DefaultFastTimeout,
 		),
 	}
-	runtime := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", module)))
+	runtime := scriptrt.NewRuntimeWithModules(
+		slogt.New(t),
+		scriptrt.NewModules(scriptrt.WithModule("nico", module)),
+	)
 	powerFn := module.ToStarDict(nil, slogt.New(t)).Functions()["power"]
 	params, err := powerFn.Params(runtime)
 	if err != nil {

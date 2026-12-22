@@ -432,10 +432,7 @@ func TestUploadDirectoryPublicAPIs(t *testing.T) {
 			return module.ToStarDict(session, logger)
 		},
 	)))
-	runtime, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	if err != nil {
-		t.Fatal(err)
-	}
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     return filetransfer.upload_directory("node-1", "/logs", "logical/uploads")

@@ -39,7 +39,7 @@ func newExecutionResultParent(t *testing.T) func(workflow.Context) (string, erro
 	t.Helper()
 	logger := slogt.New(t)
 	mod := &Module{config: ModuleConfig{WorkflowTimeout: time.Second}, logger: logger, tenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle), agentWorkflowName: executionChildFixtureName}
-	mod.runtime = newTestRuntime(t, logger, scriptrt.NewModules(scriptrt.WithModule(ModuleName, mod)))
+	mod.runtime = scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule(ModuleName, mod)))
 	return func(ctx workflow.Context) (string, error) {
 		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
 		repl := scriptrt.NewREPLSession(mod.runtime, nil, scriptrt.WithTemporalThreadModifier(ctx))

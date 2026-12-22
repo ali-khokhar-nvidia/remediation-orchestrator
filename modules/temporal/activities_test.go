@@ -18,15 +18,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 )
 
-func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
-	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
 const (
 	testScheduleTenantUUID = "11111111-1111-1111-1111-111111111111"
 	testScheduleTenantID   = "pdx-prod"
@@ -44,7 +35,7 @@ func TestScheduleRegistersDuringMetadataValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)
 	}
-	rt := newTestRuntime(t, scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("temporal", temporalModule),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{
@@ -97,7 +88,7 @@ def declare(fn):
     temporal.schedule("hourly", wf, ["0 * * * *"])
 `}
 	var dependency *scriptrt.Session
-	rt := newTestRuntime(t, scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("temporal", tm),
 		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Observe the dependency.", func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			if s != nil && s.Script() == shared {
@@ -141,7 +132,7 @@ func TestCreateOrUpdateEntrypointScheduleReturnsPhysicalIDOnArgsFailure(t *testi
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)
 	}
-	rt := newTestRuntime(t, scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("temporal", temporalModule),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{
@@ -214,7 +205,7 @@ func TestScheduleRegistersExplicitPollingPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)
 	}
-	rt := newTestRuntime(t, scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("temporal", temporalModule),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{
@@ -250,7 +241,7 @@ func TestScheduleRejectsUnsafePollingPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)
 	}
-	rt := newTestRuntime(t, scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("temporal", temporalModule),
 	))
 	_, err = rt.LoadScript(&scriptrt.Script{

@@ -60,7 +60,7 @@ def repair():
 func TestPersistEntrypointsSynchronizesWorkflowCatalog(t *testing.T) {
 	ctx := t.Context()
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt := newTestRuntime(t, slogt.New(t), testScheduleRegistrar())
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), testScheduleRegistrar())
 
 	persist := func(contents string) {
 		t.Helper()
@@ -336,7 +336,7 @@ func persistScheduleEntrypoint(t *testing.T, ctx context.Context, st store.Store
 func newGetEntrypointTestMaestro(t *testing.T) (*Maestro, *mockstore.MockStore) {
 	t.Helper()
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt := newTestRuntime(t, slogt.New(t), testScheduleRegistrar())
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), testScheduleRegistrar())
 	m := &Maestro{Store: st, Runtime: rt}
 	m.getEntrypointsFromStoreFn = temporalutil.NewExecuteActivityFunc[getEntrypointsFromStoreArgs, getEntrypointsFromStoreResult](
 		"core", "get_entrypoints_from_store", nil, temporalutil.DefaultFastTimeout,
@@ -357,9 +357,7 @@ func TestGetEntrypointIssuesScopedLookupAndResolves(t *testing.T) {
 	persistScheduleEntrypoint(t, ctx, st, m.Runtime, "other.star", "other_entrypoint")
 
 	cleanupCalls := 0
-	if err := m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls}))); err != nil {
-		t.Fatal(err)
-	}
+	m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls})))
 
 	a := &activities{store: st, runtime: m.Runtime, maestro: m}
 	var gotArgs getEntrypointsFromStoreArgs
@@ -410,7 +408,7 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "other.star", "other_entrypoint")
 
 			cleanupCalls := 0
-			if err := m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{
+			m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{
 				calls: &cleanupCalls,
 				cleanupFn: func(ctx workflow.Context) error {
 					cleanup := temporalutil.NewExecuteActivityFunc[struct{}, struct{}](
@@ -419,9 +417,7 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 					_, err := cleanup(ctx, struct{}{}).Get(ctx)
 					return err
 				},
-			}))); err != nil {
-				t.Fatal(err)
-			}
+			})))
 
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			cleanupActivities := 0

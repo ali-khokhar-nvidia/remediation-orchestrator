@@ -58,17 +58,9 @@ def greet(name, age):
 `
 
     modules := scriptrt.NewModules()
-    rt, err := scriptrt.NewRuntimeWithModules(logger, modules)
-    if err != nil {
-        logger.Error("failed to install modules", "error", err)
-        return
-    }
+    rt := scriptrt.NewRuntimeWithModules(logger, modules)
 
     s, err := rt.LoadScript(&scriptrt.Script{Name: "example.star", Contents: script})
-    if err != nil {
-        logger.Error("failed to load script", "error", err)
-        return
-    }
 
     v, err := s.GetGlobal("greet")
     if err != nil {

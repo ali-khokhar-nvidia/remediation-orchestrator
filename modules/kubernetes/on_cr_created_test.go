@@ -63,7 +63,7 @@ kubernetes.on_cr_created("requests", wf, "test", kubernetes.gvr(%q, %q, %q), arg
 func loadCRCallbackScript(t *testing.T, contents string) (*scriptrt.Runtime, *scriptrt.Session, *scriptrt.Entrypoint) {
 	t.Helper()
 	module := &Module{}
-	rt := newTestRuntime(t, scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc("kubernetes", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict { return module.ToStarDict(s, l) }, module.StarTypes()...)),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{ID: uuid.New(), Name: "requests.star", Contents: contents})

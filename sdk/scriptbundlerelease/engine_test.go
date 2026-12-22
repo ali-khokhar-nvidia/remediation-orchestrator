@@ -247,7 +247,7 @@ func workflowRuntime(t *testing.T) RuntimeBuilder {
 		return scriptrt.NewRuntimeWithModules(
 			slogt.New(t),
 			scriptrt.NewModules(),
-		)
+		), nil
 	}
 }
 

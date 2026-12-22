@@ -99,10 +99,7 @@ func TestScriptUploadsStopOnCanceledDependencyLookup(t *testing.T) {
 
 func setupScriptSourceContextTest(t *testing.T) (context.Context, *pgxstore.PGXStore, *scriptrt.Runtime, *scriptrt.Script) {
 	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
-	if err != nil {
-		t.Fatal(err)
-	}
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 	pool := dbtest.NewMaestroTestDB(t)
 	db, cleanup, err := pgxstore.NewPGXStore(t.Context(), pool.Config().ConnString(), rt, slogt.New(t))
 	if err != nil {

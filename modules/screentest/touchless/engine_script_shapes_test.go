@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neilotoole/slogt"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
@@ -127,7 +129,7 @@ func TestEngineScriptGCPShapeSmoke(t *testing.T) {
 		cluster.seedParticipant(hostname, group, time.Now())
 	}
 	module := New(cluster.deps())
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 	launch := func(hosts []string, test string) string {
 		return "launch:" + strings.Join(hosts, ",") + ":" + test
 	}
@@ -339,7 +341,7 @@ func TestEngineScriptSingleReservationSmoke(t *testing.T) {
 	dom1, dom2 := domains[0], domains[1]
 	both := slices.Concat(dom1, dom2)
 	module := New(cluster.deps())
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 	run := func(entry string) {
 		t.Helper()
 		runSmokeEntrypoint(t, rt, specSingleResScript, entry)
@@ -564,7 +566,7 @@ func TestEngineScriptRackShapeSmoke(t *testing.T) {
 		cluster.seedParticipant(host, cluster.racks[host], time.Now())
 	}
 	module := New(cluster.deps())
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 	passed := nodeTestStatus{LatestEvent: EventPassed, NumberOfRuns: 1}
 	withPhaseStatus(cluster, "st/snst", hosts, passed)
 

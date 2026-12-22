@@ -20,15 +20,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
 )
 
-func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
-	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
 func TestNamespacesMatchConfiguredAPIs(t *testing.T) {
 	withAdmin := func(cfg ModuleConfig) ModuleConfig {
 		cfg.AdminGRPCAuthority = "nico.example.test"
@@ -76,7 +67,7 @@ func TestNamespacesMatchConfiguredAPIs(t *testing.T) {
 				t.Errorf("activities: grpc = %t, legacy = %t; want %t, %t", hasGRPCActivity, hasLegacyActivity, test.wantGRPC, test.wantLegacy)
 			}
 
-			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", module)))
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", module)))
 			encodedDocs, err := scriptrt.GenerateModuleDocs(rt, scriptrt.JSONDocGenerator())
 			if err != nil {
 				t.Fatalf("GenerateModuleDocs() error = %v", err)
@@ -174,7 +165,7 @@ func TestPowerREPLUsesRegisteredActivity(t *testing.T) {
 			}
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			env.RegisterActivityWithOptions(power, activity.RegisterOptions{Name: "nico/power"})
-			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
 				value, _, err := repl.Execute(`nico.power("dh1", "machine-1", "On").success`)

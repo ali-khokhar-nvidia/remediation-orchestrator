@@ -16,22 +16,13 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
-	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
 const bmcDurablePackage = "maestro/modules/runbooks"
 
 // Persisted envelopes must remain compatible in both directions so that
 // an older binary can read new output on rollback.
 func TestHostBMCPowerResultIdentity(t *testing.T) {
 	t.Parallel()
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("runbooks", scriptrt.ModuleFunc("", (&Module{}).ToStarDict, (&Module{}).StarTypes()...))))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("runbooks", scriptrt.ModuleFunc("", (&Module{}).ToStarDict, (&Module{}).StarTypes()...))))
 	bindings := (&Module{}).ToStarDict(nil, nil)
 	for _, tc := range []struct {
 		name, binding, payload string

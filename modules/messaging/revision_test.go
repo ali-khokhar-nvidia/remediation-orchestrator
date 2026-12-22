@@ -29,12 +29,9 @@ func TestRevisionHeaderUntypedNil(t *testing.T) {
 }
 
 func TestRevisionHeaderFileMapStarlarkRoundTrip(t *testing.T) {
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("messaging", New()),
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
 	session, err := rt.LoadScript(&scriptrt.Script{
 		Name: "copy-comment.star",
 		Contents: `

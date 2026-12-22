@@ -150,13 +150,9 @@ func newBindingsRuntime(t *testing.T) *scriptrt.Runtime {
 	}
 	module := &constructorModule{catalog: catalog}
 	types := append([]scriptrt.StarType{scriptrt.MakeStarTypeWithName("NICo REST constructors.", module, "nico.rest")}, catalog.StarTypes()...)
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
+	return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
 		"Constructor test namespace.", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"rest": scriptrt.MakeStarValue("", module)}
 		}, types...,
 	))))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
 }

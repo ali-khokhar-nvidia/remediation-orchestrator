@@ -24,15 +24,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 )
 
-func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
-	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
 func TestGetMaintenanceEntrypointFunctionPropagatesInvalidOptions(t *testing.T) {
 	t.Parallel()
 	entrypoint := scriptrt.NewTestEntrypoint(
@@ -134,7 +125,7 @@ func TestMaintenancePollersPreserveCallbackPolicies(t *testing.T) {
 			m.StarTypes()...,
 		)),
 	)
-	runtime := newTestRuntime(t, modules)
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def repair(event, bm):
     """Repair one BM.
@@ -341,7 +332,7 @@ func TestOnMaintenanceEventRejectsAmbiguousSerializedWorkflowID(t *testing.T) {
 			m.StarTypes()...,
 		)),
 	)
-	runtime := newTestRuntime(t, modules)
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	_, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def repair(event, bm):
     """Repair one BM.
@@ -394,7 +385,7 @@ func TestOnMaintenanceEventRejectsInvalidSerializedWorkflowIDKey(t *testing.T) {
 	} {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
-			runtime := newTestRuntime(t, modules)
+			runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 			_, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: fmt.Sprintf(`
 def repair(event, bm):
     """Repair one BM.
@@ -463,7 +454,7 @@ func TestWaitForMaintenanceEventIncludesRequested(t *testing.T) {
 func TestOnMaintenanceEventOnlyRegistersOutsideWorkflow(t *testing.T) {
 	t.Parallel()
 	m := &module{}
-	runtime := newTestRuntime(t, scriptrt.NewModules(
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(m.Doc(), m.ToStarDict, m.StarTypes()...)),
 	))
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `

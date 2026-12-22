@@ -134,71 +134,33 @@ func NewRuntime(logger *slog.Logger) *Runtime {
 		starTypes: make(map[string]*customStarType),
 	}
 
-	rt.registerStarType("", MakeStarTypeWithName("A workflow object.", &Workflow{}, "workflows.Workflow"))
+	rt.registerStarType("", MakeStarTypeWithName("A workflow object.", &Workflow{}, workflowTypeName))
 	rt.registration = newWorkflowBinding(rt)
 	return rt
 }
 
-// NewRuntimeWithModules constructs a runtime and installs its modules.
-func NewRuntimeWithModules(logger *slog.Logger, modules *Modules) (*Runtime, error) {
+// NewRuntimeWithModules is only really used as a convenience method for testing.
+func NewRuntimeWithModules(logger *slog.Logger, modules *Modules) *Runtime {
 	rt := NewRuntime(logger)
-	if err := rt.LoadModules(modules); err != nil {
-		return nil, err
-	}
-	return rt, nil
+	rt.LoadModules(modules)
+	return rt
 }
 
-// LoadModules replaces named modules and appends builtins. A conflicting
-// global type rejects the entire batch before anything is installed.
-func (rt *Runtime) LoadModules(modules *Modules) error {
-	globals := []StarType{MakeStarType("File is a struct to pass file/blob like data around.", &File{})}
-	for _, m := range modules.builtinModules {
-		if typed, ok := m.(HasStarTypes); ok {
-			globals = append(globals, typed.StarTypes()...)
-		}
-	}
-	named := make(map[string][]StarType)
-	for name, m := range modules.namedModules {
-		if typed, ok := m.(HasStarTypes); ok {
-			named[name] = typed.StarTypes()
-		}
-	}
-
+// LoadModules loads modules into the runtime. It overwrites any already loaded modules with the same names.
+func (rt *Runtime) LoadModules(modules *Modules) {
 	rt.moduleMu.Lock()
-	defer rt.moduleMu.Unlock()
-	pending := make(map[string]*customStarType)
-	for _, typ := range globals {
-		star := typ.(*customStarType)
-		key := star.specificName("")
-		previous := rt.starTypes[key]
-		if previous == nil {
-			previous = pending[key]
-		}
-		if previous == nil {
-			pending[key] = star
-			continue
-		}
-		if previous.starType != star.starType || previous.reflectType != star.reflectType {
-			return fmt.Errorf("conflicting global type %q: %s (%v) and %s (%v)", key, previous.starType, previous.reflectType, star.starType, star.reflectType)
-		}
-	}
-
 	if rt.namedModules == nil {
 		rt.namedModules = make(map[string]Module)
 	}
+
 	for name, m := range modules.namedModules {
 		rt.namedModules[name] = m
 	}
+
 	rt.builtinModules = append(rt.builtinModules, modules.builtinModules...)
-	for _, star := range pending {
-		rt.registerStarType("", star)
-	}
-	for name, types := range named {
-		for _, typ := range types {
-			rt.registerStarType(name, typ)
-		}
-	}
-	return nil
+	rt.moduleMu.Unlock()
+
+	rt.registerStarTypes()
 }
 
 // ModuleLoaded reports whether a named module is available for script runtime
@@ -210,23 +172,56 @@ func (rt *Runtime) ModuleLoaded(moduleName string) bool {
 	return ok
 }
 
-// Replace the declaring package with the installed module name, preserving
-// nested namespaces. A builtin exposes the suffix directly as a global.
-func (s *customStarType) specificName(moduleName string) string {
-	_, name, _ := strings.Cut(s.starType, ".")
-	if moduleName != "" {
-		return moduleName + "." + name
+func (rt *Runtime) registerStarTypes() {
+	rt.registerStarType("", MakeStarType("File is a struct to pass file/blob like data around.", &File{}))
+
+	rt.moduleMu.RLock()
+	defer rt.moduleMu.RUnlock()
+
+	for _, module := range rt.builtinModules {
+		if hasStarTypes, ok := module.(HasStarTypes); ok {
+			for _, starType := range hasStarTypes.StarTypes() {
+				rt.registerStarType("", starType)
+			}
+		}
 	}
-	return name
+
+	for moduleName, module := range rt.namedModules {
+		if hasStarTypes, ok := module.(HasStarTypes); ok {
+			for _, starType := range hasStarTypes.StarTypes() {
+				rt.registerStarType(moduleName, starType)
+			}
+		}
+	}
 }
 
 func (rt *Runtime) registerStarType(moduleName string, starType StarType) {
 	star := starType.(*customStarType)
 	registerDurableBaseType(star.reflectType)
 
+	// The key of rt.starTypes map is a "specific" star type. Using the example of jirasm's Request,
+	// we would have the following:
+	// - The passed in `starType` has a star type string of "jirasm.Request".
+	// - For each specific module (for example, "jirasm_cwdfw" and "jirasm_laz"), we add to the map:
+	//   - "jirasm_cwdfw.Request" -> `starType`
+	//   - "jirasm_laz.Request" -> `starType`
+	//
+	// This design allows the `rt.GetStarType` to work with either "jirasm.Request" or "jirasm_laz.Request"
+	// passed in.
+
+	// Preserve nested namespaces so sibling types with the same name do not collide.
+	specificStarType := strings.SplitN(star.starType, ".", 2)[1]
+	if moduleName != "" {
+		specificStarType = moduleName + "." + specificStarType
+	} else if specificStarType == "Workflow" && star.starType != workflowTypeName {
+		// ScriptRT owns the short name in global help. Keep an extension's
+		// qualified name available for lookup and result conversion.
+		specificStarType = star.starType
+	}
+
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
-	rt.starTypes[star.specificName(moduleName)] = star
+	rt.starTypes[specificStarType] = star
 	rt.starTypesByName = nil
 }
 

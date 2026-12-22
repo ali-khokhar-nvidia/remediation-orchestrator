@@ -76,8 +76,11 @@ func TestScheduleSpecs(t *testing.T) {
 	}
 }
 
-func newTestRuntime(t *testing.T) *scriptrt.Runtime {
-	t.Helper()
+func TestOnMachineStateRegisters(t *testing.T) {
+	if !strings.Contains(onMachineStateDoc, "Example:") || !strings.Contains(onMachineStateDoc, "mqtt.on_machine_state") {
+		t.Fatal("on_machine_state documentation is missing its Starlark usage example")
+	}
+
 	m := &Module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithModule("mqtt", scriptrt.ModuleFunc(
@@ -88,19 +91,7 @@ func newTestRuntime(t *testing.T) *scriptrt.Runtime {
 			m.StarTypes()...,
 		)),
 	)
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
-func TestOnMachineStateRegisters(t *testing.T) {
-	if !strings.Contains(onMachineStateDoc, "Example:") || !strings.Contains(onMachineStateDoc, "mqtt.on_machine_state") {
-		t.Fatal("on_machine_state documentation is missing its Starlark usage example")
-	}
-
-	rt := newTestRuntime(t)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 
 	const workflow = `
 def handle_machine(machine_id):
@@ -209,7 +200,17 @@ func TestOnMachineStateRegistersAndRoutesAssignedFailures(t *testing.T) {
 		t.Fatal("on_machine_state documentation is missing its Starlark usage example")
 	}
 
-	rt := newTestRuntime(t)
+	m := &Module{}
+	modules := scriptrt.NewModules(
+		scriptrt.WithModule("mqtt", scriptrt.ModuleFunc(
+			"mqtt module",
+			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
+				return m.ToStarDict(s, logger)
+			},
+			m.StarTypes()...,
+		)),
+	)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 
 	script := `
 def handle_machine(host_machine_id, component_machine_id, machine_state, machine_incident_key, machine_event_topic, machine_event_payload):

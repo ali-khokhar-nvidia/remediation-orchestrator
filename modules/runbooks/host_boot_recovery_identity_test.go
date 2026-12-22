@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/neilotoole/slogt"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/patterns"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -21,7 +23,7 @@ const bootDurablePackage = "maestro/modules/runbooks"
 // an older binary can read new output on rollback.
 func TestHostBootRecoveryResultIdentity(t *testing.T) {
 	t.Parallel()
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("runbooks", scriptrt.ModuleFunc("", (&Module{}).ToStarDict, (&Module{}).StarTypes()...))))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("runbooks", scriptrt.ModuleFunc("", (&Module{}).ToStarDict, (&Module{}).StarTypes()...))))
 	bindings := (&Module{}).ToStarDict(nil, nil)
 	for _, tc := range []struct {
 		name, binding, payload string

@@ -219,14 +219,11 @@ func TestStarlarkRetryPolicyParam(t *testing.T) {
 
 func retryPolicyStarValue(t *testing.T, policy *common.RetryPolicy) starlark.Value {
 	t.Helper()
-	runtime, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico",
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico",
 		scriptrt.ModuleFunc("NICo retry policies.", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return common.StarlarkRetryPolicyBindings()
 		}, common.StarlarkRetryPolicyType()),
 	)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	value, err := scriptrt.MakeStarValue("test retry policy", policy).ToStarValue(runtime, "retry")
 	if err != nil {
 		t.Fatalf("ToStarValue() error = %v", err)

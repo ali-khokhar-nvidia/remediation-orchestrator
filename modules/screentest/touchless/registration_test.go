@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
@@ -37,7 +38,7 @@ def run_named_touchless():
 func runLiveEntry(t *testing.T, cluster *fakeCluster, entry string) error {
 	t.Helper()
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
 	live := pipeline.TouchlessPipelineScope()
 	return runScriptEntrypointIn(env, rt, registrationScript, entry, func(ctx workflow.Context) workflow.Context {
 		return runningWorkflowCtx(ctx, live.ScriptName, live.EntrypointName)
@@ -395,7 +396,7 @@ func TestLiveTickRegistersAnUncatalogedWorkflow(t *testing.T) {
 	t.Parallel()
 	running := pipeline.PipelineScope{ScriptName: "engine_smoke.star", EntrypointName: "run_live"}
 	cluster := newFakeCluster().withRole("screening", "n1", "n2")
-	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
 	err := runScriptEntrypoint(rt, registrationScript, "run_live", func(ctx workflow.Context) workflow.Context {
 		return runningWorkflowCtx(ctx, running.ScriptName, running.EntrypointName)
 	})

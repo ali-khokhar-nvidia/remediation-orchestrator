@@ -41,13 +41,9 @@ func TestClosedIncidentStopsSubscriptionWhileWorkflowRemainsOpen(t *testing.T) {
 				createSrSignalFn: signalstore.CreatePollerSignalFunc(temporalutil.NewExecuteActivityFunc[signalstore.CreatePollerSignalArgs, signalstore.CreateSignalResult]("test", "create", nil, temporalutil.DefaultFastTimeout)),
 				removeSrSignalFn: signalstore.RemovePollerSignalFunc(temporalutil.NewExecuteActivityFunc[signalstore.RemoveSignalArgs, signalstore.RemoveSignalResult]("test", "remove", nil, temporalutil.DefaultFastTimeout)),
 			}
-			rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("incident", scriptrt.ModuleFunc("incident", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+			request.rt = scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("incident", scriptrt.ModuleFunc("incident", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 				return scriptrt.StarDict{"request": scriptrt.MakeStarValue("Synthetic support request.", request)}
 			}, (&Module{}).StarTypes()...))))
-			if err != nil {
-				t.Fatal(err)
-			}
-			request.rt = rt
 			session, err := request.rt.LoadScript(&scriptrt.Script{Name: "incident.star", Contents: `
 def changed(previous_state, current_state):
     """Validate an incident notification.

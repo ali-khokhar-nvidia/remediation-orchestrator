@@ -89,6 +89,10 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 		return nil, err
 	}
 
+	if loadedScript.Name != scriptName {
+		return nil, fmt.Errorf("dependency key %q does not match script name %q", scriptName, loadedScript.Name)
+	}
+
 	// Execute the script in an isolated session so it can't mutate the importer session state.
 	loadedSession := &Session{
 		rt:                 s.rt,
@@ -123,9 +127,6 @@ func (sl *dependencyScriptLoader) resolveScript(s *Session, scriptName string) (
 
 	if deps != nil {
 		if sc, ok := deps[scriptName]; ok && sc != nil {
-			if sc.Name != scriptName {
-				return nil, fmt.Errorf("dependency key %q does not match script name %q", scriptName, sc.Name)
-			}
 			return sc, nil
 		}
 		return nil, fmt.Errorf("script %q not found in dependency script set", scriptName)

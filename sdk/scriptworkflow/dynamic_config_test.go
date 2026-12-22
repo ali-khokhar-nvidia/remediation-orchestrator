@@ -77,8 +77,8 @@ func TestResolveRuntime(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
-			base := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
-			dynamic := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
+			base := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
+			dynamic := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 			ref := tenant.ConfigRef{ConfigID: 7, ConfigSHA: "test-config-sha"}
 			built := false
 			fetched := false
@@ -164,9 +164,9 @@ func TestResolveRuntime_PinnedRefBypassesTenantCache(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
-			base := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
-			cachedRT := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
-			uncachedRT := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
+			base := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
+			cachedRT := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
+			uncachedRT := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 
 			fetch := func(_ context.Context, args getDynamicConfigArgs) (*getDynamicConfigResult, error) {
 				return &getDynamicConfigResult{ConfigTOML: "tenant config"}, nil
@@ -228,7 +228,7 @@ func TestResolveRuntime_PinnedRefBypassesTenantCache(t *testing.T) {
 }
 
 func TestNewWorkflowRunner_WithTenantRuntimeBuilderValidation(t *testing.T) {
-	base := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
+	base := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
 	fetcher := func(_ context.Context, _ string, _ tenant.ConfigRef) (string, error) { return "", nil }
 	uncachedBuilder := func(_ string) (*scriptrt.Runtime, error) { return base, nil }
@@ -269,7 +269,7 @@ func newProbeRuntime(t *testing.T, label string, executed *string) *scriptrt.Run
 			),
 		}
 	})
-	return newTestRuntime(t, slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("probe", mod)))
+	return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("probe", mod)))
 }
 
 func TestGetScriptWorkflowDefinition_WithTenantRuntimeBuilder(t *testing.T) {
@@ -303,7 +303,7 @@ func TestGetScriptWorkflowDefinition_WithTenantRuntimeBuilder(t *testing.T) {
 
 			var executed, gotTenantID, gotConfig string
 			var calledCached, calledUncached bool
-			baseRT := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
+			baseRT := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 			cachedRT := newProbeRuntime(t, "cached", &executed)
 			uncachedRT := newProbeRuntime(t, "uncached", &executed)
 

@@ -294,9 +294,7 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 		return fmt.Errorf("failed to initialize modules: %w", err)
 	}
 
-	if err = env.Runtime.LoadModules(staticModuleLoadResult.Modules); err != nil {
-		return fmt.Errorf("install modules: %w", err)
-	}
+	env.Runtime.LoadModules(staticModuleLoadResult.Modules)
 	env.LoadedModules = staticModuleLoadResult.Modules
 	if env.Config.Services != nil {
 		names := env.LoadedModules.ModuleNames()
@@ -308,9 +306,7 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 			}
 		}
 	}
-	if err = env.Runtime.LoadModules(scriptrt.NewModules(env.Config.AdditionalModules...)); err != nil {
-		return fmt.Errorf("install modules: %w", err)
-	}
+	env.Runtime.LoadModules(scriptrt.NewModules(env.Config.AdditionalModules...))
 
 	dynamicDefinitionOptions := env.Config.DynamicDefinitionOptions
 

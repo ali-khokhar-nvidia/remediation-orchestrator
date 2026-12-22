@@ -71,7 +71,7 @@ func TestFactCatalogStarlark(t *testing.T) {
 		fact.Properties[0].Value = "changed"
 		delete(facts, "node_health")
 		selected := false
-		rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("inventory", scriptrt.ModuleFunc(
+		rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("inventory", scriptrt.ModuleFunc(
 			"Provider selector test.",
 			func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 				return scriptrt.StarDict{
@@ -89,9 +89,6 @@ func TestFactCatalogStarlark(t *testing.T) {
 			},
 			StarTypes()...,
 		))))
-		if err != nil {
-			t.Fatal(err)
-		}
 		var options []scriptrt.SessionOption
 		if metadata {
 			options = append(options, scriptrt.WithMetadataValidationSession())

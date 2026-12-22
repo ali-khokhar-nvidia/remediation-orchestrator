@@ -23,20 +23,11 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
-func newTestRuntime(t *testing.T, logger *slog.Logger, modules *scriptrt.Modules) *scriptrt.Runtime {
-	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(logger, modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
 func setupREPLTest(t *testing.T) (*testsuite.TestWorkflowEnvironment, string) {
 	ts := testsuite.WorkflowTestSuite{}
 	env := ts.NewTestWorkflowEnvironment()
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 
 	runner := NewREPLRunner(rt, mockWorker, ms, nil)
@@ -500,7 +491,7 @@ func newREPLTestEnvironment(t *testing.T) (*testsuite.TestWorkflowEnvironment, *
 	env := ts.NewTestWorkflowEnvironment()
 	env.SetContextPropagators([]workflow.ContextPropagator{identity.NewPropagator()})
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 
 	tracker := &activityCallTracker{}
@@ -589,7 +580,7 @@ func TestREPLWorkflow_InvalidPropagatedIdentityFails(t *testing.T) {
 	ts := testsuite.WorkflowTestSuite{}
 	env := ts.NewTestWorkflowEnvironment()
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 
 	runner := NewREPLRunner(rt, mockWorker, ms, nil)
@@ -799,7 +790,7 @@ func newTenantREPLEnv(t *testing.T, modules map[string]scriptrt.Module) (*testsu
 	env := ts.NewTestWorkflowEnvironment()
 	mockWorker := worker.NewMockWorker()
 	logger := slogt.New(t)
-	rt := newTestRuntime(t, logger, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 
 	rb := RuntimeBuilder(func(_ string) (*scriptrt.Runtime, error) {
@@ -807,7 +798,9 @@ func newTenantREPLEnv(t *testing.T, modules map[string]scriptrt.Module) (*testsu
 		for name, mod := range modules {
 			moduleOpts = append(moduleOpts, scriptrt.WithModule(name, mod))
 		}
-		return scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(moduleOpts...))
+		tenantRT := scriptrt.NewRuntime(logger)
+		tenantRT.LoadModules(scriptrt.NewModules(moduleOpts...))
+		return tenantRT, nil
 	})
 	runner := NewREPLRunner(rt, mockWorker, ms, rb)
 	wf := GetREPLWorkflow(runner)
@@ -881,7 +874,7 @@ func TestREPLWorkflow_TenantRuntimeBuildFails(t *testing.T) {
 	ts := testsuite.WorkflowTestSuite{}
 	env := ts.NewTestWorkflowEnvironment()
 	mockWorker := worker.NewMockWorker()
-	rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 	ms := mockstore.NewMockStore(mockstore.MockStoreData{})
 
 	rb := RuntimeBuilder(func(_ string) (*scriptrt.Runtime, error) {

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -25,15 +24,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
-
-func newTestRuntime(t *testing.T, logger *slog.Logger, modules *scriptrt.Modules) *scriptrt.Runtime {
-	t.Helper()
-	rt, err := scriptrt.NewRuntimeWithModules(logger, modules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
 
 func TestGraphQLRequest(t *testing.T) {
 	query := `query ($role: String!, $offset: Int!) { devices(role: $role, offset: $offset) { id name serial } }`
@@ -369,7 +359,7 @@ def main():
 			}))
 			t.Cleanup(server.Close)
 			m := newGraphQLTestModule(t, server.URL)
-			rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules(
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 				scriptrt.WithModule("nautobot", m),
 			))
 			session, err := rt.LoadScript(&scriptrt.Script{Name: "graphql.star", Contents: tc.script})
@@ -410,7 +400,7 @@ def main():
 
 func TestGraphQLDocumentation(t *testing.T) {
 	m := newGraphQLTestModule(t, "https://nautobot.example.com")
-	rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("nautobot", m),
 	))
 	for _, tc := range []struct {

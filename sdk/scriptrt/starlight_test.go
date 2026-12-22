@@ -837,7 +837,7 @@ func TestRuntime_RequiredKeywordArguments(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var callCount int
-			rt := newTestRuntime(t, slogt.New(t), NewModules(
+			rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 				WithModule("example", ModuleFunc("Example functions.", func(_ *Session, _ *slog.Logger) StarDict {
 					return StarDict{
 						"combine": MakeStarFn(

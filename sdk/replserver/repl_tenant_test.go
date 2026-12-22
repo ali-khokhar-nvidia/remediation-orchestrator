@@ -104,7 +104,7 @@ func (c *replTenantClient) SignalWorkflow(context.Context, string, string, strin
 
 func TestREPLMissingSessionStatusByRoute(t *testing.T) {
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	server := NewREPLServer(worker.NewMockWorker(), newTestRuntime(t, nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
+	server := NewREPLServer(worker.NewMockWorker(), scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	mux := http.NewServeMux()
 	server.RegisterRoutes(authz.NewAuthorizedMux(mux, authz.NewAllowAllAuthorizer()))
 	for _, endpoint := range []struct {
@@ -137,7 +137,7 @@ func TestREPLMissingSessionStatusByRoute(t *testing.T) {
 
 func TestREPLSingleTenantQueriesCheckLegacyOwner(t *testing.T) {
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	server := NewREPLServer(worker.NewMockWorker(), newTestRuntime(t, nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
+	server := NewREPLServer(worker.NewMockWorker(), scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	mux := http.NewServeMux()
 	server.RegisterRoutes(authz.NewAuthorizedMux(mux, authz.NewAllowAllAuthorizer()))
 	for _, endpoint := range []string{"completions", "completions/maestro", "variables"} {
@@ -156,7 +156,7 @@ func TestREPLSingleTenantQueriesCheckLegacyOwner(t *testing.T) {
 
 func TestREPLCellAnalysisOwnerReachesReplay(t *testing.T) {
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	server := NewREPLServer(worker.NewMockWorker(), newTestRuntime(t, nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
+	server := NewREPLServer(worker.NewMockWorker(), scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
 	mux := http.NewServeMux()
 	server.RegisterRoutes(authz.NewAuthorizedMux(mux, authz.NewAllowAllAuthorizer()))
 	fake := &replTenantClient{}
@@ -172,7 +172,7 @@ func TestREPLCellAnalysisOwnerReachesReplay(t *testing.T) {
 
 func TestREPLRunHTTPRespectsSelectedTenant(t *testing.T) {
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	server := NewREPLServer(worker.NewMockWorker(), newTestRuntime(t, nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
+	server := NewREPLServer(worker.NewMockWorker(), scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
 	mux := http.NewServeMux()
 	server.RegisterRoutes(authz.NewAuthorizedMux(mux, authz.NewAllowAllAuthorizer()))
 	for _, endpoint := range []struct{ name, method, path, body string }{
@@ -243,7 +243,7 @@ func TestREPLWritesRequireSessionOwner(t *testing.T) {
 				if _, err := st.InsertREPLSession(ctx, replTenantRunID, "run-1", caller.createdBy, "", "", "before", time.Now()); err != nil {
 					t.Fatal(err)
 				}
-				server := NewREPLServer(worker.NewMockWorker(), newTestRuntime(t, nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
+				server := NewREPLServer(worker.NewMockWorker(), scriptrt.NewRuntimeWithModules(nil, scriptrt.NewModules()), false, st, nil, workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
 				mux := http.NewServeMux()
 				server.RegisterRoutes(authz.NewAuthorizedMux(mux, authz.NewAllowAllAuthorizer()))
 				if caller.email != "" {

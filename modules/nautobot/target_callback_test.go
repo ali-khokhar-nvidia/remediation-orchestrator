@@ -50,7 +50,7 @@ func TestTargetFilterUsesRegistrationRuntime(t *testing.T) {
 		if _, err = store.Pool().Exec(ctx, "INSERT INTO tenants (uuid,id,status) VALUES ($1,$2,'active')", id, alias); err != nil {
 			t.Fatal(err)
 		}
-		rt := newTestRuntime(t, logger, scriptrt.NewModules(
+		rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(
 			scriptrt.WithModule(alias, &Module{}),
 		))
 		runtimes[id] = rt

@@ -26,7 +26,7 @@ import (
 
 func TestWaitForChangeReplaysRepeatedRegistrations(t *testing.T) {
 	const name = "legacy-ticket-wait"
-	rt := newTestRuntime(t, scriptrt.NewModules())
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "retry.star", Contents: "def retry():\n    return True\n"})
 	if err != nil {
 		t.Fatal(err)

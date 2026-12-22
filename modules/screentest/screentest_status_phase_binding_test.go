@@ -76,7 +76,7 @@ func runStatusPhaseStarlark(t *testing.T, body string, version *workflow.Version
 			return m.ToStarDict(s, logger)
 		}, m.StarTypes()...)),
 	)
-	rt := newTestRuntime(t, slogt.New(t), modules)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "status-phase_name.star", Contents: body})
 	if err != nil {
 		t.Fatalf("load script: %v", err)

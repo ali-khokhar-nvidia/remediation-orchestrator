@@ -21,12 +21,9 @@ import (
 
 func TestMaintenanceFiltersUseRegisteredFunctions(t *testing.T) {
 	m := &module{listInstancesFn: temporalutil.NewExecuteActivityFunc[listInstancesArgs, listInstancesResult]("test", "list", nil, temporalutil.DefaultFastTimeout)}
-	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("nebius", m),
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "repair.star", Contents: `
 def repair(instance):
     pass

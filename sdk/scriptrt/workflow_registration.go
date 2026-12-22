@@ -10,7 +10,10 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-const registerWorkflowName = "register_workflow"
+const (
+	registerWorkflowName = "register_workflow"
+	workflowTypeName     = "workflows.Workflow"
+)
 
 // A file evaluation ends when Program.Init returns. A saved callback copies
 // only owner. Neither its thread nor its declarations follow it into a run.
@@ -42,7 +45,7 @@ func (b *workflowBinding) ToStarValue(*Runtime, string) (starlark.Value, error) 
 
 func newWorkflowBinding(rt *Runtime) *workflowBinding {
 	fn := MakeStarFn(
-		"Register a workflow.",
+		"Register a workflow during file evaluation. A later call stops the current invocation even with use_result. An enclosing operation can handle the callback error with its own use_result.",
 		[]Param{
 			{Name: "workflow_function", Doc: "The Starlark function to register as a workflow. The function must have a docstring with argument and return types."},
 			{Name: "workflow_id", Doc: "The Starlark function used to generate a logical, tenant-local workflow execution ID. This should accept the same arguments as the workflow function. Tenant prefixes are applied by Remediation Orchestrator and must not be returned by this function.", Optional: true, Default: nil},

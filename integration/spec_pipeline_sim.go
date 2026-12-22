@@ -694,7 +694,8 @@ func specSimEngineOptions(t *testing.T, sim *specSimCluster, harness specSimHarn
 		if err != nil {
 			return fmt.Errorf("assemble sim touchless module: %w", err)
 		}
-		return env.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("touchless", engine)))
+		env.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("touchless", engine)))
+		return nil
 	}
 	return opts, assemble
 }

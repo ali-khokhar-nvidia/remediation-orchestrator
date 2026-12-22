@@ -259,9 +259,7 @@ register_workflow(no_discard_select_until)
 	ch := make(chan string, 1)
 
 	defer close(ch)
-	if err := env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, 30*time.Second)); err != nil {
-		t.Fatal(err)
-	}
+	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, 30*time.Second))
 
 	// add script
 	if err := env.AddScript("test.star", script); err != nil {
@@ -767,9 +765,7 @@ register_workflow(test_spawn_cross_coroutine_mutation)
 
 	ch := make(chan string, 1)
 	defer close(ch)
-	if err := env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, 30*time.Second)); err != nil {
-		t.Fatal(err)
-	}
+	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, 30*time.Second))
 
 	if err := env.AddScript("test.star", script); err != nil {
 		t.Fatalf("failed to add script: %v", err)

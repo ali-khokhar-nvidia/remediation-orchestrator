@@ -59,7 +59,7 @@ func TestDpuRecoveryCheckpointServiceKeepsClaimAcrossWorkerRestart(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", m), scriptrt.WithModule("claim", claims)))
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", m), scriptrt.WithModule("claim", claims)))
 			var actions, reads atomic.Int32
 			observed := make(chan struct{}, 1)
 			parent := func(ctx workflow.Context) error {

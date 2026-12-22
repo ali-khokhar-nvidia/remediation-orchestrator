@@ -32,7 +32,7 @@ func buildRunbooksModuleRuntime(t *testing.T, m *Module) *scriptrt.Runtime {
 			starTypes...,
 		)),
 	)
-	return newTestRuntime(t, modules)
+	return scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 }
 
 // loadMainScript loads a simple script that constructs a minimal cluster_config and calls the provided body inside main().

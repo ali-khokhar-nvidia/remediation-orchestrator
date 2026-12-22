@@ -78,8 +78,11 @@ Supported return types: `dict`, `list`, `tuple`, `int`, `int64`, `float`, `float
 ## Registering entrypoints
 
 `register_workflow` exposes a function as an HTTP-triggerable workflow. Call it
-while the script loads. Calling it from a running workflow or its ID function
-stops execution, even with `maestro={"use_result": True}`.
+while the script loads. A later call stops the current invocation, even if
+`register_workflow` receives `maestro={"use_result": True}`. For example, if a
+callback attempts registration, the callback stops without registering anything.
+An enclosing operation such as `patterns.switch` can handle the callback error
+with its own `use_result` option.
 
 When a script calls an imported helper that runs `register_workflow`, the
 calling script owns the workflow and its HTTP entrypoint. Earlier versions
@@ -87,6 +90,17 @@ could silently drop both. Review these helpers before deploying the new
 runtime. If an active script already has an HTTP entrypoint, deployment alone
 can expose an additional workflow over HTTP without republishing the script.
 An unchanged bundle can skip the catalog refresh.
+
+Check for duplicate workflow names before rollout. If the helper and caller
+register the same name, the caller fails to load. A schedule sync that skips
+failed scripts can then remove their schedules. Deploy this change only once
+schedule sync skips cleanup on incomplete reads.
+
+When replaying older histories, check scripts that branch on the workflow
+owner or compare registration functions. A workflow returned by an imported
+helper now reports the calling file in `wf.script`. Files on one runtime also
+share the same `register_workflow` function. Either change can cause a workflow
+to take a different branch during replay.
 
 Keep trigger calls such as `temporal.schedule` in the calling file. A schedule
 created inside an imported helper still belongs to the imported file and

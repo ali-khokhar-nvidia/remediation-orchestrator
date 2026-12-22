@@ -64,11 +64,9 @@ func Generate(specDocs SpecDocs, moduleConfigTOML ...string) (*Reference, error)
 		return nil, fmt.Errorf("create builtin module: %w", err)
 	}
 
-	if err = rt.LoadModules(scriptrt.NewModules(
+	rt.LoadModules(scriptrt.NewModules(
 		scriptrt.WithBuiltin(builtinModule),
-	)); err != nil {
-		return nil, fmt.Errorf("install modules: %w", err)
-	}
+	))
 
 	docs, err := generateDocs(rt)
 	if err != nil {
