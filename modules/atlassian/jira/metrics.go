@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/ctreminiom/go-atlassian/v2/pkg/infra/models"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
@@ -28,11 +29,10 @@ func newMetrics(datacenter string) (*metrics, error) {
 	return &metrics{datacenter: datacenter, customerRequestsCreated: customerRequestsCreated}, nil
 }
 
-func (m *metrics) recordCustomerRequestCreated(ctx context.Context, args smCreateRequestArgs) {
+func (m *metrics) recordCustomerRequestCreated(ctx context.Context, request *models.CreateCustomerRequestPayloadScheme) {
 	m.customerRequestsCreated.Add(ctx, 1, metric.WithAttributes(
 		attribute.String("datacenter_name", m.datacenter),
-		attribute.String("cluster_id", args.ClusterID),
-		attribute.String("service_desk_id", args.Payload.ServiceDeskID),
-		attribute.String("request_type_id", args.Payload.RequestTypeID),
+		attribute.String("service_desk_id", request.ServiceDeskID),
+		attribute.String("request_type_id", request.RequestTypeID),
 	))
 }

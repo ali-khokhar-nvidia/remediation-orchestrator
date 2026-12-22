@@ -71,9 +71,7 @@ func TestCountsCreatedRequests(t *testing.T) {
 			for name, fn := range w.activities {
 				env.RegisterActivityWithOptions(fn, activity.RegisterOptions{Name: name})
 			}
-			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				return create(scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("cluster-1", "dc-1")))
-			})
+			env.ExecuteWorkflow(create)
 			if err := env.GetWorkflowError(); err != nil {
 				t.Fatal(err)
 			}
@@ -98,7 +96,7 @@ func TestCountsCreatedRequests(t *testing.T) {
 			}
 			want := attribute.NewSet(
 				attribute.String("datacenter_name", "dc-1"), attribute.String("service_desk_id", "10000"),
-				attribute.String("request_type_id", "1"), attribute.String("cluster_id", "cluster-1"),
+				attribute.String("request_type_id", "1"),
 			)
 			if len(points) != 1 || points[0].Value != 1 || !points[0].Attributes.Equals(&want) {
 				t.Fatalf("counter points = %+v, want one point of 1 with %v", points, want.ToSlice())

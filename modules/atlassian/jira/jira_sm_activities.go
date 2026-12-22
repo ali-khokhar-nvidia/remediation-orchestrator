@@ -19,7 +19,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
@@ -112,7 +111,6 @@ type (
 	}
 	smCreateRequestArgs struct {
 		ConnectionName string
-		ClusterID      string // labels the created-request counter
 		Payload        *models.CreateCustomerRequestPayloadScheme
 	}
 	smCreateRequestResult struct {
@@ -196,13 +194,8 @@ func executeSMQueryFieldDefinitions(ctx workflow.Context, connectionName, servic
 func executeSMCreateRequest(ctx workflow.Context, connectionName string, payload *models.CreateCustomerRequestPayloadScheme) (*smCreateRequestResult, error) {
 	fn := temporalutil.NewExecuteActivityFunc[smCreateRequestArgs, smCreateRequestResult](
 		ModuleName, ActivitySMCreateRequest, nil, temporalutil.DefaultFastTimeout)
-	var clusterID string
-	if tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-		clusterID = tls.ClusterID
-	}
 	return fn(ctx, smCreateRequestArgs{
 		ConnectionName: connectionName,
-		ClusterID:      clusterID,
 		Payload:        payload,
 	}).Get(ctx)
 }
@@ -477,7 +470,7 @@ func registerSMActivities(w worker.Worker, configs map[string]*ConnectionConfig,
 		if err != nil {
 			return nil, fmt.Errorf("failed to create customer request: %w", err)
 		}
-		metrics.recordCustomerRequestCreated(ctx, args)
+		metrics.recordCustomerRequestCreated(ctx, args.Payload)
 		return &smCreateRequestResult{IssueKey: scheme.IssueKey, IssueID: scheme.IssueID}, nil
 	}, temporalutil.DefaultFastTimeout)
 }
