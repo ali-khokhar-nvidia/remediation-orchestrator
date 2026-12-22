@@ -21,8 +21,6 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
@@ -1055,7 +1053,7 @@ func (m *MaintenanceEvent) Attrs() scriptrt.StarDict {
 type onMaintenanceOpts struct {
 	CompartmentOCID string
 	Category        string
-	ExcludeEventFn  *starlark.Function
+	ExcludeEventFn  *scriptrt.Callback
 }
 
 func GetOnMaintenanceWorkflowID(scriptName, name, maintenanceEventID string) string {

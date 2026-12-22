@@ -12,7 +12,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func init() {
@@ -20,9 +19,6 @@ func init() {
 		executeWorkflow := func(ctx context.Context, req core.WorkflowExecutionRequest) (client.WorkflowRun, error) {
 			return infra.MaestroCtx(ctx, w).ExecuteWorkflow(ctx, req)
 		}
-		executeFn := func(ctx context.Context, fn *starlark.Function, args map[string]any) (*scriptrt.ExecuteHandle, error) {
-			return infra.MaestroCtx(ctx, w).ExecuteFn(ctx, fn, args)
-		}
-		return NewModule(cfg, w, infra.Store, infra.Pool, executeWorkflow, executeFn)
+		return NewModule(cfg, w, infra.Store, infra.Pool, executeWorkflow)
 	})
 }

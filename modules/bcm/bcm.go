@@ -127,7 +127,6 @@ type Module struct {
 	initialPollingDelay            time.Duration
 
 	store              store.Store
-	rt                 *scriptrt.Runtime
 	ociComputeModule   OciComputeProvider // Optional OCI compute module for health checks
 	featureFlagsModule FeatureFlagGetter  // Feature flags module for workflow versioning
 	commandExecutor    *command.Module    // command executor for uptime verification
@@ -351,7 +350,6 @@ func NewModule(name string, bcmc *ModuleConfig, w worker.Worker, store store.Sto
 		waitForNodeUptimeSleepDuration: time.Minute,
 		initialPollingDelay:            5 * time.Minute,
 		store:                          store,
-		rt:                             rt,
 		ociComputeModule:               ociComputeModule,
 		featureFlagsModule:             featureFlagsModule,
 		commandExecutor:                commandExecutor,
@@ -1339,7 +1337,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, excludeNodeFn *starlark.Function, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *workflows.Workflow, excludeNodeFn *scriptrt.Callback, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_available_oci_node in a temporal workflow")
 				}
@@ -1472,7 +1470,7 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 const OnAvailableOciNode scriptrt.EntrypointType = "on_available_oci_node"
 
 type onAvailableOciNodeOpts struct {
-	ExcludeNodeFn *starlark.Function
+	ExcludeNodeFn *scriptrt.Callback
 }
 
 func GetOnAvailableOciNodeWorkflowID(scriptName, name, node string) string {
@@ -1652,7 +1650,7 @@ func (m *Module) onAvailableOciNodeEntrypointFilter(ctx workflow.Context, args c
 		for _, node := range availableNodes {
 			if opts.ExcludeNodeFn != nil {
 				var handle *scriptrt.ExecuteHandle
-				handle, err = scriptrt.ExecuteFn(ctx, m.rt, opts.ExcludeNodeFn, map[string]any{"hostname": node.Hostname, "cluster_id": m.slurmClusterID})
+				handle, err = opts.ExcludeNodeFn.Execute(ctx, map[string]any{"hostname": node.Hostname, "cluster_id": m.slurmClusterID})
 				if err != nil {
 					l.Error("failed to execute exclude node fn", "error", err, "node", node)
 					continue

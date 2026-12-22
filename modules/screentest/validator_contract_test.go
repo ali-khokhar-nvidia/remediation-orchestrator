@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
+	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func loadValidatorContractEntrypoint(t *testing.T, args string) (*scriptrt.Entrypoint, error) {
@@ -38,12 +40,63 @@ def validate(node_group, launch_args = None):
     """
     return {"result": True}
 
+def gate(hostnames):
+    """Select the first host.
+
+    Args:
+        hostnames: list[string], Nodes to validate.
+    """
+    return hostnames[:1]
+
 screentest.validator(register_workflow(validate)%s)
 `, args)})
 	if err != nil {
 		return nil, err
 	}
 	return session.GetEntrypoint(ScreenTestEntrypoint, createEntrypointName("validate"))
+}
+
+func TestValidatorCanLaunchCallback(t *testing.T) {
+	hosts := []string{"node-a", "node-b"}
+	for _, test := range []struct {
+		args string
+		want []string
+	}{
+		{"", hosts},
+		{", can_launch=None", hosts},
+		{", can_launch=gate", hosts[:1]},
+	} {
+		ep, err := loadValidatorContractEntrypoint(t, test.args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var suite testsuite.WorkflowTestSuite
+		env := suite.NewTestActivityEnvironment()
+		run := func(ctx context.Context) error {
+			activities := &screentestActivities{}
+			log := activity.GetLogger(ctx)
+			got, callErr := activities.runCanLaunchFn(ctx, log, ep, hosts)
+			if callErr != nil {
+				return callErr
+			}
+			if !slices.Equal(got, test.want) {
+				return fmt.Errorf("gate returned %v, want %v", got, test.want)
+			}
+			if test.args == ", can_launch=gate" {
+				_, callErr = activities.runCanLaunchFn(ctx, log, ep, hosts, func(thread *starlark.Thread) {
+					thread.Cancel("gate deadline")
+				})
+				if callErr == nil || !strings.Contains(callErr.Error(), "gate deadline") {
+					return fmt.Errorf("expected cancelled gate, got %v", callErr)
+				}
+			}
+			return nil
+		}
+		env.RegisterActivity(run)
+		if _, err = env.ExecuteActivity(run); err != nil {
+			t.Fatalf("validator%s: %v", test.args, err)
+		}
+	}
 }
 
 func TestValidatorContractRegistration(t *testing.T) {

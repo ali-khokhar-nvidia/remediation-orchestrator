@@ -23,8 +23,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm/slurmutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
@@ -35,9 +33,9 @@ import (
 )
 
 type slurmActivities struct {
-	store            store.Store
-	executeWorkflow  func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error)
-	executeFn        func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error)
+	store           store.Store
+	executeWorkflow func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error)
+
 	pool             *pgxpool.Pool
 	metrics          *metrics.Module
 	breakfixPolicies BreakfixPoliciesConfig
@@ -257,7 +255,7 @@ func (sa *slurmActivities) triggerOnDrainNodeCallback(ctx context.Context, args 
 	}
 	if excludeNodeFn != nil {
 		var handle *scriptrt.ExecuteHandle
-		handle, err = sa.executeFn(ctx, excludeNodeFn, excludeArgs)
+		handle, err = excludeNodeFn.ExecuteInActivity(ctx, excludeArgs)
 		if err != nil {
 			return nil, fmt.Errorf("failed to execute check if node is excluded: %w", err)
 		}
@@ -1598,7 +1596,7 @@ func (sa *slurmActivities) triggerOnReserveNodeCallback(ctx context.Context, arg
 
 	if opts.ExcludeNodeFn != nil {
 		var handle *scriptrt.ExecuteHandle
-		handle, err = sa.executeFn(ctx, opts.ExcludeNodeFn, map[string]any{"node": node.Node})
+		handle, err = opts.ExcludeNodeFn.ExecuteInActivity(ctx, map[string]any{"node": node.Node})
 		if err != nil {
 			return nil, fmt.Errorf("failed to execute check if node is excluded: %w", err)
 		}
@@ -1621,7 +1619,7 @@ func (sa *slurmActivities) triggerOnReserveNodeCallback(ctx context.Context, arg
 
 	if opts.WorkflowIDFn != nil {
 		var handle *scriptrt.ExecuteHandle
-		handle, err = sa.executeFn(ctx, opts.WorkflowIDFn, map[string]any{
+		handle, err = opts.WorkflowIDFn.ExecuteInActivity(ctx, map[string]any{
 			"node":             args.NodeReservation.Node,
 			"reservation_name": args.NodeReservation.ReservationName,
 		})
@@ -1667,7 +1665,7 @@ func (sa *slurmActivities) triggerOnReserveNodeCallback(ctx context.Context, arg
 		}
 
 		if opts.ErrorHandlerFn != nil {
-			if _, handlerErr := sa.executeFn(ctx, opts.ErrorHandlerFn, map[string]any{"error": err.Error()}); handlerErr != nil {
+			if _, handlerErr := opts.ErrorHandlerFn.ExecuteInActivity(ctx, map[string]any{"error": err.Error()}); handlerErr != nil {
 				return nil, fmt.Errorf("failed to execute error_handler_fn: %w", handlerErr)
 			}
 			reason := fmt.Sprintf("error_handler_fn handled workflow start error: %s", err.Error())

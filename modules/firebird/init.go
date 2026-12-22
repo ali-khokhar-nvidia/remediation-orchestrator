@@ -20,7 +20,7 @@ func init() {
 			return nil, err
 		}
 		m := infra.Maestro(w)
-		return NewModule(cfg, infra.Runtime, w, sig, knowledge.New(infra.Pool), DefaultClientRegistry(), m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow)
+		return NewModule(cfg, w, sig, knowledge.New(infra.Pool), DefaultClientRegistry(), m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow)
 	})
 	modules.RegisterModuleDescriptor(ModuleName, modules.ModuleRegistration{
 		ParseConfig: func(raw json.RawMessage) (modules.ModuleConfig, error) {
