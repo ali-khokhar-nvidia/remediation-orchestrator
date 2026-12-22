@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -188,6 +189,28 @@ func (wi *WorkItem) RequestType(ctx workflow.Context) (*RequestTypeScope, error)
 	}, nil
 }
 
+// StatusHistory returns the statuses the request has had, oldest first like Read, so
+// FieldValue on the result gives the current one. The names are the customer-facing
+// ones, which a request type can rename. Only meaningful on JSM projects.
+func (wi *WorkItem) StatusHistory(ctx workflow.Context) ([]*messaging.Revision, error) {
+	statuses, err := getSMStatusHistory(ctx, wi.ConnectionName, wi.Key)
+	if err != nil {
+		return nil, err
+	}
+	revisions := make([]*messaging.Revision, 0, len(statuses))
+	for _, status := range slices.Backward(statuses) {
+		if status.Status == "" {
+			continue
+		}
+		revisions = append(revisions, Transition(status.Status,
+			messaging.SetContent(messaging.FormatToken, status.Status),
+			messaging.SetHeader(MetadataKeyFieldID, "status"),
+			messaging.Timestamp(status.StatusDate),
+		))
+	}
+	return revisions, nil
+}
+
 func (wi *WorkItem) Attrs() scriptrt.StarDict {
 	attrs := scriptrt.StarDict{
 		"key":        scriptrt.MakeStarValue("The work item key.", wi.Key),
@@ -286,6 +309,12 @@ func (wi *WorkItem) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{{Name: "request_type", Doc: "The RequestTypeScope for this work item."}},
 			func(ctx workflow.Context) (*RequestTypeScope, error) {
 				return wi.RequestType(ctx)
+			})
+		attrs["status_history"] = scriptrt.MakeStarFn("Get the statuses this request has had, as customers see them. Use it to find a decision that was made before the request was closed. A request type can rename statuses, so the names can differ from those wi.read returns.",
+			nil,
+			[]scriptrt.Return{{Name: "revisions", Doc: "One status revision per change, oldest first. The name is in content[\"text/plain\"] and the date in the TIMESTAMP header."}},
+			func(ctx workflow.Context) ([]*messaging.Revision, error) {
+				return wi.StatusHistory(ctx)
 			})
 	} else {
 		attrs["work_type"] = scriptrt.MakeStarFn("Resolve this work item's issue type into a WorkTypeScope.",

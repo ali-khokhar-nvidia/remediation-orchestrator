@@ -234,7 +234,7 @@ func TestWorkItemProjectKey(t *testing.T) {
 	}
 }
 
-// Polymorphic dispatch on ProjectTypeKey — JSM wis expose request_type,
+// Polymorphic dispatch on ProjectTypeKey — JSM wis expose request_type and status_history,
 // software/business wis expose work_type. Pinning both presence and absence
 // keeps the type-driven naming honest.
 func TestWorkItemPolymorphicTypeAttr(t *testing.T) {
@@ -257,6 +257,9 @@ func TestWorkItemPolymorphicTypeAttr(t *testing.T) {
 			}
 			if _, ok := attrs["request_type"]; ok != c.wantRequestType {
 				t.Errorf("request_type present=%v, want %v", ok, c.wantRequestType)
+			}
+			if _, ok := attrs["status_history"]; ok != c.wantRequestType {
+				t.Errorf("status_history present=%v, want %v", ok, c.wantRequestType)
 			}
 			if _, ok := attrs["space"]; !ok {
 				t.Errorf("space attr missing")

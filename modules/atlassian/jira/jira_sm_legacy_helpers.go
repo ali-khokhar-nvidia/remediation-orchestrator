@@ -6,7 +6,6 @@ package jira
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
@@ -348,32 +346,13 @@ const smStatusHistoryVersion = "jira-sm-legacy-status-history"
 
 func getStatus(ctx workflow.Context, request *LegacyRequest, filters []string) (string, error) {
 	if request.isServiceManagement && workflow.GetVersion(ctx, smStatusHistoryVersion, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
-		const pageSize = 50
-		executeStatusPage := temporalutil.NewExecuteActivityFunc[smGetCustomerRequestStatusArgs, smGetCustomerRequestStatusResult](
-			ModuleName, ActivitySMGetCustomerRequestStatus, nil, temporalutil.DefaultFastTimeout)
-		var statuses []smStatusHistoryEntry
-		for startAt := 0; ; {
-			result, err := executeStatusPage(ctx, smGetCustomerRequestStatusArgs{
-				ConnectionName: request.wi.ConnectionName,
-				IssueKeyOrID:   request.wi.Key,
-				StartAt:        startAt,
-				PageSize:       pageSize,
-			}).Get(ctx)
-			if err != nil {
-				return "", err
-			}
-			statuses = append(statuses, result.Statuses...)
-			if result.IsLastPage || len(result.Statuses) == 0 {
-				break
-			}
-			startAt += len(result.Statuses)
+		statuses, err := getSMStatusHistory(ctx, request.wi.ConnectionName, request.wi.Key)
+		if err != nil {
+			return "", err
 		}
 		if len(statuses) == 0 {
 			return "", errors.New("invalid status history returned")
 		}
-		slices.SortStableFunc(statuses, func(a, b smStatusHistoryEntry) int {
-			return -a.StatusDate.Compare(b.StatusDate)
-		})
 		for _, status := range statuses {
 			if status.Status == "" {
 				continue

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -485,4 +486,33 @@ func createSMClient(_ context.Context, cfg *ConnectionConfig) (*sm.Client, error
 		return nil, fmt.Errorf("failed to configure SM client authentication: %w", err)
 	}
 	return smClient, nil
+}
+
+// getSMStatusHistory reads every page of a request's customer-facing status history, newest first.
+// Entries with an empty Status are kept, see smStatusHistoryEntry.
+func getSMStatusHistory(ctx workflow.Context, connectionName, issueKeyOrID string) ([]smStatusHistoryEntry, error) {
+	const pageSize = 50
+	fn := temporalutil.NewExecuteActivityFunc[smGetCustomerRequestStatusArgs, smGetCustomerRequestStatusResult](
+		ModuleName, ActivitySMGetCustomerRequestStatus, nil, temporalutil.DefaultFastTimeout)
+	var statuses []smStatusHistoryEntry
+	for startAt := 0; ; {
+		result, err := fn(ctx, smGetCustomerRequestStatusArgs{
+			ConnectionName: connectionName,
+			IssueKeyOrID:   issueKeyOrID,
+			StartAt:        startAt,
+			PageSize:       pageSize,
+		}).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		statuses = append(statuses, result.Statuses...)
+		if result.IsLastPage || len(result.Statuses) == 0 {
+			break
+		}
+		startAt += len(result.Statuses)
+	}
+	slices.SortStableFunc(statuses, func(a, b smStatusHistoryEntry) int {
+		return b.StatusDate.Compare(a.StatusDate)
+	})
+	return statuses, nil
 }

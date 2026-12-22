@@ -100,11 +100,25 @@ wi.read(fields=[], since=None, properties=[])  # returns [Revision]
 wi.write([revisions], properties=[])           # applies state changes
 wi.case_jql(jql)                # event source for waiting on state changes
 wi.attachments()                # returns attachment revisions
+wi.status_history()             # JSM only: returns every past status, oldest first
 ```
 
 `wi.read()` and `wi.write()` are the only two operations that hit the Jira API. Everything else in the module is scoping.
 
 `wi.read()` returns a list of `messaging.Revision` objects. Use `jira.field_value(revisions, name)` to extract a specific field. Both `fields` and `properties` accept inclusion/exclusion lists (`"-fieldname"` excludes, `"*all"` includes everything).
+
+`wi.read(fields=["status"])` returns only the current status. On JSM projects, `wi.status_history()` returns all of them, for example to find a decision made before the request was closed:
+
+```python
+decisions = [
+    r.content["text/plain"]
+    for r in wi.status_history()
+    if r.content["text/plain"].upper() in ("APPROVED", "REJECTED")
+]
+last_decision = decisions[-1] if decisions else ""
+```
+
+These are the names customers see. A request type can rename statuses, so they can differ from the names `wi.read()` returns.
 
 ### Writing state
 

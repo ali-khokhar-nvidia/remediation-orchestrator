@@ -24,6 +24,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
@@ -174,6 +175,90 @@ func TestGetStatusServiceManagementHistoryEdges(t *testing.T) {
 				t.Fatalf("status page offsets = %v, want %v", offsets, test.wantOffsets)
 			}
 			env.AssertExpectations(t)
+		})
+	}
+}
+
+func TestWorkItemStatusHistory(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, time.June, d, 10, 0, 0, 0, time.UTC) }
+	tests := []struct {
+		name  string
+		pages map[int]*smGetCustomerRequestStatusResult
+		want  []smStatusHistoryEntry
+	}{
+		{
+			name: "decision made before closing is kept",
+			pages: map[int]*smGetCustomerRequestStatusResult{
+				0: {Statuses: []smStatusHistoryEntry{
+					{Status: "Closed", StatusDate: day(4)},
+					{Status: "", StatusDate: day(3)},
+				}},
+				2: {Statuses: []smStatusHistoryEntry{
+					{Status: "Approved", StatusDate: day(2)},
+					{Status: "Open", StatusDate: day(1)},
+				}, IsLastPage: true},
+			},
+			want: []smStatusHistoryEntry{
+				{Status: "Open", StatusDate: day(1)},
+				{Status: "Approved", StatusDate: day(2)},
+				{Status: "Closed", StatusDate: day(4)},
+			},
+		},
+		{
+			name: "equal timestamps keep the newest last",
+			pages: map[int]*smGetCustomerRequestStatusResult{0: {Statuses: []smStatusHistoryEntry{
+				{Status: "Closed", StatusDate: day(1)},
+				{Status: "Open", StatusDate: day(1)},
+			}, IsLastPage: true}},
+			want: []smStatusHistoryEntry{
+				{Status: "Open", StatusDate: day(1)},
+				{Status: "Closed", StatusDate: day(1)},
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+			env.RegisterActivityWithOptions(
+				func(_ context.Context, args smGetCustomerRequestStatusArgs) (*smGetCustomerRequestStatusResult, error) {
+					page, ok := test.pages[args.StartAt]
+					if !ok || args.ConnectionName != "test" || args.IssueKeyOrID != "DEMO-1" {
+						return nil, temporal.NewNonRetryableApplicationError(fmt.Sprintf("unexpected request %+v", args), "Unexpected", nil)
+					}
+					return page, nil
+				},
+				activity.RegisterOptions{Name: ModuleName + "/" + ActivitySMGetCustomerRequestStatus},
+			)
+
+			wi := &WorkItem{ConnectionName: "test", Key: "DEMO-1", ProjectTypeKey: "service_desk"}
+			var got []smStatusHistoryEntry
+			var current any
+			env.ExecuteWorkflow(func(ctx workflow.Context) error {
+				revs, err := wi.StatusHistory(ctx)
+				if err != nil {
+					return err
+				}
+				for _, rev := range revs {
+					name, _ := rev.Content(messaging.FormatText)
+					var date time.Time
+					rev.Header(messaging.HeaderTimestamp, &date)
+					got = append(got, smStatusHistoryEntry{Status: fmt.Sprint(name), StatusDate: date})
+				}
+				current = FieldValue(revs, "status", messaging.FormatToken)
+				return nil
+			})
+			if err := env.GetWorkflowError(); err != nil {
+				t.Fatalf("StatusHistory failed: %v", err)
+			}
+			if !slices.EqualFunc(got, test.want, func(a, b smStatusHistoryEntry) bool {
+				return a.Status == b.Status && a.StatusDate.Equal(b.StatusDate)
+			}) {
+				t.Fatalf("StatusHistory = %v, want %v", got, test.want)
+			}
+			if want := test.want[len(test.want)-1].Status; current != want {
+				t.Fatalf("field_value(status) = %v, want the current status %q", current, want)
+			}
 		})
 	}
 }
