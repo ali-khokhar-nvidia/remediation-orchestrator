@@ -238,19 +238,26 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 		if param.Optional {
 			seenOptional = true
 			if param.Default == nil {
-				if t == reflect.TypeFor[*starlark.Function]() {
-					param.Default = (*starlark.Function)(nil)
+				if t == reflect.TypeFor[*starlark.Function]() || t == reflect.TypeFor[*Callback]() {
+					param.Default = reflect.Zero(t).Interface()
 				} else if t != reflect.TypeFor[starlark.Callable]() {
 					return nil, fmt.Errorf("optional param %s must have a default value", param.Name)
 				}
 			} else if defaultType := reflect.TypeOf(param.Default); !defaultType.AssignableTo(t) {
 				return nil, fmt.Errorf("default value for param %s with type %s is not assignable to function param type %s", param.Name, defaultType, t)
+			} else if t == reflect.TypeFor[*Callback]() && param.Default != (*Callback)(nil) {
+				return nil, fmt.Errorf("callback param %s can only default to nil", param.Name)
 			}
 		} else if seenOptional {
 			return nil, fmt.Errorf("optional params must come after required params")
 		}
 
-		starType, err := toStarType(rt, t.String())
+		// Callback is a Go parameter type. Scripts still pass a function.
+		scriptType := t
+		if t == reflect.TypeFor[*Callback]() {
+			scriptType = reflect.TypeFor[*starlark.Function]()
+		}
+		starType, err := toStarType(rt, scriptType.String())
 		if err != nil {
 			return nil, fmt.Errorf("couldn't convert param %s with type %s to starlark type: %w", param.Name, t.String(), err)
 		}
@@ -355,7 +362,9 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - The Go function must return an error type.
 //   - Document the script arguments in order, omitting the implicit parameters.
 //   - Optional parameters must come after required parameters.
-//   - Optional parameters must provide default values except for *starlark.Function and starlark.Callable.
+//   - Use *Callback for functions registered during file evaluation and invoked later.
+//     An optional *Callback defaults to nil and accepts None.
+//   - Optional parameters must provide default values except for *Callback, *starlark.Function and starlark.Callable.
 //     Use immutable values or containers of such values. Each call gets private copies of
 //     mutable Go maps and slices and Starlark lists, dictionaries and sets. Frozen containers
 //     stay read-only. Slice copies include only visible elements. Identical slice views share
