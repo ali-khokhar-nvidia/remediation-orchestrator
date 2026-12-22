@@ -86,11 +86,16 @@ func newRecordingLogger(t *testing.T) (*slog.Logger, *logRecorder) {
 	}), recorder
 }
 
-func newRuntime(logger *slog.Logger, module *Module) *scriptrt.Runtime {
-	return scriptrt.NewRuntimeWithModules(
+func newRuntime(t *testing.T, logger *slog.Logger, module *Module) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(
 		logger,
 		scriptrt.NewModules(scriptrt.WithBuiltin(module)),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
 }
 
 func newWorkflowPrintModule() *Module {
@@ -109,7 +114,7 @@ func TestPrintEmitsOneLogOutsideREPL(t *testing.T) {
 	const message = "one log line"
 
 	logger, logs := newRecordingLogger(t)
-	runtime := newRuntime(logger, &Module{})
+	runtime := newRuntime(t, logger, &Module{})
 
 	if _, err := runtime.LoadScript(&scriptrt.Script{
 		Name:     "print.star",
@@ -129,7 +134,7 @@ func TestPrintIsSuppressedDuringValidation(t *testing.T) {
 		scriptrt.WithMetadataValidationSession(),
 	} {
 		logger, logs := newRecordingLogger(t)
-		runtime := newRuntime(logger, &Module{})
+		runtime := newRuntime(t, logger, &Module{})
 		if _, err := runtime.LoadScript(
 			&scriptrt.Script{Name: "print.star", Contents: `print("validation output")`},
 			sessionOption,
@@ -186,7 +191,7 @@ func TestTenantIdentityBuiltins(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			runtime := newRuntime(slogt.New(t), &Module{})
+			runtime := newRuntime(t, slogt.New(t), &Module{})
 			session, err := runtime.LoadScript(&scriptrt.Script{
 				Name: "tenant_identity.star",
 				Contents: "def main():\n" +
@@ -253,7 +258,7 @@ func runLoadedREPLPrintWithActivity(t *testing.T, version workflow.Version, acti
 	const message = "REPL output only"
 
 	logger, logs := newRecordingLogger(t)
-	runtime := newRuntime(logger, newWorkflowPrintModule())
+	runtime := newRuntime(t, logger, newWorkflowPrintModule())
 	scriptSource := func(_ context.Context, scriptName string) (*scriptrt.Script, error) {
 		return &scriptrt.Script{
 			Name: scriptName,
@@ -371,7 +376,7 @@ func TestPrintInWorkflowUsesActivityOnce(t *testing.T) {
 	const message = "workflow log line"
 
 	logger, logs := newRecordingLogger(t)
-	runtime := newRuntime(logger, newWorkflowPrintModule())
+	runtime := newRuntime(t, logger, newWorkflowPrintModule())
 
 	var suite testsuite.WorkflowTestSuite
 	suite.SetLogger(temporallog.NewStructuredLogger(logger))
@@ -418,7 +423,7 @@ func TestPrintInWorkflowPropagatesActivityError(t *testing.T) {
 	wantErr := errors.New("print activity failed")
 
 	logger, _ := newRecordingLogger(t)
-	runtime := newRuntime(logger, newWorkflowPrintModule())
+	runtime := newRuntime(t, logger, newWorkflowPrintModule())
 
 	var suite testsuite.WorkflowTestSuite
 	suite.SetLogger(temporallog.NewStructuredLogger(logger))

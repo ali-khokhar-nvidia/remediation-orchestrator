@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neilotoole/slogt"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
@@ -77,7 +75,7 @@ func TestEngineScriptInterruptedHandoffCompletes(t *testing.T) {
 	cluster.engineQuiescedTo = map[string]string{"n9": "breakfix"}
 	cluster.moveErr = scriptFailure("add to resv_screening failed")
 	module := New(cluster.deps())
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 
 	// tick one: the completion is planned and the injected failure stops it.
 	runSmokeEntrypoint(t, rt, interruptedHandoffScript, "tick_one")
@@ -137,7 +135,7 @@ func strandedHandoffRun(t *testing.T, moveErr error) (*fakeCluster, *scriptrt.Ru
 	cluster.engineQuiescedTo = map[string]string{"n9": "breakfix"}
 	cluster.moveErr = moveErr
 	module := New(cluster.deps())
-	return cluster, scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	return cluster, newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 }
 
 func standingKinds(cluster *fakeCluster, kind notificationConditionKind) int {

@@ -39,6 +39,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
+func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 func TestMain(m *testing.M) {
 	code := m.Run()
 	if err := dbtest.CleanupTestProcess(); err != nil {
@@ -117,7 +126,7 @@ breakfix.on_fact("repair_candidate", wf, "inventory", inventory.facts.asset_heal
 			if catalogErr != nil {
 				t.Fatal(catalogErr)
 			}
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+			rt := newTestRuntime(t, scriptrt.NewModules(
 				scriptrt.WithModule("breakfix", m),
 				scriptrt.WithModule("inventory", scriptrt.ModuleFunc("Inventory facts", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 					return scriptrt.StarDict{"facts": scriptrt.MakeStarValue("Facts", catalog)}
@@ -323,7 +332,7 @@ func TestOnFactWorkflowParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := newTestRuntime(t, scriptrt.NewModules(
 		scriptrt.WithModule("breakfix", m),
 		scriptrt.WithModule("inventory", scriptrt.ModuleFunc("Inventory facts", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"facts": scriptrt.MakeStarValue("Facts", catalog)}
@@ -415,7 +424,7 @@ func TestRepairShapeAfterSerialization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := newTestRuntime(t, scriptrt.NewModules(
 		scriptrt.WithModule("breakfix", m),
 	))
 	const repairDoc = "Args:\n        repair: dict[string:any], Triggering observation."

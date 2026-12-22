@@ -1259,7 +1259,9 @@ func TestNexusStaticDefaultTenantDiscoveryAndOfflineReplay(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 
-	env.AddModule("testsync", newNexusTestSynchronization())
+	if err := env.AddModule("testsync", newNexusTestSynchronization()); err != nil {
+		t.Fatal(err)
+	}
 	var describes, calls atomic.Int32
 	var upgraded atomic.Bool
 	rediscover := make(chan struct{})

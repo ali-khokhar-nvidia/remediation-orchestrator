@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/breakfix"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/orchestration"
@@ -30,7 +29,7 @@ func TestSlurmNodeStateFactRegistration(t *testing.T) {
 	}
 	sm := &Module{factCatalog: catalog}
 	provider := scriptrt.WithModule("slurm", sm)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := newTestRuntime(t, scriptrt.NewModules(
 		provider,
 	))
 	_, loadErr := rt.LoadScript(&scriptrt.Script{Name: "catalog.star", Contents: `
@@ -50,7 +49,7 @@ check_catalog()
 	if constructErr != nil {
 		t.Fatal(constructErr)
 	}
-	rt = scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt = newTestRuntime(t, scriptrt.NewModules(
 		provider, scriptrt.WithModule("breakfix", bm),
 	))
 	session, registrationErr := rt.LoadScript(&scriptrt.Script{Name: "repair.star", Contents: `
@@ -121,7 +120,7 @@ func TestSlurmKnowledgeGraphPrepopulatePublishesNonDefaultTenant(t *testing.T) {
 	if catalogErr != nil {
 		t.Fatal(catalogErr)
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := newTestRuntime(t, scriptrt.NewModules(
 		scriptrt.WithModule("slurm", &Module{factCatalog: catalog}),
 	))
 	session, loadErr := rt.LoadScript(&scriptrt.Script{Name: "selector.star", Contents: "selector = slurm.facts.node_state"})

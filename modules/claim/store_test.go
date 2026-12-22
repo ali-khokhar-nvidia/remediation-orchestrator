@@ -358,7 +358,10 @@ func TestUpToBindingCarriesCallerPolicy(t *testing.T) {
 			env.RegisterActivityWithOptions(func(ctx context.Context, args releaseArgs) (*releaseResult, error) {
 				return &releaseResult{}, nil
 			}, activity.RegisterOptions{Name: "claim/release"})
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("claim", m)))
+			rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("claim", m)))
+			if err != nil {
+				t.Fatal(err)
+			}
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				session, err := rt.LoadScript(&scriptrt.Script{Name: "claim_test.star", Contents: "def main():\n    return " + tt.call + "\n"}, scriptrt.WithWorkflowContext(ctx))
 				if err != nil {

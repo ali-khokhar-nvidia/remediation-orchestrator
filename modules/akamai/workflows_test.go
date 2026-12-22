@@ -350,7 +350,10 @@ func TestStarlarkBindings(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(m.Doc(), m.ToStarDict, m.StarTypes()...))))
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(m.Doc(), m.ToStarDict, m.StarTypes()...))))
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, e := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     instance = akamai.get_instance(42)

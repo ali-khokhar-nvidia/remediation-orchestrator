@@ -14,7 +14,6 @@ import (
 	"time"
 
 	nicopb "github.com/NVIDIA/infra-controller/rest-api/proto/core/gen/v1"
-	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
@@ -230,7 +229,7 @@ func TestPreservingBindingDoesNotRetryAmbiguousRestart(t *testing.T) {
 		}
 		return nil, status.Error(codes.DeadlineExceeded, "restart response lost")
 	}, activity.RegisterOptions{Name: "nico/dpu_preserving_reprovision_restart"})
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
 		_, _, err := repl.Execute(fmt.Sprintf(`contract = nico.dpu_preservation_contract("tenant-opt-in", "instance-1", "11111111-1111-4111-8111-111111111111", "tenant-org-1", "exclusive-maintenance", "qualified-release-guard", "qualified-core", %q)

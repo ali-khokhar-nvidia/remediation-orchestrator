@@ -26,7 +26,7 @@ type AutoLoader interface {
 }
 
 // Builtin marks a config whose module exposes its Starlark functions at the
-// top level (register_workflow) rather than under the module name.
+// top level, such as cluster_id.
 type Builtin interface {
 	Builtin() bool
 }

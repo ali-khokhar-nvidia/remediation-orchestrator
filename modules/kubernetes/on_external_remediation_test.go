@@ -534,7 +534,7 @@ func testExternalRemediationEntrypoint(t *testing.T, name string, allClusters bo
 		workflowRegistration = "wf = register_workflow(callback, workflow_id=callback_id)"
 	}
 	km := &Module{}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := newTestRuntime(t, scriptrt.NewModules(
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc("kubernetes module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict { return km.ToStarDict(s, l) }, km.StarTypes()...)),
 	))
 	session, err := rt.LoadScript(&scriptrt.Script{ID: uuid.New(), Name: "remediate.star", Contents: `
@@ -585,7 +585,7 @@ func TestCRDispatchUIDCompatibility(t *testing.T) {
 					}
 				}
 				km := &Module{}
-				runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+				runtime := newTestRuntime(t, scriptrt.NewModules(
 					scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc("kubernetes module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict { return km.ToStarDict(s, l) }, km.StarTypes()...)),
 				))
 				source := fmt.Sprintf(`

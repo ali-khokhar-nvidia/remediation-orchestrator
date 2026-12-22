@@ -44,10 +44,13 @@ func TestPlannerReturnsDeterministicDiff(t *testing.T) {
 			{Name: "a.star", ContentsSHA256: aHash},
 		},
 	}}
-	runtime := scriptrt.NewRuntimeWithModules(
+	runtime, err := scriptrt.NewRuntimeWithModules(
 		slogt.New(t),
 		scriptrt.NewModules(scriptrt.WithModule("needed", emptyModule())),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tenantUUID := uuid.New()
 	var builtTenantUUID uuid.UUID
 	var builtConfigTOML string

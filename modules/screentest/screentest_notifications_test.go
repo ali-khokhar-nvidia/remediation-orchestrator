@@ -119,7 +119,7 @@ func TestSendPipelineNotificationStarlarkDispatchesWithoutSlackSender(t *testing
 			m.StarTypes()...,
 		)),
 	)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	rt := newTestRuntime(t, slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     screentest.send_pipeline_notification(
@@ -202,7 +202,7 @@ func TestSendPipelineNotificationsStarlarkDispatchesOneActivity(t *testing.T) {
 			m.StarTypes()...,
 		)),
 	)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	rt := newTestRuntime(t, slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     screentest.send_pipeline_notifications(

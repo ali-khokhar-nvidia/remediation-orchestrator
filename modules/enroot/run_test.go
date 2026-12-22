@@ -413,7 +413,10 @@ func TestEnrootRunStarlarkBinding(t *testing.T) {
 		},
 		module.StarTypes()...,
 	)))
-	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	runtime, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
 	return enroot.run(
@@ -480,7 +483,10 @@ func executeEnrootStarlark(t *testing.T, module *Module, contents string) error 
 		},
 		module.StarTypes()...,
 	)))
-	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	runtime, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: contents})
 	if err != nil {
 		t.Fatalf("LoadScript() error = %v", err)

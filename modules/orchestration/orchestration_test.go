@@ -25,6 +25,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
+func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 const factWorkflowScript = `
 def handle_fact():
     pass
@@ -91,7 +100,7 @@ func factRuntime(t *testing.T) *scriptrt.Runtime {
 			}, knowledgestar.StarTypes()...,
 		)))
 	}
-	return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(options...))
+	return newTestRuntime(t, scriptrt.NewModules(options...))
 }
 
 func TestOnFactRegistration(t *testing.T) {

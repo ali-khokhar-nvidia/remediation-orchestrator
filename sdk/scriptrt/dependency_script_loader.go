@@ -123,6 +123,9 @@ func (sl *dependencyScriptLoader) resolveScript(s *Session, scriptName string) (
 
 	if deps != nil {
 		if sc, ok := deps[scriptName]; ok && sc != nil {
+			if sc.Name != scriptName {
+				return nil, fmt.Errorf("dependency key %q does not match script name %q", scriptName, sc.Name)
+			}
 			return sc, nil
 		}
 		return nil, fmt.Errorf("script %q not found in dependency script set", scriptName)

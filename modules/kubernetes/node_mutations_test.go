@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
@@ -513,17 +512,15 @@ func TestWrapNodeMutationError(t *testing.T) {
 func nodeMutationScript(t *testing.T, module *Module, body string) (*scriptrt.Runtime, *scriptrt.Session) {
 	t.Helper()
 
-	runtime := scriptrt.NewRuntimeWithModules(
-		slogt.New(t),
-		scriptrt.NewModules(
-			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-				"kubernetes module",
-				func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-					return module.ToStarDict(session, logger)
-				},
-				module.StarTypes()...,
-			)),
-		),
+	runtime := newTestRuntime(t, scriptrt.NewModules(
+		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
+			"kubernetes module",
+			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
+				return module.ToStarDict(session, logger)
+			},
+			module.StarTypes()...,
+		)),
+	),
 	)
 	session, err := runtime.LoadScript(&scriptrt.Script{
 		Name: "node_mutations.star",

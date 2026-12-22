@@ -52,6 +52,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 )
 
+func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 type recordingEntrypointStore struct {
 	store.Store
 	calls          int
@@ -847,17 +856,15 @@ func testOnTaintEntrypoint(t *testing.T, scriptName, callbackName, clusterName, 
 	}
 
 	kubernetesModule := &Module{}
-	rt := scriptrt.NewRuntimeWithModules(
-		slogt.New(t),
-		scriptrt.NewModules(
-			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-				"kubernetes module",
-				func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-					return kubernetesModule.ToStarDict(s, l)
-				},
-				kubernetesModule.StarTypes()...,
-			)),
-		),
+	rt := newTestRuntime(t, scriptrt.NewModules(
+		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
+			"kubernetes module",
+			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+				return kubernetesModule.ToStarDict(s, l)
+			},
+			kubernetesModule.StarTypes()...,
+		)),
+	),
 	)
 	session, err := rt.LoadScript(&scriptrt.Script{
 		ID:   uuid.New(),
@@ -897,17 +904,15 @@ func testOnCordonEntrypoint(t *testing.T, scriptName, callbackName, clusterName 
 	t.Helper()
 
 	kubernetesModule := &Module{}
-	rt := scriptrt.NewRuntimeWithModules(
-		slogt.New(t),
-		scriptrt.NewModules(
-			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-				"kubernetes module",
-				func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-					return kubernetesModule.ToStarDict(s, l)
-				},
-				kubernetesModule.StarTypes()...,
-			)),
-		),
+	rt := newTestRuntime(t, scriptrt.NewModules(
+		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
+			"kubernetes module",
+			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+				return kubernetesModule.ToStarDict(s, l)
+			},
+			kubernetesModule.StarTypes()...,
+		)),
+	),
 	)
 	session, err := rt.LoadScript(&scriptrt.Script{
 		ID:   uuid.New(),

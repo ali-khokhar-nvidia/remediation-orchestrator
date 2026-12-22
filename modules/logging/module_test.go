@@ -24,7 +24,7 @@ func TestLoggingLevelsAndFields(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var output bytes.Buffer
 			logger := captureLogger(t, &output, slog.LevelDebug)
-			runtime := newRuntime(logger)
+			runtime := newRuntime(t, logger)
 			_, err := runtime.LoadScript(&scriptrt.Script{
 				Name: "inventory.star",
 				Contents: `logging.` + name + `("Inventory collected", fields={
@@ -73,7 +73,7 @@ func TestLoggingDefaultsAndSuppression(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var output bytes.Buffer
-			runtime := newRuntime(captureLogger(t, &output, slog.LevelInfo))
+			runtime := newRuntime(t, captureLogger(t, &output, slog.LevelInfo))
 			_, err := runtime.LoadScript(&scriptrt.Script{Name: "logging.star", Contents: test.script}, test.options...)
 			if err != nil {
 				t.Fatal(err)
@@ -91,7 +91,7 @@ func TestLoggingUsesWorkflowLoggerWithoutActivities(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	suite.SetLogger(temporallog.NewStructuredLogger(logger))
 	env := suite.NewTestWorkflowEnvironment()
-	runtime := newRuntime(slogt.New(t))
+	runtime := newRuntime(t, slogt.New(t))
 
 	// No activities are registered: a logging activity would fail this workflow.
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
@@ -134,6 +134,11 @@ func captureLogger(t *testing.T, output *bytes.Buffer, level slog.Level) *slog.L
 	}))
 }
 
-func newRuntime(logger *slog.Logger) *scriptrt.Runtime {
-	return scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("logging", NewModule())))
+func newRuntime(t *testing.T, logger *slog.Logger) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("logging", NewModule())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
 }

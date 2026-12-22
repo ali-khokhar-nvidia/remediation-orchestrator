@@ -1432,7 +1432,9 @@ func TestScriptWorkflowControl(t *testing.T) {
 	chTimeout := 30 * time.Second
 	ch := make(chan string, 1)
 	defer close(ch)
-	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
+	if err := env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout)); err != nil {
+		t.Fatal(err)
+	}
 
 	// add script
 	if err := env.AddScript("workflow_control.star", `

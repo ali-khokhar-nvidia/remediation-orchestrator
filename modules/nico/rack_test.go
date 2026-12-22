@@ -141,7 +141,7 @@ func newRackReadBindingModule(a *activities) *Module {
 // these tests need the same Starlark-to-Temporal path as workflow scripts.
 func executeRackBinding(t *testing.T, env *testsuite.TestWorkflowEnvironment, m *Module, script string) (any, error) {
 	t.Helper()
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", m)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", m)))
 	var result any
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		session, err := rt.LoadScript(&scriptrt.Script{Name: "rack_binding_test.star", Contents: script}, scriptrt.WithWorkflowContext(ctx))

@@ -28,7 +28,7 @@ func registeredDispatchScript(t *testing.T) (*scriptrt.Runtime, *mockstore.MockS
 	t.Helper()
 	logger := slogt.New(t)
 	registrationModule := &Module{config: &ModuleConfig{}}
-	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(
+	runtime := newTestRuntime(t, logger, scriptrt.NewModules(
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(registrationModule.Doc(), func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
 			return registrationModule.ToStarDict(session, logger)
 		}, registrationModule.StarTypes()...)),

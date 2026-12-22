@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
@@ -120,7 +119,7 @@ func TestDpuPendingReprovisionRestartStarlarkRevalidatesBeforeMutation(t *testin
 				}
 				env.RegisterActivityWithOptions(registered, activity.RegisterOptions{Name: "nico/" + name})
 			}
-			runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+			runtime := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				repl := scriptrt.NewREPLSession(runtime, nil, scriptrt.WithTemporalThreadModifier(ctx))
 				if tt.enabled {

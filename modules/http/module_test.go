@@ -24,6 +24,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
+func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 func executeGet(t *testing.T, a *activities, args requestActivityArgs) (*Response, error) {
 	t.Helper()
 
@@ -984,7 +993,7 @@ func TestModuleToStarDictExposesPut(t *testing.T) {
 }
 
 func TestModuleHTTPFunctionsAcceptRetryPolicy(t *testing.T) {
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("http", &Module{})))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("http", &Module{})))
 	functions := (&Module{}).ToStarDict(nil, nil).Functions()
 	for _, name := range []string{"get", "poll_json", "post", "post_result", "put", "patch", "upload"} {
 		fn, ok := functions[name]
@@ -1065,7 +1074,7 @@ assert(policy.backoff_coefficient == 1.5)
 assert(policy.non_retryable_error_types == ["http.PermanentError"])
 `
 
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := newTestRuntime(t, scriptrt.NewModules(
 		scriptrt.WithModule("http", &Module{}),
 		scriptrt.WithBuiltin(scriptrt.ModuleFunc("assert builtin", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{
@@ -1114,7 +1123,7 @@ check_policy()`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+			rt := newTestRuntime(t, scriptrt.NewModules(
 				scriptrt.WithModule("http", &Module{}),
 			))
 			_, err := rt.LoadScript(&scriptrt.Script{Name: "policy.star", Contents: tc.script}, scriptrt.WithMetadataValidationSession())
@@ -1144,7 +1153,7 @@ assert("401" in message)
 assert(not "super-secret-body" in message)
 `
 
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt := newTestRuntime(t, scriptrt.NewModules(
 		scriptrt.WithModule("http", &Module{}),
 		scriptrt.WithModule("fake", scriptrt.ModuleFunc("returns canned responses", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{

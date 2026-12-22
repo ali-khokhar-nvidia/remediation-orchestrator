@@ -55,7 +55,7 @@ func (s *scriptContextRecordingStore) GetScript(ctx context.Context, id uuid.UUI
 
 func TestCoreScriptSourcesPreserveTenantContext(t *testing.T) {
 	logger := slogt.New(t)
-	rt := scriptrt.NewRuntimeWithModules(logger, testScheduleRegistrar())
+	rt := newTestRuntime(t, logger, testScheduleRegistrar())
 	pool := dbtest.NewMaestroTestDB(t)
 	db, cleanup, err := pgxstore.NewPGXStore(t.Context(), pool.Config().ConnString(), rt, logger)
 	if err != nil {
@@ -237,7 +237,7 @@ func TestExecuteFnDoesNotReloadTheScript(t *testing.T) {
 }
 
 func TestExecuteWorkflowDoesNotReloadTheEntrypointScript(t *testing.T) {
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("testmod", scriptrt.ModuleFunc(
+	rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("testmod", scriptrt.ModuleFunc(
 		"Test-only helper for registering a callback entrypoint with a workflow ID function.",
 		func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{

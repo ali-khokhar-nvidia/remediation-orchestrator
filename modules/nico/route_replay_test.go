@@ -50,7 +50,7 @@ func TestNICoBindingReplaysWaitingWorkflowAfterRouteChanges(t *testing.T) {
 			} else {
 				mod.activities.halls = mod.activities.halls[1:]
 			}
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 			replayer := worker.NewWorkflowReplayer()
 			replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
 				session, err := rt.LoadScript(&scriptrt.Script{Name: "route.star", Contents: `def main():
@@ -97,7 +97,7 @@ func TestNICoRESTBindingReplaysOmittedDataHallAfterRouteChanges(t *testing.T) {
 			} else {
 				mod.activities.halls = mod.activities.halls[1:]
 			}
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 			replayer := worker.NewWorkflowReplayer()
 			called := false
 			replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
@@ -155,7 +155,7 @@ func TestNICoUnknownRouteReplaysOriginalRejection(t *testing.T) {
 	// A route which was unknown at decision time now exists. Replay must not
 	// turn the old synchronous rejection into a scheduled activity.
 	mod.activities.halls[0].cluster = "dh99"
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	observedRejection := false
 	replayer := worker.NewWorkflowReplayer()
 	replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
@@ -195,7 +195,7 @@ func TestNICoGRPCBindingReplaysBeforeAndAfterDataHallRecording(t *testing.T) {
 				} else {
 					mod.activities.halls = mod.activities.halls[1:]
 				}
-				rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+				rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 				replayer := worker.NewWorkflowReplayer()
 				called := false
 				replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {

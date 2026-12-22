@@ -39,6 +39,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
+func newTestRuntime(t *testing.T, logger *slog.Logger, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(logger, modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 type fakeTemporalClient struct {
 	client.Client
 	countQueries     []string
@@ -977,7 +986,7 @@ func TestPrepareWorkflowExecutionFromScript_WorkflowContextLoadDeps(t *testing.T
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			cleanupCalls := 0
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+			rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules(
 				scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls}),
 			))
 			m := NewWorkflowMinimal(mockstore.NewMockStore(mockstore.MockStoreData{}), rt, worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
@@ -1019,10 +1028,10 @@ func TestPrepareWorkflowExecutionFromScript_UsesActivityTenantWhenHTTPContextHas
 
 	var gotTenantID string
 	m := &Maestro{
-		Runtime: scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()),
+		Runtime: newTestRuntime(t, slogt.New(t), scriptrt.NewModules()),
 		tenantRuntimeBuilder: func(_ context.Context, tenantID string) (*scriptrt.Runtime, error) {
 			gotTenantID = tenantID
-			return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()), nil
+			return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
 		},
 	}
 
@@ -1060,7 +1069,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 	}
 
 	draftRuntime := func(pingCalled *bool) *scriptrt.Runtime {
-		return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+		return newTestRuntime(t, slogt.New(t), scriptrt.NewModules(
 			scriptrt.WithModule("tenantmod", scriptrt.ModuleFunc("draft config module", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 				return scriptrt.StarDict{
 					"ping": scriptrt.MakeStarFn("ping", []scriptrt.Param{}, []scriptrt.Return{}, func(_ *starlark.Thread) error {
@@ -1071,7 +1080,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 			})),
 		))
 	}
-	emptyRuntime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
+	emptyRuntime := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
 
 	t.Run("pinned ConfigRef compiles against draft-config runtime", func(t *testing.T) {
 		var pingCalled, usedActive bool

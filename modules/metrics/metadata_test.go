@@ -4,6 +4,7 @@
 package metrics
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -14,10 +15,19 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
+func newTestRuntime(t *testing.T, logger *slog.Logger, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(logger, modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 func TestMetricDocumentationWithoutSession(t *testing.T) {
 	logger := slogt.New(t)
 	m := NewModule(worker.NewMockWorker(), noop.NewMeterProvider(), "test", logger)
-	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("metrics", m)))
+	runtime := newTestRuntime(t, logger, scriptrt.NewModules(scriptrt.WithModule("metrics", m)))
 	module := runtime.StarModules()["metrics"]
 	if module == nil {
 		t.Fatal("metrics module missing from documentation")
@@ -40,7 +50,7 @@ func TestValidationMetricDefinitionsLeaveLiveModuleUnchanged(t *testing.T) {
 			if err := m.DefineIntGauge("existing", "live description"); err != nil {
 				t.Fatal(err)
 			}
-			runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("metrics", m)))
+			runtime := newTestRuntime(t, logger, scriptrt.NewModules(scriptrt.WithModule("metrics", m)))
 			_, err := runtime.LoadScript(&scriptrt.Script{Name: "definitions.star", Contents: `
 metrics.define_int_gauge("existing", "validation description")
 metrics.define_int_gauge("gauge", "validation description")
@@ -84,7 +94,7 @@ func TestMetadataValidationChecksMetricArguments(t *testing.T) {
 		t.Run(script, func(t *testing.T) {
 			logger := slogt.New(t)
 			m := NewModule(worker.NewMockWorker(), noop.NewMeterProvider(), "test", logger)
-			runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("metrics", m)))
+			runtime := newTestRuntime(t, logger, scriptrt.NewModules(scriptrt.WithModule("metrics", m)))
 			_, err := runtime.LoadScript(&scriptrt.Script{Name: "invalid.star", Contents: script}, scriptrt.WithMetadataValidationSession())
 			if err == nil || strings.Contains(err.Error(), "not allowed while collecting script metadata") {
 				t.Fatalf("expected argument validation, got %v", err)
@@ -102,7 +112,7 @@ func TestMetadataValidationStillRejectsMetricWrites(t *testing.T) {
 		t.Run(script, func(t *testing.T) {
 			logger := slogt.New(t)
 			m := NewModule(worker.NewMockWorker(), noop.NewMeterProvider(), "test", logger)
-			runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("metrics", m)))
+			runtime := newTestRuntime(t, logger, scriptrt.NewModules(scriptrt.WithModule("metrics", m)))
 			_, err := runtime.LoadScript(&scriptrt.Script{Name: "write.star", Contents: script}, scriptrt.WithMetadataValidationSession())
 			if err == nil || !strings.Contains(err.Error(), "not allowed while collecting script metadata") {
 				t.Fatalf("expected metric write to be blocked, got %v", err)

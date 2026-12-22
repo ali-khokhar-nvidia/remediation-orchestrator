@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neilotoole/slogt"
 	temporalactivity "go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
@@ -79,7 +78,7 @@ func TestOperationWaitStarFunctionsPassFrozenTimeoutToActivity(t *testing.T) {
 			m.StarTypes()...,
 		)),
 	)
-	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	runtime := newTestRuntime(t, modules)
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     firebird.wait_operation("standalone")

@@ -168,7 +168,10 @@ func TestCurrentBreakfixEventsStarlark(t *testing.T) {
 	if insertErr := mod.Insert(t.Context(), &NodeHistory{Hostname: "node-001", EventType: ENTERED_BREAKFIX, Tags: map[string]string{"machine_id": "machine-a"}}); insertErr != nil {
 		t.Fatal(insertErr)
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("history", mod)))
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("history", mod)))
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "current_breakfix.star", Contents: `
 def main():
     if history.current_breakfix_events("missing-node") != []:

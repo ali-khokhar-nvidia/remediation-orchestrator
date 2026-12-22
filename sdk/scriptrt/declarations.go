@@ -15,8 +15,8 @@ type declarations struct {
 	entrypoints map[string]*Entrypoint
 }
 
-func newDeclarations() *declarations {
-	return &declarations{workflows: make(map[string]*Workflow), entrypoints: make(map[string]*Entrypoint)}
+func newDeclarations() declarations {
+	return declarations{workflows: make(map[string]*Workflow), entrypoints: make(map[string]*Entrypoint)}
 }
 
 func (s *Session) GetWorkflow(name string) (*Workflow, error) {
@@ -62,7 +62,7 @@ func (s *Session) RegisterEntrypoint(wf *Workflow, name string, et EntrypointTyp
 	}
 
 	e := newEntrypoint(s.script, wf, name, et, &argTypes, args, opts)
-	d := s.declarations
+	d := &s.declarations
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err = d.addEntrypoint(e); err != nil {

@@ -3391,7 +3391,7 @@ slurm.on_drain_node(
 			slurmModule.StarTypes()...,
 		)),
 	)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	rt := newTestRuntime(t, modules)
 	_, err := rt.LoadScript(&script)
 	if err == nil || !strings.Contains(err.Error(), "exclude_node_fn and breakfix_exclude_node_fn cannot both be provided") {
 		t.Fatalf("LoadScript() error = %v, want mutually exclusive exclusion functions error", err)
@@ -3861,7 +3861,7 @@ func testSlurmCallbackActivities(
 			slurmModule.StarTypes()...,
 		)),
 	)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	rt := newTestRuntime(t, modules)
 	session, err := rt.LoadScript(&script)
 	if err != nil {
 		t.Fatalf("load Slurm callback script: %v", err)

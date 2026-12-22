@@ -1859,7 +1859,7 @@ slurm.on_drain_node("test_callback", wf, "0s")
 			slurmModule.StarTypes()...,
 		)),
 	)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	rt := newTestRuntime(t, modules)
 	session, err := rt.LoadScript(&script)
 	if err != nil {
 		t.Fatalf("load Slurm on-drain script: %v", err)

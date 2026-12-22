@@ -118,9 +118,8 @@ type ModuleFeatures struct {
 	Workflows  Workflows
 
 	// IsBuiltin marks a module whose Starlark functions should be exposed at
-	// the top level (e.g. register_workflow) rather than under the module name
-	// (workflows.register_workflow). Consumers that build a *scriptrt.Runtime
-	// from ModuleFeatures use WithBuiltin instead of WithModule when this is set.
+	// the top level, such as cluster_id. Runtime builders install these
+	// modules with WithBuiltin.
 	IsBuiltin bool
 
 	// AutoLoaded marks a module that is loaded unconditionally regardless of

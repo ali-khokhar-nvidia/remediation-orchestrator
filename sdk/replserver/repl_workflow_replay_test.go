@@ -52,7 +52,7 @@ func TestREPLWorkflow_ReplayPreRuntimeBuilderHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create builtins module: %v", err)
 	}
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithBuiltin(builtinsMod)))
+	rt := newTestRuntime(t, logger, scriptrt.NewModules(scriptrt.WithBuiltin(builtinsMod)))
 
 	// Pass a non-nil RuntimeBuilder so the runner is configured the same way
 	// production is. The captured history is a default-tenant session
@@ -99,7 +99,7 @@ func TestREPLWorkflow_ReplayPreRuntimeBuilderHistoryAsMTSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create builtins module: %v", err)
 	}
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithBuiltin(builtinsMod)))
+	rt := newTestRuntime(t, logger, scriptrt.NewModules(scriptrt.WithBuiltin(builtinsMod)))
 
 	rb := RuntimeBuilder(func(_ string) (*scriptrt.Runtime, error) {
 		t.Fatal("RuntimeBuilder must not be called: the mt-runtime-builder GetVersion gate should skip the MT branch when replaying a history that has no marker for it")

@@ -122,7 +122,7 @@ hasattr(halls[0], "client_secret") == False or fail("credentials exposed")
 				}
 				return
 			}
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
 				if _, _, err := repl.Execute(check); err != nil {
@@ -183,7 +183,7 @@ func TestDataHallContextsReplayAfterConfigurationChanges(t *testing.T) {
 	t.Cleanup(func() { _ = mod.Close() })
 	// The current worker no longer has any of the originally observed routes.
 	mod.config = &ModuleConfig{}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	replayer := worker.NewWorkflowReplayer()
 	replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
 		repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
@@ -231,7 +231,7 @@ func mixedDataHallConfig() ModuleConfig {
 
 func runDataHallContextScript(t *testing.T, mod *Module, env *testsuite.TestWorkflowEnvironment, source string) error {
 	t.Helper()
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	script := "def main():\n    " + strings.ReplaceAll(strings.TrimSpace(source), "\n", "\n    ") + "\n"
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		session, err := rt.LoadScript(&scriptrt.Script{Name: "contexts.star", Contents: script}, scriptrt.WithWorkflowContext(ctx))

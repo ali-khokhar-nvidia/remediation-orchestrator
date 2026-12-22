@@ -549,7 +549,7 @@ func TestDpuRecoveryStarlarkEvidenceCompletesOnlyOnSuccess(t *testing.T) {
 				return &struct{ Completed bool }{Completed: true}, nil
 			}, activity.RegisterOptions{Name: "claim/complete_dpu_recovery"})
 			env.RegisterWorkflowWithOptions(m.dpuRecoveryObserver, workflow.RegisterOptions{Name: dpuRecoveryObserverName})
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", m), scriptrt.WithModule("claim", claims)))
+			rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", m), scriptrt.WithModule("claim", claims)))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
 				_, _, err := repl.Execute(`

@@ -17,7 +17,7 @@ import (
 )
 
 func TestDependencyScriptLoader_PrivateSymbolsNotLoadable(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := newTestRuntime(t, slog.Default(), NewModules())
 
 	source := func(ctx context.Context, scriptName string) (*Script, error) {
 		if scriptName != "dep.star" {
@@ -53,7 +53,7 @@ func TestDependencyScriptLoader_PrivateSymbolsNotLoadable(t *testing.T) {
 }
 
 func TestDependencyScriptLoader_CachesResolvedScripts(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := newTestRuntime(t, slog.Default(), NewModules())
 
 	var fetchCount int32
 	source := func(ctx context.Context, scriptName string) (*Script, error) {
@@ -91,7 +91,7 @@ func TestDependencyScriptLoader_CachesResolvedScripts(t *testing.T) {
 }
 
 func TestDependencyScriptLoader_DetectsCycles(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := newTestRuntime(t, slog.Default(), NewModules())
 
 	source := func(ctx context.Context, scriptName string) (*Script, error) {
 		switch scriptName {
@@ -132,7 +132,7 @@ func TestDependencyScriptLoader_DetectsCycles(t *testing.T) {
 }
 
 func TestDependencyScriptLoader_SourceNilScriptReturnErrors(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := newTestRuntime(t, slog.Default(), NewModules())
 
 	source := func(ctx context.Context, scriptName string) (*Script, error) {
 		return nil, nil
@@ -148,7 +148,7 @@ func TestDependencyScriptLoader_SourceNilScriptReturnErrors(t *testing.T) {
 }
 
 func TestDependencyScriptLoader_RequiresDependencyScriptsInWorkflow(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := newTestRuntime(t, slog.Default(), NewModules())
 
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()
@@ -176,7 +176,7 @@ func TestDependencyScriptLoader_RequiresDependencyScriptsInWorkflow(t *testing.T
 }
 
 func TestDependencyScriptLoader_DependencyScriptsSatisfyLoadInWorkflow(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := newTestRuntime(t, slog.Default(), NewModules())
 
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()
@@ -221,7 +221,7 @@ func TestDependencyScriptLoader_DependencyScriptsSatisfyLoadInWorkflow(t *testin
 // This documents the contract: startup paths (e.g. loadScriptsIntoStore) must
 // pass WithScriptSource so scripts with load() succeed.
 func TestLoadScript_WithoutSourceFailsWhenScriptUsesLoad(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := newTestRuntime(t, slog.Default(), NewModules())
 
 	root := &Script{
 		Name:     "root.star",
@@ -241,7 +241,7 @@ func TestLoadScript_WithoutSourceFailsWhenScriptUsesLoad(t *testing.T) {
 // resolves load() from the same fs, so LoadScript(script, WithScriptSource(ScriptSourceFromFolder(fs))) succeeds.
 // This would have caught the bug where loadScriptsIntoStore called LoadScript without WithScriptSource.
 func TestScriptSourceFromFolder_ResolvesLoad(t *testing.T) {
-	rt := NewRuntimeWithModules(slog.Default(), NewModules())
+	rt := newTestRuntime(t, slog.Default(), NewModules())
 
 	fs := fstest.MapFS{
 		"dep.star":  {Data: []byte("X = 42\n")},

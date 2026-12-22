@@ -198,7 +198,7 @@ func TestProgramCache_UniversalShadowingCreatesDistinctVariant(t *testing.T) {
 		cache := newProgramCache(1<<20, 8, nil)
 		modSrc := "def run():\n    return privmod.val()\n"
 
-		rtWith := NewRuntimeWithModules(logger, NewModules(WithModule("privmod", ModuleFunc("private mod", func(_ *Session, _ *slog.Logger) StarDict {
+		rtWith := newTestRuntime(t, logger, NewModules(WithModule("privmod", ModuleFunc("private mod", func(_ *Session, _ *slog.Logger) StarDict {
 			return StarDict{"val": MakeStarFn("returns 7", nil, nil, func(_ *starlark.Thread) (int, error) { return 7, nil })}
 		}))))
 		rtWith.programCache = cache
@@ -576,7 +576,7 @@ func TestProgramCache_LoadScriptParseSkipErrorsFreezeAndMutation(t *testing.T) {
 		// Dependency ToStarDict mutating only dep.star's Contents must execute
 		// the mutated text without poisoning ("dep.star", "VAL = 1\n").
 		depMutated := false
-		rtDep := NewRuntimeWithModules(logger, NewModules(WithModule("mut", ModuleFunc("mutates dep script", func(s *Session, _ *slog.Logger) StarDict {
+		rtDep := newTestRuntime(t, logger, NewModules(WithModule("mut", ModuleFunc("mutates dep script", func(s *Session, _ *slog.Logger) StarDict {
 			if s.GetScript().Name == "dep.star" {
 				depMutated = true
 				s.GetScript().Contents = "VAL = 99\n"
@@ -642,13 +642,17 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 
 				rev := id % 2
 				src := fmt.Sprintf("def run():\n    return valmod.get() * 10 + %d\n", rev)
-				rt := NewRuntimeWithModules(logger, NewModules(WithModule("valmod", ModuleFunc("fixed value", func(_ *Session, _ *slog.Logger) StarDict {
+				rt, err := NewRuntimeWithModules(logger, NewModules(WithModule("valmod", ModuleFunc("fixed value", func(_ *Session, _ *slog.Logger) StarDict {
 					return StarDict{
 						"get": MakeStarFn("returns fixed value", nil, nil, func(_ *starlark.Thread) (int, error) {
 							return id, nil
 						}),
 					}
 				}))))
+				if err != nil {
+					errs <- err
+					return
+				}
 				rt.programCache = cache
 
 				s, err := rt.LoadScript(&Script{Name: "shared.star", Contents: src})
@@ -727,7 +731,7 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 		scriptSrc := "def compute():\n    return vmod.v() + 1\n"
 
 		makeRT := func(v int) *Runtime {
-			return NewRuntimeWithModules(logger, NewModules(WithModule("vmod", ModuleFunc("value", func(_ *Session, _ *slog.Logger) StarDict {
+			return newTestRuntime(t, logger, NewModules(WithModule("vmod", ModuleFunc("value", func(_ *Session, _ *slog.Logger) StarDict {
 				return StarDict{"v": MakeStarFn("val", nil, nil, func(_ *starlark.Thread) (int, error) { return v, nil })}
 			}))))
 		}

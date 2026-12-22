@@ -745,7 +745,9 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 		temporalWorker.RegisterDynamicWorkflow(moduleloader.DynamicWorkflowDefinition(dynamicModuleInfra))
 	}
 
-	rt.LoadModules(staticModuleLoadResult.Modules)
+	if err = rt.LoadModules(staticModuleLoadResult.Modules); err != nil {
+		return fmt.Errorf("install modules: %w", err)
+	}
 
 	// Register the module schedule reconciler.
 	msw := moduleloader.RegisterModuleScheduleSync(

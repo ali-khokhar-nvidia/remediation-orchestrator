@@ -73,7 +73,7 @@ func runResetStarlark(t *testing.T, starBody string) resetBindingRun {
 			m.StarTypes()...,
 		)),
 	)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	rt := newTestRuntime(t, slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: starBody})
 	if err != nil {
 		t.Fatalf("load script: %v", err)

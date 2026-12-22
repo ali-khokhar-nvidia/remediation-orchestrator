@@ -20,7 +20,9 @@ import (
 // A pipeline spec is the durable root; schema fields below it use ordinary JSON.
 // Moving their Go package must not add type envelopes or change that payload.
 func TestSchemaFieldsInDurablePipelineSpec(t *testing.T) {
-	scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", &Module{})))
+	if _, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", &Module{}))); err != nil {
+		t.Fatal(err)
+	}
 	invocation := specInvocation{
 		TestEntryPoint: v3.TestEntryPoint{Reference: "diagnostic:check", TestType: "SNST"},
 		Criteria:       []v3.Criterion{{CriterionID: "throughput", MetricName: "rate", Operation: "GE", Limit: float64(42)}},
@@ -63,7 +65,9 @@ func TestSchemaFieldsInDurablePipelineSpec(t *testing.T) {
 // Parser aliases and schema fields have no Starlark attributes or durable
 // registration. They cannot be persisted independently by the runtime.
 func TestSchemaAliasesAreNotDurableRoots(t *testing.T) {
-	scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", &Module{})))
+	if _, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", &Module{}))); err != nil {
+		t.Fatal(err)
+	}
 	for _, value := range []any{&v1.RawResult{}, &v2.RawResult{}, &v3.TestEntryPoint{}, &v3.Criterion{}} {
 		if _, ok := value.(scriptrt.HasAttrs); ok {
 			t.Fatalf("%T is exposed to Starlark", value)

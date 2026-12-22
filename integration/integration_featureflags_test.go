@@ -264,12 +264,14 @@ func TestAmbientFeatureFlagGating_BlocksUntilDisableCleared(t *testing.T) {
 	chTimeout := 30 * time.Second
 	ch := make(chan string, 2)
 	defer close(ch)
-	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
+	if err := env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout)); err != nil {
+		t.Fatal(err)
+	}
 
 	// Example module with a gated function. The gate is enforced by the Starlark
 	// builtin wrapper in scriptrt: it awaits while the ambient flag
 	// "disable_example.gatedfn" is true, and proceeds when false.
-	env.AddModule("example", scriptrt.ModuleFunc("example module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	if err := env.AddModule("example", scriptrt.ModuleFunc("example module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"gatedfn": scriptrt.MakeStarFn(
 				"A function gated by disable flag.",
@@ -278,7 +280,9 @@ func TestAmbientFeatureFlagGating_BlocksUntilDisableCleared(t *testing.T) {
 				func(ctx workflow.Context) error { return nil },
 			),
 		}
-	}))
+	})); err != nil {
+		t.Fatal(err)
+	}
 
 	// Script blocks at example.gatedfn() until the ambient disable flag flips to false
 	if err := env.AddScript("await_disable_gate.star", `
@@ -402,10 +406,12 @@ func TestAmbientFeatureFlagGating_ModuleLevelDisable(t *testing.T) {
 	chTimeout := 30 * time.Second
 	ch := make(chan string, 5)
 	defer close(ch)
-	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
+	if err := env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout)); err != nil {
+		t.Fatal(err)
+	}
 
 	// Test module with multiple functions that can be disabled at module level
-	env.AddModule("testmod", scriptrt.ModuleFunc("test module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	if err := env.AddModule("testmod", scriptrt.ModuleFunc("test module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"func_a": scriptrt.MakeStarFn(
 				"Function A in testmod",
@@ -424,7 +430,9 @@ func TestAmbientFeatureFlagGating_ModuleLevelDisable(t *testing.T) {
 				},
 			),
 		}
-	}))
+	})); err != nil {
+		t.Fatal(err)
+	}
 
 	// Script that calls multiple functions from the same module
 	// All should be blocked by the module-level disable flag
@@ -517,10 +525,12 @@ func TestSetFlagOutsideWorkflow_HTTPAPIUpdatesSendsBatchSignal(t *testing.T) {
 	chTimeout := 30 * time.Second
 	ch := make(chan string, 5)
 	defer close(ch)
-	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
+	if err := env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout)); err != nil {
+		t.Fatal(err)
+	}
 
 	// Create a gated module - functions block while their disable flag is true
-	env.AddModule("gatedmod", scriptrt.ModuleFunc("gated module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	if err := env.AddModule("gatedmod", scriptrt.ModuleFunc("gated module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"do_work": scriptrt.MakeStarFn(
 				"A function gated by disable_gatedmod.do_work flag",
@@ -529,7 +539,9 @@ func TestSetFlagOutsideWorkflow_HTTPAPIUpdatesSendsBatchSignal(t *testing.T) {
 				func(ctx workflow.Context) error { return nil },
 			),
 		}
-	}))
+	})); err != nil {
+		t.Fatal(err)
+	}
 
 	// Script that calls the gated function - it will block until the disable flag is set to false
 	if err := env.AddScript("test_http_batch_signal.star", `

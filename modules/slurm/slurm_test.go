@@ -43,6 +43,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 )
 
+func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 func TestWaitForNodeStateTimeoutCallback(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -3359,7 +3368,7 @@ func TestOnReserveNodeInvalidReservationPattern(t *testing.T) {
 			sm.StarTypes()...,
 		)),
 	)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	rt := newTestRuntime(t, modules)
 
 	script := `
 def handle_reservation(node, reservation_name):

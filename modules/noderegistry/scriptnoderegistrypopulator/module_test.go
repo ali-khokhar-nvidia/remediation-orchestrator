@@ -52,12 +52,15 @@ func TestSetNodeRegistryPopulatorInMetadataValidationSession(t *testing.T) {
 		t.Fatalf("NewModule() error = %v", err)
 	}
 
-	runtime := scriptrt.NewRuntimeWithModules(
+	runtime, err := scriptrt.NewRuntimeWithModules(
 		slogt.New(t),
 		scriptrt.NewModules(
 			scriptrt.WithModule("scriptnoderegistrypopulator", module),
 		),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, err = runtime.LoadScript(
 		&scriptrt.Script{Name: "script_noderegistry_populator.star", Contents: `
 def populate_noderegistry():

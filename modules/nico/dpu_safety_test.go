@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
@@ -270,7 +269,7 @@ func TestDpuSafetyBindingsExposeVerifiedInventory(t *testing.T) {
 		}
 		env.RegisterActivityWithOptions(registered, activity.RegisterOptions{Name: "nico/" + name})
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
 		checks := []struct{ expression, want string }{

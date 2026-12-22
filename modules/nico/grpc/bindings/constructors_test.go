@@ -269,9 +269,13 @@ func newBindingsRuntime(t *testing.T) *scriptrt.Runtime {
 	catalog := bindings.NewCatalog(gen.MethodSpecs())
 	module := &constructorModule{catalog: catalog}
 	types := append([]scriptrt.StarType{scriptrt.MakeStarTypeWithName("NICo gRPC constructors.", module, "nico.grpc")}, catalog.StarTypes()...)
-	return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
 		"Constructor test namespace.", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"grpc": scriptrt.MakeStarValue("", module)}
 		}, types...,
 	))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
 }

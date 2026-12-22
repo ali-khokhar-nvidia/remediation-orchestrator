@@ -81,8 +81,10 @@ stops execution, even with `maestro={"use_result": True}`.
 
 When a script calls an imported helper that runs `register_workflow`, the
 calling script owns the workflow and its HTTP entrypoint. Earlier versions
-could silently drop both. Before activating an existing script, check which
-functions it will expose over HTTP.
+could silently drop both. Review these helpers before deploying the new
+runtime. If an active script already has an HTTP entrypoint, deployment alone
+can expose an additional workflow over HTTP without republishing the script.
+An unchanged bundle can skip the catalog refresh.
 
 Keep trigger calls such as `temporal.schedule` in the calling file. A schedule
 created inside an imported helper still belongs to the imported file and

@@ -135,8 +135,8 @@ func TestConnectivitySmokeTest_RegistryShape(t *testing.T) {
 // fail this, catching the failure here rather than at dispatch time after a
 // pending row has been written.
 //
-// The runtime registers the workflows builtin (which supplies register_workflow)
-// plus empty stand-ins for the modules the script references (ssh, command).
+// ScriptRT provides register_workflow. The test installs empty stand-ins
+// for the modules the script references (ssh, command).
 // scriptrt resolves top-level module names at load time even inside function
 // bodies, so ssh and command must be defined names; their attributes are
 // resolved only at call time, which this test never reaches.
@@ -149,10 +149,13 @@ func TestSmokeStarRegistersWorkflow(t *testing.T) {
 	emptyModule := scriptrt.ModuleFunc("test stand-in", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 		return scriptrt.StarDict{}
 	})
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("ssh", emptyModule),
 		scriptrt.WithModule("command", emptyModule),
 	))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	session, err := rt.LoadScript(&scriptrt.Script{Name: connectivitySmokeScriptName, Contents: string(contents)})
 	if err != nil {

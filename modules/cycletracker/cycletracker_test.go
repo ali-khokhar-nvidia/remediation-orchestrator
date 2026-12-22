@@ -13,6 +13,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
+func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 func TestCycleTrackerModule_Increment(t *testing.T) {
 	script := `
 def test():
@@ -22,7 +31,7 @@ def test():
 `
 
 	modules := scriptrt.NewModules(scriptrt.WithModule("cycletracker", NewModule()))
-	s, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules).
+	s, err := newTestRuntime(t, modules).
 		LoadScript(&scriptrt.Script{Name: "test.star", Contents: script})
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +64,7 @@ def test():
 `
 
 	modules := scriptrt.NewModules(scriptrt.WithModule("cycletracker", NewModule()))
-	s, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules).
+	s, err := newTestRuntime(t, modules).
 		LoadScript(&scriptrt.Script{Name: "test.star", Contents: script})
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +108,7 @@ def fn2():
 	main_fn()
 `
 
-	s, err := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("cycletracker", NewModule()))).
+	s, err := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("cycletracker", NewModule()))).
 		LoadScript(&scriptrt.Script{Name: "test.star", Contents: script})
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +140,7 @@ def test():
 `
 
 	modules := scriptrt.NewModules(scriptrt.WithModule("cycletracker", NewModule()))
-	s, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules).
+	s, err := newTestRuntime(t, modules).
 		LoadScript(&scriptrt.Script{Name: "test.star", Contents: script})
 	if err != nil {
 		t.Fatal(err)

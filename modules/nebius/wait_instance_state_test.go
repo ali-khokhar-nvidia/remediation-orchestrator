@@ -204,7 +204,10 @@ func maintenanceWaitScript(t *testing.T, m *module, call string) (*scriptrt.Runt
 		func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{"wait_for_maintenance_event": waitForMaintEvtStarFn(m)}
 		})))
-	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	runtime, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "wait_test.star", Contents: fmt.Sprintf("def main():\n    %s\n", call)})
 	if err != nil {
 		t.Fatalf("LoadScript() failed: %v", err)

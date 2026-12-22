@@ -6,6 +6,7 @@ package moduleloader
 import (
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 )
 
@@ -312,5 +314,39 @@ func TestRuntimeCacheConcurrentMissDedup(t *testing.T) {
 	}
 	if cached != results[0] {
 		t.Fatalf("post-race cached runtime = %p, want %p", cached, results[0])
+	}
+}
+
+func TestTypeConflictDoesNotPoisonTenantCaches(t *testing.T) {
+	logger := slogt.New(t)
+	const config = `datacenter = "test"`
+	conflict := true
+	spec := WithAdditionalModuleSpec(func(_ *ParsedTOMLConfig, _ ModuleInfra) modules.ModuleSpec {
+		return modules.ModuleSpec{
+			Name: "extra",
+			Load: func(_ *modules.Loader) (modules.ModuleFeatures, error) {
+				module := scriptrt.ModuleFunc("Extra.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+					return scriptrt.StarDict{}
+				}, scriptrt.MakeStarTypeWithName("Extra workflow.", &scriptrt.File{}, "extra.Workflow"))
+				return modules.ModuleFeatures{Name: "extra", Module: module, IsBuiltin: conflict}, nil
+			},
+		}
+	})
+	runtime := NewCachedRuntimeBuilder(logger, workflowexec.NewTenantExecutor(workflowexec.ModeMulti), spec)
+	getter := &heldConfigReader{}
+	getter.current.Store(&tenant.ConfigSnapshot{ConfigRef: tenant.ConfigRef{ConfigID: 1}, ConfigTOML: config})
+	mux, _ := NewCachedDynamicHTTPMuxBuilder(logger, getter, NoopModuleInfra(), spec)
+	if rt, err := runtime("tenant", config); rt != nil || err == nil || !strings.Contains(err.Error(), "extra.Workflow") {
+		t.Errorf("conflicting runtime = %p, %v", rt, err)
+	}
+	if m, err := mux(t.Context(), "tenant"); m != nil || err == nil || !strings.Contains(err.Error(), "extra.Workflow") {
+		t.Errorf("conflicting mux = %p, %v", m, err)
+	}
+	conflict = false
+	if rt, err := runtime("tenant", config); rt == nil || err != nil {
+		t.Errorf("runtime retry = %p, %v", rt, err)
+	}
+	if m, err := mux(t.Context(), "tenant"); m == nil || err != nil {
+		t.Errorf("mux retry = %p, %v", m, err)
 	}
 }

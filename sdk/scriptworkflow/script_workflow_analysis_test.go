@@ -42,6 +42,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
+func newTestRuntime(t *testing.T, logger *slog.Logger, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(logger, modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 func cleanupAnalysisLog(t *testing.T, log *AnalysisLog) {
 	t.Helper()
 	if log == nil {
@@ -287,7 +296,7 @@ func newWorker(t *testing.T, tc client.Client) worker.Worker {
 func TestReplay(t *testing.T) {
 	logger := slogt.New(t)
 	tc := temporaltest.SetupInProcessTestTemporal(t).GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 	opts := workflow.ActivityOptions{
 		StartToCloseTimeout: 10 * time.Second,
 	}
@@ -522,7 +531,7 @@ func TestReplayPreservesOriginalExecution(t *testing.T) {
 
 	logger := slogt.New(t)
 	tc := temporaltest.SetupInProcessTestTemporal(t).GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 
 	executionAwareWorkflow := func(ctx workflow.Context) error {
 		if workflow.GetInfo(ctx).WorkflowExecution.ID != workflowID {
@@ -712,8 +721,8 @@ func countEventsByType(t *testing.T, log *AnalysisLog, eventType EventType) int 
 
 func TestWorkflowReplayerUsesConfiguredRuntimeBuilder(t *testing.T) {
 	logger := slogt.New(t)
-	baseRuntime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
-	dynamicRuntime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	baseRuntime := newTestRuntime(t, logger, scriptrt.NewModules())
+	dynamicRuntime := newTestRuntime(t, logger, scriptrt.NewModules())
 	builderCalled := false
 	builder := func(configTOML string) (*scriptrt.Runtime, error) {
 		builderCalled = true
@@ -744,7 +753,7 @@ func TestWorkflowReplayerUsesConfiguredRuntimeBuilder(t *testing.T) {
 func TestReplayAndAnalyze_RestoresTenantAndIdentityContextFromHistory(t *testing.T) {
 	logger := slogt.New(t)
 	tc := temporaltest.GetSharedTemporal(t, temporaltest.WithContextPropagators(tenantcontext.NewPropagator(), identity.NewPropagator())).GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 	wantIdentity := identity.ForUser("replay@nvidia.com", "request-1").WithTenant(identity.TenantIdentity{
 		TenantUUID: "tenant-uuid",
 		TenantID:   "tenant-id",
@@ -796,7 +805,7 @@ func TestReplayAndAnalyze_RestoresTenantAndIdentityContextFromHistory(t *testing
 func TestReplayAndAnalyze_RunningWorkflowRemainsAnalyzable(t *testing.T) {
 	logger := slogt.New(t)
 	tc := temporaltest.SetupInProcessTestTemporal(t).GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 
 	runningWorkflow := func(ctx workflow.Context) error {
 		ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Second})
@@ -864,7 +873,7 @@ func TestReplayAndAnalyze_RunningWorkflowRemainsAnalyzable(t *testing.T) {
 func TestReplayAndAnalyze_WithCutoff_TruncatesLaterActivities(t *testing.T) {
 	logger := slogt.New(t)
 	tc := temporaltest.SetupInProcessTestTemporal(t).GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 
 	activityOpts := workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Second}
 
@@ -958,7 +967,7 @@ func TestReplayAndAnalyze_WithCutoff_TruncatesLaterActivities(t *testing.T) {
 func TestReplayEntryPointsReturnSpoolLimitErrors(t *testing.T) {
 	logger := slogt.New(t)
 	tc := temporaltest.SetupInProcessTestTemporal(t).GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 
 	activityWorkflow := func(ctx workflow.Context) error {
 		ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Second})
@@ -1023,7 +1032,7 @@ func TestReplayEntryPointsReturnSpoolLimitErrors(t *testing.T) {
 func TestReplayAndAnalyze_WithCutoff_BeforeAnyEventsReturnsError(t *testing.T) {
 	logger := slogt.New(t)
 	tc := temporaltest.SetupInProcessTestTemporal(t).GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 
 	trivialWorkflow := func(ctx workflow.Context) error { return nil }
 	w := newWorker(t, tc)
@@ -1063,7 +1072,7 @@ func TestReplayAndAnalyze_WithCutoff_BeforeAnyEventsReturnsError(t *testing.T) {
 
 func TestReplayAndAnalyze_WithReplayLogging(t *testing.T) {
 	tc := temporaltest.SetupInProcessTestTemporal(t).GetClient()
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
+	rt := newTestRuntime(t, slogt.New(t), scriptrt.NewModules())
 
 	wf := func(ctx workflow.Context) error {
 		workflow.GetLogger(ctx).Info("REPLAY_MARKER")
@@ -1170,7 +1179,7 @@ func TestReplayAndAnalyzeInlineCompressedHistory(t *testing.T) {
 		o.DataConverter = temporalcodec.NewDataConverter(true)
 	})
 	tc := instance.GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 	// Repeat the name so compression saves space and the codec actually uses it.
 	expectedFunctionName := strings.Repeat("sync_nodes", 10000)
 	run, replayWorkflow := startCompressedHistoryWorkflow(t, tc, expectedFunctionName)
@@ -1213,7 +1222,7 @@ func TestReplayAndAnalyzeExternalHistory(t *testing.T) {
 		temporalstorage.ConfigureClient(o, storage)
 	})
 	tc := instance.GetClient()
-	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
+	rt := newTestRuntime(t, logger, scriptrt.NewModules())
 	// Repeat the name so compression saves space and the codec actually uses it.
 	expectedFunctionName := strings.Repeat("sync_nodes", 10000)
 	run, replayWorkflow := startCompressedHistoryWorkflow(t, tc, expectedFunctionName)

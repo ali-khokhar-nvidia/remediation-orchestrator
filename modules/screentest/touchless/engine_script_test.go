@@ -19,6 +19,15 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
+func newTestRuntime(t *testing.T, modules *scriptrt.Modules) *scriptrt.Runtime {
+	t.Helper()
+	rt, err := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
+}
+
 const smokeScript = `
 SPEC = {
     "name": "e2e_touchless_pipeline",
@@ -135,7 +144,7 @@ func TestBeginTickResolvesItsScopeFromTheRunningWorkflow(t *testing.T) {
 		pipeline.TouchlessPipelineSpecScope(): "tick_as_spec_pipeline",
 	} {
 		cluster := newFakeCluster().withRole("screening", "n1", "n2")
-		rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
+		rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
 		err := runScriptEntrypoint(rt, scopeScript, entry, func(ctx workflow.Context) workflow.Context {
 			return runningWorkflowCtx(ctx, want.ScriptName, want.EntrypointName)
 		})
@@ -166,7 +175,7 @@ func TestTickPrimitivesRefuseAnUnresolvableRunningWorkflow(t *testing.T) {
 		for _, entry := range []string{"open_tick", "run_dry"} {
 			t.Run(name+"/"+entry, func(t *testing.T) {
 				cluster := newFakeCluster().withRole("screening", "n1", "n2")
-				rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
+				rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", New(cluster.deps()))))
 				err := runScriptEntrypoint(rt, scopeScript, entry, tc.run)
 				if err == nil || !strings.Contains(err.Error(), tc.want) {
 					t.Fatalf("error = %v, want it naming %q", err, tc.want)
@@ -185,7 +194,7 @@ func TestEngineScriptSmoke(t *testing.T) {
 	cluster.nodeIDs = map[string]string{"n1": "d-n1", "n2": "d-n2"}
 	cluster.groups = map[string]string{"n1": "dom1", "n2": "dom1"}
 	module := New(cluster.deps())
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 
 	// tick one: no evidence exists, so the whole domain launches SNST and
 	// earns its started receipt
@@ -341,7 +350,7 @@ func TestEngineScriptNVL72Smoke(t *testing.T) {
 	}
 	cluster.groups = map[string]string{"n1": "dom1", "n2": "dom1", "n5": "dom1", "n3": "dom2", "n4": "dom2"}
 	module := New(cluster.deps())
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 
 	// tick dry: the whole tick plans and nothing touches the world
 	runSmokeEntrypoint(t, rt, nvl72Script, "tick_dry")

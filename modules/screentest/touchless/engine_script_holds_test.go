@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neilotoole/slogt"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
@@ -174,7 +172,7 @@ func TestEngineScriptNVL72FullProcess(t *testing.T) {
 		"n1": "dom1", "n2": "dom1", "n3": "dom2", "n4": "dom2", "n5": "dom3", "n6": "dom3",
 	}
 	module := New(cluster.deps())
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 	run := func(entry string) {
 		t.Helper()
 		runSmokeEntrypoint(t, rt, nvl72FullScript, entry)
@@ -458,7 +456,7 @@ func TestEngineScriptSmokeBatchFailure(t *testing.T) {
 	cluster.withTestStatus("st/snst", "d-n1", nodeTestStatus{LatestEvent: EventFailed, NumberOfRuns: 2})
 	cluster.moveErr = scriptFailure("add to resv_screening failed")
 	module := New(cluster.deps())
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 
 	runSmokeEntrypoint(t, rt, batchFailureScript, "tick_one")
 	if !hasCall(cluster.calls, "launch:n3,n4:st/snst") {
@@ -488,7 +486,7 @@ func TestEngineScriptStrayDeferralAgreesWithTheJudge(t *testing.T) {
 		withTestStatus("st/snst", "d-n3", nodeTestStatus{LatestEvent: EventFailed, NumberOfRuns: 1}).
 		withTestStatus("st/mnst", "d-n1", passed).withTestStatus("st/mnst", "d-n2", passed)
 	module := New(cluster.deps())
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
+	rt := newTestRuntime(t, scriptrt.NewModules(scriptrt.WithModule("touchless", module)))
 	runSmokeEntrypoint(t, rt, nvl72FullScript, "tick_1")
 	if len(cluster.moved) != 0 {
 		t.Fatalf("moved = %+v, want n1 and n2 held at MNST while n3 still owes SNST", cluster.moved)

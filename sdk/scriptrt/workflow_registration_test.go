@@ -42,7 +42,9 @@ binding = register_workflow
 	if loadErr != nil {
 		t.Fatal(loadErr)
 	}
-	rt.LoadModules(NewModules())
+	if err := rt.LoadModules(NewModules()); err != nil {
+		t.Fatal(err)
+	}
 	check := func(rt *Runtime, name string, reuse bool) {
 		t.Helper()
 		script := &Script{ID: uuid.New(), Name: name, Contents: `load("shared.star", "declare", "own", "binding")
@@ -95,7 +97,7 @@ wf.script != own.script or fail(wf.script)
 
 func TestWorkflowRegistrationConflictAddsNothing(t *testing.T) {
 	var original *Entrypoint
-	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Seed a conflict.", func(s *Session, _ *slog.Logger) StarDict {
+	rt := newTestRuntime(t, slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Seed a conflict.", func(s *Session, _ *slog.Logger) StarDict {
 		return StarDict{"occupy": MakeStarFn("Reserve a name.", []Param{{Name: "workflow", Doc: "Target."}}, nil, func(w *Workflow) error {
 			var err error
 			original, err = s.RegisterEntrypoint(w, "repair", EntrypointTypeHTTP, nil, nil)
@@ -202,12 +204,14 @@ func TestWorkflowRegistrationThreadLifetime(t *testing.T) {
 		requireLoadError(t, err)
 		return nil
 	})
-	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Observe.", func(s *Session, _ *slog.Logger) StarDict {
+	if err := rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Observe.", func(s *Session, _ *slog.Logger) StarDict {
 		if s != nil && s.Script() != nil && s.Script().Name == "root.star" {
 			session = weak.Make(s)
 		}
 		return StarDict{"observe": observe}
-	}))))
+	})))); err != nil {
+		t.Fatal(err)
+	}
 	for _, suffix := range []string{`fail("stop")`, ""} {
 		s, err := rt.LoadScript(&Script{Name: "root.star", Contents: `
 load("shared.star","x")
@@ -247,7 +251,7 @@ func TestRegisterWorkflowBuiltinAndREPL(t *testing.T) {
 	conflict := ModuleFunc("Conflict.", func(*Session, *slog.Logger) StarDict {
 		return StarDict{"register_workflow": MakeStarValue("Conflicting constant.", 42)}
 	})
-	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(conflict), WithModule("register_workflow", conflict)))
+	rt := newTestRuntime(t, slogt.New(t), NewModules(WithBuiltin(conflict), WithModule("register_workflow", conflict)))
 	shared := &Script{Name: "shared.star", Contents: `
 def repair():
     pass
@@ -318,5 +322,74 @@ register_workflow(repair)`}
 		if _, err = rt.LoadScript(root, deps); err != nil {
 			t.Errorf("previous script failed to load: %v", err)
 		}
+	}
+}
+
+func TestREPLModuleHasEmptyDeclarations(t *testing.T) {
+	for _, name := range []string{"global", "named"} {
+		t.Run(name, func(t *testing.T) {
+			var session *Session
+			module := ModuleFunc("Observer.", func(s *Session, _ *slog.Logger) StarDict {
+				session = s
+				return StarDict{"observe": MakeStarValue("Observer.", 1)}
+			})
+			option, expr := WithBuiltin(module), "observe"
+			if name == "named" {
+				option, expr = WithModule("mod", module), "mod.observe"
+			}
+			rt := newTestRuntime(t, slogt.New(t), NewModules(option))
+			if _, _, err := NewREPLSession(rt, nil).Execute(expr); err != nil {
+				t.Fatal(err)
+			}
+			if session == nil {
+				t.Fatal("module did not receive a REPL session")
+			}
+			if entries, err := session.GetEntrypoints(); err != nil || len(entries) != 0 {
+				t.Fatalf("GetEntrypoints() = %v, %v", entries, err)
+			}
+			if wf, err := session.GetWorkflow("missing"); wf != nil || err == nil {
+				t.Fatalf("GetWorkflow() = %v, %v", wf, err)
+			}
+			if ep, err := session.GetEntrypoint(EntrypointTypeHTTP, "missing"); ep != nil || err == nil {
+				t.Fatalf("GetEntrypoint() = %v, %v", ep, err)
+			}
+		})
+	}
+}
+
+func TestWorkflowDependencyNames(t *testing.T) {
+	shared := &Script{Name: "shared.star", Contents: "def repair():\n    return 42"}
+	other := &Script{Name: "shared.star", Contents: "def repair():\n    pass"}
+	root := &Script{Name: "root.star", Contents: `load("shared.star", "repair")
+load("alias.star", imported="repair")
+register_workflow(imported)`}
+	for name, mode := range map[string]SessionOption{
+		"validation": WithValidationSession(),
+		"metadata":   WithMetadataValidationSession(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			rt := NewRuntime(slogt.New(t))
+			load := func(first, second *Script) error {
+				_, err := rt.LoadScript(root, mode, WithDependencyScripts(map[string]*Script{
+					"shared.star": first, "alias.star": second,
+				}))
+				return err
+			}
+			// The definitions have identical source positions. The second
+			// must never borrow the first file's docstring validation.
+			if err := load(other, shared); err == nil || !strings.Contains(err.Error(), "alias.star") || !strings.Contains(err.Error(), "shared.star") {
+				t.Fatalf("duplicate source name error = %v", err)
+			}
+			wrong := &Script{Name: "other.star", Contents: other.Contents}
+			if err := load(wrong, shared); err == nil || !strings.Contains(err.Error(), "other.star") || !strings.Contains(err.Error(), "shared.star") {
+				t.Fatalf("misleading key error = %v", err)
+			}
+			if err := load(other, &Script{Name: "alias.star", Contents: shared.Contents}); err == nil || !strings.Contains(err.Error(), "Returns") {
+				t.Fatalf("missing Returns error = %v", err)
+			}
+			if err := load(other, &Script{Name: "alias.star", Contents: other.Contents}); err != nil {
+				t.Fatalf("symbol alias: %v", err)
+			}
+		})
 	}
 }
