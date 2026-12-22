@@ -25,7 +25,6 @@ go_library(
     deps = [
         "//modules",
         "//modules/signalstore",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/entrypointpoller",
         "//sdk/knowledge",

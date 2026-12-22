@@ -18,20 +18,6 @@ type workflowsModule struct {
 	s store.Store
 }
 
-type Workflow struct {
-	Name   string
-	Script string
-
-	Spec *scriptrt.Workflow
-}
-
-func (w *Workflow) Attrs() scriptrt.StarDict {
-	return scriptrt.StarDict{
-		"name":   scriptrt.MakeStarValue("the name of the workflow", w.Name),
-		"script": scriptrt.MakeStarValue("the script of the workflow", w.Script),
-	}
-}
-
 func NewModule(s store.Store) *workflowsModule {
 	return &workflowsModule{
 		s: s,
@@ -44,7 +30,7 @@ func (wm *workflowsModule) Doc() string {
 
 func (wm *workflowsModule) StarTypes() []scriptrt.StarType {
 	return []scriptrt.StarType{
-		scriptrt.MakeStarType("A workflow object.", &Workflow{}),
+		scriptrt.MakeStarTypeWithName("A workflow object.", &scriptrt.Workflow{}, "workflows.Workflow"),
 	}
 }
 
@@ -72,7 +58,7 @@ func (wm *workflowsModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scrip
 				queryFunc *starlark.Function,
 				maxConcurrency int,
 				circuitBreaker map[string]any,
-			) (*Workflow, error) {
+			) (*scriptrt.Workflow, error) {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return nil, fmt.Errorf("cannot call register_workflow in a temporal workflow")
 				}
@@ -92,7 +78,7 @@ func (wm *workflowsModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scrip
 					return nil, fmt.Errorf("failed to register workflow entrypoint: %w", err)
 				}
 
-				return &Workflow{Name: mainFn.Name(), Script: s.Script().Name, Spec: wf}, nil
+				return wf, nil
 			},
 			scriptrt.AllowDuringValidation(),
 		),

@@ -237,7 +237,7 @@ func TestOnFactRejectsUnloadedSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = controller.OnFact(session, "extra", &workflows.Workflow{Spec: entrypoint.Workflow()}, Trigger{
+	err = controller.OnFact(session, "extra", entrypoint.Workflow(), Trigger{
 		Source: "extra", FactName: "ready",
 		Fact: &knowledge.Fact{System: "extra"},
 	})

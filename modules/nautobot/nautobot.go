@@ -23,7 +23,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
@@ -388,12 +387,12 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, filterFn *scriptrt.Callback, args map[string]any) error {
+			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, filterFn *scriptrt.Callback, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call %s from a temporal workflow", onTargetStarFn)
 				}
 
-				return core.RegisterEntrypoint(s, wf.Spec, callbackName, targetCallbackEntrypointType, args, map[string]any{
+				return core.RegisterEntrypoint(s, wf, callbackName, targetCallbackEntrypointType, args, map[string]any{
 					"opts": onTargetOpts{FilterFn: filterFn},
 				})
 			},

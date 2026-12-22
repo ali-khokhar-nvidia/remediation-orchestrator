@@ -12,7 +12,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/oci"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	maestro "github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/entrypointpoller"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -353,7 +352,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, compartmentOCID string, category string, excludeEventFn *scriptrt.Callback, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, compartmentOCID string, category string, excludeEventFn *scriptrt.Callback, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_maintenance in a temporal workflow")
 				}
@@ -372,7 +371,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					},
 				}
 
-				return maestro.RegisterEntrypoint(s, wf.Spec, name, scriptrt.EntrypointTypeOnOCIMaintenance, args, opts)
+				return maestro.RegisterEntrypoint(s, wf, name, scriptrt.EntrypointTypeOnOCIMaintenance, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),

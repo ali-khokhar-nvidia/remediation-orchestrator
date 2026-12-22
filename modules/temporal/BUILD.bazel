@@ -21,7 +21,6 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//modules",
-        "//modules/workflows",
         "//sdk/auth/authz",
         "//sdk/auth/rbac",
         "//sdk/core",

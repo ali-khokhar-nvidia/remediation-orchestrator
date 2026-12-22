@@ -26,7 +26,6 @@ go_library(
         "//modules",
         "//modules/patterns",
         "//modules/signalstore",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/scriptrt",
         "//sdk/signalstore",

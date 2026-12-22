@@ -22,7 +22,6 @@ go_library(
     deps = [
         "//modules",
         "//modules/noderegistry",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/scriptrt",
         "//sdk/store",

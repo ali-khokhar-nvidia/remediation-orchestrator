@@ -21,7 +21,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/bcm"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/cspdiscovereddomainsstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/entrypointpoller"
@@ -970,7 +969,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "instance_filter", Doc: "Filter string passed to GCP ListInstances call to filter which instances to monitor."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, instanceFilter string) error {
+			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, instanceFilter string) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_maintenance_event from a temporal workflow")
 				}
@@ -978,7 +977,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				opts := map[string]any{
 					"instance_filter": instanceFilter,
 				}
-				return core.RegisterEntrypoint(s, wf.Spec, callbackName, scriptrt.EntrypointTypeOnGCPMaintenance, nil, opts)
+				return core.RegisterEntrypoint(s, wf, callbackName, scriptrt.EntrypointTypeOnGCPMaintenance, nil, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -992,7 +991,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "domain_filter", Doc: "Filter string passed to the GCP ListReservationSubBlocks API.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, domainFilter string) error {
+			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, domainFilter string) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_domain_maintenance_event from a temporal workflow")
 				}
@@ -1000,7 +999,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				opts := map[string]any{
 					"domain_filter": domainFilter,
 				}
-				return core.RegisterEntrypoint(s, wf.Spec, callbackName, scriptrt.EntrypointTypeOnGCPDomainMaintenance, nil, opts)
+				return core.RegisterEntrypoint(s, wf, callbackName, scriptrt.EntrypointTypeOnGCPDomainMaintenance, nil, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),

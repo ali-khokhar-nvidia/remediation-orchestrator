@@ -17,7 +17,6 @@ import (
 	enums "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -104,11 +103,11 @@ func (m *Module) onMachineStateStarFn(s *scriptrt.Session) scriptrt.StarFn {
 		[]scriptrt.Return{},
 		// Entrypoint registration runs while loading the script, before a workflow.Context exists.
 		// MakeStarFn requires the thread form for bindings that must run outside a workflow.
-		func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, topic string, failureCause string, includeAssignedFailures bool) error {
+		func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, topic string, failureCause string, includeAssignedFailures bool) error {
 			if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 				return fmt.Errorf("cannot call mqtt.on_machine_state from a temporal workflow")
 			}
-			if wf.Spec.IDFn != nil {
+			if wf.IDFn != nil {
 				return fmt.Errorf("on_machine_state workflows cannot define workflow_id because the incident key provides durable deduplication")
 			}
 			topic = strings.TrimSpace(topic)
@@ -127,7 +126,7 @@ func (m *Module) onMachineStateStarFn(s *scriptrt.Session) scriptrt.StarFn {
 			}
 			return core.RegisterEntrypoint(
 				s,
-				wf.Spec,
+				wf,
 				callbackName,
 				EntrypointTypeOnMachineState,
 				nil,

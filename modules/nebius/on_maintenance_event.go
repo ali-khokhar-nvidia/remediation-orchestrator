@@ -8,7 +8,6 @@ import (
 
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -26,7 +25,7 @@ func onMaintenanceEventStarFn(nm *module, s *scriptrt.Session) scriptrt.StarFn {
 			{Name: "exclude_instance_fn", Doc: "An optional function to exclude instances from the callback. Returns true to exclude.", Optional: true, Default: nil},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, instanceFilterFn *scriptrt.Callback, excludeInstanceFn *scriptrt.Callback) error {
+		func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, instanceFilterFn *scriptrt.Callback, excludeInstanceFn *scriptrt.Callback) error {
 			// Prevent calling this from inside a Temporal workflow.  Only
 			// allowed at the top level of a script.
 			if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
@@ -41,7 +40,7 @@ func onMaintenanceEventStarFn(nm *module, s *scriptrt.Session) scriptrt.StarFn {
 			// Register the entrypoint and return any errors.
 			return core.RegisterEntrypoint(
 				s,
-				wf.Spec,
+				wf,
 				callbackName,
 				EntrypointTypeOnMaintenanceEvent,
 				nil,

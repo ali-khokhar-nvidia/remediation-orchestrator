@@ -11,7 +11,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -101,7 +100,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "data_source", Doc: "Display name of the data source (e.g. BCM, GCP API, or another provider). Shown in the UI tooltip.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, skipIndexing bool, dataSource string) error {
+			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, skipIndexing bool, dataSource string) error {
 				opts := map[string]any{
 					OptKeySkipIndexing: skipIndexing,
 					OptKeyDataSource:   dataSource,
@@ -109,7 +108,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 
 				err := m.registerEntrypoint(
 					s,
-					wf.Spec,
+					wf,
 					callbackName,
 					EntrypointTypeScriptNodeRegistryPopulator,
 					nil,

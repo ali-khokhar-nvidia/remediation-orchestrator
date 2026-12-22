@@ -43,7 +43,6 @@ go_library(
         "//modules/messaging",
         "//modules/patterns",
         "//modules/signalstore",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/entrypointpoller",
         "//sdk/scriptrt",

@@ -19,7 +19,6 @@ go_library(
     deps = [
         "//modules",
         "//modules/bcm",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/cspdiscovereddomainsstore",
         "//sdk/entrypointpoller",

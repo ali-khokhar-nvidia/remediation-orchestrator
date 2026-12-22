@@ -22,7 +22,6 @@ go_library(
         "//modules",
         "//modules/oci",
         "//modules/signalstore",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/entrypointpoller",
         "//sdk/scriptrt",

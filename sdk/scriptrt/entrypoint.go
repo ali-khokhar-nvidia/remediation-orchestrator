@@ -14,6 +14,9 @@ import (
 )
 
 type Workflow struct {
+	Name   string
+	Script string
+
 	MainFn     *starlark.Function
 	IDFn       *starlark.Function
 	OnErrorFn  *starlark.Function
@@ -22,6 +25,13 @@ type Workflow struct {
 
 	MaxConcurrency int
 	CircuitBreaker *CircuitBreaker
+}
+
+func (w *Workflow) Attrs() StarDict {
+	return StarDict{
+		"name":   MakeStarValue("the name of the workflow", w.Name),
+		"script": MakeStarValue("the script of the workflow", w.Script),
+	}
 }
 
 // CircuitBreaker is only configuration for a circuit breaker.

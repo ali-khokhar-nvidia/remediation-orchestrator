@@ -167,7 +167,6 @@ go_library(
         "//modules/slack",
         "//modules/slurm",
         "//modules/slurm/slurmutil",
-        "//modules/workflows",
         "//sdk/auth",
         "//sdk/auth/authz",
         "//sdk/auth/rbac",

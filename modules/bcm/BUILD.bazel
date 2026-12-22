@@ -26,7 +26,6 @@ go_library(
         "//modules/featureflags",
         "//modules/oci/ocicompute",
         "//modules/ssh",
-        "//modules/workflows",
         "//sdk/core",
         "//sdk/cspdiscovereddomainsstore",
         "//sdk/entrypointpoller",
