@@ -5,10 +5,13 @@ package jira
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
 )
+
+var errConnectionNotFound = errors.New("not found")
 
 type jiraClientProvider struct {
 	entries map[string]*jiraClientEntry
@@ -53,7 +56,7 @@ func copyConnectionConfig(config *ConnectionConfig) *ConnectionConfig {
 func (p *jiraClientProvider) Client(ctx context.Context, name string) (*connectionImpl, error) {
 	entry, ok := p.entries[name]
 	if !ok {
-		return nil, fmt.Errorf("connection %q not found", name)
+		return nil, fmt.Errorf("connection %q %w", name, errConnectionNotFound)
 	}
 
 	entry.mu.Lock()

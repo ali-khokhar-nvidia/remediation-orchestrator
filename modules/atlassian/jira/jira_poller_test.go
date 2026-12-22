@@ -7,9 +7,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +21,7 @@ import (
 	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
@@ -139,51 +142,95 @@ func TestJiraPollerWakesTheMatchingWaiter(t *testing.T) {
 	env.AssertExpectations(t)
 }
 
-func TestCaseJQLMatchIsolatesFailedConditions(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		body, _ := io.ReadAll(r.Body)
-		query, _ := url.QueryUnescape(r.URL.RawQuery)
-		switch request := query + string(body); {
-		case strings.HasSuffix(r.URL.Path, "/serverInfo"):
-			fmt.Fprint(w, `{"deploymentType":"Cloud"}`)
-		case strings.Contains(request, "DELETED-1"):
-			w.WriteHeader(http.StatusBadRequest)
-			fmt.Fprint(w, `{"errorMessages":["An issue with key 'DELETED-1' does not exist."]}`)
-		case strings.Contains(request, "BROKEN-2"):
-			w.WriteHeader(http.StatusInternalServerError)
-		case strings.Contains(request, "DONE-4"):
-			fmt.Fprint(w, `{"issues":[{"id":"4","key":"DONE-4"}]}`)
-		default:
-			fmt.Fprint(w, `{"issues":[]}`)
-		}
-	}))
-	defer server.Close()
-	w := &recordingWorker{activities: map[string]any{}}
-	registerPollerActivities(w, newJiraClientProvider(map[string]*ConnectionConfig{"example": basicJiraConnection(server.URL)}))
-	match := w.activities[ModuleName+"/"+ActivityWorkItemCaseJQLMatch].(func(context.Context, workItemCaseJQLMatchArgs) (*workItemCaseJQLMatchResult, error))
-
+func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 	item := func(connection, key string) workItemCaseJQLMatchItem {
 		return workItemCaseJQLMatchItem{ConnectionName: connection, WorkItemKey: key, WorkItemID: "1", JQL: "status = Done"}
 	}
-	env := (&testsuite.WorkflowTestSuite{}).NewTestActivityEnvironment()
-	env.RegisterActivity(match)
-	encoded, err := env.ExecuteActivity(match, workItemCaseJQLMatchArgs{Items: []workItemCaseJQLMatchItem{
-		item("example", "DELETED-1"), item("example", "BROKEN-2"), item("removed", "TEST-3"), {}, item("example", "DONE-4"), item("example", "OPEN-5"),
-	}})
-	if err != nil {
-		t.Fatalf("one failed condition failed the batch: %v", err)
+	tests := []struct {
+		name         string
+		items        []workItemCaseJQLMatchItem
+		wantMatches  []int
+		wantErrors   []string // the work item each error names
+		wantSearches map[string]int
+	}{
+		{
+			name:         "permanent failures are set aside at once",
+			items:        []workItemCaseJQLMatchItem{item("example", "DELETED-1"), item("removed", "TEST-2"), {}, item("example", "DONE-3"), item("example", "OPEN-4")},
+			wantMatches:  []int{3},
+			wantErrors:   []string{"DELETED-1", "TEST-2"},
+			wantSearches: map[string]int{"DELETED-1": 1, "DONE-3": 1, "OPEN-4": 1},
+		},
+		{
+			name:         "a short failure is retried",
+			items:        []workItemCaseJQLMatchItem{item("example", "BUSY-1"), item("example", "DONE-3")},
+			wantMatches:  []int{0, 1},
+			wantSearches: map[string]int{"BUSY-1": 2, "DONE-3": 2},
+		},
+		{
+			name:         "a lasting failure does not hold up the match",
+			items:        []workItemCaseJQLMatchItem{item("example", "BROKEN-1"), item("example", "DONE-3")},
+			wantMatches:  []int{1},
+			wantErrors:   []string{"BROKEN-1"},
+			wantSearches: map[string]int{"BROKEN-1": 3, "DONE-3": 3},
+		},
 	}
-	var got workItemCaseJQLMatchResult
-	if err := encoded.Get(&got); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(got.MatchingIndices, []int{4}) || !slices.Equal(got.MatchValues, []string{"status = Done"}) {
-		t.Errorf("matches = %v %v, want only index 4", got.MatchingIndices, got.MatchValues)
-	}
-	for i, key := range []string{"DELETED-1", "BROKEN-2", "TEST-3"} {
-		if len(got.Errors) != 3 || !strings.Contains(got.Errors[i], key) {
-			t.Fatalf("errors = %q, want one each for DELETED-1, BROKEN-2 and TEST-3", got.Errors)
-		}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			searches := map[string]int{}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if strings.HasSuffix(r.URL.Path, "/serverInfo") {
+					fmt.Fprint(w, `{"deploymentType":"Cloud"}`)
+					return
+				}
+				body, _ := io.ReadAll(r.Body)
+				query, _ := url.QueryUnescape(r.URL.RawQuery)
+				key := regexp.MustCompile(`[A-Z]+-[0-9]`).FindString(query + string(body))
+				searches[key]++
+				switch {
+				case key == "DELETED-1":
+					w.WriteHeader(http.StatusBadRequest)
+					fmt.Fprint(w, `{"errorMessages":["An issue with key 'DELETED-1' does not exist."]}`)
+				case key == "BUSY-1" && searches[key] == 1:
+					w.WriteHeader(http.StatusServiceUnavailable)
+				case key == "BROKEN-1":
+					w.WriteHeader(http.StatusBadGateway)
+					fmt.Fprint(w, "<html>"+strings.Repeat("Bad gateway ", 10_000))
+				case key == "OPEN-4":
+					fmt.Fprint(w, `{"issues":[]}`)
+				default:
+					fmt.Fprintf(w, `{"issues":[{"id":"1","key":%q}]}`, key)
+				}
+			}))
+			defer server.Close()
+			w := &recordingWorker{activities: map[string]any{}}
+			registerPollerActivities(w, newJiraClientProvider(map[string]*ConnectionConfig{"example": basicJiraConnection(server.URL)}))
+			name := ModuleName + "/" + ActivityWorkItemCaseJQLMatch
+			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+			env.RegisterActivityWithOptions(w.activities[name], activity.RegisterOptions{Name: name})
+
+			var got *workItemCaseJQLMatchResult
+			env.ExecuteWorkflow(func(ctx workflow.Context) (err error) {
+				got, err = executeWorkItemCaseJQLMatch(ctx, test.items)
+				return err
+			})
+			if err := env.GetWorkflowError(); err != nil {
+				t.Fatalf("a failed condition failed the batch: %v", err)
+			}
+			if !slices.Equal(got.MatchingIndices, test.wantMatches) {
+				t.Errorf("matches = %v, want %v", got.MatchingIndices, test.wantMatches)
+			}
+			if !maps.Equal(searches, test.wantSearches) {
+				t.Errorf("searches = %v, want %v", searches, test.wantSearches)
+			}
+			if len(got.Errors) != len(test.wantErrors) {
+				t.Fatalf("got %d errors, want one each for %v", len(got.Errors), test.wantErrors)
+			}
+			for i, key := range test.wantErrors {
+				if msg := got.Errors[i]; !strings.Contains(msg, key) || !strings.Contains(msg, "status = Done") || len(msg) > 1000 {
+					t.Errorf("error of %d bytes = %.300q, want a short one naming %s and its condition", len(msg), msg, key)
+				}
+			}
+		})
 	}
 }

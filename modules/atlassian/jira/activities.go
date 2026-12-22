@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ctreminiom/go-atlassian/v2/pkg/infra/models"
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 	"jaytaylor.com/html2text"
@@ -1036,6 +1037,7 @@ func registerHelperActivities(w worker.Worker, clients *jiraClientProvider) {
 func registerPollerActivities(w worker.Worker, clients *jiraClientProvider) {
 	temporalutil.RegisterActivity(w, ModuleName, ActivityWorkItemCaseJQLMatch, func(ctx context.Context, args workItemCaseJQLMatchArgs) (*workItemCaseJQLMatchResult, error) {
 		result := &workItemCaseJQLMatchResult{}
+		temporary := false
 		for idx, item := range args.Items {
 			if item.JQL == "" {
 				continue
@@ -1046,8 +1048,9 @@ func registerPollerActivities(w worker.Worker, clients *jiraClientProvider) {
 			}
 			if err != nil {
 				// Keep checking, so one bad condition does not hold up the other waiters.
-				// The next poll checks it again.
-				result.Errors = append(result.Errors, fmt.Sprintf("work item %s on connection %q: %v", item.WorkItemKey, item.ConnectionName, err))
+				temporary = temporary || isTemporaryJiraError(err)
+				result.Errors = append(result.Errors, fmt.Sprintf("work item %s on connection %q, condition %q: %s",
+					item.WorkItemKey, item.ConnectionName, item.JQL, shortErrorText(err)))
 				continue
 			}
 			if matches {
@@ -1055,8 +1058,37 @@ func registerPollerActivities(w worker.Worker, clients *jiraClientProvider) {
 				result.MatchValues = append(result.MatchValues, item.JQL)
 			}
 		}
+		// The next poll can come after a short wait has timed out, so give Jira a
+		// moment to recover first. A longer outage must not hold up the matches.
+		if temporary && activity.GetInfo(ctx).Attempt < caseJQLMatchAttempts {
+			return nil, errors.New(strings.Join(result.Errors, "; "))
+		}
 		return result, nil
 	}, temporalutil.DefaultFastTimeout)
+}
+
+// caseJQLMatchAttempts is how often a batch is checked while Jira fails temporarily.
+const caseJQLMatchAttempts = 3
+
+// isTemporaryJiraError reports whether trying again could help. Jira's client errors
+// are already marked non-retryable, and a provider's connections never change.
+func isTemporaryJiraError(err error) bool {
+	var appErr *temporal.ApplicationError
+	if errors.As(err, &appErr) && appErr.NonRetryable() {
+		return false
+	}
+	return !errors.Is(err, errConnectionNotFound)
+}
+
+// shortErrorText keeps a proxy's HTML error page from pushing a batch over Temporal's
+// payload limit, which would lose the matches too.
+func shortErrorText(err error) string {
+	const maxLen = 500
+	text := err.Error()
+	if len(text) <= maxLen {
+		return text
+	}
+	return strings.ToValidUTF8(text[:maxLen], "") + "..."
 }
 
 func matchWorkItemCaseJQL(ctx context.Context, clients *jiraClientProvider, item workItemCaseJQLMatchItem) (bool, error) {
