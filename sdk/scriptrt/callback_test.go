@@ -130,6 +130,62 @@ save(check, other=check)
 	}
 }
 
+func TestCallbackRejectsNilFunction(t *testing.T) {
+	calls := 0
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Callbacks.", func(*Session, *slog.Logger) StarDict {
+		return StarDict{
+			"source": MakeStarFn("Return a nil function.", nil, []Return{{Name: "fn", Doc: "Filter."}}, func() (*starlark.Function, error) {
+				return nil, nil
+			}),
+			"save": MakeStarFn("Save callbacks.", []Param{{Name: "fn", Doc: "Filter."}, {Name: "other", Doc: "Second filter.", Optional: true}}, nil, func(*Callback, *Callback) error {
+				calls++
+				return nil
+			}),
+		}
+	}))))
+	for _, call := range []string{"save(source())", "save(check, other=source())"} {
+		_, err := rt.LoadScript(&Script{Name: "nil.star", Contents: "def check():\n    pass\n" + call})
+		if err == nil || !strings.Contains(err.Error(), "expected function") || calls != 0 {
+			t.Errorf("%s: got %v, %d calls, want rejection before entering Go", call, err, calls)
+		}
+	}
+}
+
+func TestCallbackCloneDuringLoadCompletion(t *testing.T) {
+	// A binding can hand a cloned thread to a goroutine and return immediately.
+	// That call must see either the complete owner or an expired load.
+	done := make(chan error, 1)
+	params := []Param{{Name: "fn", Doc: "Filter."}}
+	rt := NewRuntime(slogt.New(t))
+	save := MakeStarFn("Save.", params, nil, func(cb *Callback) error {
+		if cb.owner.rt != rt || cb.owner.name != "clone.star" {
+			return fmt.Errorf("incomplete callback owner: %v", cb.owner)
+		}
+		return nil
+	})
+	builtin, err := save.ToStarValue(rt, "save")
+	if err != nil {
+		t.Fatal(err)
+	}
+	launch := MakeStarFn("Call on a clone.", params, nil, func(thread *starlark.Thread, fn *starlark.Function) error {
+		clone := thread.Clone()
+		go func() {
+			_, callErr := starlark.Call(clone, builtin, starlark.Tuple{fn}, nil)
+			done <- callErr
+		}()
+		return nil
+	})
+	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Callbacks.", func(*Session, *slog.Logger) StarDict {
+		return StarDict{"launch": launch}
+	}))))
+	if _, err = rt.LoadScript(&Script{Name: "clone.star", Contents: "def check():\n    pass\nlaunch(check)"}); err != nil {
+		t.Fatal(err)
+	}
+	if err = <-done; err != nil && !strings.Contains(err.Error(), "active file evaluation") {
+		t.Fatal(err)
+	}
+}
+
 func TestCallbackDefault(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	params := []Param{{Name: "fn", Doc: "Filter.", Optional: true, Default: (*Callback)(nil)}}

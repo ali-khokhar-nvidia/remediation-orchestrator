@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -543,11 +544,12 @@ func (s *Session) executeGlobal() error {
 		}
 
 		thread := s.getThread()
-		// Only this file's evaluation can bind callbacks. Clear the owner
-		// even if a built-in retains the thread or a clone of it.
-		owner := callbackOwner{rt: s.rt, name: s.script.Name}
-		thread.SetLocal(callbackOwnerKey, &owner)
-		defer func() { owner = callbackOwner{} }()
+		// A cloned thread shares this reference and can outlive evaluation.
+		// Expire the reference without changing an owner already in use.
+		var active atomic.Pointer[callbackOwner]
+		active.Store(&callbackOwner{rt: s.rt, name: s.script.Name})
+		thread.SetLocal(callbackOwnerKey, &active)
+		defer active.Store(nil)
 		globals, err = prog.Init(thread, builtIns)
 		//workflowcheck:ignore freezing Starlark globals iterates a map in order-independent fashion, matching starlark.ExecFileOptions
 		globals.Freeze()

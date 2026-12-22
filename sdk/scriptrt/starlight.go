@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.temporal.io/sdk/workflow"
@@ -494,8 +495,14 @@ func convertStarArgument(thread *starlark.Thread, value starlark.Value, target r
 		if !ok {
 			return reflect.Value{}, fmt.Errorf("expected function, got %s", value.Type())
 		}
-		owner, _ := thread.Local(callbackOwnerKey).(*callbackOwner)
-		if owner == nil || owner.rt == nil {
+		if fn == nil {
+			return reflect.Value{}, fmt.Errorf("expected function, got a nil function pointer")
+		}
+		var owner *callbackOwner
+		if active, ok := thread.Local(callbackOwnerKey).(*atomic.Pointer[callbackOwner]); ok {
+			owner = active.Load()
+		}
+		if owner == nil {
 			return reflect.Value{}, fmt.Errorf("binding a callback requires active file evaluation")
 		}
 		return reflect.ValueOf(&Callback{fn: fn, owner: *owner}), nil
