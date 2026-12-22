@@ -23,6 +23,51 @@ func setupREPLTest(t *testing.T) *REPLSession {
 	return repl
 }
 
+func TestREPLSession_PrintInCurrentCommand(t *testing.T) {
+	repl := setupREPLTest(t)
+	if _, _, err := repl.Execute("saved = print\ndef report():\n    print(42)\n"); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, code := range []string{"print(42)", "saved(42)", "report()"} {
+		value, output, err := repl.Execute(code)
+		if err != nil || value != starlark.None || output != "42\n" {
+			t.Errorf("%s returned (%v, %q, %v), want (None, %q, nil)", code, value, output, err, "42\n")
+		}
+	}
+
+	if value, _, err := repl.Execute("saved == print"); err != nil || value != starlark.False {
+		t.Errorf("each command should bind a fresh print, got %v, %v", value, err)
+	}
+}
+
+func TestREPLSession_SavedPrintUsesCurrentPrinter(t *testing.T) {
+	repl := setupREPLTest(t)
+	if _, _, err := repl.Execute("saved = print"); err != nil {
+		t.Fatal(err)
+	}
+
+	var line string
+	_, _, err := repl.Execute("saved(42)", WithREPLThreadModifiers(func(thread *starlark.Thread) {
+		thread.Print = func(_ *starlark.Thread, msg string) { line = msg }
+	}))
+	if err != nil || line != "42" {
+		t.Fatalf("current printer received %q, err = %v", line, err)
+	}
+
+	var current *starlark.Thread
+	_, output, err := repl.Execute("saved(42)", WithREPLThreadModifiers(func(thread *starlark.Thread) {
+		current = thread
+		thread.Print = nil
+	}))
+	if err != nil || output != "42\n" {
+		t.Errorf("clearing the printer returned %q, %v, want the command's default output", output, err)
+	}
+	if IsREPLPrintCaptureEnabled(current) {
+		t.Error("local print re-enabled capture for imported functions")
+	}
+}
+
 func TestREPLSession_Execute(t *testing.T) {
 	tests := []struct {
 		name        string

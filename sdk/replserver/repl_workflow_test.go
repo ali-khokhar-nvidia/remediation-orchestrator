@@ -478,8 +478,15 @@ func TestREPLWorkflow_Cancellation(t *testing.T) {
 }
 
 // setupREPLTestWithActivityTracking creates a test environment that tracks activity calls.
-// It returns the environment, user ID, and a tracker for verifying activity calls.
 func setupREPLTestWithActivityTracking(t *testing.T, args REPLWorkflowArgs) (*testsuite.TestWorkflowEnvironment, *activityCallTracker) {
+	t.Helper()
+	env, tracker := newREPLTestEnvironment(t)
+	env.ExecuteWorkflow(replWorkflowName, args)
+	return env, tracker
+}
+
+func newREPLTestEnvironment(t *testing.T) (*testsuite.TestWorkflowEnvironment, *activityCallTracker) {
+	t.Helper()
 	ts := testsuite.WorkflowTestSuite{}
 	env := ts.NewTestWorkflowEnvironment()
 	env.SetContextPropagators([]workflow.ContextPropagator{identity.NewPropagator()})
@@ -505,9 +512,39 @@ func setupREPLTestWithActivityTracking(t *testing.T, args REPLWorkflowArgs) (*te
 		return &updateREPLSessionStatusResult{}, nil
 	}, activity.RegisterOptions{Name: "replserver/update_repl_session_status"})
 
-	env.ExecuteWorkflow(replWorkflowName, args)
-
 	return env, tracker
+}
+
+func TestREPLWorkflow_PrintInCurrentCommand(t *testing.T) {
+	env, _ := newREPLTestEnvironment(t)
+	args := REPLWorkflowArgs{UserID: "test-user"}
+	env.RegisterDelayedCallback(func() {
+		signalMessage(env, "def report():\n    print(42)\n", args.UserID)
+		signalMessage(env, "report()", args.UserID)
+		signalMessage(env, cmdExit, args.UserID)
+	}, time.Second)
+	env.ExecuteWorkflow(replWorkflowName, args)
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := env.QueryWorkflow("messages")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var messages []ChatMessage
+	if err := result.Get(&messages); err != nil {
+		t.Fatal(err)
+	}
+	for _, msg := range messages {
+		if msg.Kind == MessageKindExecutionOutput && msg.Code == "report()" {
+			if msg.ExecutionStatus != ExecutionStatusExecuted || msg.Content != "42" {
+				t.Errorf("report() returned %q with status %s", msg.Content, msg.ExecutionStatus)
+			}
+			return
+		}
+	}
+	t.Fatalf("missing output for report() in %v", messages)
 }
 
 // activityCallTracker tracks calls to session tracking activities.
