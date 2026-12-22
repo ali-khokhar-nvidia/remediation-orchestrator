@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -214,6 +215,71 @@ func TestCollectCommentRevisionsSinceBoundary(t *testing.T) {
 
 // projectKey on a wi must derive from wi.Key — there's no separate stored
 // project key after D1. JQL injection in wi.space() relies on this.
+func TestReadReturnsLabels(t *testing.T) {
+	tests := []struct {
+		name   string
+		labels any
+		want   any
+	}{
+		{name: "two labels", labels: []string{"gpu", "urgent"}, want: []string{"gpu", "urgent"}},
+		{name: "no labels", labels: []string{}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+			env.RegisterActivityWithOptions(
+				func(context.Context, workItemGetArgs) (*workItemGetResult, error) {
+					return &workItemGetResult{FieldMap: &atlassian.WorkItemScheme{
+						Key:      "DEMO-1",
+						EditMeta: labelsEditMeta(),
+						Fields: map[string]any{
+							"created": "2026-06-29T12:00:00.000+0000",
+							"updated": "2026-06-29T12:00:00.000+0000",
+							"labels":  test.labels,
+						},
+					}}, nil
+				},
+				activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemFieldMap},
+			)
+			env.RegisterActivityWithOptions(
+				func(context.Context, serverInfoArgs) (*serverInfoResult, error) {
+					return &serverInfoResult{Info: &models.ServerInformationScheme{BaseURL: "https://jira.example.com"}}, nil
+				},
+				activity.RegisterOptions{Name: ModuleName + "/" + ActivityServerInfo},
+			)
+			env.RegisterActivityWithOptions(
+				func(context.Context, workItemPropertiesArgs) (*workItemPropertiesResult, error) {
+					return &workItemPropertiesResult{}, nil
+				},
+				activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemProperties},
+			)
+
+			var got any
+			env.ExecuteWorkflow(func(ctx workflow.Context) error {
+				revs, err := (&WorkItem{ConnectionName: "test", Key: "DEMO-1"}).Read(ctx, WithFieldParticipation([]string{"labels"}))
+				got = FieldValue(revs, "labels", messaging.FormatTokenList)
+				return err
+			})
+			if err := env.GetWorkflowError(); err != nil {
+				t.Fatalf("Read failed: %v", err)
+			}
+			if !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("labels = %#v, want %#v", got, test.want)
+			}
+		})
+	}
+}
+
+// labelsEditMeta puts labels on the edit screen. Read skips fields without edit metadata.
+func labelsEditMeta() *atlassian.WorkItemEditMeta {
+	return &atlassian.WorkItemEditMeta{Fields: map[string]*atlassian.WorkItemFieldMetadata{
+		"labels": {
+			Name: "Labels", Key: "labels", Operations: []string{"add", "set", "remove"},
+			Schema: &models.IssueFieldSchemaScheme{Type: "array", Items: "string", System: "labels"},
+		},
+	}}
+}
+
 func TestWorkItemProjectKey(t *testing.T) {
 	tests := []struct {
 		key  string

@@ -525,7 +525,12 @@ func collectTagRevisions(ctx workflow.Context, cfg *config) iter.Seq2[*messaging
 		if !cfg.FieldShouldApply(fieldID) {
 			return
 		}
-		if labels, ok := cfg.FieldValue(fieldID).([]string); ok {
+		// Fetched values are decoded from JSON, so a list of labels arrives as []any.
+		labels, err := atlassian.CoerceViaJSONTo[[]string](cfg.FieldValue(fieldID))
+		// Reads used to drop labels. Recorded histories keep that, because a script
+		// that sees them could take a different path on replay.
+		if err == nil && len(labels) > 0 &&
+			workflow.GetVersion(ctx, "jira-read-labels", workflow.DefaultVersion, 1) == 1 {
 			yield(
 				messaging.Tags(
 					append(standardMessagingOptions(ctx, cfg, fieldID, labels),

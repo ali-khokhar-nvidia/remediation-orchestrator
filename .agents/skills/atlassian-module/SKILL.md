@@ -43,7 +43,7 @@ Activity results are written to workflow history, so keep them slim. Return the 
 
 ### Changing behavior that running workflows have recorded
 
-If a change alters which activities run, or their order, gate it with `workflow.GetVersion` and a named change ID so recorded histories still replay. Existing gates include `jira-narrow-issue-fetch`, `jira-read-skip-changelog` and `jira-transform-skip-fetch`. Only `jira-read-skip-changelog` has a replay test (`jira_sm_status_replay_test.go`); add one when you add a gate.
+If a change alters which activities run, or their order, gate it with `workflow.GetVersion` and a named change ID so recorded histories still replay. Existing gates include `jira-narrow-issue-fetch`, `jira-read-skip-changelog` and `jira-transform-skip-fetch`. Add a replay test when you add a gate, like the ones in `jira_sm_status_replay_test.go`.
 
 ### Errors
 
