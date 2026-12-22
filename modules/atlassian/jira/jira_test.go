@@ -38,7 +38,7 @@ func TestModuleFileSourceSpecs(t *testing.T) {
 			},
 			"disabled": {},
 		},
-	}, nil, nil, nil)
+	}, nil, "", nil, nil)
 	if err != nil {
 		t.Fatalf("failed to create Jira module: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestNewValidatesStaticConfigWithoutCreatingJiraClient(t *testing.T) {
 			Connections: map[string]*ConnectionConfig{
 				"example": {URL: "http://127.0.0.1:1"},
 			},
-		}, nil, nil, nil)
+		}, nil, "", nil, nil)
 		if err == nil {
 			t.Fatal("New succeeded with invalid static config")
 		}
@@ -81,7 +81,7 @@ func TestNewValidatesStaticConfigWithoutCreatingJiraClient(t *testing.T) {
 			Connections: map[string]*ConnectionConfig{
 				"example": basicJiraConnection("http://127.0.0.1:1"),
 			},
-		}, nil, nil, nil)
+		}, nil, "", nil, nil)
 		if err != nil {
 			t.Fatalf("New returned error for unreachable runtime URL: %v", err)
 		}

@@ -312,7 +312,7 @@ func newStatusHistoryServer(t *testing.T, page func(startAt, call int) statusPag
 func customerRequestStatusActivity(t *testing.T, url string) func(context.Context, smGetCustomerRequestStatusArgs) (*smGetCustomerRequestStatusResult, error) {
 	t.Helper()
 	worker := &recordingWorker{activities: map[string]any{}}
-	registerSMActivities(worker, map[string]*ConnectionConfig{"test": basicJiraConnection(url)})
+	registerSMActivities(worker, map[string]*ConnectionConfig{"test": basicJiraConnection(url)}, nil)
 	activityFn, ok := worker.activities[ModuleName+"/"+ActivitySMGetCustomerRequestStatus].(func(context.Context, smGetCustomerRequestStatusArgs) (*smGetCustomerRequestStatusResult, error))
 	if !ok {
 		t.Fatal("customer request status activity was not registered with expected type")

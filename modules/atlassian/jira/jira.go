@@ -108,8 +108,13 @@ func (v *CommentVisibility) Attrs() scriptrt.StarDict {
 	}
 }
 
-func New(store store.Store, w worker.Worker, cfg ModuleConfig, signalstoreModule *signalstore.Module, getEntrypoints entrypointpoller.GetEntrypointsFunc, executeWorkflow entrypointpoller.ExecuteWorkflowFunc) (*Module, error) {
+func New(store store.Store, w worker.Worker, cfg ModuleConfig, signalstoreModule *signalstore.Module, datacenter string, getEntrypoints entrypointpoller.GetEntrypointsFunc, executeWorkflow entrypointpoller.ExecuteWorkflowFunc) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+
+	metrics, err := newMetrics(datacenter)
+	if err != nil {
 		return nil, err
 	}
 
@@ -130,7 +135,7 @@ func New(store store.Store, w worker.Worker, cfg ModuleConfig, signalstoreModule
 	}
 
 	registerActivities(w, clients)
-	registerSMActivities(w, cfg.Connections)
+	registerSMActivities(w, cfg.Connections, metrics)
 	registerAssetsActivities(w, cfg.Connections)
 
 	mod := &Module{store: store, w: w, cfg: cfg, fileSources: fileSources}

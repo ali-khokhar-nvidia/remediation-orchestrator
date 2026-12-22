@@ -19,6 +19,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
@@ -111,6 +112,7 @@ type (
 	}
 	smCreateRequestArgs struct {
 		ConnectionName string
+		ClusterID      string // labels the created-request counter
 		Payload        *models.CreateCustomerRequestPayloadScheme
 	}
 	smCreateRequestResult struct {
@@ -194,8 +196,13 @@ func executeSMQueryFieldDefinitions(ctx workflow.Context, connectionName, servic
 func executeSMCreateRequest(ctx workflow.Context, connectionName string, payload *models.CreateCustomerRequestPayloadScheme) (*smCreateRequestResult, error) {
 	fn := temporalutil.NewExecuteActivityFunc[smCreateRequestArgs, smCreateRequestResult](
 		ModuleName, ActivitySMCreateRequest, nil, temporalutil.DefaultFastTimeout)
+	var clusterID string
+	if tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
+		clusterID = tls.ClusterID
+	}
 	return fn(ctx, smCreateRequestArgs{
 		ConnectionName: connectionName,
+		ClusterID:      clusterID,
 		Payload:        payload,
 	}).Get(ctx)
 }
@@ -321,7 +328,7 @@ func smRevisionValue(rev *messaging.Revision, schema *models.RequestTypeJiraSche
 	return try(messaging.FormatText)
 }
 
-func registerSMActivities(w worker.Worker, configs map[string]*ConnectionConfig) {
+func registerSMActivities(w worker.Worker, configs map[string]*ConnectionConfig, metrics *metrics) {
 	getSMClient := func(ctx context.Context, connName string) (*sm.Client, error) {
 		cfg, ok := configs[connName]
 		if !ok {
@@ -470,6 +477,7 @@ func registerSMActivities(w worker.Worker, configs map[string]*ConnectionConfig)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create customer request: %w", err)
 		}
+		metrics.recordCustomerRequestCreated(ctx, args)
 		return &smCreateRequestResult{IssueKey: scheme.IssueKey, IssueID: scheme.IssueID}, nil
 	}, temporalutil.DefaultFastTimeout)
 }

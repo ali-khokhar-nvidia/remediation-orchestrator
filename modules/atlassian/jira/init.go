@@ -17,6 +17,6 @@ func init() {
 			return nil, err
 		}
 		m := infra.Maestro(w)
-		return New(infra.Store, w, *cfg, signalstoreModule, m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow)
+		return New(infra.Store, w, *cfg, signalstoreModule, infra.Config.Datacenter, m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow)
 	})
 }
