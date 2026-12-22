@@ -28,7 +28,7 @@ import (
 )
 
 func TestPollerBatchProgress(t *testing.T) {
-	for _, mode := range []string{"success", "filter failure", "retry failure", "transient", "nonmatches", "defunct", "delivery failure", "mark failure", "remove failure", "cancel", "legacy", "unbatched"} {
+	for _, mode := range []string{"success", "filter failure", "retry failure", "transient", "nonmatches", "defunct", "delivery failure", "mark failure", "remove failure", "cancel", "legacy", "unbatched", "partial failure", "unbatched partial failure"} {
 		t.Run(mode, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			w := workertest.NewRecordingWorker()
@@ -94,10 +94,14 @@ func TestPollerBatchProgress(t *testing.T) {
 					return nil, ctx.Err()
 				}
 				match := temporalutil.NewExecuteActivityFunc[SignalFilterArgs, SignalFilterResult]("test", "filter", nil, temporalutil.DefaultFastTimeout)
-				return match(ctx, args).Get(ctx)
+				result, err := match(ctx, args).Get(ctx)
+				if strings.HasSuffix(mode, "partial failure") {
+					return result, fmt.Errorf("another signal could not be checked")
+				}
+				return result, err
 			}
 			options := &PollerOptions{AttemptLimit: 3, FilterBatchSize: 2}
-			if mode == "unbatched" {
+			if strings.HasPrefix(mode, "unbatched") {
 				options.FilterBatchSize = 0
 			}
 			if mode == "legacy" {
@@ -131,7 +135,7 @@ func TestPollerBatchProgress(t *testing.T) {
 			}
 			wantSizes := []int{2, 2, 1}
 			switch mode {
-			case "unbatched", "legacy":
+			case "unbatched", "legacy", "unbatched partial failure":
 				wantSizes = []int{5}
 			case "cancel":
 				wantSizes = []int{2}

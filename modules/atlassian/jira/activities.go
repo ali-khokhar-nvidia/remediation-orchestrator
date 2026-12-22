@@ -415,6 +415,7 @@ type (
 	workItemCaseJQLMatchResult struct {
 		MatchingIndices []int
 		MatchValues     []string // value for each matching index (e.g. the JQL that matched), same order as MatchingIndices
+		Errors          []string // conditions that could not be checked
 	}
 )
 
@@ -1034,28 +1035,43 @@ func registerHelperActivities(w worker.Worker, clients *jiraClientProvider) {
 // registerPollerActivities registers poller-related activities
 func registerPollerActivities(w worker.Worker, clients *jiraClientProvider) {
 	temporalutil.RegisterActivity(w, ModuleName, ActivityWorkItemCaseJQLMatch, func(ctx context.Context, args workItemCaseJQLMatchArgs) (*workItemCaseJQLMatchResult, error) {
-		var matching []int
-		var matchValues []string
+		result := &workItemCaseJQLMatchResult{}
 		for idx, item := range args.Items {
-			client, err := clients.Client(ctx, item.ConnectionName)
-			if err != nil {
-				return nil, fmt.Errorf("failed to get client: %w", err)
+			if item.JQL == "" {
+				continue
 			}
-
-			// Build JQL query: "(key = ITEM-123) AND (user_jql)"
-			fullJQL := fmt.Sprintf("(key = %s) AND (%s)", item.WorkItemKey, item.JQL)
-			results, err := atlassian.ErrorFromResponseWithValue(client.IssueSearchJQL(ctx, fullJQL, nil, nil, 1, ""))
-			if err != nil {
-				return nil, fmt.Errorf("failed to search JQL: %w", err)
+			matches, err := matchWorkItemCaseJQL(ctx, clients, item)
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
 			}
-
-			if len(results.Issues) > 0 {
-				matching = append(matching, idx)
-				matchValues = append(matchValues, item.JQL)
+			if err != nil {
+				// Keep checking, so one bad condition does not hold up the other waiters.
+				// The next poll checks it again.
+				result.Errors = append(result.Errors, fmt.Sprintf("work item %s on connection %q: %v", item.WorkItemKey, item.ConnectionName, err))
+				continue
+			}
+			if matches {
+				result.MatchingIndices = append(result.MatchingIndices, idx)
+				result.MatchValues = append(result.MatchValues, item.JQL)
 			}
 		}
-		return &workItemCaseJQLMatchResult{MatchingIndices: matching, MatchValues: matchValues}, nil
+		return result, nil
 	}, temporalutil.DefaultFastTimeout)
+}
+
+func matchWorkItemCaseJQL(ctx context.Context, clients *jiraClientProvider, item workItemCaseJQLMatchItem) (bool, error) {
+	client, err := clients.Client(ctx, item.ConnectionName)
+	if err != nil {
+		return false, fmt.Errorf("failed to get client: %w", err)
+	}
+
+	// Build JQL query: "(key = ITEM-123) AND (user_jql)"
+	fullJQL := fmt.Sprintf("(key = %s) AND (%s)", item.WorkItemKey, item.JQL)
+	results, err := atlassian.ErrorFromResponseWithValue(client.IssueSearchJQL(ctx, fullJQL, nil, nil, 1, ""))
+	if err != nil {
+		return false, fmt.Errorf("failed to search JQL: %w", err)
+	}
+	return len(results.Issues) > 0, nil
 }
 
 // Package-level helper functions for paginated and composite activity execution
