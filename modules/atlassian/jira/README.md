@@ -103,7 +103,7 @@ wi.attachments()                # returns attachment revisions
 wi.status_history()             # JSM only: returns every past status, oldest first
 ```
 
-`wi.read()` and `wi.write()` are the only two operations that hit the Jira API. Everything else in the module is scoping.
+Reading and writing a work item goes through `wi.read()` and `wi.write()`. `wi.status_history()` calls Jira too, once per page of history.
 
 `wi.read()` returns a list of `messaging.Revision` objects. Use `jira.field_value(revisions, name)` to extract a specific field. Both `fields` and `properties` accept inclusion/exclusion lists (`"-fieldname"` excludes, `"*all"` includes everything).
 
@@ -184,7 +184,7 @@ asset.fields(fields=[])      # fetch typed field values
 
 **Scope chain.** The API is a funnel: `Connection` → `Space` / `ServiceDesk` → `WorkTypeScope` / `RequestTypeScope` → `WorkItem`. Each step narrows the target without making an API call. Scripts build scopes at load time (before a workflow context exists) and only hit the network when calling leaf methods like `request()` or `read()`.
 
-**Two primitives.** All work item I/O reduces to `wi.read()` and `wi.write()`. Both exchange `messaging.Revision` objects, the same format used across Remediation Orchestrator modules. Comments, fields, transitions, properties, and remote links are all revisions and can be composed in a single `write` call.
+**Two primitives.** Work item state is read with `wi.read()` and changed with `wi.write()`. Both exchange `messaging.Revision` objects, the same format used across Remediation Orchestrator modules. Comments, fields, transitions, properties, and remote links are all revisions and can be composed in a single `write` call.
 
 **case_jql poller.** `wi.case_jql(jql)` registers a signal in the signalstore keyed by `(connection, work_item_id, jql)`. A shared poller workflow evaluates all registered JQL conditions at the configured interval and fires signals to waiting workflows. This is how `patterns.select` integrates with Jira state without each workflow managing its own poll loop.
 
