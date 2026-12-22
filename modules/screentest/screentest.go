@@ -41,7 +41,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/testnames"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm/slurmutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/rbac"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
@@ -2159,8 +2158,8 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "validation_workflow", Doc: "The workflow to validate node groups. The workflow must take a required screentest.NodeGroup argument, " +
 					"an optional dict[string:any] argument for the launch_args, and return a dict with the following keys: " +
 					"result, failure_reason, failed_test, repro_cmd, log_path, known_bad_nodes"},
-				{Name: "on_node_pass", Doc: "Optional workflow to handle passed nodes", Optional: true, Default: (*workflows.Workflow)(nil)},
-				{Name: "on_node_fail", Doc: "Optional workflow to handle failed nodes", Optional: true, Default: (*workflows.Workflow)(nil)},
+				{Name: "on_node_pass", Doc: "Optional workflow to handle passed nodes", Optional: true, Default: (*scriptrt.Workflow)(nil)},
+				{Name: "on_node_fail", Doc: "Optional workflow to handle failed nodes", Optional: true, Default: (*scriptrt.Workflow)(nil)},
 				{Name: "preset_config_json", Doc: "Optional preset config JSON", Optional: true, Default: ""},
 				{
 					Name: "launch_args_config",
@@ -2179,7 +2178,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "framework_name", Doc: "Optional framework name for a dispatch validator. When a 3.0 dispatch supplies framework.name, it must match this name before execution.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, validationWorkflow, onNodePass, onNodeFail *workflows.Workflow, presetConfigJson string, launchArgsConfig []map[string]interface{}, canLaunch *scriptrt.Callback, nodeLockMode, contract, expectedFramework string) error {
+			func(t *starlark.Thread, validationWorkflow, onNodePass, onNodeFail *scriptrt.Workflow, presetConfigJson string, launchArgsConfig []map[string]interface{}, canLaunch *scriptrt.Callback, nodeLockMode, contract, expectedFramework string) error {
 				return m.screenTest(s, t, validationWorkflow, onNodePass, onNodeFail, presetConfigJson, launchArgsConfig, canLaunch, nodeLockMode, contract, expectedFramework)
 			},
 			scriptrt.AllowDuringValidation(),
@@ -3566,7 +3565,7 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 }
 
 // screenTest registers a screen test workflow
-func (m *Module) screenTest(s *scriptrt.Session, t *starlark.Thread, validationWorkflow, onNodePass, onNodeFail *workflows.Workflow, presetConfigJson string, launchArgsConfig []map[string]interface{}, canLaunchFn *scriptrt.Callback, nodeLockMode, contract, expectedFramework string) error {
+func (m *Module) screenTest(s *scriptrt.Session, t *starlark.Thread, validationWorkflow, onNodePass, onNodeFail *scriptrt.Workflow, presetConfigJson string, launchArgsConfig []map[string]interface{}, canLaunchFn *scriptrt.Callback, nodeLockMode, contract, expectedFramework string) error {
 	if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 		return fmt.Errorf("cannot register ScreenTest workflow from within a temporal workflow")
 	}
@@ -3624,7 +3623,7 @@ func (m *Module) screenTest(s *scriptrt.Session, t *starlark.Thread, validationW
 	// We use the validation workflow's spec as the "main" workflow for the entrypoint
 	return core.RegisterEntrypoint(
 		s,
-		validationWorkflow.Spec,
+		validationWorkflow,
 		entrypointName,
 		ScreenTestEntrypoint,
 		nil, // No default args

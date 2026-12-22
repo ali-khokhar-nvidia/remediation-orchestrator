@@ -382,7 +382,7 @@ wf = register_workflow(repair_asset)
 						if convertErr != nil {
 							t.Fatal(convertErr)
 						}
-						err = m.OnFact(session, "repair_candidate", raw.(*workflows.Workflow), orchestration.Trigger{
+						err = m.OnFact(session, "repair_candidate", raw.(*scriptrt.Workflow), orchestration.Trigger{
 							Source: "inventory", FactName: "asset_health", Fact: &knowledge.Fact{System: "inventory"},
 						})
 					}
