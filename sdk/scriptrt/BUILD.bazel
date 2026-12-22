@@ -8,6 +8,7 @@ go_library(
     name = "scriptrt",
     srcs = [
         "args.go",
+        "callback.go",
         "constants.go",
         "core_builtin_docs.go",
         "dependency_script_loader.go",
@@ -63,6 +64,7 @@ go_test(
     size = "small",
     srcs = [
         "args_test.go",
+        "callback_test.go",
         "dependency_script_loader_test.go",
         "durable_value_test.go",
         "execution_limit_test.go",
