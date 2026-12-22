@@ -493,8 +493,8 @@ func (m *Maestro) prepareLoadedWorkflowExecution(ctx context.Context, req Workfl
 	}
 
 	wfID := req.WorkflowID
-	if id := req.Workflow.IDCallback(); id != nil && !authoritativeWorkflowID {
-		retVal, err := id.ExecuteWithArgsInActivity(ctx, args)
+	if id := req.Workflow.IDFn; id != nil && !authoritativeWorkflowID {
+		retVal, err := id.ExecuteWithArgs(ctx, args)
 		if err != nil {
 			return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", req.WorkflowName, err)
 		}
@@ -630,16 +630,12 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 
 	// Handle workflow ID generation
 	wfID := workflowID
-	if id := wf.IDCallback(); id != nil && !authoritativeWorkflowID {
+	if id := wf.IDFn; id != nil && !authoritativeWorkflowID {
 		// The caller owns the ID invocation even if the loader used a different logger.
 		var retVal *scriptrt.ExecuteHandle
 		switch c := ctx.(type) {
 		case context.Context:
-			if activity.IsActivity(c) {
-				retVal, err = id.ExecuteWithArgsInActivity(c, args)
-			} else {
-				retVal, err = session.Execute(wf.IDFn, args)
-			}
+			retVal, err = id.ExecuteWithArgs(c, args)
 		case workflow.Context:
 			retVal, err = id.Execute(c, argsMap)
 		default:

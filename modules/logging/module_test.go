@@ -11,7 +11,10 @@ import (
 	"io"
 	"log/slog"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
+	"weak"
 
 	"github.com/google/uuid"
 	"github.com/neilotoole/slogt"
@@ -210,35 +213,62 @@ func TestLoggingUsesActivityLogger(t *testing.T) {
 	}
 }
 
+// Reuse one Starlark value across loads, even though the current loader
+// still asks the module for bindings on each load.
+type sharedLogBinding struct {
+	scriptrt.StarValue
+	value starlark.Value
+}
+
+func (b sharedLogBinding) ToStarValue(*scriptrt.Runtime, string) (starlark.Value, error) {
+	return b.value, nil
+}
+
 func TestDirectCallbacksUseCallingScript(t *testing.T) {
+	rt := scriptrt.NewRuntime(slogt.New(t))
+	info := NewModule().ToStarDict(nil, nil)["info"]
+	value, err := info.ToStarValue(rt, "logging.info")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var loads []weak.Pointer[scriptrt.Session]
 	var saved *scriptrt.Callback
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithModule("logging", NewModule()),
+	rt.LoadModules(scriptrt.NewModules(
+		scriptrt.WithModule("logging", scriptrt.ModuleFunc("Shared binding.", func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+			loads = append(loads, weak.Make(s))
+			return scriptrt.StarDict{"info": sharedLogBinding{info, value}}
+		})),
 		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Save the test callback.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"save": scriptrt.MakeStarFn("Save a callback.", []scriptrt.Param{{Name: "fn", Doc: "Function to save."}}, nil, func(fn *scriptrt.Callback) error {
 					saved = fn
 					return nil
-				}, scriptrt.AllowDuringValidation()),
+				}),
 			}
 		})),
 	))
-	helper := &scriptrt.Script{Name: "shared.star", Contents: "def report():\n    logging.info(\"callback\")\n"}
+	helper := &scriptrt.Script{Name: "shared.star", Contents: `
+def report():
+    logging.info("callback")
+    print("source")
+`}
 	for _, name := range []string{"breakfix.star", "other.star"} {
+		name := name
+		saved = nil
+		session, err := rt.LoadScript(&scriptrt.Script{
+			Name:     name,
+			Contents: "load(\"shared.star\", \"report\")\ncallback = report\nsave(report)\n",
+		}, scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{helper.Name: helper}))
+		if err != nil || saved == nil {
+			t.Fatalf("registration for %s: %v", name, err)
+		}
+		report, err := session.GetGlobal("callback")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fn, cb := report.(*starlark.Function), saved
 		t.Run(name, func(t *testing.T) {
-			saved = nil
-			session, err := rt.LoadScript(&scriptrt.Script{
-				Name:     name,
-				Contents: "load(\"shared.star\", \"report\")\ncallback = report\nsave(report)\n",
-			}, scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{helper.Name: helper}))
-			if err != nil || saved == nil {
-				t.Fatalf("registration: %v", err)
-			}
-			report, err := session.GetGlobal("callback")
-			if err != nil {
-				t.Fatal(err)
-			}
-			fn := report.(*starlark.Function)
+			t.Parallel() // Run only after both roots and imports have been collected.
 			var output bytes.Buffer
 			var suite testsuite.WorkflowTestSuite
 			suite.SetLogger(temporallog.NewStructuredLogger(captureLogger(t, &output, slog.LevelInfo)))
@@ -250,7 +280,7 @@ func TestDirectCallbacksUseCallingScript(t *testing.T) {
 				if _, err := scriptrt.ExecuteFn(ctx, rt, fn, nil); err != nil {
 					return err
 				}
-				_, err := saved.Execute(ctx, nil)
+				_, err := cb.Execute(ctx, nil)
 				return err
 			})
 			if err := wf.GetWorkflowError(); err != nil {
@@ -258,10 +288,10 @@ func TestDirectCallbacksUseCallingScript(t *testing.T) {
 			}
 			env := suite.NewTestActivityEnvironment()
 			task := func(ctx context.Context) error {
-				if _, err := saved.ExecuteInActivity(ctx, nil); err != nil {
+				if _, err := cb.ExecuteInActivity(ctx, nil); err != nil {
 					return err
 				}
-				_, err := saved.ExecuteWithArgsInActivity(ctx, &scriptrt.Args{})
+				_, err := cb.ExecuteWithArgs(ctx, &scriptrt.Args{})
 				return err
 			}
 			env.RegisterActivity(task)
@@ -275,15 +305,83 @@ func TestDirectCallbacksUseCallingScript(t *testing.T) {
 				{"activity", name},
 				{"activity with args", name},
 			} {
-				var record map[string]any
-				if err := decoder.Decode(&record); err != nil {
-					t.Fatal(err)
-				}
-				if record["msg"] != "callback" || record["script_name"] != tc.want {
-					t.Errorf("%s: wanted caller %q, got %v", tc.path, tc.want, record)
+				for _, msg := range []string{"callback", "source"} {
+					var record map[string]any
+					if err := decoder.Decode(&record); err != nil {
+						t.Fatalf("%s: %v", tc.path, err)
+					}
+					if record["msg"] != msg || record["script_name"] != tc.want {
+						t.Errorf("%s: wanted %q for %q, got %v", tc.path, msg, tc.want, record)
+					}
+					if msg == "source" && record["script_filename"] != helper.Name {
+						t.Errorf("%s: lost source file: %v", tc.path, record)
+					}
 				}
 			}
 		})
+	}
+	runtime.GC()
+	if len(loads) != 4 {
+		t.Fatalf("got %d loads, want two roots and two imports", len(loads))
+	}
+	for i, ref := range loads {
+		if ref.Value() != nil {
+			t.Errorf("callback retained session %d", i)
+		}
+	}
+}
+
+func TestDiagnosticsUseInvocationLogger(t *testing.T) {
+	var load, plain, run bytes.Buffer
+	rt := newRuntime(captureLogger(t, &plain, slog.LevelInfo))
+	diagnostics := temporallog.NewStructuredLogger(captureLogger(t, &load, slog.LevelInfo))
+	session, err := rt.LoadScript(&scriptrt.Script{Name: "breakfix.star", Contents: `
+def report():
+    logging.info("structured")
+    print("printed")
+    fail("rejected")
+`}, scriptrt.WithLoadLogger(diagnostics))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn, err := session.GetGlobal("report")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := func(modifiers ...scriptrt.ThreadModifier) error {
+		_, err := session.Execute(fn, &scriptrt.Args{}, modifiers...)
+		if err == nil || !strings.Contains(err.Error(), "rejected") {
+			return errors.New("expected rejection from report")
+		}
+		return nil
+	}
+	if err := report(); err != nil {
+		t.Fatal(err)
+	}
+	var suite testsuite.WorkflowTestSuite
+	suite.SetLogger(temporallog.NewStructuredLogger(captureLogger(t, &run, slog.LevelInfo)))
+	env := suite.NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error { return report(scriptrt.WithTemporalThreadModifier(ctx)) })
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if load.Len() != 0 {
+		t.Errorf("invocation wrote to the load logger: %s", &load)
+	}
+	for _, out := range []*bytes.Buffer{&plain, &run} {
+		decoder := json.NewDecoder(out)
+		for _, msg := range []string{"structured", "printed", "error in script"} {
+			var record map[string]any
+			if err := decoder.Decode(&record); err != nil {
+				t.Fatalf("missing %s: %v", msg, err)
+			}
+			if record["msg"] != msg || record["script_name"] != "breakfix.star" {
+				t.Errorf("wanted %q for breakfix.star, got %v", msg, record)
+			}
+		}
+		if decoder.More() {
+			t.Error("duplicate diagnostic")
+		}
 	}
 }
 

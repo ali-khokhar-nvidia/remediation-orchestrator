@@ -555,7 +555,13 @@ func (s *Session) executeGlobal(rootLogger *slog.Logger) error {
 			return
 		}
 
-		thread := s.getThread(rootLogger)
+		thread := s.getThread(s.logger)
+		thread.Load = func(_ *starlark.Thread, scriptName string) (starlark.StringDict, error) {
+			if s.depScriptLoader == nil {
+				return nil, errors.New("load() is not configured for this session")
+			}
+			return s.depScriptLoader.Load(s, rootLogger, scriptName)
+		}
 		// A cloned thread shares this reference and can outlive evaluation.
 		// Expire the reference without changing an owner already in use.
 		var active atomic.Pointer[callbackOwner]
@@ -660,7 +666,13 @@ func (s *Session) Execute(fn starlark.Value, args *Args, threadModifiers ...Thre
 			return
 		}
 
-		t := s.getThread(s.logger, threadModifiers...)
+		// A diagnostic logger supplied for loading belongs to that evaluation.
+		// A workflow context on the invocation can replace this default.
+		logger := s.logger
+		if !s.InWorkflow() {
+			logger = s.rt.logger.With("script_name", s.script.Name)
+		}
+		t := s.getThread(logger, threadModifiers...)
 
 		res, err = starlark.Call(t, fn, starArgs, starKwargs)
 		if err != nil {
@@ -669,7 +681,7 @@ func (s *Session) Execute(fn starlark.Value, args *Args, threadModifiers ...Thre
 				errorMessage := evalErr.Error()
 				stackTrace := evalErr.Backtrace()
 
-				s.logger.Error("error in script", "error", errorMessage, "stack_trace", stackTrace)
+				t.Local(scriptLoggerLocalKey).(*slog.Logger).Error("error in script", "error", errorMessage, "stack_trace", stackTrace)
 				err = fmt.Errorf("runtime: failed to call function %q %q: %w", fn.String(), errorMessage, err)
 			} else {
 				err = fmt.Errorf("runtime: failed to call function %q: %w", fn.String(), err)
@@ -737,7 +749,7 @@ func (s *Session) GetWorkflow(name string) (*Workflow, error) {
 
 func (s *Session) RegisterWorkflow(
 	fn *starlark.Function,
-	idFn *starlark.Function,
+	idFn *Callback,
 	onErrorFn *starlark.Function,
 	onCancelFn *starlark.Function,
 	queryFn *starlark.Function,
@@ -753,7 +765,6 @@ func (s *Session) RegisterWorkflow(
 
 	wf := &Workflow{
 		MainFn:         fn,
-		owner:          callbackOwner{rt: s.rt, name: s.script.Name},
 		IDFn:           idFn,
 		OnErrorFn:      onErrorFn,
 		OnCancelFn:     onCancelFn,
@@ -836,23 +847,22 @@ func setThreadLogger(t *starlark.Thread, logger *slog.Logger, key, value string)
 	t.SetLocal(scriptLoggerLocalKey, logger)
 }
 
-func (s *Session) getThread(rootLogger *slog.Logger, modifiers ...ThreadModifier) *starlark.Thread {
-	printFn := func(thread *starlark.Thread, msg string) {
-		s.logger.Info(msg, slog.String("script_filename", s.script.Name))
+// The default printer follows the same logger as logging.info, even if a
+// workflow context is attached after thread construction.
+func newScriptThread(logger *slog.Logger, filename string) *starlark.Thread {
+	t := &starlark.Thread{}
+	t.SetLocal(scriptLoggerLocalKey, logger)
+	t.Print = func(thread *starlark.Thread, msg string) {
+		thread.Local(scriptLoggerLocalKey).(*slog.Logger).Info(msg, "script_filename", filename)
 	}
-	if s.validation {
-		printFn = func(*starlark.Thread, string) {}
-	}
+	return t
+}
 
-	t := &starlark.Thread{
-		Print: printFn,
-		Load: func(_ *starlark.Thread, scriptName string) (starlark.StringDict, error) {
-			if s.depScriptLoader == nil {
-				return nil, errors.New("load() is not configured for this session")
-			}
-			return s.depScriptLoader.Load(s, rootLogger, scriptName)
-		},
+func (s *Session) getThread(logger *slog.Logger, modifiers ...ThreadModifier) *starlark.Thread {
+	if s.validation {
+		logger = slog.New(slog.DiscardHandler)
 	}
+	t := newScriptThread(logger, s.script.Name)
 	if s.metadataValidation {
 		t.SetMaxExecutionSteps(metadataValidationMaxSteps)
 		t.OnMaxSteps = func(thread *starlark.Thread) {
@@ -878,10 +888,8 @@ func (s *Session) getThread(rootLogger *slog.Logger, modifiers ...ThreadModifier
 	for _, modify := range modifiers {
 		modify(t)
 	}
-	if s.validation {
-		t.SetLocal(scriptLoggerLocalKey, slog.New(slog.DiscardHandler))
-	} else {
-		setThreadLogger(t, s.logger, "script_name", s.script.Name)
+	if !s.validation {
+		setThreadLogger(t, logger, "script_name", s.script.Name)
 	}
 	return t
 }
@@ -896,16 +904,22 @@ func (s *Session) Script() *Script {
 }
 
 func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any) (*ExecuteHandle, error) {
-	cb := Callback{fn: fn, owner: callbackOwner{rt: rt}}
+	// An immediate function has no registration. Attribute it to the running
+	// workflow when available and keep its source position for diagnostics.
+	name := fn.Position().Filename()
+	if storage, ok := GetThreadLocalStorageFromContext(wctx); ok {
+		if running, ok := storage.RunningWorkflow(); ok {
+			name = running.ScriptName
+		}
+	}
+	cb := Callback{fn: fn, owner: callbackOwner{rt: rt, name: name}}
 	return cb.Execute(wctx, argsMap)
 }
 
-// ExecuteFnInActivity calls fn from an activity. fn keeps the globals of the
-// session that loaded it, so its script is not loaded again. threadModifiers
-// apply after the activity's own, so a caller can opt into thread behaviour
-// such as cancellation without changing it for every caller
+// ExecuteFnInActivity calls fn with its existing globals on a fresh activity
+// thread. Modifiers run after the default printer is installed.
 func ExecuteFnInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifiers ...ThreadModifier) (*ExecuteHandle, error) {
-	cb := Callback{fn: fn, owner: callbackOwner{rt: rt}}
+	cb := Callback{fn: fn, owner: callbackOwner{rt: rt, name: fn.Position().Filename()}}
 	return cb.ExecuteInActivity(ctx, argsMap, threadModifiers...)
 }
 
@@ -913,24 +927,11 @@ func ExecuteFnInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function
 // already built, so fn gets the argument types of the function that args was
 // built for.
 func ExecuteFnWithArgsInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function, args *Args) (*ExecuteHandle, error) {
-	cb := Callback{fn: fn, owner: callbackOwner{rt: rt}}
-	return cb.ExecuteWithArgsInActivity(ctx, args)
+	cb := Callback{fn: fn, owner: callbackOwner{rt: rt, name: fn.Position().Filename()}}
+	return cb.ExecuteWithArgs(ctx, args)
 }
 
-func activityThreadModifier(activityLogger log.Logger, fn *starlark.Function) ThreadModifier {
-	return func(t *starlark.Thread) {
-		t.Print = func(thread *starlark.Thread, msg string) {
-			// A modifier can print during setup, before callFn selects the script logger.
-			logger := activityLogger
-			if scriptLogger, ok := thread.Local(scriptLoggerLocalKey).(*slog.Logger); ok {
-				logger = scriptLogger
-			}
-			logger.Info(msg, "script_filename", fn.Position().Filename())
-		}
-	}
-}
-
-func (c *Callback) executeFn(logger log.Logger, mh client.MetricsHandler, argsMap map[string]any, base ThreadModifier) (*ExecuteHandle, error) {
+func (c *Callback) executeFn(logger *slog.Logger, mh client.MetricsHandler, argsMap map[string]any, modifiers ...ThreadModifier) (*ExecuteHandle, error) {
 	fn := c.fn
 	fnArgs, err := NewArgsFromMap(c.owner.rt, fn, argsMap)
 	if err != nil {
@@ -945,10 +946,10 @@ func (c *Callback) executeFn(logger log.Logger, mh client.MetricsHandler, argsMa
 		return nil, fmt.Errorf("failed to unmarshal args: %w", err)
 	}
 
-	return c.callFn(logger, mh, args, base)
+	return c.callFn(logger, mh, args, modifiers...)
 }
 
-func (c *Callback) callFn(logger log.Logger, mh client.MetricsHandler, args *Args, base ThreadModifier) (*ExecuteHandle, error) {
+func (c *Callback) callFn(logger *slog.Logger, mh client.MetricsHandler, args *Args, modifiers ...ThreadModifier) (*ExecuteHandle, error) {
 	fn := c.fn
 	fnMetrics := mh.WithTags(map[string]string{"function": fn.Name()})
 
@@ -965,11 +966,10 @@ func (c *Callback) callFn(logger log.Logger, mh client.MetricsHandler, args *Arg
 		}
 		fnMetrics.Counter(MetricStarlarkFunctionCallsTotal).Inc(1)
 
-		t := &starlark.Thread{}
-		base(t)
-		scriptLogger := temporalScriptLogger(logger, c.scriptName(t))
-		t.SetLocal(scriptLoggerLocalKey, scriptLogger)
-
+		t := newScriptThread(logger, fn.Position().Filename())
+		for _, modify := range modifiers {
+			modify(t)
+		}
 		res, err = starlark.Call(t, fn, starArgs, starKwargs)
 		if err != nil {
 			// Record failures for this Starlark function call
@@ -979,7 +979,7 @@ func (c *Callback) callFn(logger log.Logger, mh client.MetricsHandler, args *Arg
 				errorMessage := evalErr.Error()
 				stackTrace := evalErr.Backtrace()
 
-				scriptLogger.Error("error executing function", "error", errorMessage, "stack_trace", stackTrace)
+				logger.Error("error executing function", "error", errorMessage, "stack_trace", stackTrace)
 				err = fmt.Errorf("runtime: failed to call function %q %q: %w", fn.String(), errorMessage, err)
 			} else {
 				err = fmt.Errorf("runtime: failed to call function %q: %w", fn.String(), err)

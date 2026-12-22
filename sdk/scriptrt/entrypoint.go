@@ -14,24 +14,14 @@ import (
 )
 
 type Workflow struct {
-	owner      callbackOwner
 	MainFn     *starlark.Function
-	IDFn       *starlark.Function
+	IDFn       *Callback
 	OnErrorFn  *starlark.Function
 	QueryFn    *starlark.Function
 	OnCancelFn *starlark.Function
 
 	MaxConcurrency int
 	CircuitBreaker *CircuitBreaker
-}
-
-// IDCallback returns the optional workflow ID function with its registering
-// script and runtime. An imported ID function keeps its original source position.
-func (w *Workflow) IDCallback() *Callback {
-	if w.IDFn == nil {
-		return nil
-	}
-	return &Callback{fn: w.IDFn, owner: w.owner}
 }
 
 // CircuitBreaker is only configuration for a circuit breaker.

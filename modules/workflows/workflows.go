@@ -66,7 +66,7 @@ func (wm *workflowsModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scrip
 			},
 			func(t *starlark.Thread,
 				mainFn *starlark.Function,
-				workflowIDFunc *starlark.Function,
+				workflowIDFunc *scriptrt.Callback,
 				onErrorFunc *starlark.Function,
 				onCancelFunc *starlark.Function,
 				queryFunc *starlark.Function,

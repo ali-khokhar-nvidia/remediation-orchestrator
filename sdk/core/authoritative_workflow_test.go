@@ -37,7 +37,7 @@ func newWorkflowIDTestRuntime(logger *slog.Logger) *scriptrt.Runtime {
 			return scriptrt.StarDict{
 				"register_workflow": scriptrt.MakeStarFn("Register", []scriptrt.Param{
 					{Name: "fn", Doc: "Workflow function."}, {Name: "id_fn", Doc: "Workflow identity function."},
-				}, nil, func(_ *starlark.Thread, fn, idFn *starlark.Function) error {
+				}, nil, func(fn *starlark.Function, idFn *scriptrt.Callback) error {
 					_, err := session.RegisterWorkflow(fn, idFn, nil, nil, nil, 0, nil)
 					return err
 				}),
@@ -47,6 +47,41 @@ func newWorkflowIDTestRuntime(logger *slog.Logger) *scriptrt.Runtime {
 				}),
 			}
 		}))))
+}
+
+func TestWorkflowIDDoesNotUseLoadLogger(t *testing.T) {
+	var run, load bytes.Buffer
+	rt := newWorkflowIDTestRuntime(slog.New(slog.NewJSONHandler(&run, nil)))
+	script := scriptrt.Script{ID: uuid.New(), Name: "repair.star", Contents: `
+print("loading")
+def repair(hostname):
+    """Repair a host.
+
+    Args:
+        hostname: string, The host to repair.
+    """
+    pass
+
+def identify(hostname):
+    log_id()
+    return "repair-" + hostname
+
+register_workflow(repair, identify)
+`}
+	store := mockstore.NewMockStore(mockstore.MockStoreData{Scripts: []scriptrt.Script{script}})
+	ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: &fakeTemporalClient{}, TaskQueue: ScriptWorkflowName})
+	m := NewMinimal(ctx, store, rt, worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
+	diagnostics := temporallog.NewStructuredLogger(slog.New(slog.NewJSONHandler(&load, nil)))
+	prepared, err := m.prepareWorkflowExecutionFromScript(t.Context(), &script, "repair", "", map[string]any{"hostname": "node1"}, tenant.ConfigRef{}, false, scriptrt.WithLoadLogger(diagnostics))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prepared.workflowID != "repair-node1" {
+		t.Errorf("unexpected ID %q", prepared.workflowID)
+	}
+	if !strings.Contains(load.String(), "loading") || strings.Contains(load.String(), "generate ID") || !strings.Contains(run.String(), "generate ID") {
+		t.Errorf("load logs: %s, invocation logs: %s", &load, &run)
+	}
 }
 
 func TestActivityWorkflowIDUsesCallingLogger(t *testing.T) {

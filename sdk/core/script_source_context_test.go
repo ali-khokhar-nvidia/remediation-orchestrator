@@ -248,7 +248,7 @@ func TestExecuteWorkflowDoesNotReloadTheEntrypointScript(t *testing.T) {
 						{Name: "id_fn", Doc: "The Starlark function that returns the workflow ID."},
 					},
 					[]scriptrt.Return{},
-					func(_ *starlark.Thread, fn, idFn *starlark.Function) error {
+					func(fn *starlark.Function, idFn *scriptrt.Callback) error {
 						wf, err := s.RegisterWorkflow(fn, idFn, nil, nil, nil, 0, nil)
 						if err != nil {
 							return err
