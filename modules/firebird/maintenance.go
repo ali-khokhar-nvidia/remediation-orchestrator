@@ -11,7 +11,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -57,11 +56,11 @@ func onMaintenanceEventStarFn(m *module, session *scriptrt.Session) scriptrt.Sta
 			{Name: "workflow_id_key", Doc: "Optional serialized workflow ID key: bm_id (default) or hostname.", Optional: true, Default: ""},
 		},
 		nil,
-		func(thread *starlark.Thread, callbackName string, callback *workflows.Workflow, eventFilterFn, excludeEventFn *scriptrt.Callback, serializeByBM bool, workflowIDPrefix, workflowIDKey string) error {
+		func(thread *starlark.Thread, callbackName string, callback *scriptrt.Workflow, eventFilterFn, excludeEventFn *scriptrt.Callback, serializeByBM bool, workflowIDPrefix, workflowIDKey string) error {
 			if _, ok := scriptrt.TemporalWorkflowContextFromThread(thread); ok {
 				return fmt.Errorf("cannot call firebird.on_maintenance_event from a temporal workflow")
 			}
-			if serializeByBM && callback.Spec.IDFn != nil {
+			if serializeByBM && callback.IDFn != nil {
 				return fmt.Errorf("Firebird maintenance callback %q cannot combine serialize_by_bm with a workflow_id function; use workflow_id_prefix instead", callbackName)
 			}
 			if !serializeByBM && workflowIDPrefix != "" {
@@ -84,7 +83,7 @@ func onMaintenanceEventStarFn(m *module, session *scriptrt.Session) scriptrt.Sta
 			}
 			return core.RegisterEntrypoint(
 				session,
-				callback.Spec,
+				callback,
 				callbackName,
 				EntrypointTypeOnMaintenanceEvent,
 				nil,

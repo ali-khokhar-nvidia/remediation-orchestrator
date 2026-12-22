@@ -743,6 +743,8 @@ func (s *Session) RegisterWorkflow(
 	}
 
 	wf := &Workflow{
+		Name:           fn.Name(),
+		Script:         s.script.Name,
 		MainFn:         fn,
 		IDFn:           idFn,
 		OnErrorFn:      onErrorFn,
@@ -752,7 +754,7 @@ func (s *Session) RegisterWorkflow(
 		CircuitBreaker: cbConfig,
 	}
 
-	s.workflows[fn.Name()] = wf
+	s.workflows[wf.Name] = wf
 	return wf, nil
 }
 

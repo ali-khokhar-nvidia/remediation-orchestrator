@@ -13,7 +13,6 @@ import (
 
 	"go.temporal.io/sdk/client"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	knowledgestar "github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge/starlark"
@@ -148,7 +147,7 @@ func (c *Controller) ToStarDict(s *scriptrt.Session, _ *slog.Logger) scriptrt.St
 			},
 			nil,
 			// Registration runs outside Temporal and needs the thread to enforce top-level use.
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, source string, factValue starlark.Value, match starlark.Value) error {
+			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, source string, factValue starlark.Value, match starlark.Value) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_fact from a temporal workflow")
 				}
@@ -192,7 +191,7 @@ func factMatchProperties(value starlark.Value) (map[string]string, error) {
 // OnFact registers a provider-independent workflow entrypoint in the indexing
 // session. Callers use the existing core.PersistEntrypoints path after loading
 // the script to persist discovery metadata. This method does not start a workflow.
-func (c *Controller) OnFact(s *scriptrt.Session, callbackName string, wf *workflows.Workflow, trigger Trigger) error {
+func (c *Controller) OnFact(s *scriptrt.Session, callbackName string, wf *scriptrt.Workflow, trigger Trigger) error {
 	for _, field := range []struct{ name, value string }{
 		{"orchestration_type", c.orchestrationType},
 		{"callback_name", callbackName},
@@ -212,10 +211,10 @@ func (c *Controller) OnFact(s *scriptrt.Session, callbackName string, wf *workfl
 	if !s.Runtime().ModuleLoaded(trigger.Source) {
 		return fmt.Errorf("on_fact source %q is not loaded", trigger.Source)
 	}
-	if wf == nil || wf.Spec == nil || wf.Spec.MainFn == nil {
+	if wf == nil || wf.MainFn == nil {
 		return fmt.Errorf("on_fact workflow must be registered with register_workflow")
 	}
-	if err := c.lifecycle.ValidateRegistration(s, wf.Spec); err != nil {
+	if err := c.lifecycle.ValidateRegistration(s, wf); err != nil {
 		return fmt.Errorf("%s.on_fact: %w", c.orchestrationType, err)
 	}
 	for _, key := range slices.Sorted(maps.Keys(trigger.Match)) {
@@ -227,7 +226,7 @@ func (c *Controller) OnFact(s *scriptrt.Session, callbackName string, wf *workfl
 	selector.Properties = slices.Clone(trigger.Fact.Properties)
 	trigger.Fact = &selector
 	trigger.Match = maps.Clone(trigger.Match)
-	_, err := s.RegisterEntrypoint(wf.Spec, callbackName, scriptrt.EntrypointTypeOnFact, nil, map[string]any{
+	_, err := s.RegisterEntrypoint(wf, callbackName, scriptrt.EntrypointTypeOnFact, nil, map[string]any{
 		"opts": trigger, "orchestration_type": c.orchestrationType,
 	})
 	if err != nil {

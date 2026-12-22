@@ -37,7 +37,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/oci/ocicompute"
 	sshmod "github.com/dsx-ai-factory/remediation-orchestrator/modules/ssh"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/cspdiscovereddomainsstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/entrypointpoller"
@@ -1337,7 +1336,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, excludeNodeFn *scriptrt.Callback, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, excludeNodeFn *scriptrt.Callback, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_available_oci_node in a temporal workflow")
 				}
@@ -1348,7 +1347,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					},
 				}
 
-				return core.RegisterEntrypoint(s, wf.Spec, name, OnAvailableOciNode, args, opts)
+				return core.RegisterEntrypoint(s, wf, name, OnAvailableOciNode, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),

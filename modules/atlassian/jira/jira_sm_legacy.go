@@ -13,7 +13,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -284,14 +283,14 @@ func (lc *ServiceManagementLegacyConnection) Attrs() scriptrt.StarDict {
 				{Name: "query", Doc: "The JQL query to check."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, query string) error {
+			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, query string) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call start_workflow_when from a temporal workflow")
 				}
 				if lc.conn.session == nil {
 					return fmt.Errorf("start_workflow_when requires a script-load session")
 				}
-				return core.RegisterEntrypoint(lc.conn.session, wf.Spec,
+				return core.RegisterEntrypoint(lc.conn.session, wf,
 					callbackName, scriptrt.EntrypointTypeOnJiraRequestQuery, nil, map[string]any{
 						"opts": startWorkflowWhenOpts{
 							ConnectionName: lc.conn.Name,

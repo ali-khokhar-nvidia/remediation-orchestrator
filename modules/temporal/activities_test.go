@@ -48,14 +48,33 @@ def scheduled():
     pass
 
 wf = register_workflow(scheduled)
+type(wf) == "workflows.Workflow" or fail(type(wf))
+wf.name == "scheduled" or fail(wf.name)
+wf.script == "schedule.star" or fail(wf.script)
 temporal.schedule("hourly", wf, ["0 * * * *"])
 `,
 	}, scriptrt.WithMetadataValidationSession())
 	if err != nil {
 		t.Fatalf("LoadScript() error = %v", err)
 	}
-	if _, err = session.GetEntrypoint(scriptrt.EntrypointTypeSchedule, "hourly"); err != nil {
-		t.Fatalf("GetEntrypoint() error = %v", err)
+	schedule, err := session.GetEntrypoint(scriptrt.EntrypointTypeSchedule, "hourly")
+	if err != nil {
+		t.Fatal(err)
+	}
+	http, err := session.GetEntrypoint(scriptrt.EntrypointTypeHTTP, "scheduled")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := session.GetGlobal("wf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wf, err := scriptrt.FromStarValue(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wf != schedule.Workflow() || wf != http.Workflow() {
+		t.Errorf("register_workflow returned %T %p, schedule has %p and HTTP has %p", wf, wf, schedule.Workflow(), http.Workflow())
 	}
 }
 

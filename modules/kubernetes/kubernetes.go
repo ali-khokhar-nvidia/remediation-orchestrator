@@ -27,7 +27,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/secrets"
@@ -691,7 +690,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, cluster, taintKey string, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, cluster, taintKey string, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_taint in a temporal workflow")
 				}
@@ -706,7 +705,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					},
 				}
 
-				return core.RegisterEntrypoint(s, wf.Spec, name, scriptrt.EntrypointTypeOnTaintNode, args, opts)
+				return core.RegisterEntrypoint(s, wf, name, scriptrt.EntrypointTypeOnTaintNode, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -719,7 +718,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, cluster string, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, cluster string, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_cordon in a temporal workflow")
 				}
@@ -733,7 +732,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					},
 				}
 
-				return core.RegisterEntrypoint(s, wf.Spec, name, scriptrt.EntrypointTypeOnCordonNode, args, opts)
+				return core.RegisterEntrypoint(s, wf, name, scriptrt.EntrypointTypeOnCordonNode, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -747,7 +746,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "Additional arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, cluster string, gvr *GVR, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, cluster string, gvr *GVR, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_cr_created in a temporal workflow")
 				}
@@ -765,7 +764,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					},
 				}
 
-				return core.RegisterEntrypoint(s, wf.Spec, name, scriptrt.EntrypointTypeOnCRCreated, args, opts)
+				return core.RegisterEntrypoint(s, wf, name, scriptrt.EntrypointTypeOnCRCreated, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -779,7 +778,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "Additional arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, cluster string, gvr *GVR, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, cluster string, gvr *GVR, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_external_remediation in a temporal workflow")
 				}
@@ -797,7 +796,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					},
 				}
 
-				return core.RegisterEntrypoint(s, wf.Spec, name, scriptrt.EntrypointTypeOnExternalRemediation, args, opts)
+				return core.RegisterEntrypoint(s, wf, name, scriptrt.EntrypointTypeOnExternalRemediation, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -810,7 +809,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "Additional arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, gvr *GVR, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, gvr *GVR, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_external_remediation_all_configured_clusters in a temporal workflow")
 				}
@@ -825,7 +824,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					},
 				}
 
-				return core.RegisterEntrypoint(s, wf.Spec, name, scriptrt.EntrypointTypeOnExternalRemediation, args, opts)
+				return core.RegisterEntrypoint(s, wf, name, scriptrt.EntrypointTypeOnExternalRemediation, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),

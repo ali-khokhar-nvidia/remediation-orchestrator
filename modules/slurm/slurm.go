@@ -36,7 +36,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm/slurmutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/ssh"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
@@ -992,7 +991,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "breakfix_exclude_node_fn", Doc: "A function that receives the node and configured breakfix policies and returns whether to exclude the node.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, drainCooldownDurationStr string, dryRun bool, excludeNodeFn *scriptrt.Callback, breakfixExcludeNodeFn *scriptrt.Callback) error {
+			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, drainCooldownDurationStr string, dryRun bool, excludeNodeFn *scriptrt.Callback, breakfixExcludeNodeFn *scriptrt.Callback) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_drain_node from a temporal workflow")
 				}
@@ -1013,7 +1012,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 						BreakfixExcludeNodeFn: breakfixExcludeNodeFn,
 					},
 				}
-				return core.RegisterEntrypoint(s, wf.Spec, callbackName, scriptrt.EntrypointTypeOnDrainNode, nil, opts)
+				return core.RegisterEntrypoint(s, wf, callbackName, scriptrt.EntrypointTypeOnDrainNode, nil, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -1028,7 +1027,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "exclude_node_fn", Doc: "A function to exclude a node from the callback.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, reservationPattern string, workflowIDFn *scriptrt.Callback, errorHandlerFn *scriptrt.Callback, excludeNodeFn *scriptrt.Callback) error {
+			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, reservationPattern string, workflowIDFn *scriptrt.Callback, errorHandlerFn *scriptrt.Callback, excludeNodeFn *scriptrt.Callback) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_reserve_node from a temporal workflow")
 				}
@@ -1043,7 +1042,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 						ExcludeNodeFn:      excludeNodeFn,
 					},
 				}
-				return core.RegisterEntrypoint(s, wf.Spec, callbackName, scriptrt.EntrypointTypeOnReserveNode, nil, opts)
+				return core.RegisterEntrypoint(s, wf, callbackName, scriptrt.EntrypointTypeOnReserveNode, nil, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
