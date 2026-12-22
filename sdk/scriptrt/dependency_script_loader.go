@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"strings"
 	"sync"
 
@@ -34,7 +35,7 @@ func newDependencyScriptLoader() *dependencyScriptLoader {
 	}
 }
 
-func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
+func (sl *dependencyScriptLoader) Load(s *Session, rootLogger *slog.Logger, scriptName string) (starlark.StringDict, error) {
 	scriptName = strings.TrimSpace(scriptName)
 	if err := validateLoadScriptName(scriptName); err != nil {
 		return nil, fmt.Errorf("%w %q: %w", ErrInvalidLoadScriptName, scriptName, err)
@@ -71,6 +72,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	// Execute the script in an isolated session so it can't mutate the importer session state.
 	loadedSession := &Session{
 		rt:                 s.rt,
+		logger:             rootLogger.With("loaded_script", scriptName),
 		script:             loadedScript,
 		entrypoints:        make(map[string]*Entrypoint),
 		workflows:          make(map[string]*Workflow),
@@ -80,13 +82,8 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 		depScriptLoader:    sl,
 	}
 
-	if loadedSession.InWorkflow() {
-		loadedSession.logger = s.logger.With("loaded_script", scriptName)
-	} else {
-		loadedSession.logger = s.rt.logger.With("loaded_script", scriptName)
-	}
-
-	if err := loadedSession.executeGlobal(); err != nil {
+	// Nested imports each get the root's logger and their own loaded_script.
+	if err := loadedSession.executeGlobal(rootLogger); err != nil {
 		return nil, err
 	}
 

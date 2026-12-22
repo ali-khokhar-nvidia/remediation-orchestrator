@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"log/slog"
 	"maps"
 	"math/big"
 	"reflect"
@@ -301,7 +302,7 @@ func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, inputs s
 
 		recordDeprecatedArguments(rt, thread, name, boundStarFnArgs.deprecatedValues)
 
-		goArguments, err := toGoFnArguments(thread, name, inputs.explicit, matchedStarFnSignature, boundStarFnArgs)
+		goArguments, err := inputs.toGoFnArguments(thread, name, matchedStarFnSignature, boundStarFnArgs)
 		if err != nil {
 			return starlark.None, err
 		}
@@ -519,11 +520,11 @@ func convertStarArgument(thread *starlark.Thread, value starlark.Value, target r
 
 // toGoFnArguments runs only after binding so conversion cannot influence
 // which Starlark signature is accepted.
-func toGoFnArguments(thread *starlark.Thread, functionName string, paramTypes []reflect.Type, signature starFnSignature, bound starFnArgs) ([]reflect.Value, error) {
-	// Leave room for the workflow context and thread supplied after conversion.
-	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+2)
+func (inputs starFnInputs) toGoFnArguments(thread *starlark.Thread, functionName string, signature starFnSignature, bound starFnArgs) ([]reflect.Value, error) {
+	// Reserve space only for the implicit inputs this callback requests.
+	rvs := make([]reflect.Value, len(inputs.explicit), inputs.arity)
 	for i, arg := range bound.requiredValues {
-		value, err := convertStarArgument(thread, arg, paramTypes[i])
+		value, err := convertStarArgument(thread, arg, inputs.explicit[i])
 		if err != nil {
 			return nil, fmt.Errorf("error in %s: couldn't convert arg %d: %w", functionName, i, err)
 		}
@@ -643,6 +644,13 @@ func (copies defaultCopies) cloneStarValue(value starlark.Value) starlark.Value 
 }
 
 func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, args []reflect.Value) ([]reflect.Value, error) {
+	if inputs.logger {
+		logger, _ := thread.Local(scriptLoggerLocalKey).(*slog.Logger)
+		if logger == nil {
+			return nil, fmt.Errorf("cannot call %s without a script logger", name)
+		}
+		args = slices.Insert(args, 0, reflect.ValueOf(logger))
+	}
 	if inputs.thread {
 		args = slices.Insert(args, 0, reflect.ValueOf(thread))
 	}

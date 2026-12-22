@@ -185,6 +185,28 @@ second = greet(name="Ada", prefix=prefix())
 	}
 }
 
+func TestStarFnLoggerIsImplicitAndRequired(t *testing.T) {
+	rt := NewRuntime(slogt.New(t))
+	called := false
+	fn := MakeStarFn("Log a message.", []Param{{Name: "message", Doc: "The message."}}, nil,
+		func(logger *slog.Logger, message string) error {
+			called = true
+			return nil
+		})
+	params, err := fn.Params(rt)
+	if err != nil || len(params) != 1 || params[0].Name != "message" || params[0].Type != "string" {
+		t.Fatalf("script parameters = %+v, %v", params, err)
+	}
+	builtin, err := fn.ToStarValue(rt, "log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = starlark.Call(&starlark.Thread{}, builtin, starlark.Tuple{starlark.String("hello")}, nil)
+	if called || err == nil || !strings.Contains(err.Error(), "logger") {
+		t.Fatalf("wanted a missing logger error before calling Go, called=%v, err=%v", called, err)
+	}
+}
+
 func TestStarFnRejectsInvalidInputs(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	param := Param{Name: "value", Doc: "Value."}
@@ -198,6 +220,8 @@ func TestStarFnRejectsInvalidInputs(t *testing.T) {
 		{"misplaced thread", []Param{param, {Name: "thread", Doc: "Thread."}}, func(string, *starlark.Thread) error { return nil }, "implicit parameter *starlark.Thread"},
 		{"variadic", []Param{param}, func(...string) error { return nil }, "non-variadic"},
 		{"duplicate", []Param{param, param}, func(string, string) error { return nil }, `duplicate parameter name "value"`},
+		{"misplaced logger", []Param{param, {Name: "logger", Doc: "Logger."}}, func(string, *slog.Logger) error { return nil }, "implicit parameter *slog.Logger"},
+		{"logger before thread", []Param{param}, func(*slog.Logger, *starlark.Thread) error { return nil }, "implicit parameter *starlark.Thread"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			binding := MakeStarFn("Invalid inputs.", tc.params, nil, tc.fn)

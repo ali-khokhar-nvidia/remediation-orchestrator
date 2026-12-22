@@ -138,6 +138,7 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 	for _, tm := range opts.tms {
 		tm(thread)
 	}
+	setThreadLogger(thread, s.logger, "session", "repl")
 
 	s.globals["print"] = starlark.NewBuiltin("print", func(thread *starlark.Thread, fn *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 		output.WriteString(replPrint(args, kwargs))
@@ -288,7 +289,8 @@ func (s *REPLSession) getThread() *starlark.Thread {
 			depScriptLoader: loader,
 		}
 		t.Load = func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
-			return loader.Load(stubSession, thread, scriptName)
+			logger := thread.Local(scriptLoggerLocalKey).(*slog.Logger)
+			return loader.Load(stubSession, logger, scriptName)
 		}
 	}
 	return t

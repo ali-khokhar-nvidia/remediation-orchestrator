@@ -21,6 +21,7 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/interceptor"
+	temporallog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 	sdkworker "go.temporal.io/sdk/worker"
@@ -964,15 +965,22 @@ func TestPrepareWorkflowExecutionFromScript_WorkflowContextLoadDeps(t *testing.T
 	depStore := mockstore.NewMockStore(mockstore.MockStoreData{})
 
 	root, err := depStore.AddNewScript(ctx, "root.star", strings.Join([]string{
-		`load("dep.star", "VALUE")`,
-		`_ = VALUE`,
+		`load("dep.star", "VALUE", "identify")`,
+		`print("child root", VALUE)`,
 		`def child_wf():`,
 		`    return None`,
+		`register_workflow(child_wf, identify)`,
 	}, "\n"), "test-user")
 	if err != nil {
 		t.Fatalf("AddNewScript(root): %v", err)
 	}
-	dep, err := depStore.AddNewScript(ctx, "dep.star", "VALUE = 1\n", "test-user")
+	dep, err := depStore.AddNewScript(ctx, "dep.star", `
+VALUE = 1
+print("child dependency")
+def identify():
+    log_id()
+    return "from-child"
+`, "test-user")
 	if err != nil {
 		t.Fatalf("AddNewScript(dep): %v", err)
 	}
@@ -999,12 +1007,15 @@ func TestPrepareWorkflowExecutionFromScript_WorkflowContextLoadDeps(t *testing.T
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			cleanupCalls := 0
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+			rt := newWorkflowIDTestRuntime(slogt.New(t))
+			rt.LoadModules(scriptrt.NewModules(
 				scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls}),
 			))
 			m := NewWorkflowMinimal(mockstore.NewMockStore(mockstore.MockStoreData{}), rt, worker.NewMockWorker(), workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 
 			var suite testsuite.WorkflowTestSuite
+			var logs strings.Builder
+			suite.SetLogger(temporallog.NewStructuredLogger(slog.New(slog.NewTextHandler(&logs, nil))))
 			env := suite.NewTestWorkflowEnvironment()
 			env.OnGetVersion(childPrepareLoadDepScriptsVersion, workflow.Version(1), workflow.Version(2)).Return(tc.version)
 			env.RegisterActivityWithOptions(
@@ -1013,12 +1024,17 @@ func TestPrepareWorkflowExecutionFromScript_WorkflowContextLoadDeps(t *testing.T
 			)
 
 			parent := func(ctx workflow.Context) error {
-				_, err := m.prepareWorkflowExecutionFromScript(ctx, root, "child_wf", "child-wf-id", map[string]any{}, tenant.ConfigRef{}, false)
-				// Reaching workflow lookup proves load() completed without using m.Store.
-				if err != nil && strings.Contains(err.Error(), "workflow child_wf not found") {
-					return nil
+				storage := scriptrt.NewThreadLocalStorage("", "")
+				storage.SetRunningWorkflow(scriptrt.RunningWorkflow{ScriptID: uuid.UUID{1}, ScriptName: "parent.star", Workflow: "parent"})
+				ctx = scriptrt.WithThreadLocalStorageInContext(ctx, storage)
+				child, err := m.prepareWorkflowExecutionFromScript(ctx, root, "child_wf", "", map[string]any{}, tenant.ConfigRef{}, false)
+				if err != nil {
+					return err
 				}
-				return err
+				if child.workflowID != "from-child" {
+					return fmt.Errorf("unexpected child ID %q", child.workflowID)
+				}
+				return nil
 			}
 			env.RegisterWorkflow(parent)
 			env.ExecuteWorkflow(parent)
@@ -1027,6 +1043,17 @@ func TestPrepareWorkflowExecutionFromScript_WorkflowContextLoadDeps(t *testing.T
 			}
 			if cleanupCalls != tc.wantCleanupCalls {
 				t.Fatalf("CleanupWorkflow calls = %d, want %d", cleanupCalls, tc.wantCleanupCalls)
+			}
+			for _, message := range []string{"child root 1", "child dependency", "generate ID"} {
+				var found bool
+				for line := range strings.SplitSeq(logs.String(), "\n") {
+					if strings.Contains(line, message) && strings.Contains(line, "script_name=root.star") {
+						found = true
+					}
+				}
+				if !found {
+					t.Errorf("missing %q attributed to the child in parent workflow logs: %s", message, &logs)
+				}
 			}
 		})
 	}

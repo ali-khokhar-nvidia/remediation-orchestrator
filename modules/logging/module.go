@@ -9,24 +9,22 @@ import (
 	"slices"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-// Module exposes the session logger without adding workflow history events.
+// Module exposes structured logging without adding workflow history events.
 type Module struct{}
 
-// NewModule creates a logging module that inherits the session's log settings.
+// NewModule creates a logging module.
 func NewModule() *Module { return &Module{} }
 
 // Doc describes the logging behavior for the Starlark reference.
 func (*Module) Doc() string {
-	return "Emit structured script logs through the session logger. Custom fields are emitted as top-level slog attributes. Workflow logs use Temporal's replay-aware logger without scheduling activities."
+	return "Emit structured logs for the calling script. Custom fields are emitted as top-level slog attributes. Workflow logs use Temporal's replay-aware logger without scheduling activities."
 }
 
-// ToStarDict binds logging to the session so workflow context and replay handling are retained.
-func (*Module) ToStarDict(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
+// ToStarDict exposes the logging levels. ScriptRT supplies the logger on each call.
+func (*Module) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 	bindings := scriptrt.StarDict{}
-	// Metadata inspection supplies no session or logger, so defer logger access until invocation.
 	for _, level := range []struct {
 		name string
 		log  func(*slog.Logger, string, ...any)
@@ -44,13 +42,7 @@ func (*Module) ToStarDict(session *scriptrt.Session, logger *slog.Logger) script
 				{Name: "fields", Doc: "Structured log fields.", Optional: true, Default: map[string]any{}},
 			},
 			nil,
-			// Script loading and validation have no workflow.Context. The session
-			// logger already provides Temporal's replay handling inside workflows.
-			func(_ *starlark.Thread, message string, fields map[string]any) error {
-				if session.IsValidationSession() {
-					return nil
-				}
-
+			func(logger *slog.Logger, message string, fields map[string]any) error {
 				attrs := []any{"component", "script"}
 				for _, key := range slices.Sorted(maps.Keys(fields)) {
 					attrs = append(attrs, key, fields[key])

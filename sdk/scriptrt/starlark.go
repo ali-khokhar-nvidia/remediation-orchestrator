@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"log/slog"
 	"reflect"
 	"runtime"
 	"strings"
@@ -157,13 +158,15 @@ func (s *starFn) Doc() string {
 // starFnInputs separates the parameters supplied by ScriptRT from those
 // supplied by the script. Only the latter have Starlark names and defaults.
 type starFnInputs struct {
+	arity    int
 	workflow bool
 	thread   bool
+	logger   bool
 	explicit []reflect.Type
 }
 
 func parseStarFnInputs(fn reflect.Type) starFnInputs {
-	var inputs starFnInputs
+	inputs := starFnInputs{arity: fn.NumIn()}
 	i := 0
 	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[workflow.Context]() {
 		inputs.workflow = true
@@ -171,6 +174,10 @@ func parseStarFnInputs(fn reflect.Type) starFnInputs {
 	}
 	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[*starlark.Thread]() {
 		inputs.thread = true
+		i++
+	}
+	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[*slog.Logger]() {
+		inputs.logger = true
 		i++
 	}
 	inputs.explicit = make([]reflect.Type, fn.NumIn()-i)
@@ -232,8 +239,9 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 
 		t := s.inputs.explicit[goIndex]
 		goIndex++
-		if t == reflect.TypeFor[*starlark.Thread]() || t == reflect.TypeFor[workflow.Context]() {
-			return nil, fmt.Errorf("implicit parameter %s must precede script arguments", t)
+		switch t {
+		case reflect.TypeFor[workflow.Context](), reflect.TypeFor[*starlark.Thread](), reflect.TypeFor[*slog.Logger]():
+			return nil, fmt.Errorf("unexpected implicit parameter %s: use workflow.Context, *starlark.Thread, *slog.Logger in order before script arguments", t)
 		}
 		if param.Optional {
 			seenOptional = true
@@ -356,9 +364,9 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 // MakeStarFn creates a builtin Starlark function from a Go function.
 //
 //   - A pure function needs only its script arguments and may take no arguments.
-//   - A function can request *starlark.Thread or workflow.Context as its first parameter.
-//   - A callback whose first parameter is workflow.Context may optionally receive
-//     *starlark.Thread as its second parameter when it must invoke a Starlark callback.
+//   - A callback may request any subset of workflow.Context, *starlark.Thread and
+//     *slog.Logger, in that order, before its script arguments. ScriptRT supplies
+//     the caller's logger and suppresses its output during validation.
 //   - The Go function must return an error type.
 //   - Document the script arguments in order, omitting the implicit parameters.
 //   - Optional parameters must come after required parameters.

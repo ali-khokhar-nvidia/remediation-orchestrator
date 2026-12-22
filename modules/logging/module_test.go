@@ -5,18 +5,24 @@ package logging
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"reflect"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/neilotoole/slogt"
+	"go.temporal.io/sdk/client"
 	temporallog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestLoggingLevelsAndFields(t *testing.T) {
@@ -82,6 +88,303 @@ func TestLoggingDefaultsAndSuppression(t *testing.T) {
 				t.Errorf("emitted log = %v, want %v; output: %s", got, test.wantLog, &output)
 			}
 		})
+	}
+}
+
+func TestImportedLoggingUsesCaller(t *testing.T) {
+	var output bytes.Buffer
+	rt := newRuntime(captureLogger(t, &output, slog.LevelInfo))
+	deps := scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{
+		"shared.star": {Name: "shared.star", Contents: `
+write = logging.info
+write("import")
+def report(message):
+    write(message)
+`},
+	})
+	for _, name := range []string{"breakfix.star", "other.star"} {
+		root := &scriptrt.Script{Name: name, Contents: `
+load("shared.star", "report")
+report("load")
+def main():
+    report("run")
+`}
+		if _, err := rt.LoadScript(root, deps, scriptrt.WithMetadataValidationSession()); err != nil {
+			t.Fatal(err)
+		}
+		if output.Len() != 0 {
+			t.Fatalf("validation logged %s", &output)
+		}
+		session, err := rt.LoadScript(root, deps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		main, err := session.GetGlobal("main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := session.Execute(main, &scriptrt.Args{}); err != nil {
+			t.Fatal(err)
+		}
+		decoder := json.NewDecoder(&output)
+		for _, message := range []string{"import", "load", "run"} {
+			var record map[string]any
+			if err := decoder.Decode(&record); err != nil {
+				t.Fatal(err)
+			}
+			if record["msg"] != message {
+				t.Fatalf("expected %q, got %v", message, record)
+			}
+			if message == "import" {
+				if record["loaded_script"] != "shared.star" {
+					t.Errorf("lost dependency attribution: %v", record)
+				}
+			} else if record["script_name"] != name || record["loaded_script"] != nil {
+				t.Errorf("wanted caller %q, got %v", name, record)
+			}
+		}
+	}
+}
+
+func TestLoggingUsesREPLLogger(t *testing.T) {
+	var output bytes.Buffer
+	rt := newRuntime(captureLogger(t, &output, slog.LevelInfo))
+	repl := scriptrt.NewREPLSession(rt, nil)
+	_, printed, err := repl.Execute(`logging.info("from REPL")`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record map[string]any
+	if err := json.Unmarshal(output.Bytes(), &record); err != nil {
+		t.Fatal(err)
+	}
+	if record["session"] != "repl" || record["msg"] != "from REPL" || printed != "None" {
+		t.Fatalf("REPL log = %v, printed = %q", record, printed)
+	}
+}
+
+func TestLoggingUsesActivityLogger(t *testing.T) {
+	var output bytes.Buffer
+	var suite testsuite.WorkflowTestSuite
+	suite.SetLogger(temporallog.NewStructuredLogger(captureLogger(t, &output, slog.LevelInfo)))
+	env := suite.NewTestActivityEnvironment()
+	rt := newRuntime(slogt.New(t))
+	session, err := rt.LoadScript(&scriptrt.Script{
+		Name:     "activity.star",
+		Contents: "def report():\n    print(\"captured\")\n    logging.info(\"callback\")\n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn, err := session.GetGlobal("report")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var captured string
+	task := func(ctx context.Context) error {
+		_, err := scriptrt.ExecuteFnInActivity(ctx, rt, fn.(*starlark.Function), nil, func(thread *starlark.Thread) {
+			thread.Print(thread, "setting up capture")
+			thread.Print = func(_ *starlark.Thread, msg string) { captured = msg }
+		})
+		return err
+	}
+	env.RegisterActivity(task)
+	if _, err := env.ExecuteActivity(task); err != nil {
+		t.Fatal(err)
+	}
+	if captured != "captured" {
+		t.Errorf("custom print got %q", captured)
+	}
+	decoder := json.NewDecoder(&output)
+	for _, msg := range []string{"setting up capture", "callback"} {
+		var record map[string]any
+		if err := decoder.Decode(&record); err != nil {
+			t.Fatal(err)
+		}
+		if record["msg"] != msg || record["ActivityID"] == nil {
+			t.Errorf("unexpected activity log: %v", record)
+		}
+		if msg == "callback" && record["script_name"] != "activity.star" {
+			t.Errorf("missing caller: %v", record)
+		}
+	}
+}
+
+func TestDirectCallbacksUseCallingScript(t *testing.T) {
+	var saved *scriptrt.Callback
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+		scriptrt.WithModule("logging", NewModule()),
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Save the test callback.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+			return scriptrt.StarDict{
+				"save": scriptrt.MakeStarFn("Save a callback.", []scriptrt.Param{{Name: "fn", Doc: "Function to save."}}, nil, func(fn *scriptrt.Callback) error {
+					saved = fn
+					return nil
+				}, scriptrt.AllowDuringValidation()),
+			}
+		})),
+	))
+	helper := &scriptrt.Script{Name: "shared.star", Contents: "def report():\n    logging.info(\"callback\")\n"}
+	for _, name := range []string{"breakfix.star", "other.star"} {
+		t.Run(name, func(t *testing.T) {
+			saved = nil
+			session, err := rt.LoadScript(&scriptrt.Script{
+				Name:     name,
+				Contents: "load(\"shared.star\", \"report\")\ncallback = report\nsave(report)\n",
+			}, scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{helper.Name: helper}))
+			if err != nil || saved == nil {
+				t.Fatalf("registration: %v", err)
+			}
+			report, err := session.GetGlobal("callback")
+			if err != nil {
+				t.Fatal(err)
+			}
+			fn := report.(*starlark.Function)
+			var output bytes.Buffer
+			var suite testsuite.WorkflowTestSuite
+			suite.SetLogger(temporallog.NewStructuredLogger(captureLogger(t, &output, slog.LevelInfo)))
+			wf := suite.NewTestWorkflowEnvironment()
+			wf.ExecuteWorkflow(func(ctx workflow.Context) error {
+				storage := scriptrt.NewThreadLocalStorage("", "")
+				storage.SetRunningWorkflow(scriptrt.RunningWorkflow{ScriptID: uuid.UUID{1}, ScriptName: "parent.star", Workflow: "main"})
+				ctx = scriptrt.WithThreadLocalStorageInContext(ctx, storage)
+				if _, err := scriptrt.ExecuteFn(ctx, rt, fn, nil); err != nil {
+					return err
+				}
+				_, err := saved.Execute(ctx, nil)
+				return err
+			})
+			if err := wf.GetWorkflowError(); err != nil {
+				t.Fatal(err)
+			}
+			env := suite.NewTestActivityEnvironment()
+			task := func(ctx context.Context) error {
+				if _, err := saved.ExecuteInActivity(ctx, nil); err != nil {
+					return err
+				}
+				_, err := saved.ExecuteWithArgsInActivity(ctx, &scriptrt.Args{})
+				return err
+			}
+			env.RegisterActivity(task)
+			if _, err := env.ExecuteActivity(task); err != nil {
+				t.Fatal(err)
+			}
+			decoder := json.NewDecoder(&output)
+			for _, tc := range []struct{ path, want string }{
+				{"running workflow", "parent.star"},
+				{"registered callback", name},
+				{"activity", name},
+				{"activity with args", name},
+			} {
+				var record map[string]any
+				if err := decoder.Decode(&record); err != nil {
+					t.Fatal(err)
+				}
+				if record["msg"] != "callback" || record["script_name"] != tc.want {
+					t.Errorf("%s: wanted caller %q, got %v", tc.path, tc.want, record)
+				}
+			}
+		})
+	}
+}
+
+func TestLoggingFollowsReplayPolicy(t *testing.T) {
+	// A completed workflow with a single task and no activities.
+	const history = `{"events":[
+		{"eventId":"1","eventType":"WorkflowExecutionStarted","workflowExecutionStartedEventAttributes":{"workflowType":{"name":"report"},"taskQueue":{"name":"test"}}},
+		{"eventId":"2","eventType":"WorkflowTaskScheduled","workflowTaskScheduledEventAttributes":{}},
+		{"eventId":"3","eventType":"WorkflowTaskStarted","workflowTaskStartedEventAttributes":{"scheduledEventId":"2"}},
+		{"eventId":"4","eventType":"WorkflowTaskCompleted","workflowTaskCompletedEventAttributes":{"scheduledEventId":"2","startedEventId":"3"}},
+		{"eventId":"5","eventType":"WorkflowExecutionCompleted","workflowExecutionCompletedEventAttributes":{"workflowTaskCompletedEventId":"4"}}
+	]}`
+	events, err := client.HistoryFromJSON(bytes.NewBufferString(history), client.HistoryJSONOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Reuse the same function across replays with different logging policies.
+	var loaderOutput bytes.Buffer
+	rt := scriptrt.NewRuntimeWithModules(captureLogger(t, &loaderOutput, slog.LevelInfo), scriptrt.NewModules(
+		scriptrt.WithModule("logging", NewModule()),
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Test load permissions.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+			return scriptrt.StarDict{
+				"check_load": scriptrt.MakeStarFn("Check load permissions.", nil, nil, func(thread *starlark.Thread) error {
+					if _, ok := scriptrt.TemporalWorkflowContextFromThread(thread); ok {
+						return errors.New("logging granted access to workflow operations")
+					}
+					return nil
+				}),
+			}
+		})),
+	))
+	session, err := rt.LoadScript(&scriptrt.Script{
+		Name:     "report.star",
+		Contents: "def report():\n    logging.info(\"replay message\")\n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn, err := session.GetGlobal("report")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, enabled := range []bool{false, true} {
+		var output bytes.Buffer
+		replayer, err := worker.NewWorkflowReplayerWithOptions(worker.WorkflowReplayerOptions{EnableLoggingInReplay: enabled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
+			if _, err := session.Execute(fn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx)); err != nil {
+				return err
+			}
+			dep := &scriptrt.Script{Name: "shared.star", Contents: "check_load()\nlogging.info(\"dependency\")\nVALUE = 1\n"}
+			repl := scriptrt.NewREPLSession(rt, func(context.Context, string) (*scriptrt.Script, error) {
+				return dep, nil
+			})
+			if _, _, err := repl.Execute(`load("shared.star", "VALUE")`, scriptrt.WithREPLThreadModifiers(scriptrt.WithTemporalThreadModifier(ctx))); err != nil {
+				return err
+			}
+			_, err := rt.LoadScript(&scriptrt.Script{
+				Name:     "child.star",
+				Contents: "load(\"shared.star\", \"VALUE\")\ncheck_load()\nlogging.info(\"child load\")\n",
+			}, scriptrt.WithLoadLogger(workflow.GetLogger(ctx)), scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{dep.Name: dep}))
+			return err
+		}, workflow.RegisterOptions{Name: "report"})
+		logger := temporallog.NewStructuredLogger(captureLogger(t, &output, slog.LevelInfo))
+		if err := replayer.ReplayWorkflowHistory(logger, events); err != nil {
+			t.Fatal(err)
+		}
+		if loaderOutput.Len() != 0 {
+			t.Errorf("logging in replay = %t, runtime logger received %s", enabled, &loaderOutput)
+			loaderOutput.Reset()
+		}
+		var messages []string
+		decoder := json.NewDecoder(&output)
+		for decoder.More() {
+			var record map[string]any
+			if err := decoder.Decode(&record); err != nil {
+				t.Fatal(err)
+			}
+			if record["component"] != "script" {
+				continue
+			}
+			if record["msg"] == "dependency" {
+				if record["loaded_script"] != "shared.star" {
+					t.Errorf("lost dependency name: %v", record)
+				}
+				if record["session"] != "repl" && record["script_name"] != "child.star" {
+					t.Errorf("lost dependency caller: %v", record)
+				}
+			}
+			messages = append(messages, record["msg"].(string))
+		}
+		var want []string
+		if enabled {
+			want = []string{"replay message", "dependency", "dependency", "child load"}
+		}
+		if !reflect.DeepEqual(messages, want) {
+			t.Errorf("logging in replay = %t, messages = %v, want %v", enabled, messages, want)
+		}
 	}
 }
 

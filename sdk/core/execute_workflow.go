@@ -493,8 +493,8 @@ func (m *Maestro) prepareLoadedWorkflowExecution(ctx context.Context, req Workfl
 	}
 
 	wfID := req.WorkflowID
-	if req.Workflow.IDFn != nil && !authoritativeWorkflowID {
-		retVal, err := scriptrt.ExecuteFnWithArgsInActivity(ctx, rt, req.Workflow.IDFn, args)
+	if id := req.Workflow.IDCallback(); id != nil && !authoritativeWorkflowID {
+		retVal, err := id.ExecuteWithArgsInActivity(ctx, args)
 		if err != nil {
 			return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", req.WorkflowName, err)
 		}
@@ -553,6 +553,9 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 				return m.Store.GetLatestVersionOfScript(stdCtx, scriptName)
 			}),
 		}
+		if activity.IsActivity(stdCtx) {
+			loadOptions = append(loadOptions, scriptrt.WithLoadLogger(activity.GetLogger(stdCtx)))
+		}
 		tenantID := tenantcontext.ResolveUUIDFromContextWithDefault(stdCtx, tenant.DefaultTenantUUID).String()
 		// A pinned ConfigRef (onboarding smoke tests) compiles the script against
 		// the draft config under validation rather than the tenant's active
@@ -594,6 +597,7 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 			}
 		} else {
 			loadOptions = []scriptrt.SessionOption{
+				scriptrt.WithLoadLogger(workflow.GetLogger(wfCtx)),
 				scriptrt.WithDependencyScripts(res.DependencyScripts),
 			}
 		}
@@ -626,30 +630,26 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 
 	// Handle workflow ID generation
 	wfID := workflowID
-	if wf.IDFn != nil && !authoritativeWorkflowID {
-		// Execute ID function based on context type
-		// technically, you can call activities from the workflow_id function
-		// only when executed from a workflow context
-		// TODO[ian, nico]: unify this handling and create temp workflows for all cases
+	if id := wf.IDCallback(); id != nil && !authoritativeWorkflowID {
+		// The caller owns the ID invocation even if the loader used a different logger.
+		var retVal *scriptrt.ExecuteHandle
 		switch c := ctx.(type) {
 		case context.Context:
-			retVal, err := session.Execute(wf.IDFn, args)
-			if err != nil {
-				return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", workflowName, err)
-			}
-			if err = retVal.Get(&wfID); err != nil {
-				return nil, fmt.Errorf("failed to get ID from ID function for workflow %s: %w", workflowName, err)
+			if activity.IsActivity(c) {
+				retVal, err = id.ExecuteWithArgsInActivity(c, args)
+			} else {
+				retVal, err = session.Execute(wf.IDFn, args)
 			}
 		case workflow.Context:
-			retVal, err := scriptrt.ExecuteFn(c, rt, wf.IDFn, argsMap)
-			if err != nil {
-				return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", workflowName, err)
-			}
-			if err = retVal.Get(&wfID); err != nil {
-				return nil, fmt.Errorf("failed to get ID from ID function for workflow %s: %w", workflowName, err)
-			}
+			retVal, err = id.Execute(c, argsMap)
 		default:
 			return nil, fmt.Errorf("unsupported context type: %T", ctx)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", workflowName, err)
+		}
+		if err = retVal.Get(&wfID); err != nil {
+			return nil, fmt.Errorf("failed to get ID from ID function for workflow %s: %w", workflowName, err)
 		}
 	}
 

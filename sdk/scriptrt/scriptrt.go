@@ -16,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/sourcegraph/conc/panics"
-	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/temporal"
@@ -52,6 +51,7 @@ var (
 	localStorageInWorkflowCtxKey = "workflow-context-local-storage"
 	metadataValidationLocalKey   = "metadata-validation"
 	callbackOwnerKey             = "scriptrt.callbackOwner"
+	scriptLoggerLocalKey         = "scriptrt.logger"
 )
 
 const (
@@ -403,6 +403,18 @@ func WithWorkflowContext(ctx workflow.Context) SessionOption {
 	}
 }
 
+// WithLoadLogger routes script and import diagnostics to the current Temporal
+// logger without granting access to workflow operations or cleanup.
+func WithLoadLogger(logger log.Logger) SessionOption {
+	return func(s *Session) {
+		s.logger = temporalScriptLogger(logger, s.script.Name)
+	}
+}
+
+func temporalScriptLogger(logger log.Logger, name string) *slog.Logger {
+	return slog.New(NewWorkflowSlogHandler(logger, "script_name", name))
+}
+
 // ScriptSource resolves a Starlark load() script name (from load("...")) to a script.
 // This must NOT be used from within Temporal workflow code; use WithDependencyScripts instead.
 type ScriptSource func(ctx context.Context, scriptName string) (*Script, error)
@@ -461,12 +473,12 @@ func (rt *Runtime) LoadScript(script *Script, opts ...SessionOption) (*Session, 
 	}
 
 	if s.InWorkflow() {
-		s.logger = slog.New(NewWorkflowSlogHandler(workflow.GetLogger(s.wctx), "script_name", s.script.Name))
-	} else {
+		s.logger = temporalScriptLogger(workflow.GetLogger(s.wctx), s.script.Name)
+	} else if s.logger == nil {
 		s.logger = rt.logger.With("script_name", s.script.Name)
 	}
 
-	if err := s.executeGlobal(); err != nil {
+	if err := s.executeGlobal(s.logger); err != nil {
 		return nil, fmt.Errorf("error executing script: %w", err)
 	}
 
@@ -516,7 +528,7 @@ func (s *Session) DependencyScriptsList() []*Script {
 	return out
 }
 
-func (s *Session) executeGlobal() error {
+func (s *Session) executeGlobal(rootLogger *slog.Logger) error {
 	var err error
 	var globals starlark.StringDict
 
@@ -543,7 +555,7 @@ func (s *Session) executeGlobal() error {
 			return
 		}
 
-		thread := s.getThread()
+		thread := s.getThread(rootLogger)
 		// A cloned thread shares this reference and can outlive evaluation.
 		// Expire the reference without changing an owner already in use.
 		var active atomic.Pointer[callbackOwner]
@@ -648,10 +660,7 @@ func (s *Session) Execute(fn starlark.Value, args *Args, threadModifiers ...Thre
 			return
 		}
 
-		t := s.getThread()
-		for _, threadModifier := range threadModifiers {
-			threadModifier(t)
-		}
+		t := s.getThread(s.logger, threadModifiers...)
 
 		res, err = starlark.Call(t, fn, starArgs, starKwargs)
 		if err != nil {
@@ -744,6 +753,7 @@ func (s *Session) RegisterWorkflow(
 
 	wf := &Workflow{
 		MainFn:         fn,
+		owner:          callbackOwner{rt: s.rt, name: s.script.Name},
 		IDFn:           idFn,
 		OnErrorFn:      onErrorFn,
 		OnCancelFn:     onCancelFn,
@@ -817,7 +827,16 @@ func (s *Session) RegisterEntrypoint(wf *Workflow, name string, et EntrypointTyp
 	return e, nil
 }
 
-func (s *Session) getThread() *starlark.Thread {
+// Select the logger after applying thread modifiers. A function can run in
+// a workflow even when its script was loaded outside Temporal.
+func setThreadLogger(t *starlark.Thread, logger *slog.Logger, key, value string) {
+	if ctx, ok := TemporalWorkflowContextFromThread(t); ok {
+		logger = slog.New(NewWorkflowSlogHandler(workflow.GetLogger(ctx), key, value))
+	}
+	t.SetLocal(scriptLoggerLocalKey, logger)
+}
+
+func (s *Session) getThread(rootLogger *slog.Logger, modifiers ...ThreadModifier) *starlark.Thread {
 	printFn := func(thread *starlark.Thread, msg string) {
 		s.logger.Info(msg, slog.String("script_filename", s.script.Name))
 	}
@@ -827,11 +846,11 @@ func (s *Session) getThread() *starlark.Thread {
 
 	t := &starlark.Thread{
 		Print: printFn,
-		Load: func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
+		Load: func(_ *starlark.Thread, scriptName string) (starlark.StringDict, error) {
 			if s.depScriptLoader == nil {
 				return nil, errors.New("load() is not configured for this session")
 			}
-			return s.depScriptLoader.Load(s, thread, scriptName)
+			return s.depScriptLoader.Load(s, rootLogger, scriptName)
 		},
 	}
 	if s.metadataValidation {
@@ -856,6 +875,14 @@ func (s *Session) getThread() *starlark.Thread {
 		}
 		t.SetLocal(metadataValidationLocalKey, true)
 	}
+	for _, modify := range modifiers {
+		modify(t)
+	}
+	if s.validation {
+		t.SetLocal(scriptLoggerLocalKey, slog.New(slog.DiscardHandler))
+	} else {
+		setThreadLogger(t, s.logger, "script_name", s.script.Name)
+	}
 	return t
 }
 
@@ -869,7 +896,8 @@ func (s *Session) Script() *Script {
 }
 
 func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any) (*ExecuteHandle, error) {
-	return executeFn(workflow.GetLogger(wctx), workflow.GetMetricsHandler(wctx), rt, fn, argsMap, WithTemporalThreadModifier(wctx))
+	cb := Callback{fn: fn, owner: callbackOwner{rt: rt}}
+	return cb.Execute(wctx, argsMap)
 }
 
 // ExecuteFnInActivity calls fn from an activity. fn keeps the globals of the
@@ -877,34 +905,34 @@ func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMa
 // apply after the activity's own, so a caller can opt into thread behaviour
 // such as cancellation without changing it for every caller
 func ExecuteFnInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifiers ...ThreadModifier) (*ExecuteHandle, error) {
-	logger := activity.GetLogger(ctx)
-	base := activityThreadModifier(logger, fn)
-	return executeFn(logger, activity.GetMetricsHandler(ctx), rt, fn, argsMap, func(t *starlark.Thread) {
-		base(t)
-		for _, modify := range threadModifiers {
-			modify(t)
-		}
-	})
+	cb := Callback{fn: fn, owner: callbackOwner{rt: rt}}
+	return cb.ExecuteInActivity(ctx, argsMap, threadModifiers...)
 }
 
 // ExecuteFnWithArgsInActivity calls fn from an activity with args that are
 // already built, so fn gets the argument types of the function that args was
 // built for.
 func ExecuteFnWithArgsInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function, args *Args) (*ExecuteHandle, error) {
-	logger := activity.GetLogger(ctx)
-	return callFn(logger, activity.GetMetricsHandler(ctx), rt, fn, args, activityThreadModifier(logger, fn))
+	cb := Callback{fn: fn, owner: callbackOwner{rt: rt}}
+	return cb.ExecuteWithArgsInActivity(ctx, args)
 }
 
-func activityThreadModifier(logger log.Logger, fn *starlark.Function) ThreadModifier {
+func activityThreadModifier(activityLogger log.Logger, fn *starlark.Function) ThreadModifier {
 	return func(t *starlark.Thread) {
-		t.Print = func(_ *starlark.Thread, msg string) {
+		t.Print = func(thread *starlark.Thread, msg string) {
+			// A modifier can print during setup, before callFn selects the script logger.
+			logger := activityLogger
+			if scriptLogger, ok := thread.Local(scriptLoggerLocalKey).(*slog.Logger); ok {
+				logger = scriptLogger
+			}
 			logger.Info(msg, "script_filename", fn.Position().Filename())
 		}
 	}
 }
 
-func executeFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifier ThreadModifier) (*ExecuteHandle, error) {
-	fnArgs, err := NewArgsFromMap(rt, fn, argsMap)
+func (c *Callback) executeFn(logger log.Logger, mh client.MetricsHandler, argsMap map[string]any, base ThreadModifier) (*ExecuteHandle, error) {
+	fn := c.fn
+	fnArgs, err := NewArgsFromMap(c.owner.rt, fn, argsMap)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create fn args: %w", err)
 	}
@@ -917,10 +945,11 @@ func executeFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *sta
 		return nil, fmt.Errorf("failed to unmarshal args: %w", err)
 	}
 
-	return callFn(logger, mh, rt, fn, args, threadModifier)
+	return c.callFn(logger, mh, args, base)
 }
 
-func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, args *Args, threadModifier ThreadModifier) (*ExecuteHandle, error) {
+func (c *Callback) callFn(logger log.Logger, mh client.MetricsHandler, args *Args, base ThreadModifier) (*ExecuteHandle, error) {
+	fn := c.fn
 	fnMetrics := mh.WithTags(map[string]string{"function": fn.Name()})
 
 	var err error
@@ -929,7 +958,7 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 	recovered := panics.Try(func() {
 		var starArgs starlark.Tuple
 		var starKwargs []starlark.Tuple
-		starArgs, starKwargs, err = args.ToStarlarkTuple(rt)
+		starArgs, starKwargs, err = args.ToStarlarkTuple(c.owner.rt)
 		if err != nil {
 			err = fmt.Errorf("runtime: failed to convert args for function %q: %w", fn.String(), err)
 			return
@@ -937,7 +966,9 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 		fnMetrics.Counter(MetricStarlarkFunctionCallsTotal).Inc(1)
 
 		t := &starlark.Thread{}
-		threadModifier(t)
+		base(t)
+		scriptLogger := temporalScriptLogger(logger, c.scriptName(t))
+		t.SetLocal(scriptLoggerLocalKey, scriptLogger)
 
 		res, err = starlark.Call(t, fn, starArgs, starKwargs)
 		if err != nil {
@@ -948,7 +979,7 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 				errorMessage := evalErr.Error()
 				stackTrace := evalErr.Backtrace()
 
-				logger.Error("error executing function", "error", errorMessage, "stack_trace", stackTrace)
+				scriptLogger.Error("error executing function", "error", errorMessage, "stack_trace", stackTrace)
 				err = fmt.Errorf("runtime: failed to call function %q %q: %w", fn.String(), errorMessage, err)
 			} else {
 				err = fmt.Errorf("runtime: failed to call function %q: %w", fn.String(), err)
