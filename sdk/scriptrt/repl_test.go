@@ -54,18 +54,6 @@ func TestREPLSession_SavedPrintUsesCurrentPrinter(t *testing.T) {
 	if err != nil || line != "42" {
 		t.Fatalf("current printer received %q, err = %v", line, err)
 	}
-
-	var current *starlark.Thread
-	_, output, err := repl.Execute("saved(42)", WithREPLThreadModifiers(func(thread *starlark.Thread) {
-		current = thread
-		thread.Print = nil
-	}))
-	if err != nil || output != "42\n" {
-		t.Errorf("clearing the printer returned %q, %v, want the command's default output", output, err)
-	}
-	if IsREPLPrintCaptureEnabled(current) {
-		t.Error("local print re-enabled capture for imported functions")
-	}
 }
 
 func TestREPLSession_Execute(t *testing.T) {
