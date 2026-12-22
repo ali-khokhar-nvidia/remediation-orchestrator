@@ -33,7 +33,8 @@ const replPrintCaptureLocalKey = "repl-print-capture"
 
 // IsREPLPrintCaptureEnabled reports whether the thread routes print output to a REPL response.
 func IsREPLPrintCaptureEnabled(t *starlark.Thread) bool {
-	return t.Local(replPrintCaptureLocalKey) != nil && t.Print != nil
+	enabled, _ := t.Local(replPrintCaptureLocalKey).(bool)
+	return enabled && t.Print != nil
 }
 
 // REPLSession is a scriptrt session that is used for REPL environments
@@ -125,7 +126,7 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 		output.WriteString(msg)
 		output.WriteString("\n")
 	}
-	thread.SetLocal(replPrintCaptureLocalKey, thread.Print)
+	thread.SetLocal(replPrintCaptureLocalKey, true)
 
 	for _, tm := range s.tms {
 		tm(thread)
@@ -388,13 +389,7 @@ func (s *REPLSession) GetSessionVariables() (string, error) {
 
 // A saved print can outlive its defining command. Use the calling thread's printer.
 func replPrint(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-	printLine := thread.Print
-	if printLine == nil {
-		// A modifier can disable capture for imported functions. Local print
-		// still belongs to the current command.
-		printLine, _ = thread.Local(replPrintCaptureLocalKey).(func(*starlark.Thread, string))
-	}
-	if printLine == nil {
+	if thread.Print == nil {
 		return nil, fmt.Errorf("print: no output configured for the current thread")
 	}
 	var sb strings.Builder
@@ -421,7 +416,7 @@ func replPrint(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple
 		sb.WriteString(formatStarlarkValue(val, 0)) // Use formatStarlarkValue, indent 0
 	}
 
-	printLine(thread, sb.String())
+	thread.Print(thread, sb.String())
 	return starlark.None, nil
 }
 
