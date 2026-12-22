@@ -22,7 +22,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // stubScreentestWorkflowOps captures wfOps calls and returns canned values so
@@ -93,10 +92,6 @@ func (s *stubScreentestWorkflowOps) GetEntrypoints(workflow.Context, scriptrt.En
 
 func (s *stubScreentestWorkflowOps) GetEntrypoint(workflow.Context, scriptrt.EntrypointType, string, string) (*scriptrt.Entrypoint, error) {
 	return nil, errors.New("GetEntrypoint not used in this test")
-}
-
-func (s *stubScreentestWorkflowOps) ExecuteFn(context.Context, *starlark.Function, map[string]any, ...scriptrt.ThreadModifier) (*scriptrt.ExecuteHandle, error) {
-	return nil, errors.New("ExecuteFn not used in this test")
 }
 
 func (s *stubScreentestWorkflowOps) GetEntrypointsByScriptID(workflow.Context, uuid.UUID, scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error) {

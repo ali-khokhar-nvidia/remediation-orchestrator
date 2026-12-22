@@ -12,10 +12,9 @@ import (
 	"go.temporal.io/sdk/client"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func newRegistryTestModule(t *testing.T, mock *NautobotMockServer, rc *RegistryConfig) *Module {
@@ -29,9 +28,6 @@ func newRegistryTestModule(t *testing.T, mock *NautobotMockServer, rc *RegistryC
 		&ModuleConfig{URL: server.URL, Token: testToken, Vlans: []string{"vlan-a"}, RegistryConfig: rc},
 		mockW, mockS, nil,
 		func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
-		func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
-			return nil, nil
-		},
 	)
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)

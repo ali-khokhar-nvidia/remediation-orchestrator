@@ -39,7 +39,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/topology"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type screentestActivities struct {
@@ -580,7 +579,7 @@ func (sta *screentestActivities) executeScreenTestCanLaunchFn(ctx context.Contex
 // a batch launch loads each test once and gates every request against it
 func (sta *screentestActivities) runCanLaunchFn(ctx context.Context, logger log.Logger, entrypoint *scriptrt.Entrypoint, hostnames []string, threadModifiers ...scriptrt.ThreadModifier) ([]string, error) {
 	logger.Info("extracting can launch fn from entrypoint")
-	canLaunchFn, err := scriptrt.GetOptionalEntrypointOpt[*starlark.Function](entrypoint, ScreenTestCanLaunchOptionsKey)
+	canLaunchFn, err := scriptrt.GetOptionalEntrypointOpt[*scriptrt.Callback](entrypoint, ScreenTestCanLaunchOptionsKey)
 	if err != nil {
 		logger.Error("failed to get can launch fn", "error", err)
 		return nil, temporal.NewNonRetryableApplicationError("failed to get can launch fn", "NotFound", err, nil)
@@ -591,7 +590,7 @@ func (sta *screentestActivities) runCanLaunchFn(ctx context.Context, logger log.
 		return hostnames, nil
 	}
 
-	handle, err := sta.module.wfOps.ExecuteFn(ctx, *canLaunchFn, map[string]any{
+	handle, err := (*canLaunchFn).ExecuteInActivity(ctx, map[string]any{
 		"hostnames": hostnames,
 	}, threadModifiers...)
 	if err != nil {

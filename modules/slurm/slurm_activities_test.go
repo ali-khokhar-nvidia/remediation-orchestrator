@@ -40,7 +40,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestGetNodes(t *testing.T) {
@@ -3518,6 +3517,47 @@ func TestTriggerOnReserveNodeCallbackScopesWorkflowIDWithTenantContext(t *testin
 	}
 }
 
+func TestTriggerOnReserveNodeCallbackExclusionAndCustomID(t *testing.T) {
+	script := testReserveCallbackScript(false)
+	script.Contents += `
+def exclude(node):
+    """Skip this node.
+
+    Args:
+        node: slurm.Node, The latest node state.
+    """
+    return node.node_id == "test-node"
+
+def choose_id(node, reservation_name):
+    """Choose a reservation workflow ID.
+
+    Args:
+        node: slurm.Node, The reserved node.
+        reservation_name: string, The reservation.
+    """
+    return node.node_id + "/" + reservation_name
+
+slurm.on_reserve_node("skip", wf, "target-reservation", exclude_node_fn=exclude)
+slurm.on_reserve_node("start", wf, "target-reservation", workflow_id_fn=choose_id)
+`
+	executor := &fakeSlurmCallbackWorkflowExecutor{}
+	sa, node := testSlurmCallbackActivities(t, script, executor, nil)
+	result, err := executeSlurmActivity[triggerOnReserveNodeCallbacksResult](t, sa.triggerOnReserveNodeCallbacks, triggerOnReserveNodeCallbacksArgs{
+		NodeReservation: &NodeReservation{Node: node, ReservationName: "target-reservation"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(executor.calls) != 1 || executor.calls[0].WorkflowID != "test-node/target-reservation" {
+		t.Fatalf("unexpected workflow starts: %+v", executor.calls)
+	}
+	if len(result.Results) != 2 || !slices.ContainsFunc(result.Results, func(r triggerCallbackResult) bool {
+		return r.CallbackName == "skip" && r.Status == triggerCallbackStatusSkipped && r.Reason == "exclude_node_fn returned true"
+	}) {
+		t.Fatalf("expected one excluded node and one start, got %+v", result.Results)
+	}
+}
+
 func TestTriggerOnReserveNodeCallbackReportsReservationMismatchSkip(t *testing.T) {
 	executor := &fakeSlurmCallbackWorkflowExecutor{}
 	sa, node := testSlurmCallbackActivities(t, testReserveCallbackScript(false, "callback"), executor, nil)
@@ -3556,9 +3596,8 @@ func TestTriggerOnReserveNodeCallbacksRetriesWrappedGRPCWorkflowStartDeadlineBef
 		defaultErr: fmt.Errorf("failed to execute workflow reserve: %w", status.Error(codes.DeadlineExceeded, "temporal start timed out")),
 	}
 	handlerCalls := 0
-	sa, node := testSlurmCallbackActivities(t, testReserveCallbackScript(true, "callback"), executor, func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
+	sa, node := testSlurmCallbackActivities(t, testReserveCallbackScript(true, "callback"), executor, func() {
 		handlerCalls++
-		return nil, nil
 	})
 
 	_, err := executeSlurmActivity[triggerOnReserveNodeCallbacksResult](t, sa.triggerOnReserveNodeCallbacks, triggerOnReserveNodeCallbacksArgs{
@@ -3574,9 +3613,8 @@ func TestTriggerOnReserveNodeCallbacksRetriesWrappedGRPCWorkflowStartDeadlineBef
 func TestTriggerOnReserveNodeCallbackKeepsErrorHandlerForUnknownWorkflowStartError(t *testing.T) {
 	executor := &fakeSlurmCallbackWorkflowExecutor{defaultErr: errors.New("workflow start failed")}
 	handlerCalls := 0
-	sa, node := testSlurmCallbackActivities(t, testReserveCallbackScript(true, "callback"), executor, func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
+	sa, node := testSlurmCallbackActivities(t, testReserveCallbackScript(true, "callback"), executor, func() {
 		handlerCalls++
-		return nil, nil
 	})
 
 	result, err := executeSlurmActivity[triggerOnReserveNodeCallbacksResult](t, sa.triggerOnReserveNodeCallbacks, triggerOnReserveNodeCallbacksArgs{
@@ -3792,7 +3830,7 @@ func testSlurmCallbackActivities(
 	t *testing.T,
 	script scriptrt.Script,
 	executor *fakeSlurmCallbackWorkflowExecutor,
-	executeFn func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error),
+	recordHandler func(),
 ) (*slurmActivities, *Node) {
 	t.Helper()
 
@@ -3810,6 +3848,14 @@ func testSlurmCallbackActivities(
 	slurmModule := &Module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Observe the handler.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+			return scriptrt.StarDict{"record_handler": scriptrt.MakeStarFn("Record a call.", nil, nil, func() error {
+				if recordHandler != nil {
+					recordHandler()
+				}
+				return nil
+			})}
+		})),
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
 			"slurm module",
 			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
@@ -3836,15 +3882,10 @@ func testSlurmCallbackActivities(
 		}
 	}
 
-	if executeFn == nil {
-		executeFn = core.NewMinimal(t.Context(), store, rt, worker.NewMockWorker(), nil).ExecuteFn
-	}
-
 	return &slurmActivities{
 		store:           store,
 		pool:            pool,
 		executeWorkflow: executor.executeWorkflow,
-		executeFn:       executeFn,
 	}, node
 }
 
@@ -3954,7 +3995,12 @@ def reserve(node, reservation_name):
     pass
 
 def handle_error(error):
-    pass
+    """Handle a failed launch.
+
+    Args:
+        error: string, The workflow start error.
+    """
+    record_handler()
 
 wf = register_workflow(reserve)
 %s`, callbacks.String()),

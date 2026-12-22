@@ -19,12 +19,11 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/topology"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const testToken = "testtoken0123456789012345678901234567890"
@@ -38,9 +37,6 @@ func newTopologyTestModule(t *testing.T, server *httptest.Server, tc *TopologyCo
 		&ModuleConfig{URL: server.URL, Token: testToken, Vlans: []string{"909"}, ComputeModels: computeModels, TopologyConfig: tc},
 		mockW, mockS, dbtest.NewMaestroTestDB(t),
 		func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
-		func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
-			return nil, nil
-		},
 	)
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)
@@ -963,9 +959,6 @@ func TestTopology_NilPoolErrorsAtUse(t *testing.T) {
 		&ModuleConfig{URL: "https://nautobot.example.com", Token: testToken, Vlans: []string{"909"}, TopologyConfig: &TopologyConfig{}},
 		mockW, mockS, nil,
 		func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error) { return nil, nil },
-		func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error) {
-			return nil, nil
-		},
 	)
 	if err != nil {
 		t.Fatalf("NewModule() with topology and nil pool error = %v, want wiring-only construction to succeed", err)

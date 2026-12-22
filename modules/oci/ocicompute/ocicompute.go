@@ -78,8 +78,6 @@ func (mc ModuleConfig) Validate() error {
 }
 
 type Module struct {
-	rt *scriptrt.Runtime
-
 	tenancyOCID              string
 	instanceCompartmentOCIDs []string
 
@@ -114,7 +112,7 @@ type Module struct {
 	waitForHealthyGpuMemoryFabricRetryInitialSleepDuration time.Duration
 }
 
-func NewModule(mc *ModuleConfig, w worker.Worker, rt *scriptrt.Runtime, sig *signalstore.Module, getEntrypoints entrypointpoller.GetEntrypointsFunc, executeWorkflow entrypointpoller.ExecuteWorkflowFunc, pollerModuleName string) (*Module, error) {
+func NewModule(mc *ModuleConfig, w worker.Worker, sig *signalstore.Module, getEntrypoints entrypointpoller.GetEntrypointsFunc, executeWorkflow entrypointpoller.ExecuteWorkflowFunc, pollerModuleName string) (*Module, error) {
 	activity := newActivity(newRuntimeComputeClient(mc.BaseModuleConfig, mc.ComputeAPIEndpointOverride))
 
 	rm := temporalutil.RenameModule{
@@ -124,7 +122,6 @@ func NewModule(mc *ModuleConfig, w worker.Worker, rt *scriptrt.Runtime, sig *sig
 	}
 
 	m := &Module{
-		rt:                        rt,
 		tenancyOCID:               mc.TenancyOCID,
 		instanceCompartmentOCIDs:  mc.InstanceCompartmentOCIDs,
 		hardResetInstanceFn:       temporalutil.RegisterRenamedActivity(w, rm, activityHardResetInstance, activity.hardResetInstance, temporalutil.DefaultFastTimeout),
@@ -356,7 +353,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *workflows.Workflow, compartmentOCID string, category string, excludeEventFn *starlark.Function, args map[string]any) error {
+			func(t *starlark.Thread, name string, wf *workflows.Workflow, compartmentOCID string, category string, excludeEventFn *scriptrt.Callback, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_maintenance in a temporal workflow")
 				}
@@ -700,7 +697,7 @@ func (m *Module) onMaintenanceEntrypointFilter(ctx workflow.Context, args maestr
 
 			if opts.ExcludeEventFn != nil {
 				var handle *scriptrt.ExecuteHandle
-				handle, err = scriptrt.ExecuteFn(ctx, m.rt, opts.ExcludeEventFn, map[string]any{"maintenance_event": event})
+				handle, err = opts.ExcludeEventFn.Execute(ctx, map[string]any{"maintenance_event": event})
 				if err != nil {
 					l.Error("failed to execute exclude event fn", "error", err, "event_id", event.ID)
 					continue

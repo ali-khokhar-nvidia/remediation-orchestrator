@@ -157,7 +157,7 @@ type authRoundTripper struct {
 
 type onTargetOpts struct {
 	DryRun   bool
-	FilterFn *starlark.Function
+	FilterFn *scriptrt.Callback
 }
 
 func (mc ModuleConfig) Validate() error {
@@ -200,7 +200,7 @@ func (art authRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	return art.rt.RoundTrip(r)
 }
 
-func NewModule(mc *ModuleConfig, w worker.Worker, s store.Store, dbPool *pgxpool.Pool, executeWorkflow func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error), executeFn func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error)) (*Module, error) {
+func NewModule(mc *ModuleConfig, w worker.Worker, s store.Store, dbPool *pgxpool.Pool, executeWorkflow func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error)) (*Module, error) {
 	if mc == nil {
 		return nil, errors.New("nautobot config is required")
 	}
@@ -231,8 +231,8 @@ func NewModule(mc *ModuleConfig, w worker.Worker, s store.Store, dbPool *pgxpool
 		client:          httpClient,
 		store:           s,
 		executeWorkflow: executeWorkflow,
-		executeFn:       executeFn,
-		url:             parsedURL.Scheme + "://" + parsedURL.Host,
+
+		url: parsedURL.Scheme + "://" + parsedURL.Host,
 	}
 
 	scope, err := mc.deviceScope()
@@ -388,7 +388,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, filterFn *starlark.Function, args map[string]any) error {
+			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, filterFn *scriptrt.Callback, args map[string]any) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call %s from a temporal workflow", onTargetStarFn)
 				}

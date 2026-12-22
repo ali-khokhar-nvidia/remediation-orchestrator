@@ -4,7 +4,6 @@
 package screentest
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -22,7 +21,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/slurm"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // init registers the screentest module with the platform module registry so a
@@ -240,12 +238,7 @@ func newModuleFromConfig(cfg *ModuleConfig, l *modules.Loader, infra modules.Inf
 		GetEntrypointsFn:           m.GetEntrypoints,
 		GetEntrypointFn:            m.GetEntrypoint,
 		GetEntrypointsByScriptIDFn: m.GetEntrypointsByScriptID,
-		// context.Context ops cannot bind to the workflow-bound core instance;
-		// they go through core.NewMinimal at call time, mirroring slurm.
-		ExecuteFnFn: func(ctx context.Context, fn *starlark.Function, args map[string]any, threadModifiers ...scriptrt.ThreadModifier) (*scriptrt.ExecuteHandle, error) {
-			return infra.MaestroCtx(ctx, w).ExecuteFnWithThreadModifiers(ctx, fn, args, threadModifiers...)
-		},
-		GetWorkflowArgsFn: infra.GetWorkflowArgs,
+		GetWorkflowArgsFn:          infra.GetWorkflowArgs,
 	}
 
 	return NewModule(

@@ -94,9 +94,9 @@ func (sm *Module) waitForRateLimitPermission(ctx workflow.Context) {
 
 type reserveNodeCallbackSpecOpts struct {
 	ReservationPattern string
-	WorkflowIDFn       *starlark.Function
-	ErrorHandlerFn     *starlark.Function
-	ExcludeNodeFn      *starlark.Function
+	WorkflowIDFn       *scriptrt.Callback
+	ErrorHandlerFn     *scriptrt.Callback
+	ExcludeNodeFn      *scriptrt.Callback
 }
 
 type drainNodeCallbackSpecOpts struct {
@@ -105,8 +105,8 @@ type drainNodeCallbackSpecOpts struct {
 	// If provided, this function is called to check if a node should be excluded from the callback.
 	// If it returns true, the callback is not triggered for the node.
 	// The function is called with a dict of node information as argument.
-	ExcludeNodeFn         *starlark.Function
-	BreakfixExcludeNodeFn *starlark.Function
+	ExcludeNodeFn         *scriptrt.Callback
+	BreakfixExcludeNodeFn *scriptrt.Callback
 }
 
 type Module struct {
@@ -344,7 +344,7 @@ func meterScontrolRetry(ctx workflow.Context, errorClass string) {
 
 func NewModule(slurmCfg *ModuleConfig, w worker.Worker, s store.Store,
 	executeWorkflow func(context.Context, core.WorkflowExecutionRequest) (client.WorkflowRun, error),
-	executeFn func(context.Context, *starlark.Function, map[string]any) (*scriptrt.ExecuteHandle, error),
+
 	p *pgxpool.Pool,
 	history *history.Module,
 	metrics *metrics.Module, command *command.Module, noderegistry *noderegistry.Module,
@@ -381,9 +381,9 @@ func NewModule(slurmCfg *ModuleConfig, w worker.Worker, s store.Store,
 	syncInterval, _ := time.ParseDuration(slurmCfg.SyncInterval)
 
 	sa := &slurmActivities{
-		store:            s,
-		executeWorkflow:  executeWorkflow,
-		executeFn:        executeFn,
+		store:           s,
+		executeWorkflow: executeWorkflow,
+
 		pool:             p,
 		metrics:          metrics,
 		breakfixPolicies: slurmCfg.BreakfixPolicies,
@@ -992,7 +992,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "breakfix_exclude_node_fn", Doc: "A function that receives the node and configured breakfix policies and returns whether to exclude the node.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, drainCooldownDurationStr string, dryRun bool, excludeNodeFn *starlark.Function, breakfixExcludeNodeFn *starlark.Function) error {
+			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, drainCooldownDurationStr string, dryRun bool, excludeNodeFn *scriptrt.Callback, breakfixExcludeNodeFn *scriptrt.Callback) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_drain_node from a temporal workflow")
 				}
@@ -1028,7 +1028,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "exclude_node_fn", Doc: "A function to exclude a node from the callback.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, reservationPattern string, workflowIDFn *starlark.Function, errorHandlerFn *starlark.Function, excludeNodeFn *starlark.Function) error {
+			func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, reservationPattern string, workflowIDFn *scriptrt.Callback, errorHandlerFn *scriptrt.Callback, excludeNodeFn *scriptrt.Callback) error {
 				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 					return fmt.Errorf("cannot call on_reserve_node from a temporal workflow")
 				}

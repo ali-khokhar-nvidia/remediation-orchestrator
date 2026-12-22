@@ -57,7 +57,7 @@ func onMaintenanceEventStarFn(m *module, session *scriptrt.Session) scriptrt.Sta
 			{Name: "workflow_id_key", Doc: "Optional serialized workflow ID key: bm_id (default) or hostname.", Optional: true, Default: ""},
 		},
 		nil,
-		func(thread *starlark.Thread, callbackName string, callback *workflows.Workflow, eventFilterFn, excludeEventFn *starlark.Function, serializeByBM bool, workflowIDPrefix, workflowIDKey string) error {
+		func(thread *starlark.Thread, callbackName string, callback *workflows.Workflow, eventFilterFn, excludeEventFn *scriptrt.Callback, serializeByBM bool, workflowIDPrefix, workflowIDKey string) error {
 			if _, ok := scriptrt.TemporalWorkflowContextFromThread(thread); ok {
 				return fmt.Errorf("cannot call firebird.on_maintenance_event from a temporal workflow")
 			}
@@ -177,8 +177,8 @@ func (m *module) onMaintenanceEventEntrypointFilter(ctx workflow.Context, args c
 				continue
 			}
 			filterArgs := map[string]any{"event": event, "bm": bm}
-			if eventFilter != nil && *eventFilter != nil {
-				handle, execErr := scriptrt.ExecuteFn(ctx, m.rt, *eventFilter, filterArgs)
+			if eventFilter != nil {
+				handle, execErr := eventFilter.Execute(ctx, filterArgs)
 				if execErr != nil {
 					return nil, fmt.Errorf(
 						"execute Firebird maintenance event filter for entrypoint %q: %w",
@@ -190,8 +190,8 @@ func (m *module) onMaintenanceEventEntrypointFilter(ctx workflow.Context, args c
 					continue
 				}
 			}
-			if excludeEvent != nil && *excludeEvent != nil {
-				handle, execErr := scriptrt.ExecuteFn(ctx, m.rt, *excludeEvent, filterArgs)
+			if excludeEvent != nil {
+				handle, execErr := excludeEvent.Execute(ctx, filterArgs)
 				if execErr != nil {
 					return nil, fmt.Errorf(
 						"execute Firebird maintenance exclusion filter for entrypoint %q: %w",
@@ -278,8 +278,8 @@ func maintenanceEventsInOrder(events []*MaintenanceEvent) []*MaintenanceEvent {
 	return ordered
 }
 
-func getMaintenanceEntrypointFunction(entrypoint *scriptrt.Entrypoint, key string) (**starlark.Function, error) {
-	fn, err := scriptrt.GetEntrypointOpt[*starlark.Function](entrypoint, key)
+func getMaintenanceEntrypointFunction(entrypoint *scriptrt.Entrypoint, key string) (*scriptrt.Callback, error) {
+	fn, err := entrypoint.Callback(key)
 	if err != nil {
 		return nil, fmt.Errorf("read Firebird maintenance entrypoint option %q for entrypoint %q: %w", key, entrypoint.Name(), err)
 	}

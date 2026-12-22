@@ -26,15 +26,13 @@ func onMaintenanceEventStarFn(nm *module, s *scriptrt.Session) scriptrt.StarFn {
 			{Name: "exclude_instance_fn", Doc: "An optional function to exclude instances from the callback. Returns true to exclude.", Optional: true, Default: nil},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, instanceFilterFn *starlark.Function, excludeInstanceFn *starlark.Function) error {
+		func(t *starlark.Thread, callbackName string, wf *workflows.Workflow, instanceFilterFn *scriptrt.Callback, excludeInstanceFn *scriptrt.Callback) error {
 			// Prevent calling this from inside a Temporal workflow.  Only
 			// allowed at the top level of a script.
 			if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
 				return fmt.Errorf("cannot call on_maintenance_event from a temporal workflow")
 			}
 
-			// The poller grabs the filter function by name using the
-			// scriptrt.GetEntrypointOpt function.
 			opts := map[string]any{
 				"instance_filter_fn":  instanceFilterFn,
 				"exclude_instance_fn": excludeInstanceFn,
@@ -77,13 +75,13 @@ func (nm *module) onMaintenanceEventEntrypointFilter(wctx workflow.Context, args
 	// Each callback could be registered with a different filter function, so
 	// we need to evaluate each entrypoint/instance separately.
 	for _, e := range args.Entrypoints {
-		instanceFilter, err := scriptrt.GetEntrypointOpt[*starlark.Function](e, "instance_filter_fn")
+		instanceFilter, err := e.Callback("instance_filter_fn")
 		if err != nil {
 			l.Warn("Error getting instance filter function for entrypoint", "entrypoint", e.Name(), "error", err)
 			continue
 		}
 
-		excludeInstanceFn, err := scriptrt.GetEntrypointOpt[*starlark.Function](e, "exclude_instance_fn")
+		excludeInstanceFn, err := e.Callback("exclude_instance_fn")
 		if err != nil {
 			l.Warn("Error getting exclude instance function for entrypoint", "entrypoint", e.Name(), "error", err)
 			continue
@@ -100,10 +98,10 @@ func (nm *module) onMaintenanceEventEntrypointFilter(wctx workflow.Context, args
 			}
 
 			// Try to call the instance filter if we have one.
-			if instanceFilter != nil && *instanceFilter != nil {
-				handle, err := scriptrt.ExecuteFn(wctx, nm.rt, *instanceFilter, map[string]any{"instance": instance})
+			if instanceFilter != nil {
+				handle, err := instanceFilter.Execute(wctx, map[string]any{"instance": instance})
 				if err != nil {
-					l.Warn("Error executing instance filter function %s: %+v", (*instanceFilter).Name, err)
+					l.Warn("Error executing instance filter function", "function", instanceFilter.Name(), "error", err)
 					continue
 				}
 
@@ -115,10 +113,10 @@ func (nm *module) onMaintenanceEventEntrypointFilter(wctx workflow.Context, args
 
 			// Try to call the exclude instance function if we have one.
 			// If it returns true, skip this instance.
-			if excludeInstanceFn != nil && *excludeInstanceFn != nil {
-				handle, err := scriptrt.ExecuteFn(wctx, nm.rt, *excludeInstanceFn, map[string]any{"instance": instance})
+			if excludeInstanceFn != nil {
+				handle, err := excludeInstanceFn.Execute(wctx, map[string]any{"instance": instance})
 				if err != nil {
-					l.Warn("Error executing exclude instance function %s: %+v", (*excludeInstanceFn).Name(), err)
+					l.Warn("Error executing exclude instance function", "function", excludeInstanceFn.Name(), "error", err)
 					continue
 				}
 

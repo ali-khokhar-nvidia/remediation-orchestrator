@@ -155,7 +155,6 @@ func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 
 type module struct {
 	store  store.Store
-	rt     *scriptrt.Runtime
 	config *ModuleConfig
 
 	kg knowledge.Graph
@@ -183,7 +182,7 @@ type module struct {
 
 type activities struct{}
 
-func NewModule(mc *ModuleConfig, store store.Store, rt *scriptrt.Runtime, w worker.Worker, sigstoreMod *signalstore.Module, kg knowledge.Graph, getEntrypoints entrypointpoller.GetEntrypointsFunc, executeWorkflow entrypointpoller.ExecuteWorkflowFunc, opts ...ModuleOption) (*module, error) {
+func NewModule(mc *ModuleConfig, store store.Store, w worker.Worker, sigstoreMod *signalstore.Module, kg knowledge.Graph, getEntrypoints entrypointpoller.GetEntrypointsFunc, executeWorkflow entrypointpoller.ExecuteWorkflowFunc, opts ...ModuleOption) (*module, error) {
 	activityConfig := *mc
 	for _, opt := range opts {
 		if err := opt(&activityConfig); err != nil {
@@ -193,7 +192,6 @@ func NewModule(mc *ModuleConfig, store store.Store, rt *scriptrt.Runtime, w work
 
 	nm := &module{
 		store:  store,
-		rt:     rt,
 		config: &activityConfig,
 		kg:     kg,
 	}

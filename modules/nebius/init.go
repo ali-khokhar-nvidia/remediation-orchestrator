@@ -27,7 +27,7 @@ func construct(cfg *ModuleConfig, l *modules.Loader, infra modules.Infra, w work
 		return nil, err
 	}
 	m := infra.Maestro(w)
-	return NewModule(cfg, infra.Store, infra.Runtime, w, sig, knowledge.New(infra.Pool), m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow, opts...)
+	return NewModule(cfg, infra.Store, w, sig, knowledge.New(infra.Pool), m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow, opts...)
 }
 
 // ConstructForTest returns the registered constructor with opts applied, for

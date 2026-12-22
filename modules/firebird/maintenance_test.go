@@ -128,7 +128,6 @@ func TestMaintenancePollersPreserveCallbackPolicies(t *testing.T) {
 		)),
 	)
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	m.rt = runtime
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def repair(event, bm):
     """Repair one BM.
