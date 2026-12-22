@@ -213,50 +213,31 @@ func TestCollectCommentRevisionsSinceBoundary(t *testing.T) {
 	}
 }
 
-// projectKey on a wi must derive from wi.Key — there's no separate stored
-// project key after D1. JQL injection in wi.space() relies on this.
 func TestReadReturnsLabels(t *testing.T) {
+	removed := []*models.IssueChangelogHistoryScheme{{
+		Created: "2026-07-05T12:00:00.000+0000",
+		Items:   []*models.IssueChangelogHistoryItemScheme{{Field: "labels", FieldID: "labels"}},
+	}}
 	tests := []struct {
-		name   string
-		labels any
-		want   any
+		name    string
+		labels  []string
+		changes []*models.IssueChangelogHistoryScheme
+		want    any
 	}{
 		{name: "two labels", labels: []string{"gpu", "urgent"}, want: []string{"gpu", "urgent"}},
-		{name: "no labels", labels: []string{}},
+		{name: "never had labels", labels: []string{}},
+		{name: "last label removed", labels: []string{}, changes: removed, want: []string{}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
-			env.RegisterActivityWithOptions(
-				func(context.Context, workItemGetArgs) (*workItemGetResult, error) {
-					return &workItemGetResult{FieldMap: &atlassian.WorkItemScheme{
-						Key:      "DEMO-1",
-						EditMeta: labelsEditMeta(),
-						Fields: map[string]any{
-							"created": "2026-06-29T12:00:00.000+0000",
-							"updated": "2026-06-29T12:00:00.000+0000",
-							"labels":  test.labels,
-						},
-					}}, nil
-				},
-				activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemFieldMap},
-			)
-			env.RegisterActivityWithOptions(
-				func(context.Context, serverInfoArgs) (*serverInfoResult, error) {
-					return &serverInfoResult{Info: &models.ServerInformationScheme{BaseURL: "https://jira.example.com"}}, nil
-				},
-				activity.RegisterOptions{Name: ModuleName + "/" + ActivityServerInfo},
-			)
-			env.RegisterActivityWithOptions(
-				func(context.Context, workItemPropertiesArgs) (*workItemPropertiesResult, error) {
-					return &workItemPropertiesResult{}, nil
-				},
-				activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemProperties},
-			)
+			registerLabelsRead(env, test.labels, test.changes)
 
 			var got any
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				revs, err := (&WorkItem{ConnectionName: "test", Key: "DEMO-1"}).Read(ctx, WithFieldParticipation([]string{"labels"}))
+				revs, err := (&WorkItem{ConnectionName: "test", Key: "DEMO-1"}).Read(ctx,
+					WithFieldParticipation([]string{"labels"}),
+					SetSince(time.Date(2026, time.July, 1, 0, 0, 0, 0, time.UTC)))
 				got = FieldValue(revs, "labels", messaging.FormatTokenList)
 				return err
 			})
@@ -270,6 +251,42 @@ func TestReadReturnsLabels(t *testing.T) {
 	}
 }
 
+// registerLabelsRead stubs the activities a read makes, for work items with these labels.
+func registerLabelsRead(env *testsuite.TestWorkflowEnvironment, labels []string, changes []*models.IssueChangelogHistoryScheme) {
+	env.RegisterActivityWithOptions(
+		func(_ context.Context, args workItemGetArgs) (*workItemGetResult, error) {
+			return &workItemGetResult{FieldMap: &atlassian.WorkItemScheme{
+				Key:      args.WorkItem.Key,
+				EditMeta: labelsEditMeta(),
+				Fields: map[string]any{
+					"created": "2026-06-29T12:00:00.000+0000",
+					"updated": "2026-06-29T12:00:00.000+0000",
+					"labels":  labels,
+				},
+			}}, nil
+		},
+		activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemFieldMap},
+	)
+	env.RegisterActivityWithOptions(
+		func(context.Context, workItemChangeLogArgs) (*workItemChangeLogResult, error) {
+			return &workItemChangeLogResult{Page: &atlassian.WorkItemChangelogPageScheme{Total: len(changes), Values: changes}}, nil
+		},
+		activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemChangeLog},
+	)
+	env.RegisterActivityWithOptions(
+		func(context.Context, serverInfoArgs) (*serverInfoResult, error) {
+			return &serverInfoResult{Info: &models.ServerInformationScheme{BaseURL: "https://jira.example.com"}}, nil
+		},
+		activity.RegisterOptions{Name: ModuleName + "/" + ActivityServerInfo},
+	)
+	env.RegisterActivityWithOptions(
+		func(context.Context, workItemPropertiesArgs) (*workItemPropertiesResult, error) {
+			return &workItemPropertiesResult{}, nil
+		},
+		activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemProperties},
+	)
+}
+
 // labelsEditMeta puts labels on the edit screen. Read skips fields without edit metadata.
 func labelsEditMeta() *atlassian.WorkItemEditMeta {
 	return &atlassian.WorkItemEditMeta{Fields: map[string]*atlassian.WorkItemFieldMetadata{
@@ -280,6 +297,8 @@ func labelsEditMeta() *atlassian.WorkItemEditMeta {
 	}}
 }
 
+// projectKey on a wi must derive from wi.Key — there's no separate stored
+// project key after D1. JQL injection in wi.space() relies on this.
 func TestWorkItemProjectKey(t *testing.T) {
 	tests := []struct {
 		key  string

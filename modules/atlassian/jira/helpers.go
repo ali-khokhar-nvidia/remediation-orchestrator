@@ -42,6 +42,8 @@ func fieldIDForRevision(rev *messaging.Revision) string {
 		return "summary"
 	case messaging.ElementStatus:
 		return "status"
+	case messaging.ElementTags:
+		return "labels"
 	default:
 		return ""
 	}

@@ -104,7 +104,7 @@ wi.attachments()                # returns attachment revisions
 
 `wi.read()` and `wi.write()` are the only two operations that hit the Jira API. Everything else in the module is scoping.
 
-`wi.read()` returns a list of `messaging.Revision` objects. Use `jira.field_value(revisions, name)` to extract a specific field. Both `fields` and `properties` accept inclusion/exclusion lists (`"-fieldname"` excludes, `"*all"` includes everything). Labels come back as a list, read with `jira.field_value(revisions, "labels", format=messaging.format.TOKEN_LIST) or []`.
+`wi.read()` returns a list of `messaging.Revision` objects. Use `jira.field_value(revisions, name)` to extract a specific field. Both `fields` and `properties` accept inclusion/exclusion lists (`"-fieldname"` excludes, `"*all"` includes everything). Labels come back as a list, read with `jira.field_value(wi.read(fields=["labels"]), "labels", format=messaging.format.TOKEN_LIST) or []`.
 
 ### Writing state
 

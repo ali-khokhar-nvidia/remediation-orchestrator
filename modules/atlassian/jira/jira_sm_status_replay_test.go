@@ -5,6 +5,7 @@ package jira
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -89,17 +90,24 @@ func TestReadLabelsReplaysHistoryWithoutLabels(t *testing.T) {
 	}
 }
 
-// jiraReadReplayHistory is a finished workflow that read the work item once, recorded
-// when "jira-read-skip-changelog" was the only read gate.
-func jiraReadReplayHistory(t *testing.T, workflowName string, wi *WorkItem, fields map[string]any) *historypb.History {
-	t.Helper()
+// A write used to ignore labels, so it neither fetched them nor sent an edit.
+func TestWriteLabelsReplaysHistoryWithoutLabels(t *testing.T) {
 	const (
-		taskQueue      = "jira-status-replay"
-		readVersionKey = "jira-read-skip-changelog"
-		readVersion    = workflow.Version(1)
+		workflowName = "jira-write-labels-replay"
+		taskQueue    = "jira-write-labels-replay"
 	)
-	changeVersionPayload := jiraStatusReplayPayloads(t, []string{readVersionKey + "-" + strconv.Itoa(int(readVersion))}).Payloads[0]
-	return &historypb.History{Events: []*historypb.HistoryEvent{
+	wi := &WorkItem{ConnectionName: "test", Key: "DEMO-1"}
+
+	replayer := worker.NewWorkflowReplayer()
+	replayer.RegisterWorkflowWithOptions(
+		func(ctx workflow.Context) error {
+			return wi.Write(ctx, []*messaging.Revision{
+				messaging.Tags(messaging.SetContent(messaging.FormatTokenList, []string{"gpu"})),
+			})
+		},
+		workflow.RegisterOptions{Name: workflowName},
+	)
+	history := &historypb.History{Events: slices.Concat([]*historypb.HistoryEvent{
 		{
 			EventId:   1,
 			EventType: enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
@@ -111,28 +119,54 @@ func jiraReadReplayHistory(t *testing.T, workflowName string, wi *WorkItem, fiel
 		jiraStatusReplayWorkflowTaskScheduledEvent(2),
 		jiraStatusReplayWorkflowTaskStartedEvent(3),
 		jiraStatusReplayWorkflowTaskCompletedEvent(4, 2, 3),
+	}, jiraReplayVersionEvents(t, 5, 4, "jira-narrow-issue-fetch", "jira-read-skip-changelog"), []*historypb.HistoryEvent{
+		jiraStatusReplayActivityTaskScheduledEvent(t, 9, 4, taskQueue, ModuleName+"/"+ActivityWorkItemFieldMap, workItemGetArgs{
+			workItemArgs: workItemArgs{Connection: &Connection{Name: wi.ConnectionName}, WorkItem: wi},
+			Fields:       []string{"created", "updated", "project", "issuetype"},
+		}),
+		jiraStatusReplayActivityTaskStartedEvent(10, 9),
+		jiraStatusReplayActivityTaskCompletedEvent(t, 11, 9, 10, &workItemGetResult{FieldMap: &atlassian.WorkItemScheme{
+			Key:      wi.Key,
+			EditMeta: labelsEditMeta(),
+			Fields: map[string]any{
+				"created": "2026-06-29T12:00:00.000+0000",
+				"updated": "2026-06-29T12:00:00.000+0000",
+			},
+		}}),
+		jiraStatusReplayWorkflowTaskScheduledEvent(12),
+		jiraStatusReplayWorkflowTaskStartedEvent(13),
+		jiraStatusReplayWorkflowTaskCompletedEvent(14, 12, 13),
 		{
-			EventId:   5,
-			EventType: enumspb.EVENT_TYPE_MARKER_RECORDED,
-			Attributes: &historypb.HistoryEvent_MarkerRecordedEventAttributes{MarkerRecordedEventAttributes: &historypb.MarkerRecordedEventAttributes{
-				MarkerName: "Version",
-				Details: map[string]*commonpb.Payloads{
-					"change-id": jiraStatusReplayPayloads(t, readVersionKey),
-					"version":   jiraStatusReplayPayloads(t, readVersion),
-				},
-				WorkflowTaskCompletedEventId: 4,
+			EventId:   15,
+			EventType: enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED,
+			Attributes: &historypb.HistoryEvent_WorkflowExecutionCompletedEventAttributes{WorkflowExecutionCompletedEventAttributes: &historypb.WorkflowExecutionCompletedEventAttributes{
+				WorkflowTaskCompletedEventId: 14,
 			}},
 		},
+	})}
+	if err := replayer.ReplayWorkflowHistory(temporallog.NewStructuredLogger(slogt.New(t)), history); err != nil {
+		t.Fatalf("replaying a write recorded before labels were written: %v", err)
+	}
+}
+
+// jiraReadReplayHistory is a finished workflow that read the work item once, recorded
+// when "jira-read-skip-changelog" was the only read gate.
+func jiraReadReplayHistory(t *testing.T, workflowName string, wi *WorkItem, fields map[string]any) *historypb.History {
+	t.Helper()
+	const taskQueue = "jira-status-replay"
+	return &historypb.History{Events: slices.Concat([]*historypb.HistoryEvent{
 		{
-			EventId:   6,
-			EventType: enumspb.EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES,
-			Attributes: &historypb.HistoryEvent_UpsertWorkflowSearchAttributesEventAttributes{UpsertWorkflowSearchAttributesEventAttributes: &historypb.UpsertWorkflowSearchAttributesEventAttributes{
-				SearchAttributes: &commonpb.SearchAttributes{IndexedFields: map[string]*commonpb.Payload{
-					"TemporalChangeVersion": changeVersionPayload,
-				}},
-				WorkflowTaskCompletedEventId: 4,
+			EventId:   1,
+			EventType: enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
+			Attributes: &historypb.HistoryEvent_WorkflowExecutionStartedEventAttributes{WorkflowExecutionStartedEventAttributes: &historypb.WorkflowExecutionStartedEventAttributes{
+				WorkflowType: &commonpb.WorkflowType{Name: workflowName},
+				TaskQueue:    &taskqueuepb.TaskQueue{Name: taskQueue},
 			}},
 		},
+		jiraStatusReplayWorkflowTaskScheduledEvent(2),
+		jiraStatusReplayWorkflowTaskStartedEvent(3),
+		jiraStatusReplayWorkflowTaskCompletedEvent(4, 2, 3),
+	}, jiraReplayVersionEvents(t, 5, 4, "jira-read-skip-changelog"), []*historypb.HistoryEvent{
 		jiraStatusReplayActivityTaskScheduledEvent(t, 7, 4, taskQueue, ModuleName+"/"+ActivityWorkItemFieldMap, workItemGetArgs{
 			workItemArgs: workItemArgs{
 				Connection: &Connection{Name: wi.ConnectionName},
@@ -181,7 +215,40 @@ func jiraReadReplayHistory(t *testing.T, workflowName string, wi *WorkItem, fiel
 				WorkflowTaskCompletedEventId: 24,
 			}},
 		},
-	}}
+	})}
+}
+
+// jiraReplayVersionEvents records version 1 of each change, two events per change.
+func jiraReplayVersionEvents(t *testing.T, eventID, workflowTaskCompletedEventID int64, changeIDs ...string) []*historypb.HistoryEvent {
+	t.Helper()
+	var events []*historypb.HistoryEvent
+	var versions []string
+	for _, changeID := range changeIDs {
+		versions = append(versions, changeID+"-1")
+		events = append(events, &historypb.HistoryEvent{
+			EventId:   eventID,
+			EventType: enumspb.EVENT_TYPE_MARKER_RECORDED,
+			Attributes: &historypb.HistoryEvent_MarkerRecordedEventAttributes{MarkerRecordedEventAttributes: &historypb.MarkerRecordedEventAttributes{
+				MarkerName: "Version",
+				Details: map[string]*commonpb.Payloads{
+					"change-id": jiraStatusReplayPayloads(t, changeID),
+					"version":   jiraStatusReplayPayloads(t, workflow.Version(1)),
+				},
+				WorkflowTaskCompletedEventId: workflowTaskCompletedEventID,
+			}},
+		}, &historypb.HistoryEvent{
+			EventId:   eventID + 1,
+			EventType: enumspb.EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES,
+			Attributes: &historypb.HistoryEvent_UpsertWorkflowSearchAttributesEventAttributes{UpsertWorkflowSearchAttributesEventAttributes: &historypb.UpsertWorkflowSearchAttributesEventAttributes{
+				SearchAttributes: &commonpb.SearchAttributes{IndexedFields: map[string]*commonpb.Payload{
+					"TemporalChangeVersion": jiraStatusReplayPayloads(t, versions).Payloads[0],
+				}},
+				WorkflowTaskCompletedEventId: workflowTaskCompletedEventID,
+			}},
+		})
+		eventID += 2
+	}
+	return events
 }
 
 func jiraStatusReplayPayloads(t *testing.T, values ...any) *commonpb.Payloads {

@@ -6,6 +6,7 @@ package jira
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/ctreminiom/go-atlassian/v2/pkg/infra/models"
 	"go.temporal.io/sdk/workflow"
@@ -20,6 +21,7 @@ import (
 // touch are fetched from Jira; WithFieldParticipation filters which revisions
 // are applied and defaults to all of them.
 func (wi *WorkItem) Write(ctx workflow.Context, revisions []*messaging.Revision, options ...ConfigOption) error {
+	revisions = writableRevisions(ctx, revisions)
 	cfg, err := newConfigFromWorkItem(ctx, wi, append(options, forWrite(revisions))...)
 	if err != nil {
 		return err
@@ -32,6 +34,17 @@ func (wi *WorkItem) Write(ctx workflow.Context, revisions []*messaging.Revision,
 	return nil
 }
 
+// writableRevisions keeps label revisions out of recorded histories. Writes used to
+// ignore them, so they neither fetched the current labels nor sent an edit.
+func writableRevisions(ctx workflow.Context, revisions []*messaging.Revision) []*messaging.Revision {
+	isLabels := func(rev *messaging.Revision) bool { return rev.Element() == messaging.ElementTags }
+	if !slices.ContainsFunc(revisions, isLabels) ||
+		workflow.GetVersion(ctx, "jira-write-labels", workflow.DefaultVersion, 1) == 1 {
+		return revisions
+	}
+	return slices.DeleteFunc(slices.Clone(revisions), isLabels)
+}
+
 func createWorkItem(ctx workflow.Context, connectionName string, revisions []*messaging.Revision, options ...ConfigOption) (*WorkItem, error) {
 	project, ok := FieldValue(revisions, "project", messaging.FormatText).(string)
 	if !ok || project == "" {
@@ -41,6 +54,7 @@ func createWorkItem(ctx workflow.Context, connectionName string, revisions []*me
 	if !ok || issuetype == "" {
 		return nil, fmt.Errorf("an issue type must be specified")
 	}
+	revisions = writableRevisions(ctx, revisions)
 	cfg, err := newConfigForCreate(ctx, connectionName, project, issuetype, options...)
 	if err != nil {
 		return nil, err

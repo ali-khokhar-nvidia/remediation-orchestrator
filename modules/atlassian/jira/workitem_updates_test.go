@@ -467,20 +467,6 @@ func TestAddRevisionOperationSelection(t *testing.T) {
 	}
 }
 
-func TestAddRevisionLabelsFromRead(t *testing.T) {
-	var got workItemUpdates
-	err := got.AddRevision(labelsEditMeta().Fields["labels"], true, nil, messaging.Tags(
-		messaging.SetContent(messaging.FormatTokenList, []string{"gpu", "urgent"}),
-		messaging.SetHeader(MetadataKeyFieldID, "labels"),
-	))
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertWorkItemUpdatePayload(t, got, workItemUpdates{
-		Operations: map[string][]map[string]any{"labels": {{"add": "gpu"}, {"add": "urgent"}}},
-	})
-}
-
 func TestAddRevisionAllowedValues(t *testing.T) {
 	allowed := map[string]any{"id": "100", "name": "Alpha"}
 	tests := []struct {

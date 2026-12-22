@@ -6,6 +6,7 @@ package jira
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -85,6 +86,31 @@ func TestCommentSyncRendersServerImagesInline(t *testing.T) {
 		if want := "!https://jira.example.com/attachment/123!"; wiki != want {
 			t.Errorf("rendered comment = %q, want %q", wiki, want)
 		}
+	}
+}
+
+func TestWriteCopiesLabels(t *testing.T) {
+	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+	registerLabelsRead(env, []string{"gpu", "urgent"}, nil)
+	var got map[string][]map[string]any
+	env.RegisterActivityWithOptions(func(_ context.Context, args workItemEditArgs) (*workItemEditResult, error) {
+		got = args.Update.Operations
+		return &workItemEditResult{WorkItem: args.WorkItem}, nil
+	}, activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemUpdate})
+
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		revs, err := (&WorkItem{ConnectionName: "test", Key: "SRC-1"}).Read(ctx, WithFieldParticipation([]string{"labels"}))
+		if err != nil {
+			return err
+		}
+		return (&WorkItem{ConnectionName: "test", Key: "DST-1"}).Write(ctx, revs)
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]map[string]any{"labels": {{"add": "gpu"}, {"add": "urgent"}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("operations = %v, want %v", got, want)
 	}
 }
 
