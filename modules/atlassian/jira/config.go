@@ -5,6 +5,7 @@ package jira
 
 import (
 	"fmt"
+	"maps"
 	"net/mail"
 	"reflect"
 	"slices"
@@ -486,6 +487,9 @@ func newConfigFromWorkItem(ctx workflow.Context, workitem *WorkItem, options ...
 		delete(result.FieldMap.Fields, "updated")
 		cfg.FieldValues = result.FieldMap.Fields
 		cfg.FieldsMetadata = make(map[string]*atlassian.WorkItemFieldMetadata)
+		if !cfg.forWrite {
+			cfg.describeNamedFields(ctx, result.FieldMap)
+		}
 
 		if _, ok := result.FieldMap.EditMeta.Fields["comment"]; !ok {
 			// comment metadata probably won't be available, it
@@ -570,13 +574,40 @@ func newConfigFromWorkItem(ctx workflow.Context, workitem *WorkItem, options ...
 	return cfg, nil
 }
 
+// describeNamedFields adds the fields a read names to the edit metadata. Jira leaves
+// out the ones that can't be edited, on closed work items for example, but their
+// values still can be read. Wildcards don't add any, so copying every field from
+// one work item to another doesn't carry over things like its project.
+func (cfg *config) describeNamedFields(ctx workflow.Context, item *atlassian.WorkItemScheme) {
+	if item.EditMeta == nil {
+		item.EditMeta = &atlassian.WorkItemEditMeta{}
+	}
+	if item.EditMeta.Fields == nil {
+		item.EditMeta.Fields = make(map[string]*atlassian.WorkItemFieldMetadata)
+	}
+	missing := make(map[string]*atlassian.WorkItemFieldMetadata)
+	for id, name := range wfutil.Iterate(item.Names) {
+		named := slices.ContainsFunc(cfg.FieldParticipation, func(f string) bool {
+			return strings.EqualFold(f, id) || strings.EqualFold(f, name)
+		})
+		if named && item.EditMeta.Fields[id] == nil && item.Schema[id] != nil {
+			missing[id] = &atlassian.WorkItemFieldMetadata{Key: id, Name: name, Schema: item.Schema[id]}
+		}
+	}
+	// Rendering a field can run an activity that recorded histories don't have.
+	if len(missing) > 0 && workflow.GetVersion(ctx, "jira-read-off-screen-fields", workflow.DefaultVersion, 1) == 1 {
+		maps.Copy(item.EditMeta.Fields, missing)
+	}
+}
+
 type ConfigOption func(opts *config)
 
 // WithFieldParticipation lists the fields to include, by ID or display name.
 // Precede a name with "-" to exclude it; the last matching entry wins. For a
 // read, an empty list means status and summary and ["*all"] means every
 // field. Exclusions on their own apply to that default, so ["-summary"] reads
-// status only; use ["*all", "-comment"] to read everything but comments. For a
+// status only; use ["*all", "-comment"] to read everything but comments. "*all"
+// covers the fields on the edit screen; name any other field to read it. For a
 // write, the list filters revisions and defaults to all of them.
 func WithFieldParticipation(fields []string) ConfigOption {
 	return func(opts *config) {

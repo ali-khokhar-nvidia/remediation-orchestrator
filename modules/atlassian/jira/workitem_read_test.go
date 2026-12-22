@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -479,4 +480,84 @@ func keys(m map[string]bool) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+func TestReadReturnsNamedFieldsOffTheEditScreen(t *testing.T) {
+	hostname := &models.IssueFieldSchemaScheme{Type: "string", Custom: "textfield"}
+	onScreen := &atlassian.WorkItemEditMeta{Fields: map[string]*atlassian.WorkItemFieldMetadata{
+		"summary": {Name: "Summary", Key: "summary", Schema: &models.IssueFieldSchemaScheme{Type: "string", System: "summary"}},
+	}}
+	tests := []struct {
+		name     string
+		fields   []string
+		editMeta *atlassian.WorkItemEditMeta
+		want     map[string]any
+	}{
+		{name: "by name", fields: []string{"hostname"}, editMeta: onScreen, want: map[string]any{"Hostname": "node-1"}},
+		{name: "by ID", fields: []string{"customfield_1"}, editMeta: onScreen, want: map[string]any{"Hostname": "node-1"}},
+		{name: "excluded", fields: []string{"Hostname", "-Hostname"}, editMeta: onScreen, want: map[string]any{}},
+		{name: "unassigned", fields: []string{"assignee"}, editMeta: onScreen, want: map[string]any{"assignee": ""}},
+		// A copy would carry the source's project and reporter along.
+		{name: "all fields", fields: []string{"*all", "-comment"}, editMeta: onScreen, want: map[string]any{"summary": "Broken node"}},
+		{name: "nothing is editable", editMeta: &atlassian.WorkItemEditMeta{Fields: map[string]*atlassian.WorkItemFieldMetadata{}}, want: map[string]any{"summary": "Broken node"}},
+		{name: "no edit metadata", fields: []string{"Hostname"}, want: map[string]any{"Hostname": "node-1"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+			env.RegisterActivityWithOptions(func(context.Context, workItemGetArgs) (*workItemGetResult, error) {
+				return &workItemGetResult{FieldMap: &atlassian.WorkItemScheme{
+					Key:      "DEMO-1",
+					EditMeta: test.editMeta,
+					Names: map[string]string{
+						"assignee": "Assignee", "customfield_1": "Hostname", "project": "Project", "status": "Status", "summary": "Summary",
+					},
+					Schema: map[string]*models.IssueFieldSchemaScheme{
+						"assignee":      {Type: "user", System: "assignee"},
+						"customfield_1": hostname,
+						"project":       {Type: "project", System: "project"},
+						"status":        {Type: "status", System: "status"},
+						"summary":       {Type: "string", System: "summary"},
+					},
+					Fields: map[string]any{
+						"assignee":      nil,
+						"created":       "2026-06-29T12:00:00.000+0000",
+						"updated":       "2026-06-29T12:00:00.000+0000",
+						"customfield_1": "node-1",
+						"project":       map[string]any{"key": "DEMO"},
+						"status":        map[string]any{"id": "1", "name": "Closed"},
+						"summary":       "Broken node",
+					},
+				}}, nil
+			}, activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemFieldMap})
+			env.RegisterActivityWithOptions(func(context.Context, workItemChangeLogArgs) (*workItemChangeLogResult, error) {
+				return &workItemChangeLogResult{}, nil
+			}, activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemChangeLog})
+			env.RegisterActivityWithOptions(func(context.Context, serverInfoArgs) (*serverInfoResult, error) {
+				return &serverInfoResult{Info: &models.ServerInformationScheme{BaseURL: "https://jira.example.com"}}, nil
+			}, activity.RegisterOptions{Name: ModuleName + "/" + ActivityServerInfo})
+			env.RegisterActivityWithOptions(func(context.Context, workItemPropertiesArgs) (*workItemPropertiesResult, error) {
+				return &workItemPropertiesResult{}, nil
+			}, activity.RegisterOptions{Name: ModuleName + "/" + ActivityWorkItemProperties})
+
+			got := map[string]any{}
+			env.ExecuteWorkflow(func(ctx workflow.Context) error {
+				revs, err := (&WorkItem{ConnectionName: "test", Key: "DEMO-1"}).Read(ctx, WithFieldParticipation(test.fields))
+				for _, rev := range revs {
+					if rev.Element() == messaging.ElementStatus {
+						continue // never on the edit screen, always readable
+					}
+					name := fieldIDForRevision(rev)
+					got[name] = FieldValue(revs, name, messaging.FormatText)
+				}
+				return err
+			})
+			if err := env.GetWorkflowError(); err != nil {
+				t.Fatalf("Read failed: %v", err)
+			}
+			if !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("fields = %v, want %v", got, test.want)
+			}
+		})
+	}
 }

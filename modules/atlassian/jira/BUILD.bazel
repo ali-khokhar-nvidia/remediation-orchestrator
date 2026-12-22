@@ -87,6 +87,7 @@ go_test(
         "transition_graph_test.go",
         "user_test.go",
         "work_type_scope_test.go",
+        "workitem_read_replay_test.go",
         "workitem_read_test.go",
         "workitem_updates_test.go",
         "workitem_write_test.go",
