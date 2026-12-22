@@ -709,7 +709,7 @@ func TestBindStarFnArgs_DeprecatedWithOptionalArgument(t *testing.T) {
 			if len(signature.requiredParams) != test.wantSignatureSize {
 				t.Errorf("selected signature has %d parameters, want %d", len(signature.requiredParams), test.wantSignatureSize)
 			}
-			goArguments, err := toGoFnArguments("example", inputs.explicit, signature, bound)
+			goArguments, err := toGoFnArguments(&starlark.Thread{}, "example", inputs.explicit, signature, bound)
 			if err != nil {
 				t.Fatalf("toGoFnArguments() error = %v", err)
 			}

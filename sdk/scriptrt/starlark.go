@@ -229,8 +229,8 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 		if param.Optional {
 			seenOptional = true
 			if param.Default == nil {
-				if t == reflect.TypeFor[*starlark.Function]() {
-					param.Default = (*starlark.Function)(nil)
+				if t == reflect.TypeFor[*starlark.Function]() || t == reflect.TypeFor[*Callback]() {
+					param.Default = reflect.Zero(t).Interface()
 				} else if t != reflect.TypeFor[starlark.Callable]() {
 					return nil, fmt.Errorf("optional param %s must have a default value", param.Name)
 				}
@@ -243,7 +243,12 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 			return nil, fmt.Errorf("optional params must come after required params")
 		}
 
-		starType, err := toStarType(rt, t.String())
+		// Callback is a Go parameter type. Scripts still pass a function.
+		scriptType := t
+		if t == reflect.TypeFor[*Callback]() {
+			scriptType = reflect.TypeFor[*starlark.Function]()
+		}
+		starType, err := toStarType(rt, scriptType.String())
 		if err != nil {
 			return nil, fmt.Errorf("couldn't convert param %s with type %s to starlark type: %w", param.Name, t.String(), err)
 		}
@@ -337,7 +342,9 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - The Go function must return an error type.
 //   - Document the script arguments in order, omitting the implicit parameters.
 //   - Optional parameters must come after required parameters.
-//   - Optional parameters must provide default values except for *starlark.Function and starlark.Callable.
+//   - Use *Callback for functions registered during file evaluation and invoked later.
+//     An optional *Callback defaults to nil and accepts None.
+//   - Optional parameters must provide default values except for *Callback, *starlark.Function and starlark.Callable.
 //     A default map or slice can only hold strings, numbers and bools, and each call gets its own
 //     copy. A default Starlark value is frozen. Any other default, such as a pointer, is the same one
 //     in every call, so the function must not change it.

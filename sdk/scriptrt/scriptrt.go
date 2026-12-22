@@ -50,6 +50,7 @@ var (
 	temporalLocalKey             = "temporal-context"
 	localStorageInWorkflowCtxKey = "workflow-context-local-storage"
 	metadataValidationLocalKey   = "metadata-validation"
+	callbackOwnerKey             = "scriptrt.callbackOwner"
 )
 
 const (
@@ -542,6 +543,11 @@ func (s *Session) executeGlobal() error {
 		}
 
 		thread := s.getThread()
+		// Only this file's evaluation can bind callbacks. Clear the owner
+		// even if a built-in retains the thread or a clone of it.
+		owner := callbackOwner{rt: s.rt, name: s.script.Name}
+		thread.SetLocal(callbackOwnerKey, &owner)
+		defer func() { owner = callbackOwner{} }()
 		globals, err = prog.Init(thread, builtIns)
 		//workflowcheck:ignore freezing Starlark globals iterates a map in order-independent fashion, matching starlark.ExecFileOptions
 		globals.Freeze()

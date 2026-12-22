@@ -112,6 +112,16 @@ func (e *Entrypoint) Workflow() *Workflow {
 	return e.workflow
 }
 
+// Callback returns a stored callback. An omitted optional function is stored
+// as a nil *Callback. A missing key or a different option type is an error.
+func (e *Entrypoint) Callback(key string) (*Callback, error) {
+	cb, err := GetEntrypointOpt[*Callback](e, key)
+	if err != nil {
+		return nil, err
+	}
+	return *cb, nil
+}
+
 // NewTestEntrypoint creates an Entrypoint for testing. Name(), Type(),
 // WorkflowName(), ScriptID(), and ScriptName() are populated; other methods may
 // return zero values or panic if used.
