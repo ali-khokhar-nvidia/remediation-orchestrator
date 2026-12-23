@@ -133,7 +133,7 @@ func TestNautobot_BasicExports(t *testing.T) {
 		t.Error("StarTypes should return types")
 	}
 	if dict := m.Bindings(); len(dict) == 0 {
-		t.Error("ToStarDict should return functions")
+		t.Error("Bindings should return functions")
 	}
 }
 
@@ -313,7 +313,7 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 	}
 	for _, tc := range tests {
 		if _, ok := tc.module.Bindings()[getDeviceScopeStarFn]; !ok {
-			t.Fatalf("ToStarDict()[%q] missing; the binding must exist on every deployment", getDeviceScopeStarFn)
+			t.Fatalf("Bindings()[%q] missing; the binding must exist on every deployment", getDeviceScopeStarFn)
 		}
 	}
 

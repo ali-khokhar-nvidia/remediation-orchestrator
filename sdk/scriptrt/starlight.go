@@ -653,7 +653,7 @@ func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, 
 		if s == nil {
 			return nil, nil, fmt.Errorf("%s can only be called while a script loads", name)
 		}
-		declarer = &Declarer{session: s}
+		declarer = &Declarer{call: &declaringCall{session: s}}
 		args = slices.Insert(args, 0, reflect.ValueOf(declarer))
 	}
 	if inputs.thread {

@@ -10,7 +10,7 @@ package testnames
 import "strings"
 
 // ScreenTestEntrypointPrefix is the prefix that distinguishes a screen test entrypoint from a
-// regular one. It is added when the entrypoint is registered with core.RegisterEntrypoint().
+// regular one. It is added when a script registers the test.
 const ScreenTestEntrypointPrefix = "screen_test_"
 
 // NormalizeTestWorkflowName returns the entrypoint-prefixed form of a screen test workflow name.

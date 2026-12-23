@@ -5,6 +5,7 @@ package scriptrt
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -15,8 +16,11 @@ import (
 )
 
 // declaringModule declares workflows and triggers for scripts. kept is the
-// Declarer of the last trigger call.
-type declaringModule struct{ kept *Declarer }
+// Declarer of the last trigger call, and copied is a copy of it.
+type declaringModule struct {
+	kept   *Declarer
+	copied Declarer
+}
 
 func (*declaringModule) Doc() string { return "A module that declares workflows and triggers." }
 
@@ -28,7 +32,7 @@ func (m *declaringModule) Bindings() StarDict {
 			}),
 		"triggers": MakeStarFn("Declare a trigger for each name.", []Param{{Name: "wf", Doc: "Workflow."}, {Name: "names", Doc: "Names."}}, nil,
 			func(d *Declarer, wf *Workflow, names []string) error {
-				m.kept = d
+				m.kept, m.copied = d, *d
 				for _, name := range names {
 					if err := d.Trigger(wf, name, EntrypointTypeOnDrainNode, nil, nil); err != nil {
 						return err
@@ -39,13 +43,13 @@ func (m *declaringModule) Bindings() StarDict {
 	}
 }
 
-func loadDeclaringScript(t *testing.T, m *declaringModule, name string, files map[string]string) (*Session, error) {
+func loadDeclaringScript(t *testing.T, m *declaringModule, name string, files map[string]string, options ...SessionOption) (*Session, error) {
 	t.Helper()
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithModule("declare", m)))
 	source := func(_ context.Context, name string) (*Script, error) {
 		return &Script{Name: name, Contents: files[name]}, nil
 	}
-	return rt.LoadScript(&Script{Name: name, Contents: files[name]}, WithScriptSource(source))
+	return rt.LoadScript(&Script{Name: name, Contents: files[name]}, append(options, WithScriptSource(source))...)
 }
 
 // declared returns the script's triggers and its workflows' own entrypoints.
@@ -92,6 +96,30 @@ func TestLoadingScriptOwnsDeclarationsFromHelper(t *testing.T) {
 		}
 		if wf, err := s.GetWorkflow("repair"); err != nil || wf.Script != name+".star" {
 			t.Errorf("GetWorkflow() = %+v, %v, want a workflow of %s.star", wf, err, name)
+		}
+	}
+}
+
+// Checking a script before it is accepted reads the source of a workflow that does
+// not document what it returns. That source can be in a file that the script loads.
+func TestValidationReadsSourceOfHelper(t *testing.T) {
+	for _, test := range []struct{ name, script string }{
+		{name: "helper declares its function", script: "load('helper.star', 'setup')\nsetup()\n"},
+		{name: "script declares helper's function", script: "load('helper.star', 'repair')\ndeclare.workflow(repair)\n"},
+	} {
+		for body, want := range map[string]string{"pass": "", "return 1": "requires a Returns docstring section"} {
+			t.Run(test.name+"/"+body, func(t *testing.T) {
+				_, err := loadDeclaringScript(t, &declaringModule{}, "main.star", map[string]string{
+					"main.star":   test.script,
+					"helper.star": "def repair():\n    \"\"\"Repair a node.\"\"\"\n    " + body + "\n\ndef setup():\n    declare.workflow(repair)\n",
+				}, WithValidationSession())
+				if want == "" && err != nil {
+					t.Errorf("a documented workflow was refused: %v", err)
+				}
+				if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+					t.Errorf("error = %v, want %q", err, want)
+				}
+			})
 		}
 	}
 }
@@ -169,10 +197,12 @@ declare.workflow(drain)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.kept.Trigger(wf, "kept", EntrypointTypeOnDrainNode, nil, nil); err == nil {
-		t.Error("a module declared a trigger after its call returned")
-	}
-	if _, err := m.kept.Workflow(wf.MainFn, nil, nil, nil, nil, 0); err == nil {
-		t.Error("a module declared a workflow after its call returned")
+	for name, d := range map[string]*Declarer{"kept": m.kept, "copied": &m.copied, "new": {}} {
+		if err := d.Trigger(wf, "late", EntrypointTypeOnDrainNode, nil, nil); err == nil {
+			t.Errorf("a %s Declarer declared a trigger after the call returned", name)
+		}
+		if _, err := d.Workflow(wf.MainFn, nil, nil, nil, nil, 0); !errors.Is(err, errDeclarerClosed) {
+			t.Errorf("a %s Declarer declared a workflow after the call returned: %v", name, err)
+		}
 	}
 }

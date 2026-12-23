@@ -68,7 +68,7 @@ register_workflow(my_workflow)
 
 - Script names are paths from the tenant's `scripts/` folder, such as `plans/network/healthcheck.star`. They end in `.star` and contain exactly one period.
 - `load()` must appear at the top level (not inside functions).
-- Loaded scripts run in isolation — they cannot mutate the importing script's state.
+- Loaded scripts run in isolation: loading one adds nothing to your script. When your script calls one of its functions, the workflows and triggers that the function declares belong to your script.
 - Private symbols (names starting with `_`) cannot be loaded.
 - Circular dependencies are detected and rejected.
 

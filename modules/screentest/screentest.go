@@ -320,7 +320,7 @@ const (
 	ScreenTestEntrypoint scriptrt.EntrypointType = "screen_test"
 
 	// ScreenTestEntrypointPrefix is the prefix we add to an entrypoint to differentiate a screentest entrypoint from a regular entrypoint.
-	// The prefix is added when we are registering the entrypoint with core.RegisterEntrypoint().
+	// The prefix is added when a script registers the test.
 	// It is defined in testnames because the pipeline reset store normalizes against it too.
 	ScreenTestEntrypointPrefix = testnames.ScreenTestEntrypointPrefix
 
