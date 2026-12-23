@@ -1142,8 +1142,8 @@ func matchWorkItemCaseJQLs(ctx context.Context, clients *jiraClientProvider, ite
 	return matched, errs
 }
 
-// errSharedSearchRejected means Jira refused a search for several work items. One that no
-// longer exists can be enough for that, so they have to be checked one at a time.
+// errSharedSearchRejected means Jira refused a search for several work items. A single one can
+// be the cause, so they have to be checked one at a time.
 var errSharedSearchRejected = errors.New("search for several work items rejected")
 
 // searchWorkItemCaseJQL returns the IDs of the work items that match. The items at indices
