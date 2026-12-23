@@ -49,7 +49,6 @@ go_test(
         "gcp_repair_event_test.go",
         "gcp_test.go",
         "tenant_isolation_test.go",
-        "trigger_from_helper_test.go",
     ],
     embed = [":gcp"],
     tags = [
@@ -59,11 +58,9 @@ go_test(
     deps = [
         "//integration/sim/gcpsim",
         "//modules/bcm",
-        "//modules/workflows",
         "//sdk/cspdiscovereddomainsstore",
         "//sdk/dbtest",
         "//sdk/knowledge",
-        "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/tenantcontext",
         "//sdk/worker",

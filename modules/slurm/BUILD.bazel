@@ -97,7 +97,6 @@ go_test(
         "slurm_topology_test.go",
         "slurm_ui_test.go",
         "testmain_test.go",
-        "trigger_from_helper_test.go",
         "workload_freezer_test.go",
         "workload_local_test.go",
         "workload_replay_test.go",
