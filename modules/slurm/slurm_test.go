@@ -3356,7 +3356,7 @@ func TestOnReserveNodeInvalidReservationPattern(t *testing.T) {
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
 			"slurm module",
 			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-				return sm.ToStarDict(s, l)
+				return sm.Bindings()
 			},
 			sm.StarTypes()...,
 		)),

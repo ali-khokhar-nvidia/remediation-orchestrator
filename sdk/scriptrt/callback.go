@@ -6,6 +6,7 @@ package scriptrt
 import (
 	"context"
 
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -31,10 +32,16 @@ func (c *Callback) Name() string {
 
 // Execute calls the function in a workflow using the runtime that loaded it.
 func (c *Callback) Execute(ctx workflow.Context, args map[string]any) (*ExecuteHandle, error) {
-	return ExecuteFn(ctx, c.owner.rt, c.fn, args)
+	logger := workflow.GetLogger(ctx)
+	base := WithTemporalThreadModifier(ctx)
+	return executeFn(logger, workflow.GetMetricsHandler(ctx), c.owner.rt, c.fn, args, func(t *starlark.Thread) {
+		base(t)
+		setScriptLogger(t, logger, c.owner.name)
+	})
 }
 
 // ExecuteInActivity calls the function on a fresh activity thread.
 func (c *Callback) ExecuteInActivity(ctx context.Context, args map[string]any, modifiers ...ThreadModifier) (*ExecuteHandle, error) {
-	return ExecuteFnInActivity(ctx, c.owner.rt, c.fn, args, modifiers...)
+	own := func(t *starlark.Thread) { setScriptLogger(t, activity.GetLogger(ctx), c.owner.name) }
+	return ExecuteFnInActivity(ctx, c.owner.rt, c.fn, args, append([]ThreadModifier{own}, modifiers...)...)
 }

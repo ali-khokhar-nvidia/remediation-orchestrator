@@ -3,10 +3,10 @@
 
 package logging
 
-// ModuleConfig has no settings; logging uses the existing session logger.
+// ModuleConfig has no settings; ScriptRT supplies the logger.
 type ModuleConfig struct{}
 
-// Validate accepts the empty configuration because logging uses session settings.
+// Validate accepts the empty configuration.
 func (ModuleConfig) Validate() error { return nil }
 
 // AutoLoad makes logging available to every tenant without a configuration table.

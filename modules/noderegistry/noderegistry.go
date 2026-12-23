@@ -231,6 +231,9 @@ type Module struct {
 	kg              knowledge.Graph
 	config          *ModuleConfig
 	entrypointStore store.Store
+	// logger is only for the cluster_id warning, which is also written on replays. The
+	// logger that ScriptRT supplies to a function drops those.
+	logger *slog.Logger
 
 	// clusterID is the deployment cluster ID the loader resolved, see
 	// modules.Config.ClusterID. It is empty for non-slurm deployments, where
@@ -262,12 +265,12 @@ const (
 	MetricNodeRegistryEmptySystemNodeIDTotal = "maestro_noderegistry_empty_system_node_id_total"
 )
 
-func NewModule(w worker.Worker, pool *pgxpool.Pool, metrics *metrics.Module, entrypoints store.Store, kg knowledge.Graph, config *ModuleConfig, clusterID string, syncRunBuffers *SyncRunBuffers, tenantWorkflowExecutor *workflowexec.TenantExecutor) (*Module, error) {
+func NewModule(w worker.Worker, pool *pgxpool.Pool, metrics *metrics.Module, entrypoints store.Store, kg knowledge.Graph, config *ModuleConfig, clusterID string, syncRunBuffers *SyncRunBuffers, tenantWorkflowExecutor *workflowexec.TenantExecutor, logger *slog.Logger) (*Module, error) {
 	if config == nil {
 		config = &ModuleConfig{}
 	}
 	ns := newNodeRegistryStore(pool, metrics, syncRunBuffers)
-	nm := &Module{pool: pool, store: ns, kg: kg, config: config, entrypointStore: entrypoints, clusterID: clusterID}
+	nm := &Module{pool: pool, store: ns, kg: kg, config: config, entrypointStore: entrypoints, clusterID: clusterID, logger: logger}
 
 	nm.getNodeByIDFn = temporalutil.RegisterActivity(w, "noderegistry", "get_node_by_id", ns.getNodeByID, temporalutil.DefaultFastTimeout, temporalutil.WithActivityRetryPolicy(&temporal.RetryPolicy{
 		MaximumAttempts: 1,
@@ -352,7 +355,7 @@ func (n *Module) recordListNodesClusterIDFilterUsage(clusterIDFilter string, exa
 	telemetry.RecordClusterIDUsageWorkflow(listNodesExactClusterIDsFilterFunction, exactClusterIDsToken)
 }
 
-func (n *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (n *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"get_node": scriptrt.MakeStarFn(
 			"Get a node by its datacenter node ID.",
@@ -389,7 +392,7 @@ func (n *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "nodes", Doc: "Iterator over the list of datacenter node objects."},
 			},
-			func(t *starlark.Thread, datacenterNodeID, clusterID, hostname, syncStatusStr string, exactDatacenterNodeIDs, exactClusterIDs, exactHostnames, exactTags, exactCategories []string) (*scriptrt.ListIterator[*DatacenterNode], error) {
+			func(t *starlark.Thread, l *slog.Logger, datacenterNodeID, clusterID, hostname, syncStatusStr string, exactDatacenterNodeIDs, exactClusterIDs, exactHostnames, exactTags, exactCategories []string) (*scriptrt.ListIterator[*DatacenterNode], error) {
 				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
 				if !ok {
 					return nil, fmt.Errorf("cannot call list_nodes from outside temporal workflow")
@@ -399,10 +402,10 @@ func (n *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				// gate measures what callers actually pass.
 				n.recordListNodesClusterIDFilterUsage(clusterID, exactClusterIDs)
 				if clusterID != "" {
-					s.Runtime().LogClusterIDFilterUsage(ctx, listNodesClusterIDFilterFunction, clusterID)
+					scriptrt.LogClusterIDFilterUsage(ctx, n.logger, listNodesClusterIDFilterFunction, clusterID)
 				}
 				if len(exactClusterIDs) > 0 {
-					s.Runtime().LogClusterIDFilterUsage(ctx, listNodesExactClusterIDsFilterFunction, strings.Join(exactClusterIDs, ","))
+					scriptrt.LogClusterIDFilterUsage(ctx, n.logger, listNodesExactClusterIDsFilterFunction, strings.Join(exactClusterIDs, ","))
 				}
 
 				var syncStatus SyncStatus

@@ -5,6 +5,7 @@ package logging
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -124,6 +125,71 @@ func TestLoggingUsesWorkflowLoggerWithoutActivities(t *testing.T) {
 		if record[key] != want {
 			t.Errorf("log[%q] = %v, want %v", key, record[key], want)
 		}
+	}
+}
+
+// A saved function logs for the workflow or activity that runs it, under the script
+// that registered it. The load that registered it is over by then.
+func TestSavedCallbackLogsWhereItRuns(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		run  func(suite *testsuite.WorkflowTestSuite, check *scriptrt.Callback) error
+	}{
+		{name: "workflow", run: func(suite *testsuite.WorkflowTestSuite, check *scriptrt.Callback) error {
+			env := suite.NewTestWorkflowEnvironment()
+			env.ExecuteWorkflow(func(ctx workflow.Context) error {
+				_, err := check.Execute(ctx, nil)
+				return err
+			})
+			return env.GetWorkflowError()
+		}},
+		{name: "activity", run: func(suite *testsuite.WorkflowTestSuite, check *scriptrt.Callback) error {
+			env := suite.NewTestActivityEnvironment()
+			runCheck := func(ctx context.Context) error {
+				_, err := check.ExecuteInActivity(ctx, nil)
+				return err
+			}
+			env.RegisterActivity(runCheck)
+			_, err := env.ExecuteActivity(runCheck)
+			return err
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var loadOutput, runOutput bytes.Buffer
+			var saved *scriptrt.Callback
+			callbacks := scriptrt.ModuleFunc("Save a callback.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+				return scriptrt.StarDict{"save": scriptrt.MakeStarFn("Save a callback.", []scriptrt.Param{{Name: "fn", Doc: "Function."}}, nil,
+					func(fn *scriptrt.Callback) error {
+						saved = fn
+						return nil
+					})}
+			})
+			runtime := scriptrt.NewRuntimeWithModules(captureLogger(t, &loadOutput, slog.LevelInfo),
+				scriptrt.NewModules(scriptrt.WithModule("logging", NewModule()), scriptrt.WithBuiltin(callbacks)))
+			shared := &scriptrt.Script{Name: "shared.star", Contents: "def check():\n    logging.info(\"checked\")\n"}
+			if _, err := runtime.LoadScript(&scriptrt.Script{Name: "repair.star", Contents: "load(\"shared.star\", \"check\")\nsave(check)\n"},
+				scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{shared.Name: shared})); err != nil {
+				t.Fatal(err)
+			}
+
+			var suite testsuite.WorkflowTestSuite
+			suite.SetLogger(temporallog.NewStructuredLogger(captureLogger(t, &runOutput, slog.LevelInfo).With("run", "poller")))
+			if err := test.run(&suite, saved); err != nil {
+				t.Fatal(err)
+			}
+			if loadOutput.Len() > 0 {
+				t.Errorf("logged for the load: %s", &loadOutput)
+			}
+			var record map[string]any
+			if err := json.Unmarshal(runOutput.Bytes(), &record); err != nil {
+				t.Fatalf("%v in the output of the run: %q", err, &runOutput)
+			}
+			for key, want := range map[string]any{"run": "poller", "script_name": "repair.star", "msg": "checked"} {
+				if record[key] != want {
+					t.Errorf("log[%q] = %v, want %v", key, record[key], want)
+				}
+			}
+		})
 	}
 }
 

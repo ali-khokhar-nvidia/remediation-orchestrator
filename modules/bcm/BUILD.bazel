@@ -36,7 +36,6 @@ go_library(
         "//sdk/temporalutil",
         "//sdk/wfutil",
         "//sdk/worker",
-        "//third_party/starlark-go/starlark",
         "@com_github_google_uuid//:uuid",
         "@com_github_oracle_oci_go_sdk_v65//core",
         "@io_opentelemetry_go_contrib_instrumentation_net_http_otelhttp//:otelhttp",

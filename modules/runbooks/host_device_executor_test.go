@@ -33,7 +33,7 @@ func TestDeviceRealSSHBoundary(t *testing.T) {
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	flags := featureflags.NewMockFeatureFlags(nil)
 	w := workertest.NewRecordingWorker()
-	nodes, err := noderegistry.NewModule(w, nil, metrics.NewModule(w, noop.NewMeterProvider(), "test", slogt.New(t)), nil, nil, nil, "", nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
+	nodes, err := noderegistry.NewModule(w, nil, metrics.NewModule(w, noop.NewMeterProvider(), "test", slogt.New(t)), nil, nil, nil, "", nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle), slogt.New(t))
 	if err != nil {
 		t.Fatal(err)
 	}
