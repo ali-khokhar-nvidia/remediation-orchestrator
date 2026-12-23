@@ -112,7 +112,7 @@ func TestPipelineEligibleNodesFilterStarlarkHelpers(t *testing.T) {
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
@@ -381,7 +381,7 @@ func TestPipelineDomainThresholdOverrideStarlarkHelpers(t *testing.T) {
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
@@ -725,7 +725,7 @@ func TestE2EDynamicThresholdTagsStarlarkHelpers(t *testing.T) {
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
@@ -1618,7 +1618,7 @@ def main():
 				scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 					m.Doc(),
 					func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-						return m.ToStarDict(s, logger)
+						return m.Bindings()
 					},
 					m.StarTypes()...,
 				)),

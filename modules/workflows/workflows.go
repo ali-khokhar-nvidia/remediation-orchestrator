@@ -4,12 +4,8 @@
 package workflows
 
 import (
-	"fmt"
-	"log/slog"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 )
@@ -28,13 +24,7 @@ func (wm *workflowsModule) Doc() string {
 	return "This module provides functionality for registering workflows."
 }
 
-func (wm *workflowsModule) StarTypes() []scriptrt.StarType {
-	return []scriptrt.StarType{
-		scriptrt.MakeStarTypeWithName("A workflow object.", &scriptrt.Workflow{}, "workflows.Workflow"),
-	}
-}
-
-func (wm *workflowsModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (wm *workflowsModule) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"register_workflow": scriptrt.MakeStarFn(
 			"Register a workflow.",
@@ -50,7 +40,7 @@ func (wm *workflowsModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scrip
 			[]scriptrt.Return{
 				{Name: "workflow", Doc: "The workflow object."},
 			},
-			func(t *starlark.Thread,
+			func(d *scriptrt.Declarer,
 				mainFn *starlark.Function,
 				workflowIDFunc *starlark.Function,
 				onErrorFunc *starlark.Function,
@@ -59,26 +49,8 @@ func (wm *workflowsModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) scrip
 				maxConcurrency int,
 				circuitBreaker map[string]any,
 			) (*scriptrt.Workflow, error) {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return nil, fmt.Errorf("cannot call register_workflow in a temporal workflow")
-				}
-
-				if err := s.ValidateWorkflowDocstring(mainFn); err != nil {
-					return nil, fmt.Errorf("invalid docstring for workflow function %s: %w", mainFn.Name(), err)
-				}
-
 				// Circuit breakers are now managed through the web UI, not during registration
-				wf, err := s.RegisterWorkflow(mainFn, workflowIDFunc, onErrorFunc, onCancelFunc, queryFunc, maxConcurrency, nil)
-				if err != nil {
-					return nil, fmt.Errorf("failed to register workflow: %w", err)
-				}
-
-				err = core.RegisterEntrypoint(s, wf, mainFn.Name(), scriptrt.EntrypointTypeHTTP, nil, nil)
-				if err != nil {
-					return nil, fmt.Errorf("failed to register workflow entrypoint: %w", err)
-				}
-
-				return wf, nil
+				return d.Workflow(mainFn, workflowIDFunc, onErrorFunc, onCancelFunc, queryFunc, maxConcurrency)
 			},
 			scriptrt.AllowDuringValidation(),
 		),

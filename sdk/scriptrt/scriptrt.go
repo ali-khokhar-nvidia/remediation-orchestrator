@@ -51,7 +51,7 @@ var (
 	temporalLocalKey             = "temporal-context"
 	localStorageInWorkflowCtxKey = "workflow-context-local-storage"
 	metadataValidationLocalKey   = "metadata-validation"
-	callbackOwnerKey             = "scriptrt.callbackOwner"
+	loadingSessionKey            = "scriptrt.loadingSession"
 )
 
 const (
@@ -116,6 +116,7 @@ type Session struct {
 
 	execLock sync.Mutex
 
+	loading     bool // the script runs its top level right now
 	initialized bool
 	globals     starlark.StringDict
 
@@ -194,6 +195,7 @@ func (rt *Runtime) ModuleLoaded(moduleName string) bool {
 
 func (rt *Runtime) registerStarTypes(modules *Modules) {
 	rt.registerStarType("", MakeStarType("File is a struct to pass file/blob like data around.", &File{}))
+	rt.registerStarType("", MakeStarTypeWithName("A workflow object.", &Workflow{}, "workflows.Workflow"))
 
 	for _, module := range modules.builtinModules {
 		if hasStarTypes, ok := module.(HasStarTypes); ok {
@@ -560,11 +562,9 @@ func (s *Session) executeGlobal() error {
 		}
 
 		thread := s.getThread()
-		// Only this file's evaluation can bind callbacks. Clear the owner
-		// even if a built-in retains the thread or a clone of it.
-		owner := callbackOwner{rt: s.rt, name: s.script.Name}
-		thread.SetLocal(callbackOwnerKey, &owner)
-		defer func() { owner = callbackOwner{} }()
+		thread.SetLocal(loadingSessionKey, s)
+		s.loading = true
+		defer func() { s.loading = false }()
 		globals, err = prog.Init(thread, builtIns)
 		//workflowcheck:ignore freezing Starlark globals iterates a map in order-independent fashion, matching starlark.ExecFileOptions
 		globals.Freeze()

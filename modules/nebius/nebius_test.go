@@ -110,8 +110,8 @@ func TestSimulatorTransportRequiresLoopback(t *testing.T) {
 	}
 }
 
-func TestToStarDictExportsSupportedRuntimeAPIOnly(t *testing.T) {
-	dict := (&module{}).ToStarDict(nil, nil)
+func TestBindingsExportSupportedRuntimeAPIOnly(t *testing.T) {
+	dict := (&module{}).Bindings()
 	wantExports := []string{
 		"get_instance_by_id",
 		"get_instance_by_name",

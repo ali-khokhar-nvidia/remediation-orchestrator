@@ -32,7 +32,6 @@ go_library(
         "//sdk/temporalutil",
         "//sdk/tenantcontext",
         "//sdk/worker",
-        "//third_party/starlark-go/starlark",
         "@com_github_firebird_dc_firebird_proto_contracts//gen/go",
         "@io_temporal_go_sdk//activity",
         "@io_temporal_go_sdk//client",

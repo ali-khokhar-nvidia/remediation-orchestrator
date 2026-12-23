@@ -122,7 +122,7 @@ func TestMaintenancePollersPreserveCallbackPolicies(t *testing.T) {
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 			m.Doc(),
 			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(session, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
@@ -330,7 +330,7 @@ func TestOnMaintenanceEventRejectsAmbiguousSerializedWorkflowID(t *testing.T) {
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 			m.Doc(),
 			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(session, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
@@ -366,7 +366,7 @@ func TestOnMaintenanceEventRejectsInvalidSerializedWorkflowIDKey(t *testing.T) {
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 			m.Doc(),
 			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(session, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
@@ -460,7 +460,7 @@ func TestOnMaintenanceEventOnlyRegistersOutsideWorkflow(t *testing.T) {
 	m := &module{}
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(m.Doc(), m.ToStarDict, m.StarTypes()...)),
+		scriptrt.WithModule(ModuleName, m),
 	))
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def repair(event, bm):
@@ -493,7 +493,7 @@ def register_during_workflow():
 		_, executeErr := session.Execute(fn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
 		return executeErr
 	})
-	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "cannot call firebird.on_maintenance_event from a temporal workflow") {
+	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "firebird.on_maintenance_event can only be called while a script loads") {
 		t.Fatalf("workflow-time registration error = %v", err)
 	}
 	if _, err := session.GetEntrypoint(EntrypointTypeOnMaintenanceEvent, "late"); err == nil {

@@ -116,7 +116,7 @@ func TestSendPipelineNotificationStarlarkDispatchesWithoutSlackSender(t *testing
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
@@ -200,7 +200,7 @@ func TestSendPipelineNotificationsStarlarkDispatchesOneActivity(t *testing.T) {
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
