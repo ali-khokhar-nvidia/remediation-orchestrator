@@ -5,11 +5,13 @@ package jira
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
 )
@@ -107,6 +109,44 @@ func TestJiraClientProviderUsesCallerContextAndDoesNotCacheCancellation(t *testi
 	}
 	if calls := serverInfoCalls.Load(); calls != 1 {
 		t.Fatalf("server info called %d times, want 1 successful runtime detection", calls)
+	}
+}
+
+func TestJiraClientProviderQueueHonorsCallerDeadline(t *testing.T) {
+	detecting, answer := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(detecting)
+		<-answer
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"deploymentType":"Cloud"}`)
+	}))
+	defer server.Close()
+	provider := newJiraClientProvider(map[string]*ConnectionConfig{"example": basicJiraConnection(server.URL)})
+
+	first := make(chan error, 1)
+	go func() {
+		_, err := provider.Client(t.Context(), "example")
+		first <- err
+	}()
+	<-detecting
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
+	defer cancel()
+	queued := make(chan error, 1)
+	go func() {
+		_, err := provider.Client(ctx, "example")
+		queued <- err
+	}()
+	select {
+	case err := <-queued:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("queued call returned %v, want its deadline", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a queued call kept waiting for a hanging site after its own deadline")
+	}
+	close(answer)
+	if err := <-first; err != nil {
+		t.Errorf("the call that created the client failed: %v", err)
 	}
 }
 
