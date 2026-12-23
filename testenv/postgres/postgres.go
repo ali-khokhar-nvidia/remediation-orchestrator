@@ -67,14 +67,8 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 	runtimePath := filepath.Join(directory, "runtime")
 	databasePath := filepath.Join(directory, "data")
 	if cfg.TemplatePath != "" {
-		if err := os.MkdirAll(databasePath, 0o700); err != nil {
-			return nil, err
-		}
-		if err := copyDirContents(cfg.TemplatePath, databasePath); err != nil {
+		if err := copyTemplate(cfg.TemplatePath, databasePath); err != nil {
 			return nil, fmt.Errorf("copy PostgreSQL template: %w", err)
-		}
-		if err := removeMarkerFiles(databasePath); err != nil {
-			return nil, err
 		}
 	}
 	cleanupFailed := false
@@ -200,6 +194,24 @@ func stopDatabase(pg *embeddedpostgres.EmbeddedPostgres, binariesPath, databaseP
 		return fmt.Errorf("stop partially started PostgreSQL: %w: %s", stopErr, output)
 	}
 	return nil
+}
+
+// copyTemplate creates database as a writable copy of template.
+func copyTemplate(template, database string) error {
+	if cloned, err := cloneTemplate(template, database); cloned || err != nil {
+		return err
+	}
+	return copyFiles(template, database)
+}
+
+func copyFiles(template, database string) error {
+	if err := os.MkdirAll(database, 0o700); err != nil {
+		return err
+	}
+	if err := copyDirContents(template, database); err != nil {
+		return err
+	}
+	return removeMarkerFiles(database)
 }
 
 // copyDirContents copies the contents of src into dst (not src itself)
