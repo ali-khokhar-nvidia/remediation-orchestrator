@@ -35,6 +35,11 @@ type loadedModule struct {
 func (rt *Runtime) loadModule(name string, m Module) (*loadedModule, error) {
 	loaded := &loadedModule{Module: m, name: name}
 	switch m := m.(type) {
+	case interface {
+		sessionModule
+		sharedModule
+	}:
+		return nil, fmt.Errorf("%T has both Bindings and ToStarDict", m)
 	case sessionModule:
 		return loaded, nil
 	case sharedModule:

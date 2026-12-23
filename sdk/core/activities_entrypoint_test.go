@@ -354,7 +354,9 @@ func TestGetEntrypointIssuesScopedLookupAndResolves(t *testing.T) {
 	persistScheduleEntrypoint(t, ctx, st, m.Runtime, "other.star", "other_entrypoint")
 
 	cleanupCalls := 0
-	m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls})))
+	if err := m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls}))); err != nil {
+		t.Fatal(err)
+	}
 
 	a := &activities{store: st, runtime: m.Runtime, maestro: m}
 	var gotArgs getEntrypointsFromStoreArgs
@@ -405,7 +407,7 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "other.star", "other_entrypoint")
 
 			cleanupCalls := 0
-			m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{
+			if err := m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{
 				calls: &cleanupCalls,
 				cleanupFn: func(ctx workflow.Context) error {
 					cleanup := temporalutil.NewExecuteActivityFunc[struct{}, struct{}](
@@ -414,7 +416,9 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 					_, err := cleanup(ctx, struct{}{}).Get(ctx)
 					return err
 				},
-			})))
+			}))); err != nil {
+				t.Fatal(err)
+			}
 
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			cleanupActivities := 0

@@ -12,8 +12,9 @@ import (
 // Module gives scripts a set of functions and constants. Besides Doc, a module
 // has a Bindings() StarDict method that returns them. The runtime calls it once,
 // so the result cannot depend on a script. A module that still needs the session
-// or its logger has ToStarDict(*Session, *slog.Logger) StarDict instead, and the
-// runtime calls that for every session.
+// or its logger, or that keeps state for each script, has
+// ToStarDict(*Session, *slog.Logger) StarDict instead, and the runtime calls that
+// for every session. A module cannot have both.
 type Module interface {
 	Doc() string
 }

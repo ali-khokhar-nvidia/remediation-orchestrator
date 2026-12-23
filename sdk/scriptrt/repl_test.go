@@ -15,7 +15,10 @@ import (
 // setupREPLTest is a helper to initialize a REPLSession for testing.
 func setupREPLTest(t *testing.T) *REPLSession {
 	rt := NewRuntime(slog.Default()) // Use a default logger for tests.
-	rt.LoadModules(&Modules{})       // make sure modules are loaded
+	// make sure modules are loaded
+	if err := rt.LoadModules(&Modules{}); err != nil {
+		t.Fatal(err)
+	}
 	repl := NewREPLSession(rt, nil)
 	if err := repl.initialize(); err != nil {
 		t.Fatalf("failed to initialize REPL session: %v", err)

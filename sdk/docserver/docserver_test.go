@@ -66,7 +66,7 @@ func TestDocsRoutesRejectPost(t *testing.T) {
 
 func TestServeStarlarkDocsJSON(t *testing.T) {
 	rt := scriptrt.NewRuntime(slogt.New(t))
-	rt.LoadModules(scriptrt.NewModules(
+	if err := rt.LoadModules(scriptrt.NewModules(
 		scriptrt.WithModule("testmod", scriptrt.ModuleFunc("test module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"do_thing": scriptrt.MakeStarFn("Does a thing.", []scriptrt.Param{}, []scriptrt.Return{}, func(t *starlark.Thread) error {
@@ -74,7 +74,9 @@ func TestServeStarlarkDocsJSON(t *testing.T) {
 				}),
 			}
 		})),
-	))
+	)); err != nil {
+		t.Fatal(err)
+	}
 
 	ds := NewDocServer(func(*http.Request) (*scriptrt.Runtime, error) {
 		return rt, nil

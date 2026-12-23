@@ -5,6 +5,7 @@ package scriptrt
 
 import (
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -88,6 +89,33 @@ func TestScriptCannotChangeModuleConstant(t *testing.T) {
 	}
 }
 
+type structConstant struct{ items []string }
+
+func (c *structConstant) Attrs() StarDict { return StarDict{"items": MakeStarValue("Items.", c.items)} }
+
+type structModule struct{}
+
+func (structModule) Doc() string { return "A module with a struct constant." }
+
+func (structModule) StarTypes() []StarType {
+	return []StarType{MakeStarType("A struct.", &structConstant{})}
+}
+
+func (structModule) Bindings() StarDict {
+	return StarDict{"config": MakeStarValue("Config.", &structConstant{items: []string{"a"}})}
+}
+
+func TestScriptCannotChangeListInStructConstant(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithModule("m", structModule{})))
+	_, err := rt.LoadScript(&Script{Name: "change.star", Contents: "m.config.items.append('b')\n"})
+	if err == nil || !strings.Contains(err.Error(), "frozen") {
+		t.Errorf("changing a list in a struct returned %v, want a frozen error", err)
+	}
+	if _, err := rt.LoadScript(&Script{Name: "read.star", Contents: "m.config.items == ['a'] or fail(m.config.items)\n"}); err != nil {
+		t.Error(err)
+	}
+}
+
 type brokenModule struct{ countedModule }
 
 func (*brokenModule) Bindings() StarDict {
@@ -100,6 +128,10 @@ type emptyModule struct{}
 
 func (emptyModule) Doc() string { return "A module without functions." }
 
+type bothModule struct{ countedModule }
+
+func (*bothModule) ToStarDict(*Session, *slog.Logger) StarDict { return StarDict{} }
+
 func TestLoadModulesReportsUnusableModule(t *testing.T) {
 	for name, tc := range map[string]struct {
 		module Module
@@ -107,6 +139,7 @@ func TestLoadModulesReportsUnusableModule(t *testing.T) {
 	}{
 		"unknown parameter type": {&brokenModule{}, []string{"example", "check", "unregistered type"}},
 		"no functions method":    {emptyModule{}, []string{"example", "neither Bindings nor ToStarDict"}},
+		"both functions methods": {&bothModule{}, []string{"example", "both Bindings and ToStarDict"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rt := NewRuntime(slogt.New(t))

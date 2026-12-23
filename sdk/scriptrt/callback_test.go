@@ -37,9 +37,11 @@ func callbackRuntime(t *testing.T, save StarFn) *Runtime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Save a callback.", func(*Session, *slog.Logger) StarDict {
+	if err := rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Save a callback.", func(*Session, *slog.Logger) StarDict {
 		return StarDict{"save": sharedBinding{save, value}}
-	}))))
+	})))); err != nil {
+		t.Fatal(err)
+	}
 	return rt
 }
 
