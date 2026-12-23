@@ -67,3 +67,89 @@ func TestCloseDoesNotRemoveDataWhenStopFails(t *testing.T) {
 		t.Fatalf("parent directory changed: %v", err)
 	}
 }
+
+func TestCopyTemplate(t *testing.T) {
+	for name, template := range templates(t) {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			first, second := filepath.Join(root, "first"), filepath.Join(root, "second")
+			for _, database := range []string{first, second} {
+				if err := copyTemplate(template, database); err != nil {
+					t.Fatal(err)
+				}
+				for _, folder := range []string{".", "base", "base/1", "pg_wal"} {
+					assertMode(t, filepath.Join(database, folder), os.ModeDir|0o700)
+				}
+				assertMode(t, filepath.Join(database, "PG_VERSION"), 0o600)
+				assertMode(t, filepath.Join(database, "base/1/112"), 0o600)
+				if _, err := os.Lstat(filepath.Join(database, "pg_wal/.keep")); !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("%s has the .keep file: %v", database, err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(first, "base/1/112"), []byte("changed"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for _, database := range []string{template, second} {
+				content, err := os.ReadFile(filepath.Join(database, "base/1/112"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(content) != "rows" {
+					t.Errorf("writing to one database changed %s to %q", database, content)
+				}
+			}
+		})
+	}
+}
+
+// templates returns a data directory as PostgreSQL leaves it, as Bazel builds
+// it (read-only, with .keep files in empty folders), and as Bazel's sandbox
+// shows it (links to the files Bazel built).
+func templates(t *testing.T) map[string]string {
+	t.Helper()
+	root := t.TempDir()
+	forms := map[string]string{}
+	for _, name := range []string{"PostgreSQL", "Bazel", "sandbox"} {
+		forms[name] = filepath.Join(root, name)
+		for _, folder := range []string{"base/1", "pg_wal"} {
+			if err := os.MkdirAll(filepath.Join(forms[name], folder), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	files := map[string]string{"PG_VERSION": "16", "base/1/112": "rows", "pg_wal/.keep": ""}
+	for file, content := range files {
+		built := filepath.Join(forms["Bazel"], file)
+		if err := os.WriteFile(built, []byte(content), 0o400); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(built, filepath.Join(forms["sandbox"], file)); err != nil {
+			t.Fatal(err)
+		}
+		if file == "pg_wal/.keep" {
+			continue
+		}
+		if err := os.WriteFile(filepath.Join(forms["PostgreSQL"], file), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, folder := range []string{"pg_wal", "base/1", "base", "."} {
+		path := filepath.Join(forms["Bazel"], folder)
+		if err := os.Chmod(path, 0o500); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(path, 0o700) })
+	}
+	return forms
+}
+
+func assertMode(t *testing.T, path string, want os.FileMode) {
+	t.Helper()
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode(); got != want {
+		t.Errorf("%s has mode %v, want %v", path, got, want)
+	}
+}

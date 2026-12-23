@@ -5,6 +5,7 @@ package dbtest
 
 import (
 	"os"
+	"sync"
 	"testing"
 
 	"github.com/bazelbuild/rules_go/go/runfiles"
@@ -16,6 +17,17 @@ import (
 var postgresPath string
 
 type TestPG = postgres.Instance
+
+// cachedTemplate prepares the Bazel-cached database once for the test process.
+var cachedTemplate = sync.OnceValues(func() (string, error) {
+	path, err := runfiles.Rlocation(cachedDBPath)
+	// Bazel removes TEST_TMPDIR, so without it nothing would remove the copy.
+	directory := os.Getenv("TEST_TMPDIR")
+	if err != nil || directory == "" {
+		return path, err
+	}
+	return postgres.CloneableTemplate(path, directory)
+})
 
 // NewTestPostgres reuses the Bazel-cached, migrated database for Go tests.
 func NewTestPostgres(t *testing.T) *TestPG {
@@ -54,7 +66,7 @@ func PostgresConfig(useCached bool) (postgres.Config, error) {
 	}
 	cfg := postgres.Config{BinariesPath: binaries, TempDir: os.Getenv("TEST_TMPDIR")}
 	if useCached && cachedDBPath != "" {
-		cfg.TemplatePath, err = runfiles.Rlocation(cachedDBPath)
+		cfg.TemplatePath, err = cachedTemplate()
 		if err != nil {
 			return postgres.Config{}, err
 		}

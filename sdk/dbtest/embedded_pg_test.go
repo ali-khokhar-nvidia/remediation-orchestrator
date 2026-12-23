@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/schema"
 )
@@ -77,6 +78,22 @@ func TestNewMaestroTestDB(t *testing.T) {
 	err = pool.QueryRow(ctx, "SELECT COUNT(*) FROM scripts").Scan(&scriptCount)
 	if err != nil {
 		t.Fatalf("failed to query scripts table: %v", err)
+	}
+}
+
+func TestNewMaestroTestDBIsOwnCopy(t *testing.T) {
+	first, second := NewMaestroTestDB(t), NewMaestroTestDB(t)
+	if _, err := first.Exec(t.Context(), "CREATE TABLE only_in_first (id int)"); err != nil {
+		t.Fatal(err)
+	}
+	for name, pool := range map[string]*pgxpool.Pool{"running": second, "new": NewMaestroTestDB(t)} {
+		var exists bool
+		if err := pool.QueryRow(t.Context(), "SELECT to_regclass('only_in_first') IS NOT NULL").Scan(&exists); err != nil {
+			t.Fatal(err)
+		}
+		if exists {
+			t.Errorf("the %s database has the first database's table", name)
+		}
 	}
 }
 

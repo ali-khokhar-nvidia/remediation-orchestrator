@@ -9,17 +9,32 @@ load("//rules/go:defs.bzl", "go_test")
 
 go_test(
     name = "postgres_test",
-    srcs = ["postgres_test.go"],
+    srcs = [
+        "clone_darwin_test.go",
+        "postgres_test.go",
+    ],
     embed = [":postgres"],
 )
 
 go_library(
     name = "postgres",
-    srcs = ["postgres.go"],
+    srcs = [
+        "clone_darwin.go",
+        "clone_other.go",
+        "postgres.go",
+    ],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/testenv/postgres",
     visibility = ["//visibility:public"],
     deps = [
         "//sdk/freeport",
         "@com_github_fergusstrange_embedded_postgres//:embedded-postgres",
-    ],
+    ] + select({
+        "@rules_go//go/platform:darwin": [
+            "@org_golang_x_sys//unix",
+        ],
+        "@rules_go//go/platform:ios": [
+            "@org_golang_x_sys//unix",
+        ],
+        "//conditions:default": [],
+    }),
 )
