@@ -3385,13 +3385,7 @@ slurm.on_drain_node(
 	slurmModule := &Module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
-			"slurm module",
-			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-				return slurmModule.Bindings()
-			},
-			slurmModule.StarTypes()...,
-		)),
+		scriptrt.WithModule("slurm", slurmModule),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	_, err := rt.LoadScript(&script)
@@ -3856,13 +3850,7 @@ func testSlurmCallbackActivities(
 				return nil
 			})}
 		})),
-		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
-			"slurm module",
-			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-				return slurmModule.Bindings()
-			},
-			slurmModule.StarTypes()...,
-		)),
+		scriptrt.WithModule("slurm", slurmModule),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&script)

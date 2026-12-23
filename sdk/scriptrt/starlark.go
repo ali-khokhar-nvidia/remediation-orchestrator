@@ -106,6 +106,9 @@ type Param struct {
 	Default  any
 	// Deprecated supports only cluster_id to preserve legacy calls during its removal.
 	Deprecated bool
+	// ClusterIDFilter names an optional cluster_id filter in the warning that ScriptRT
+	// writes when a script sets it, until such filters are removed.
+	ClusterIDFilter string
 }
 
 // Return describes a function return type.
@@ -262,6 +265,9 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 		} else if seenOptional {
 			return nil, fmt.Errorf("optional params must come after required params")
 		}
+		if param.ClusterIDFilter != "" && (!param.Optional || t != reflect.TypeFor[string]() && t != reflect.TypeFor[[]string]()) {
+			return nil, fmt.Errorf("param %s: ClusterIDFilter is only supported for an optional string or []string", param.Name)
+		}
 
 		// Callback is a Go parameter type. Scripts still pass a function.
 		scriptType := t
@@ -280,6 +286,8 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 			Optional:    param.Optional,
 			ReflectType: t,
 			Default:     param.Default,
+
+			clusterIDFilter: param.ClusterIDFilter,
 		})
 	}
 

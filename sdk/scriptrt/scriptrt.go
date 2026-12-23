@@ -857,9 +857,9 @@ func (s *Session) getThread() *starlark.Thread {
 		},
 	}
 	if s.validation {
-		t.SetLocal(loggerKey, slog.New(slog.DiscardHandler))
+		t.SetLocal(loggerKey, scriptLogger{Logger: slog.New(slog.DiscardHandler), script: s.script.Name})
 	} else {
-		t.SetLocal(loggerKey, s.logger)
+		t.SetLocal(loggerKey, scriptLogger{Logger: s.logger, script: s.script.Name})
 	}
 	if s.metadataValidation {
 		t.SetMaxExecutionSteps(metadataValidationMaxSteps)
@@ -991,11 +991,34 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 	}, nil
 }
 
+// scriptLogger is the logger of the script that a thread runs.
+type scriptLogger struct {
+	*slog.Logger
+	script string
+}
+
+// forCall returns the logger for the function that thread is calling. When the call
+// is written in a helper file, the logger names that file too.
+func (l scriptLogger) forCall(thread *starlark.Thread) *slog.Logger {
+	for depth := 1; depth < thread.CallStackDepth(); depth++ {
+		// A builtin such as sorted can make the call. Look for the script's code behind it.
+		caller := thread.CallFrame(depth).Pos.Filename()
+		if caller == "<builtin>" {
+			continue
+		}
+		if caller != l.script {
+			return l.With("loaded_script", caller)
+		}
+		break
+	}
+	return l.Logger
+}
+
 // setScriptLogger sets the logger that ScriptRT supplies to the functions called
 // on t. Outside a Session, which has its own, it is the logger of the workflow or
 // activity that runs the script's function.
 func setScriptLogger(t *starlark.Thread, logger log.Logger, script string) {
-	t.SetLocal(loggerKey, slog.New(NewWorkflowSlogHandler(logger, "script_name", script)))
+	t.SetLocal(loggerKey, scriptLogger{Logger: slog.New(NewWorkflowSlogHandler(logger, "script_name", script)), script: script})
 }
 
 type sessionCleaner interface {

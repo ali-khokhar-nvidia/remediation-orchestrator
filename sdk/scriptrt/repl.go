@@ -30,7 +30,11 @@ var replFileOptions = &syntax.FileOptions{
 	LoadBindsGlobally: true,
 }
 
-const replPrintCaptureLocalKey = "repl-print-capture"
+const (
+	replPrintCaptureLocalKey = "repl-print-capture"
+	// replFilename stands for the code that is typed into the REPL.
+	replFilename = "repl.star"
+)
 
 // IsREPLPrintCaptureEnabled reports whether the thread routes print output to a REPL response.
 func IsREPLPrintCaptureEnabled(t *starlark.Thread) bool {
@@ -138,6 +142,12 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 		tm(thread)
 	}
 
+	if ctx, ok := TemporalWorkflowContextFromThread(thread); ok {
+		// The runtime's logger would repeat the command's lines on every replay.
+		logger := slog.New(NewWorkflowSlogHandler(workflow.GetLogger(ctx), "session", "repl"))
+		thread.SetLocal(loggerKey, scriptLogger{Logger: logger, script: replFilename})
+	}
+
 	s.globals["print"] = starlark.NewBuiltin("print", replPrint)
 
 	// Add extra builtins from options
@@ -147,7 +157,7 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 
 	code = preprocessREPLInput(code)
 
-	file, err := replFileOptions.Parse("repl.star", code, syntax.RetainComments)
+	file, err := replFileOptions.Parse(replFilename, code, syntax.RetainComments)
 	if err != nil {
 		return nil, "", fmt.Errorf("error parsing code: %w", err)
 	}
@@ -262,7 +272,7 @@ func (s *REPLSession) getThread() *starlark.Thread {
 			s.logger.Info(msg, slog.String("session", "repl"))
 		},
 	}
-	t.SetLocal(loggerKey, s.logger)
+	t.SetLocal(loggerKey, scriptLogger{Logger: s.logger, script: replFilename})
 	if s.depScriptLoader != nil {
 		loader := s.depScriptLoader
 		stubSession := &Session{

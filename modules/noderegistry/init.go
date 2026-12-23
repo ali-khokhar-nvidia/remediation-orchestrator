@@ -25,7 +25,7 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		return NewModule(w, infra.Pool, metricsMod, infra.Store, knowledge.New(infra.Pool), cfg, infra.Config.ClusterID, processSyncRunBuffers, infra.TenantWorkflowExecutor, infra.Logger)
+		return NewModule(w, infra.Pool, metricsMod, infra.Store, knowledge.New(infra.Pool), cfg, infra.Config.ClusterID, processSyncRunBuffers, infra.TenantWorkflowExecutor)
 	})
 	// An empty registration offers noderegistry in onboarding.
 	modules.RegisterModuleDescriptor("noderegistry", modules.ModuleRegistration{})

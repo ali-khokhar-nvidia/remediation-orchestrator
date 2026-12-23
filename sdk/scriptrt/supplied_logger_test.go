@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
@@ -79,6 +80,27 @@ func TestREPLSuppliesItsLogger(t *testing.T) {
 	}
 }
 
+func TestREPLInWorkflowLogsToTheWorkflow(t *testing.T) {
+	rt, output := loggingRuntime(t)
+	var suite testsuite.WorkflowTestSuite
+	var ran bytes.Buffer
+	suite.SetLogger(log.NewStructuredLogger(slog.New(slog.NewTextHandler(&ran, nil)).With("run", "command")))
+	env := suite.NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		_, _, err := NewREPLSession(rt, nil, WithTemporalThreadModifier(ctx)).Execute(`note("typed")`)
+		return err
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if output.Len() > 0 {
+		t.Errorf("logged for the runtime: %q", output)
+	}
+	if got := ran.String(); !strings.Contains(got, "msg=typed run=command session=repl") {
+		t.Errorf("output = %q, want the workflow's logger", got)
+	}
+}
+
 func TestLoggerComesAfterContextAndThread(t *testing.T) {
 	rt, _ := loggingRuntime(t)
 	var suite testsuite.WorkflowTestSuite
@@ -109,5 +131,64 @@ func TestCallWithoutLoggerIsRefused(t *testing.T) {
 	_, err = starlark.Call(&starlark.Thread{}, note, starlark.Tuple{starlark.String("lost")}, nil)
 	if err == nil || !strings.Contains(err.Error(), "note was called on a thread without a logger") {
 		t.Fatalf("error = %v, want a refusal that names the function", err)
+	}
+}
+
+// A script's log lines also name the helper file that wrote them.
+func TestSuppliedLoggerNamesHelper(t *testing.T) {
+	helper := map[string]*Script{"shared.star": {Name: "shared.star", Contents: "note(\"loading\")\ndef check():\n    note(\"checking\")\n"}}
+	contents := "load('shared.star', 'check')\ncheck()\ndef run():\n    note('running')\n    check()\n"
+	rt, output := loggingRuntime(t)
+	s, err := rt.LoadScript(&Script{Name: "repair.star", Contents: contents}, WithDependencyScripts(helper))
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := output.String()
+	for _, want := range []string{"msg=loading loaded_script=shared.star\n", "msg=checking script_name=repair.star loaded_script=shared.star\n"} {
+		if !strings.Contains(loaded, want) {
+			t.Errorf("output while loading = %q, want %q", loaded, want)
+		}
+	}
+
+	run, err := s.GetGlobal("run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var suite testsuite.WorkflowTestSuite
+	var ran bytes.Buffer
+	suite.SetLogger(log.NewStructuredLogger(slog.New(slog.NewTextHandler(&ran, nil))))
+	env := suite.NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		_, err := ExecuteFn(ctx, rt, run.(*starlark.Function), nil)
+		return err
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(ran.String()) {
+		if strings.Contains(line, "msg=running") && strings.Contains(line, "loaded_script") {
+			t.Errorf("the script's own line names a helper: %s", line)
+		}
+		if strings.Contains(line, "msg=checking") && !strings.Contains(line, "script_name=repair.star loaded_script=shared.star") {
+			t.Errorf("the helper's line does not name both files: %s", line)
+		}
+	}
+	if !strings.Contains(ran.String(), "msg=running") || !strings.Contains(ran.String(), "msg=checking") {
+		t.Errorf("output = %q, want both lines", ran.String())
+	}
+}
+
+// sorted calls note itself, so the file that called sorted wrote the line.
+func TestSuppliedLoggerSkipsBuiltinCallers(t *testing.T) {
+	rt, output := loggingRuntime(t)
+	helper := map[string]*Script{"shared.star": {Name: "shared.star", Contents: "def check():\n    sorted(['helper'], key = note)\n"}}
+	contents := "load('shared.star', 'check')\nsorted(['own'], key = note)\ncheck()\n"
+	if _, err := rt.LoadScript(&Script{Name: "repair.star", Contents: contents}, WithDependencyScripts(helper)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"msg=own script_name=repair.star\n", "msg=helper script_name=repair.star loaded_script=shared.star\n"} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("output = %q, want %q", output, want)
+		}
 	}
 }

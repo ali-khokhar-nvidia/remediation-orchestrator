@@ -29,6 +29,8 @@ type ArgType struct {
 
 	ReflectType reflect.Type `json:"-"`
 	Default     any          `json:"-"`
+
+	clusterIDFilter string
 }
 
 // toStarValue is used to convert an arg passed by JSON to a Starlark value.
