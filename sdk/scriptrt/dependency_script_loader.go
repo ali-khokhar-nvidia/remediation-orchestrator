@@ -89,6 +89,8 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 		loadedSession.logger = s.rt.logger.With("loaded_script", scriptName)
 	}
 
+	loadedSession.importer, _ = thread.Local(loggerKey).(scriptLogger)
+
 	if err := loadedSession.executeGlobal(); err != nil {
 		return nil, err
 	}

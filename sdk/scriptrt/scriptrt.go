@@ -110,6 +110,8 @@ func (rt *Runtime) programs() *programCache {
 type Session struct {
 	rt     *Runtime
 	logger *slog.Logger
+	// importer is the logger of the script that load()ed this file, if one did.
+	importer scriptLogger
 
 	script *Script
 
@@ -840,15 +842,8 @@ func (s *Session) removeDeclarations(workflows []*Workflow, entrypoints []*Entry
 }
 
 func (s *Session) getThread() *starlark.Thread {
-	printFn := func(thread *starlark.Thread, msg string) {
-		s.logger.Info(msg, slog.String("script_filename", s.script.Name))
-	}
-	if s.validation {
-		printFn = func(*starlark.Thread, string) {}
-	}
-
 	t := &starlark.Thread{
-		Print: printFn,
+		Print: printToLogger,
 		Load: func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
 			if s.depScriptLoader == nil {
 				return nil, errors.New("load() is not configured for this session")
@@ -856,7 +851,9 @@ func (s *Session) getThread() *starlark.Thread {
 			return s.depScriptLoader.Load(s, thread, scriptName)
 		},
 	}
-	if s.validation {
+	if s.importer.Logger != nil {
+		t.SetLocal(loggerKey, s.importer)
+	} else if s.validation {
 		t.SetLocal(loggerKey, scriptLogger{Logger: slog.New(slog.DiscardHandler), script: s.script.Name})
 	} else {
 		t.SetLocal(loggerKey, scriptLogger{Logger: s.logger, script: s.script.Name})
@@ -901,25 +898,14 @@ func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMa
 
 // ExecuteFnInActivity calls fn from an activity. fn keeps the globals of the
 // session that loaded it, so its script is not loaded again. threadModifiers
-// apply after the activity's own, so a caller can opt into thread behaviour
+// apply after ScriptRT's own, so a caller can opt into thread behaviour
 // such as cancellation without changing it for every caller
 func ExecuteFnInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifiers ...ThreadModifier) (*ExecuteHandle, error) {
-	logger := activity.GetLogger(ctx)
-	base := activityThreadModifier(logger, fn)
-	return executeFn(logger, activity.GetMetricsHandler(ctx), rt, fn, argsMap, func(t *starlark.Thread) {
-		base(t)
+	return executeFn(activity.GetLogger(ctx), activity.GetMetricsHandler(ctx), rt, fn, argsMap, func(t *starlark.Thread) {
 		for _, modify := range threadModifiers {
 			modify(t)
 		}
 	})
-}
-
-func activityThreadModifier(logger log.Logger, fn *starlark.Function) ThreadModifier {
-	return func(t *starlark.Thread) {
-		t.Print = func(_ *starlark.Thread, msg string) {
-			logger.Info(msg, "script_filename", fn.Position().Filename())
-		}
-	}
 }
 
 func executeFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifier ThreadModifier) (*ExecuteHandle, error) {
@@ -955,7 +941,7 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 		}
 		fnMetrics.Counter(MetricStarlarkFunctionCallsTotal).Inc(1)
 
-		t := &starlark.Thread{}
+		t := &starlark.Thread{Print: printToLogger}
 		setScriptLogger(t, logger, fn.Position().Filename())
 		threadModifier(t)
 
@@ -1019,6 +1005,13 @@ func (l scriptLogger) forCall(thread *starlark.Thread) *slog.Logger {
 // activity that runs the script's function.
 func setScriptLogger(t *starlark.Thread, logger log.Logger, script string) {
 	t.SetLocal(loggerKey, scriptLogger{Logger: slog.New(NewWorkflowSlogHandler(logger, "script_name", script)), script: script})
+}
+
+// printToLogger prints to the logger that ScriptRT supplies on t.
+func printToLogger(t *starlark.Thread, msg string) {
+	if logger, ok := t.Local(loggerKey).(scriptLogger); ok {
+		logger.forCall(t).Info(msg)
+	}
 }
 
 type sessionCleaner interface {

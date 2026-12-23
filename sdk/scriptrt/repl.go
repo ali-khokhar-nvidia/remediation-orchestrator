@@ -267,11 +267,7 @@ func (s *REPLSession) buildNamedModule(name string, module *loadedModule, builtI
 
 // getThread creates a new thread for REPL execution
 func (s *REPLSession) getThread() *starlark.Thread {
-	t := &starlark.Thread{
-		Print: func(thread *starlark.Thread, msg string) {
-			s.logger.Info(msg, slog.String("session", "repl"))
-		},
-	}
+	t := &starlark.Thread{}
 	t.SetLocal(loggerKey, scriptLogger{Logger: s.logger, script: replFilename})
 	if s.depScriptLoader != nil {
 		loader := s.depScriptLoader

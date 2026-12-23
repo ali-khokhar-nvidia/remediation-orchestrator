@@ -48,9 +48,7 @@ func (w *Workflow) ExecuteIDFn(ctx workflow.Context, rt *Runtime, args map[strin
 // the main function, so the ID function gets its argument types.
 func (w *Workflow) ExecuteIDFnInActivity(ctx context.Context, rt *Runtime, args *Args) (*ExecuteHandle, error) {
 	logger := activity.GetLogger(ctx)
-	base := activityThreadModifier(logger, w.IDFn)
 	return callFn(logger, activity.GetMetricsHandler(ctx), rt, w.IDFn, args, func(t *starlark.Thread) {
-		base(t)
 		setScriptLogger(t, logger, w.Script)
 	})
 }

@@ -5,6 +5,7 @@ package scriptrt
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
 	"strings"
@@ -87,7 +88,10 @@ func TestREPLInWorkflowLogsToTheWorkflow(t *testing.T) {
 	suite.SetLogger(log.NewStructuredLogger(slog.New(slog.NewTextHandler(&ran, nil)).With("run", "command")))
 	env := suite.NewTestWorkflowEnvironment()
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, _, err := NewREPLSession(rt, nil, WithTemporalThreadModifier(ctx)).Execute(`note("typed")`)
+		source := func(context.Context, string) (*Script, error) {
+			return &Script{Name: "shared.star", Contents: "note(\"loading\")\nready = True\n"}, nil
+		}
+		_, _, err := NewREPLSession(rt, source, WithTemporalThreadModifier(ctx)).Execute("load(\"shared.star\", \"ready\")\nnote(\"typed\")")
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {
@@ -96,8 +100,10 @@ func TestREPLInWorkflowLogsToTheWorkflow(t *testing.T) {
 	if output.Len() > 0 {
 		t.Errorf("logged for the runtime: %q", output)
 	}
-	if got := ran.String(); !strings.Contains(got, "msg=typed run=command session=repl") {
-		t.Errorf("output = %q, want the workflow's logger", got)
+	for _, want := range []string{"msg=loading run=command session=repl loaded_script=shared.star\n", "msg=typed run=command session=repl\n"} {
+		if !strings.Contains(ran.String(), want) {
+			t.Errorf("output = %q, want %q from the workflow's logger", ran.String(), want)
+		}
 	}
 }
 
@@ -144,7 +150,7 @@ func TestSuppliedLoggerNamesHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded := output.String()
-	for _, want := range []string{"msg=loading loaded_script=shared.star\n", "msg=checking script_name=repair.star loaded_script=shared.star\n"} {
+	for _, want := range []string{"msg=loading script_name=repair.star loaded_script=shared.star\n", "msg=checking script_name=repair.star loaded_script=shared.star\n"} {
 		if !strings.Contains(loaded, want) {
 			t.Errorf("output while loading = %q, want %q", loaded, want)
 		}
@@ -187,6 +193,25 @@ func TestSuppliedLoggerSkipsBuiltinCallers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"msg=own script_name=repair.star\n", "msg=helper script_name=repair.star loaded_script=shared.star\n"} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("output = %q, want %q", output, want)
+		}
+	}
+}
+
+func TestLoadedFileLogsForTheLoadingScript(t *testing.T) {
+	files := map[string]*Script{
+		"a.star": {Name: "a.star", Contents: "load('b.star', 'check')\nnote('from a')\ncheck()\nready = True\n"},
+		"b.star": {Name: "b.star", Contents: "def check():\n    note('from b')\n"},
+	}
+	rt, output := loggingRuntime(t)
+	if _, err := rt.LoadScript(&Script{Name: "repair.star", Contents: "load('a.star', 'ready')\n"}, WithDependencyScripts(files)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"msg=\"from a\" script_name=repair.star loaded_script=a.star\n",
+		"msg=\"from b\" script_name=repair.star loaded_script=b.star\n",
+	} {
 		if !strings.Contains(output.String(), want) {
 			t.Errorf("output = %q, want %q", output, want)
 		}
