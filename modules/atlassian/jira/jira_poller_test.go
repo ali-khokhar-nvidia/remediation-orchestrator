@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -173,9 +174,17 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 			wantErrors:   []string{"BROKEN-1"},
 			wantSearches: map[string]int{"BROKEN-1": 3, "DONE-3": 3},
 		},
+		{
+			name:         "a connection that hangs does not use up the time of the others",
+			items:        []workItemCaseJQLMatchItem{item("hanging", "HANGS-1"), item("hanging", "HANGS-2"), item("example", "DONE-3")},
+			wantMatches:  []int{2},
+			wantErrors:   []string{"HANGS-1", "HANGS-2"},
+			wantSearches: map[string]int{"HANGS-1": 3, "DONE-3": 3},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			var mu sync.Mutex
 			searches := map[string]int{}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
@@ -186,12 +195,17 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 				body, _ := io.ReadAll(r.Body)
 				query, _ := url.QueryUnescape(r.URL.RawQuery)
 				key := regexp.MustCompile(`[A-Z]+-[0-9]`).FindString(query + string(body))
+				mu.Lock()
 				searches[key]++
+				first := searches[key] == 1
+				mu.Unlock()
 				switch {
+				case strings.HasPrefix(key, "HANGS"):
+					<-r.Context().Done()
 				case key == "DELETED-1":
 					w.WriteHeader(http.StatusBadRequest)
 					fmt.Fprint(w, `{"errorMessages":["An issue with key 'DELETED-1' does not exist."]}`)
-				case key == "BUSY-1" && searches[key] == 1:
+				case key == "BUSY-1" && first:
 					w.WriteHeader(http.StatusServiceUnavailable)
 				case key == "BROKEN-1":
 					w.WriteHeader(http.StatusBadGateway)
@@ -203,8 +217,10 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 				}
 			}))
 			defer server.Close()
+			hanging := basicJiraConnection(server.URL + "/hanging")
+			getSharedHTTPClient(hanging.URL).Timeout = 100 * time.Millisecond
 			w := &recordingWorker{activities: map[string]any{}}
-			registerPollerActivities(w, newJiraClientProvider(map[string]*ConnectionConfig{"example": basicJiraConnection(server.URL)}))
+			registerPollerActivities(w, newJiraClientProvider(map[string]*ConnectionConfig{"example": basicJiraConnection(server.URL), "hanging": hanging}))
 			name := ModuleName + "/" + ActivityWorkItemCaseJQLMatch
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			env.RegisterActivityWithOptions(w.activities[name], activity.RegisterOptions{Name: name})

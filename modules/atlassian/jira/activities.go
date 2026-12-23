@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -1038,13 +1039,21 @@ func registerPollerActivities(w worker.Worker, clients *jiraClientProvider) {
 	temporalutil.RegisterActivity(w, ModuleName, ActivityWorkItemCaseJQLMatch, func(ctx context.Context, args workItemCaseJQLMatchArgs) (*workItemCaseJQLMatchResult, error) {
 		result := &workItemCaseJQLMatchResult{}
 		temporary := false
+		timedOut := map[string]bool{}
 		for idx, item := range args.Items {
 			if item.JQL == "" {
 				continue
 			}
-			matches, err := matchWorkItemCaseJQL(ctx, clients, item)
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
+			// Waiting for a connection that hangs again and again would use up the
+			// time to check the others.
+			matches, err := false, errConnectionTimedOut
+			if !timedOut[item.ConnectionName] {
+				matches, err = matchWorkItemCaseJQL(ctx, clients, item)
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				var netErr net.Error
+				timedOut[item.ConnectionName] = errors.As(err, &netErr) && netErr.Timeout()
 			}
 			if err != nil {
 				// Keep checking, so one bad condition does not hold up the other waiters.
@@ -1069,6 +1078,8 @@ func registerPollerActivities(w worker.Worker, clients *jiraClientProvider) {
 
 // caseJQLMatchAttempts is how often a batch is checked while Jira fails temporarily.
 const caseJQLMatchAttempts = 3
+
+var errConnectionTimedOut = errors.New("not checked, the connection already timed out")
 
 // isTemporaryJiraError reports whether trying again could help. Jira's client errors
 // are already marked non-retryable, and a provider's connections never change.
