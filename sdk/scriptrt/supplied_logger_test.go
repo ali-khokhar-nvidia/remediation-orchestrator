@@ -107,6 +107,33 @@ func TestREPLInWorkflowLogsToTheWorkflow(t *testing.T) {
 	}
 }
 
+// A function typed in the REPL can be saved and run later, outside any command.
+func TestREPLFunctionPrintsWhereItRunsLater(t *testing.T) {
+	rt, output := loggingRuntime(t)
+	repl := NewREPLSession(rt, nil)
+	if _, _, err := repl.Execute("def later():\n    print(\"later\")"); err != nil {
+		t.Fatal(err)
+	}
+	later, _, err := repl.Execute("later")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var suite testsuite.WorkflowTestSuite
+	var ran bytes.Buffer
+	suite.SetLogger(log.NewStructuredLogger(slog.New(slog.NewTextHandler(&ran, nil)).With("run", "later")))
+	env := suite.NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		_, err := ExecuteFn(ctx, rt, later.(*starlark.Function), nil)
+		return err
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if want := "msg=later run=later script_name=repl.star\n"; !strings.Contains(ran.String(), want) || output.Len() > 0 {
+		t.Errorf("workflow output = %q, runtime output = %q, want %q from the workflow's logger only", ran.String(), output, want)
+	}
+}
+
 func TestLoggerComesAfterContextAndThread(t *testing.T) {
 	rt, _ := loggingRuntime(t)
 	var suite testsuite.WorkflowTestSuite
