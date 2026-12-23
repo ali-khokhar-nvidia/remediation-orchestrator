@@ -734,7 +734,7 @@ func (sm *Module) StarTypes() []scriptrt.StarType {
 	}...)
 }
 
-func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (sm *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"facts": scriptrt.MakeStarValue("Use `slurm.facts.node_state` to select Slurm node-state observations with system `slurm` and property `fact_type=node_state`. Add property conditions such as `state=DRAIN` through `on_fact()`'s match argument.", sm.factCatalog),
 		"inspect_local_workload": scriptrt.MakeStarFn(
@@ -826,7 +826,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "nodes", Doc: "Iterator over node objects."},
 			},
-			func(ctx workflow.Context, nodeIDFilter, stateFilter, reasonFilter, partitionFilter, reservationFilter string, exactNodeIDsFilter, exactStatesFilter, exactReasonsFilter, exactPartitionsFilter, exactReservationsFilter []string, waitForSync bool, updatedAfterFilter, updatedBeforeFilter, lastBusyAfterFilter, lastBusyBeforeFilter, reasonChangedAfterFilter, reasonChangedBeforeFilter time.Time) (*scriptrt.ListIterator[*Node], error) {
+			func(ctx workflow.Context, l *slog.Logger, nodeIDFilter, stateFilter, reasonFilter, partitionFilter, reservationFilter string, exactNodeIDsFilter, exactStatesFilter, exactReasonsFilter, exactPartitionsFilter, exactReservationsFilter []string, waitForSync bool, updatedAfterFilter, updatedBeforeFilter, lastBusyAfterFilter, lastBusyBeforeFilter, reasonChangedAfterFilter, reasonChangedBeforeFilter time.Time) (*scriptrt.ListIterator[*Node], error) {
 				if waitForSync && workflow.GetVersion(ctx, "slurm_ForceSyncBeforeGettingNodes", workflow.DefaultVersion, 2) == 2 {
 					err := sm.WaitForSlurmUpdates(ctx, 1)
 					if err != nil {
@@ -991,10 +991,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "breakfix_exclude_node_fn", Doc: "A function that receives the node and configured breakfix policies and returns whether to exclude the node.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, drainCooldownDurationStr string, dryRun bool, excludeNodeFn *scriptrt.Callback, breakfixExcludeNodeFn *scriptrt.Callback) error {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return fmt.Errorf("cannot call on_drain_node from a temporal workflow")
-				}
+			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, drainCooldownDurationStr string, dryRun bool, excludeNodeFn *scriptrt.Callback, breakfixExcludeNodeFn *scriptrt.Callback) error {
 				if excludeNodeFn != nil && breakfixExcludeNodeFn != nil {
 					return fmt.Errorf("exclude_node_fn and breakfix_exclude_node_fn cannot both be provided")
 				}
@@ -1012,7 +1009,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 						BreakfixExcludeNodeFn: breakfixExcludeNodeFn,
 					},
 				}
-				return core.RegisterEntrypoint(s, wf, callbackName, scriptrt.EntrypointTypeOnDrainNode, nil, opts)
+				return d.Trigger(wf, callbackName, scriptrt.EntrypointTypeOnDrainNode, nil, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -1027,10 +1024,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "exclude_node_fn", Doc: "A function to exclude a node from the callback.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, reservationPattern string, workflowIDFn *scriptrt.Callback, errorHandlerFn *scriptrt.Callback, excludeNodeFn *scriptrt.Callback) error {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return fmt.Errorf("cannot call on_reserve_node from a temporal workflow")
-				}
+			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, reservationPattern string, workflowIDFn *scriptrt.Callback, errorHandlerFn *scriptrt.Callback, excludeNodeFn *scriptrt.Callback) error {
 				if _, err := regexp.Compile(reservationPattern); err != nil {
 					return fmt.Errorf("invalid reservation_pattern: %w", err)
 				}
@@ -1042,7 +1036,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 						ExcludeNodeFn:      excludeNodeFn,
 					},
 				}
-				return core.RegisterEntrypoint(s, wf, callbackName, scriptrt.EntrypointTypeOnReserveNode, nil, opts)
+				return d.Trigger(wf, callbackName, scriptrt.EntrypointTypeOnReserveNode, nil, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),

@@ -262,6 +262,7 @@ func (s *REPLSession) getThread() *starlark.Thread {
 			s.logger.Info(msg, slog.String("session", "repl"))
 		},
 	}
+	t.SetLocal(loggerKey, s.logger)
 	if s.depScriptLoader != nil {
 		loader := s.depScriptLoader
 		stubSession := &Session{

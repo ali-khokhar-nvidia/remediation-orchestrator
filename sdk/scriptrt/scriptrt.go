@@ -52,6 +52,7 @@ var (
 	localStorageInWorkflowCtxKey = "workflow-context-local-storage"
 	metadataValidationLocalKey   = "metadata-validation"
 	loadingSessionKey            = "scriptrt.loadingSession"
+	loggerKey                    = "scriptrt.logger"
 )
 
 const (
@@ -855,6 +856,11 @@ func (s *Session) getThread() *starlark.Thread {
 			return s.depScriptLoader.Load(s, thread, scriptName)
 		},
 	}
+	if s.validation {
+		t.SetLocal(loggerKey, slog.New(slog.DiscardHandler))
+	} else {
+		t.SetLocal(loggerKey, s.logger)
+	}
 	if s.metadataValidation {
 		t.SetMaxExecutionSteps(metadataValidationMaxSteps)
 		t.OnMaxSteps = func(thread *starlark.Thread) {
@@ -908,14 +914,6 @@ func ExecuteFnInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function
 	})
 }
 
-// ExecuteFnWithArgsInActivity calls fn from an activity with args that are
-// already built, so fn gets the argument types of the function that args was
-// built for.
-func ExecuteFnWithArgsInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function, args *Args) (*ExecuteHandle, error) {
-	logger := activity.GetLogger(ctx)
-	return callFn(logger, activity.GetMetricsHandler(ctx), rt, fn, args, activityThreadModifier(logger, fn))
-}
-
 func activityThreadModifier(logger log.Logger, fn *starlark.Function) ThreadModifier {
 	return func(t *starlark.Thread) {
 		t.Print = func(_ *starlark.Thread, msg string) {
@@ -958,6 +956,7 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 		fnMetrics.Counter(MetricStarlarkFunctionCallsTotal).Inc(1)
 
 		t := &starlark.Thread{}
+		setScriptLogger(t, logger, fn.Position().Filename())
 		threadModifier(t)
 
 		res, err = starlark.Call(t, fn, starArgs, starKwargs)
@@ -990,6 +989,13 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 	return &ExecuteHandle{
 		res: res,
 	}, nil
+}
+
+// setScriptLogger sets the logger that ScriptRT supplies to the functions called
+// on t. Outside a Session, which has its own, it is the logger of the workflow or
+// activity that runs the script's function.
+func setScriptLogger(t *starlark.Thread, logger log.Logger, script string) {
+	t.SetLocal(loggerKey, slog.New(NewWorkflowSlogHandler(logger, "script_name", script)))
 }
 
 type sessionCleaner interface {

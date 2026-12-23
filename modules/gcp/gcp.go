@@ -18,8 +18,6 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/bcm"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/cspdiscovereddomainsstore"
@@ -565,7 +563,7 @@ func (sm *Module) repairFaultyHost(
 	return result, nil
 }
 
-func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (sm *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"list_reservation_subblocks": scriptrt.MakeStarFn(
 			"List all reservation sub-blocks across all reservations and blocks.",
@@ -575,7 +573,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "subblock_details", Doc: "List of sub-block details across all reservations."},
 			},
-			func(ctx workflow.Context, project string) ([]*ReservationSubBlockInfo, error) {
+			func(ctx workflow.Context, l *slog.Logger, project string) ([]*ReservationSubBlockInfo, error) {
 				details, err := sm.listAllReservationSubBlocks(ctx, project)
 				if err != nil {
 					return nil, err
@@ -593,7 +591,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "instance", Doc: "The instance info object."},
 			},
-			func(ctx workflow.Context, instanceName string, zone string) (*Instance, error) {
+			func(ctx workflow.Context, l *slog.Logger, instanceName string, zone string) (*Instance, error) {
 				l.Info("describing instance", slog.String("instance_name", instanceName), slog.String("zone", zone))
 
 				l.Info("waiting for activity to complete")
@@ -616,7 +614,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "instances", Doc: "The instances in the project."},
 			},
-			func(ctx workflow.Context) (map[string]map[string]interface{}, error) {
+			func(ctx workflow.Context, l *slog.Logger) (map[string]map[string]interface{}, error) {
 				l.Info("getting instances using pagination")
 				instances := make(map[string]map[string]interface{})
 				// Regex pattern to match "-v#-"
@@ -667,7 +665,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "maintenance_event", Doc: "The maintenance event for the instance."},
 			},
-			func(ctx workflow.Context, instanceName string) (*MaintenanceEvent, error) {
+			func(ctx workflow.Context, l *slog.Logger, instanceName string) (*MaintenanceEvent, error) {
 				l.Info("getting maintenance event for instance", slog.String("instance_name", instanceName))
 
 				result, err := sm.describeInstanceFn(ctx, describeInstanceArgs{
@@ -699,7 +697,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "maintenance_event", Doc: "The grouped maintenance event for the reservation sub-block."},
 			},
-			func(ctx workflow.Context, reservation string, subBlock string, block string, reservationProject string, zone string) (*MaintenanceEvent, error) {
+			func(ctx workflow.Context, l *slog.Logger, reservation string, subBlock string, block string, reservationProject string, zone string) (*MaintenanceEvent, error) {
 				l.Info("getting maintenance event for reservation sub-block",
 					slog.String("reservation", reservation),
 					slog.String("block", block),
@@ -734,7 +732,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "zone", Doc: "The zone of the instance.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, instanceName string, zone string) error {
+			func(ctx workflow.Context, l *slog.Logger, instanceName string, zone string) error {
 				l.Info("resetting instance", slog.String("instance_name", instanceName), slog.String("zone", zone))
 
 				l.Info("waiting for activity to complete")
@@ -766,7 +764,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "zone", Doc: "The zone of the instance.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, instanceName string, zone string) error {
+			func(ctx workflow.Context, l *slog.Logger, instanceName string, zone string) error {
 				l.Info("starting instance", slog.String("instance_name", instanceName), slog.String("zone", zone))
 
 				result, err := sm.startInstanceFn(ctx, startInstanceArgs{
@@ -804,7 +802,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "use_repair_event", Doc: "When true, confirm the repair by looking for a repair event in the Cloud Logging audit log instead of polling for the transient REPAIRING status. Avoids a race where the instance passes through REPAIRING faster than the status poll can observe.", Optional: true, Default: false},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, instanceName, behavior, description, zone string, useRepairEvent bool) error {
+			func(ctx workflow.Context, l *slog.Logger, instanceName, behavior, description, zone string, useRepairEvent bool) error {
 				l.Info("reporting host as faulty",
 					slog.String("instance_name", instanceName),
 					slog.String("behavior", behavior),
@@ -834,7 +832,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The submitted operation name and stable request ID."},
 			},
-			func(ctx workflow.Context, instanceName string, reasons []any, zone string, useRepairEvent bool) (*RepairFaultyHostResult, error) {
+			func(ctx workflow.Context, l *slog.Logger, instanceName string, reasons []any, zone string, useRepairEvent bool) (*RepairFaultyHostResult, error) {
 				faultReasons, err := parseStarFaultReasons(reasons)
 				if err != nil {
 					return nil, err
@@ -855,7 +853,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "fail_on_missing", Doc: "Whether to fail if the instance is not found.", Optional: true, Default: false},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, instanceName, zone string, failOnMissing bool) error {
+			func(ctx workflow.Context, l *slog.Logger, instanceName, zone string, failOnMissing bool) error {
 				l.Info("waiting until instance is running", slog.String("instance_name", instanceName), slog.String("zone", zone))
 
 				_, err := sm.checkInstanceRunningFn(ctx, checkInstanceRunningArgs{
@@ -877,7 +875,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "instance_name", Doc: "The name of the instance to perform maintenance on."},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, instanceName string) error {
+			func(ctx workflow.Context, l *slog.Logger, instanceName string) error {
 				l.Info("performing maintenance on instance", slog.String("instance_name", instanceName))
 
 				_, err := sm.performMaintenanceFn(ctx, performMaintenanceArgs{
@@ -909,7 +907,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "instance_name", Doc: "The name of the instance to check."},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, instanceName string) error {
+			func(ctx workflow.Context, l *slog.Logger, instanceName string) error {
 				l.Info("checking if instance has no maintenance", slog.String("instance_name", instanceName))
 
 				// Maintenance can remain pending throughout the provider's multi-hour
@@ -936,7 +934,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "zone", Doc: "The zone of the reservation.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, reservation string, subBlock string, block string, reservationProject string, zone string) error {
+			func(ctx workflow.Context, l *slog.Logger, reservation string, subBlock string, block string, reservationProject string, zone string) error {
 				l.Info("checking if reservation sub-block infra is healthy",
 					slog.String("reservation", reservation),
 					slog.String("block", block),
@@ -969,15 +967,11 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "instance_filter", Doc: "Filter string passed to GCP ListInstances call to filter which instances to monitor."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, instanceFilter string) error {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return fmt.Errorf("cannot call on_maintenance_event from a temporal workflow")
-				}
-
+			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, instanceFilter string) error {
 				opts := map[string]any{
 					"instance_filter": instanceFilter,
 				}
-				return core.RegisterEntrypoint(s, wf, callbackName, scriptrt.EntrypointTypeOnGCPMaintenance, nil, opts)
+				return d.Trigger(wf, callbackName, scriptrt.EntrypointTypeOnGCPMaintenance, nil, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -991,15 +985,11 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "domain_filter", Doc: "Filter string passed to the GCP ListReservationSubBlocks API.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, domainFilter string) error {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return fmt.Errorf("cannot call on_domain_maintenance_event from a temporal workflow")
-				}
-
+			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, domainFilter string) error {
 				opts := map[string]any{
 					"domain_filter": domainFilter,
 				}
-				return core.RegisterEntrypoint(s, wf, callbackName, scriptrt.EntrypointTypeOnGCPDomainMaintenance, nil, opts)
+				return d.Trigger(wf, callbackName, scriptrt.EntrypointTypeOnGCPDomainMaintenance, nil, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -1015,7 +1005,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "sub_block_info", Doc: "The reservation sub-block information including capacity."},
 			},
-			func(ctx workflow.Context, reservation string, subBlock string, block string, reservationProject string, zone string) (*ReservationSubBlockInfo, error) {
+			func(ctx workflow.Context, l *slog.Logger, reservation string, subBlock string, block string, reservationProject string, zone string) (*ReservationSubBlockInfo, error) {
 				l.Info("describing reservation sub-block",
 					slog.String("reservation", reservation),
 					slog.String("block", block),
@@ -1049,7 +1039,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "zone", Doc: "The zone of the reservation.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, reservation string, subBlock string, block string, reservationProject string, zone string) error {
+			func(ctx workflow.Context, l *slog.Logger, reservation string, subBlock string, block string, reservationProject string, zone string) error {
 				l.Info("performing maintenance on reservation sub-block",
 					slog.String("reservation", reservation),
 					slog.String("block", block),
@@ -1093,7 +1083,7 @@ func (sm *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "zone", Doc: "The zone of the reservation.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, reservation, subBlock, block, failureComponent, behavior, description, reservationProject, zone string) error {
+			func(ctx workflow.Context, l *slog.Logger, reservation, subBlock, block, failureComponent, behavior, description, reservationProject, zone string) error {
 				failureComponentValue, ok := computepb.ReservationSubBlocksReportFaultyRequest_FailureComponent_value[failureComponent]
 				if !ok || failureComponentValue == int32(computepb.ReservationSubBlocksReportFaultyRequest_UNDEFINED_FAILURE_COMPONENT) || failureComponentValue == int32(computepb.ReservationSubBlocksReportFaultyRequest_FAILURE_COMPONENT_UNSPECIFIED) {
 					return fmt.Errorf("unsupported sub-block failure component %q", failureComponent)

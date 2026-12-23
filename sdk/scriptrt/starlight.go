@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"log/slog"
 	"maps"
 	"math/big"
 	"reflect"
@@ -251,9 +252,10 @@ func shouldLogClusterIDTrace(function, state string, isReplay bool) bool {
 	return true
 }
 
-// LogClusterIDFilterUsage emits a rate-limited trace for allowlisted bindings.
-func (rt *Runtime) LogClusterIDFilterUsage(wctx workflow.Context, function, clusterID string) {
-	if rt == nil || rt.logger == nil || !clusterIDLogFunctions[function] {
+// LogClusterIDFilterUsage emits a rate-limited trace for allowlisted bindings. It
+// also traces replays, so logger must not be the workflow's, which drops them.
+func LogClusterIDFilterUsage(wctx workflow.Context, logger *slog.Logger, function, clusterID string) {
+	if logger == nil || !clusterIDLogFunctions[function] {
 		return
 	}
 	state := "set"
@@ -265,7 +267,7 @@ func (rt *Runtime) LogClusterIDFilterUsage(wctx workflow.Context, function, clus
 		return
 	}
 	info := workflow.GetInfo(wctx)
-	rt.logger.Warn("cluster_id received at starlark binding",
+	logger.Warn("cluster_id received at starlark binding",
 		"function", function,
 		"state", state,
 		"cluster_id", clusterID,
@@ -283,7 +285,7 @@ func (rt *Runtime) logDeprecatedClusterIDArg(thread *starlark.Thread, function, 
 	if !ok {
 		return
 	}
-	rt.LogClusterIDFilterUsage(wctx, function, clusterID)
+	LogClusterIDFilterUsage(wctx, rt.logger, function, clusterID)
 }
 
 // makeStarFnWithKwargs keeps execution separate from binding so accepted
@@ -522,8 +524,8 @@ func convertStarArgument(thread *starlark.Thread, value starlark.Value, target r
 // toGoFnArguments runs only after binding so conversion cannot influence
 // which Starlark signature is accepted.
 func toGoFnArguments(thread *starlark.Thread, functionName string, paramTypes []reflect.Type, signature starFnSignature, bound starFnArgs) ([]reflect.Value, error) {
-	// Leave room for the workflow context, thread and Declarer supplied after conversion.
-	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+3)
+	// Leave room for the arguments that prependContext adds after conversion.
+	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+4)
 	for i, arg := range bound.requiredValues {
 		value, err := convertStarArgument(thread, arg, paramTypes[i])
 		if err != nil {
@@ -647,6 +649,13 @@ func (copies defaultCopies) cloneStarValue(value starlark.Value) starlark.Value 
 // prependContext adds the arguments that ScriptRT supplies. It also returns the
 // Declarer, if the function takes one, because the caller has to finish it.
 func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, args []reflect.Value) ([]reflect.Value, *Declarer, error) {
+	if inputs.logger {
+		logger, ok := thread.Local(loggerKey).(*slog.Logger)
+		if !ok {
+			return nil, nil, fmt.Errorf("%s was called on a thread without a logger", name)
+		}
+		args = slices.Insert(args, 0, reflect.ValueOf(logger))
+	}
 	var declarer *Declarer
 	if inputs.declarer {
 		s := loadingSession(thread)

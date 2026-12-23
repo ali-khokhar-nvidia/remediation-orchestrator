@@ -494,7 +494,7 @@ func (m *Maestro) prepareLoadedWorkflowExecution(ctx context.Context, req Workfl
 
 	wfID := req.WorkflowID
 	if req.Workflow.IDFn != nil && !authoritativeWorkflowID {
-		retVal, err := scriptrt.ExecuteFnWithArgsInActivity(ctx, rt, req.Workflow.IDFn, args)
+		retVal, err := req.Workflow.ExecuteIDFnInActivity(ctx, rt, args)
 		if err != nil {
 			return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", req.WorkflowName, err)
 		}
@@ -641,7 +641,7 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 				return nil, fmt.Errorf("failed to get ID from ID function for workflow %s: %w", workflowName, err)
 			}
 		case workflow.Context:
-			retVal, err := scriptrt.ExecuteFn(c, rt, wf.IDFn, argsMap)
+			retVal, err := wf.ExecuteIDFn(c, rt, argsMap)
 			if err != nil {
 				return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", workflowName, err)
 			}

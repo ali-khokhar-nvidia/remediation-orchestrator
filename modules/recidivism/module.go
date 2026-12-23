@@ -150,8 +150,8 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 	}
 }
 
-// ToStarDict returns the Starlark dictionary for this module.
-func (m *Module) ToStarDict(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
+// Bindings returns the Starlark dictionary for this module.
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"is_recidivist": scriptrt.MakeStarFn(
 			"Returns True if the node is a recidivist (repeat breakfix failures in the configured window).",
@@ -168,7 +168,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, logger *slog.Logger) scriptrt.S
 			[]scriptrt.Return{
 				{Name: "recidivist_status", Doc: "The recidivist status."},
 			},
-			func(t *starlark.Thread, hostname, stableIDField, clusterID, triageClass, timeWindow string, repeatFailures, sameClassFailures int, stableID string) (*RecidivistStatus, error) {
+			func(t *starlark.Thread, logger *slog.Logger, hostname, stableIDField, clusterID, triageClass, timeWindow string, repeatFailures, sameClassFailures int, stableID string) (*RecidivistStatus, error) {
 				if hostname == "" {
 					return nil, fmt.Errorf("hostname is required")
 				}

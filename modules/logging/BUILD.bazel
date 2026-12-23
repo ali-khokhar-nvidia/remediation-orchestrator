@@ -17,7 +17,6 @@ go_library(
         "//modules",
         "//sdk/scriptrt",
         "//sdk/worker",
-        "//third_party/starlark-go/starlark",
     ],
 )
 

@@ -21,8 +21,6 @@ import (
 	"github.com/oracle/oci-go-sdk/v65/core"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/workflow"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // ModuleConfig configures the OCI Compute module.
@@ -218,7 +216,7 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 	}
 }
 
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"hard_reset_instance": scriptrt.MakeStarFn(
 			"Immediately power cycle an OCI compute instance using the OCI RESET action.",
@@ -305,7 +303,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "compute_gpu_memory_fabric_ocid", Doc: "The OCID of the compute gpu memory fabric."},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, compartmentOCID string, computeGpuMemoryFabricOCID string) error {
+			func(ctx workflow.Context, l *slog.Logger, compartmentOCID string, computeGpuMemoryFabricOCID string) error {
 				return m.waitForAvailableComputeHost(ctx, l, compartmentOCID, computeGpuMemoryFabricOCID)
 			},
 		),
@@ -316,7 +314,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "compartment_ocid", Doc: "The OCID of the compartment.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, computeGpuMemoryFabricOCID, compartmentOCID string) error {
+			func(ctx workflow.Context, l *slog.Logger, computeGpuMemoryFabricOCID, compartmentOCID string) error {
 				if compartmentOCID == "" {
 					compartmentOCID = m.tenancyOCID
 				}
@@ -352,11 +350,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, compartmentOCID string, category string, excludeEventFn *scriptrt.Callback, args map[string]any) error {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return fmt.Errorf("cannot call on_maintenance in a temporal workflow")
-				}
-
+			func(d *scriptrt.Declarer, name string, wf *scriptrt.Workflow, compartmentOCID string, category string, excludeEventFn *scriptrt.Callback, args map[string]any) error {
 				if category != "" {
 					if _, ok := core.GetMappingInstanceMaintenanceEventMaintenanceCategoryEnum(category); !ok {
 						return fmt.Errorf("invalid category: %s", category)
@@ -371,7 +365,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					},
 				}
 
-				return maestro.RegisterEntrypoint(s, wf, name, scriptrt.EntrypointTypeOnOCIMaintenance, args, opts)
+				return d.Trigger(wf, name, scriptrt.EntrypointTypeOnOCIMaintenance, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -384,7 +378,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The Compute Host."},
 			},
-			func(ctx workflow.Context, instanceID, computeGpuMemoryFabricID string) (*OciComputeHost, error) {
+			func(ctx workflow.Context, l *slog.Logger, instanceID, computeGpuMemoryFabricID string) (*OciComputeHost, error) {
 				if computeGpuMemoryFabricID == "" {
 					return nil, fmt.Errorf("computeGpuMemoryFabricID is required")
 				}
@@ -434,8 +428,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "instance", Doc: "The OCI instance details."},
 			},
-			func(ctx workflow.Context, instanceOCID string) (*OciInstance, error) {
-				l := workflow.GetLogger(ctx)
+			func(ctx workflow.Context, l *slog.Logger, instanceOCID string) (*OciInstance, error) {
 				if instanceOCID == "" {
 					l.Warn("instance_ocid is empty, returning empty instance")
 					return &OciInstance{}, nil
@@ -458,8 +451,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "fabric", Doc: "The OCI GPU memory fabric details."},
 			},
-			func(ctx workflow.Context, computeGpuMemoryFabricOCID string) (*OciGpuMemoryFabric, error) {
-				l := workflow.GetLogger(ctx)
+			func(ctx workflow.Context, l *slog.Logger, computeGpuMemoryFabricOCID string) (*OciGpuMemoryFabric, error) {
 				if computeGpuMemoryFabricOCID == "" {
 					l.Warn("compute_gpu_memory_fabric_ocid is empty, returning empty fabric")
 					return &OciGpuMemoryFabric{}, nil
@@ -556,7 +548,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "maintenance_event", Doc: "The OCI maintenance event details."},
 			},
-			func(ctx workflow.Context, eventOCID string, eventStates []string) (*MaintenanceEvent, error) {
+			func(ctx workflow.Context, l *slog.Logger, eventOCID string, eventStates []string) (*MaintenanceEvent, error) {
 				event, err := m.waitForMaintenanceEventState(ctx, l, eventOCID, eventStates)
 				if err != nil {
 					return nil, fmt.Errorf("failed to wait for maintenance event state: %w", err)

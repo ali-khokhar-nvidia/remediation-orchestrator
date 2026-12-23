@@ -4,10 +4,13 @@
 package scriptrt
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -32,6 +35,24 @@ func (w *Workflow) Attrs() StarDict {
 		"name":   MakeStarValue("the name of the workflow", w.Name),
 		"script": MakeStarValue("the script of the workflow", w.Script),
 	}
+}
+
+// ExecuteIDFn computes the ID of a new run from a workflow. Like a Callback, the
+// function belongs to the script that registered w, even if a helper defines it.
+func (w *Workflow) ExecuteIDFn(ctx workflow.Context, rt *Runtime, args map[string]any) (*ExecuteHandle, error) {
+	idFn := &Callback{fn: w.IDFn, owner: callbackOwner{rt: rt, name: w.Script}}
+	return idFn.Execute(ctx, args)
+}
+
+// ExecuteIDFnInActivity is ExecuteIDFn for an activity. args are already built for
+// the main function, so the ID function gets its argument types.
+func (w *Workflow) ExecuteIDFnInActivity(ctx context.Context, rt *Runtime, args *Args) (*ExecuteHandle, error) {
+	logger := activity.GetLogger(ctx)
+	base := activityThreadModifier(logger, w.IDFn)
+	return callFn(logger, activity.GetMetricsHandler(ctx), rt, w.IDFn, args, func(t *starlark.Thread) {
+		base(t)
+		setScriptLogger(t, logger, w.Script)
+	})
 }
 
 // CircuitBreaker is only configuration for a circuit breaker.

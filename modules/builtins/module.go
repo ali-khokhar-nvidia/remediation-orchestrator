@@ -75,7 +75,7 @@ func (a *activities) print(ctx context.Context, in printArgs) (*printResult, err
 	return &printResult{Message: in.Message}, nil
 }
 
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"cluster_id": scriptrt.MakeStarFn(
 			"Get the cluster ID.",
@@ -144,7 +144,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "message", Doc: "The message to print."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, message any) error {
+			func(t *starlark.Thread, l *slog.Logger, message any) error {
 				str := fmt.Sprintf("%+v", message)
 
 				if scriptrt.IsREPLPrintCaptureEnabled(t) {

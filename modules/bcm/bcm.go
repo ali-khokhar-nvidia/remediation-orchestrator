@@ -30,8 +30,6 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	ocicore "github.com/oracle/oci-go-sdk/v65/core"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
@@ -747,7 +745,7 @@ func (m *Module) ScheduleSpecs(taskQueue string) []client.ScheduleOptions {
 	return specs
 }
 
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *Module) Bindings() scriptrt.StarDict {
 	fns := scriptrt.StarDict{
 		"reset_node": scriptrt.MakeStarFn(
 			"Reset a node. (use BMC or CSP APIs to reset the machine hardware, colloquially 'power reset')",
@@ -758,7 +756,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The result of the reset node operation."},
 			},
-			func(ctx workflow.Context, node string, failOnLostNode bool) (*ResetNodeResult, error) {
+			func(ctx workflow.Context, l *slog.Logger, node string, failOnLostNode bool) (*ResetNodeResult, error) {
 				return m.ResetNode(ctx, l, node, failOnLostNode)
 			},
 		),
@@ -768,7 +766,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "node", Doc: "The name of the node to restart."},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, node string) error {
+			func(ctx workflow.Context, l *slog.Logger, node string) error {
 				if node == "" {
 					return fmt.Errorf("node is required")
 				}
@@ -808,7 +806,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "node", Doc: "The name of the node to terminate."},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, node string) error {
+			func(ctx workflow.Context, l *slog.Logger, node string) error {
 				if node == "" {
 					return fmt.Errorf("node is required")
 				}
@@ -875,7 +873,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "success", Doc: "Whether the device was removed from BCM successfully."},
 			},
-			func(ctx workflow.Context, node string) (bool, error) {
+			func(ctx workflow.Context, l *slog.Logger, node string) (bool, error) {
 				success, err := m.removeDeviceWhenDown(ctx, node)
 				if err != nil {
 					return false, err
@@ -893,7 +891,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "success", Doc: "Whether the node was powered on successfully."},
 			},
-			func(ctx workflow.Context, node string) (bool, error) {
+			func(ctx workflow.Context, l *slog.Logger, node string) (bool, error) {
 				if node == "" {
 					return false, fmt.Errorf("node is required")
 				}
@@ -947,7 +945,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "success", Doc: "Whether the node was powered off successfully."},
 			},
-			func(ctx workflow.Context, node string) (bool, error) {
+			func(ctx workflow.Context, l *slog.Logger, node string) (bool, error) {
 				if node == "" {
 					return false, fmt.Errorf("node is required")
 				}
@@ -999,7 +997,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "nodes", Doc: "The names of the nodes to recreate."},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, nodes []string) error {
+			func(ctx workflow.Context, l *slog.Logger, nodes []string) error {
 				logger := l.With("nodes", nodes)
 
 				_, err := m.bulkRecreateFn(ctx, bulkRecreateArgs{Nodes: nodes}).Get(ctx)
@@ -1336,18 +1334,14 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, name string, wf *scriptrt.Workflow, excludeNodeFn *scriptrt.Callback, args map[string]any) error {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return fmt.Errorf("cannot call on_available_oci_node in a temporal workflow")
-				}
-
+			func(d *scriptrt.Declarer, name string, wf *scriptrt.Workflow, excludeNodeFn *scriptrt.Callback, args map[string]any) error {
 				opts := map[string]any{
 					"opts": onAvailableOciNodeOpts{
 						ExcludeNodeFn: excludeNodeFn,
 					},
 				}
 
-				return core.RegisterEntrypoint(s, wf, name, OnAvailableOciNode, args, opts)
+				return d.Trigger(wf, name, OnAvailableOciNode, args, opts)
 			},
 			scriptrt.AllowDuringValidation(),
 		),

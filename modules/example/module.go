@@ -60,12 +60,11 @@ func (m *module) StarTypes() []scriptrt.StarType {
 	}
 }
 
-// ToStarDict returns the functions and constants that scripts can use. This
-// module needs it because it logs with the session's logger. Most modules have
-// Bindings instead. See scriptrt.Module.
-func (m *module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+// Bindings returns the functions and constants that scripts can use. See
+// scriptrt.Module.
+func (m *module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
-		// execute is a Starlark function.
+		// execute is a Starlark function. ScriptRT supplies its thread and its logger.
 		"execute": scriptrt.MakeStarFn(
 			"This is an example function.",
 			[]scriptrt.Param{
@@ -75,7 +74,7 @@ func (m *module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "result", Doc: "This is a return value of the function."},
 			},
-			func(t *starlark.Thread, param string, optionalParam string) (*customStarStruct, error) {
+			func(t *starlark.Thread, l *slog.Logger, param string, optionalParam string) (*customStarStruct, error) {
 				wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
 				if !ok {
 					return nil, fmt.Errorf("cannot call `execute` outside of a Temporal workflow")

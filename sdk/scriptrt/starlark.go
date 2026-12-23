@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"log/slog"
 	"reflect"
 	"runtime"
 	"strings"
@@ -160,6 +161,7 @@ type starFnInputs struct {
 	workflow bool
 	thread   bool
 	declarer bool
+	logger   bool
 	explicit []reflect.Type
 }
 
@@ -176,6 +178,10 @@ func parseStarFnInputs(fn reflect.Type) starFnInputs {
 	}
 	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[*Declarer]() {
 		inputs.declarer = true
+		i++
+	}
+	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[*slog.Logger]() {
+		inputs.logger = true
 		i++
 	}
 	inputs.explicit = make([]reflect.Type, fn.NumIn()-i)
@@ -366,6 +372,9 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //     *starlark.Thread as its second parameter when it must invoke a Starlark callback.
 //   - A function that declares a workflow or a trigger requests *Declarer before its script
 //     arguments. Scripts can only call it while they load.
+//   - A function that logs requests *slog.Logger as the last parameter before its script
+//     arguments. The logger belongs to the script that is loading, or to the workflow or
+//     activity that is running, and writes nothing while a script is only validated.
 //   - The Go function must return an error type.
 //   - Document the script arguments in order, omitting the implicit parameters.
 //   - Optional parameters must come after required parameters.

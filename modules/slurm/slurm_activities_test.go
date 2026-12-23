@@ -3388,7 +3388,7 @@ slurm.on_drain_node(
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
 			"slurm module",
 			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-				return slurmModule.ToStarDict(s, l)
+				return slurmModule.Bindings()
 			},
 			slurmModule.StarTypes()...,
 		)),
@@ -3859,7 +3859,7 @@ func testSlurmCallbackActivities(
 		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
 			"slurm module",
 			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-				return slurmModule.ToStarDict(s, l)
+				return slurmModule.Bindings()
 			},
 			slurmModule.StarTypes()...,
 		)),
