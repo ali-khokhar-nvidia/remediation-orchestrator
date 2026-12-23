@@ -501,7 +501,7 @@ func (m *Module) startWorkflowWhenFilter(ctx workflow.Context, args core.Entrypo
 
 const workItemCaseJQLSignalKind = "workitem.case_jql"
 
-// Each condition makes a serial Jira request within a one-minute activity.
+// The conditions on one connection make serial Jira requests within a one-minute activity.
 const workItemCaseJQLBatchSize = 50
 
 func (m *Module) registerWorkItemCaseJQLPoller(w worker.Worker, signalstoreModule *signalstore.Module, pollingInterval time.Duration) {

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -247,6 +248,62 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 					t.Errorf("error of %d bytes = %.300q, want a short one naming %s and its condition", len(msg), msg, key)
 				}
 			}
+		})
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestCaseJQLMatchKeepsConnectionsApart(t *testing.T) {
+	tests := []struct {
+		name     string
+		busy     []string // the connection of each condition Jira is slow to answer
+		answer   time.Duration
+		wantTook time.Duration // an attempt that takes a minute loses its matches
+	}{
+		{name: "several connections hang", busy: []string{"first", "second", "third"}, answer: time.Hour, wantTook: 30 * time.Second},
+		{name: "one connection is slow for every condition", busy: slices.Repeat([]string{"first"}, workItemCaseJQLBatchSize-1), answer: 2 * time.Second, wantTook: 45 * time.Second},
+	}
+	for i, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				site := fmt.Sprintf("https://site-%d.example.com", i)
+				getSharedHTTPClient(site).Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					if err := r.Context().Err(); err != nil {
+						return nil, err
+					}
+					body := `{"deploymentType":"Cloud"}`
+					if !strings.HasSuffix(r.URL.Path, "/serverInfo") {
+						body = `{"issues":[{"id":"1","key":"DONE-1"}]}`
+						if search, _ := io.ReadAll(r.Body); strings.Contains(string(search), "BUSY-1") {
+							select {
+							case <-time.After(test.answer):
+							case <-r.Context().Done():
+								return nil, r.Context().Err()
+							}
+						}
+					}
+					return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+				})
+				configs := map[string]*ConnectionConfig{"healthy": basicJiraConnection(site)}
+				var items []workItemCaseJQLMatchItem
+				for _, connection := range test.busy {
+					configs[connection] = basicJiraConnection(site)
+					items = append(items, workItemCaseJQLMatchItem{ConnectionName: connection, WorkItemKey: "BUSY-1", WorkItemID: "2", JQL: "status = Done"})
+				}
+				items = append(items, workItemCaseJQLMatchItem{ConnectionName: "healthy", WorkItemKey: "DONE-1", WorkItemID: "1", JQL: "status = Done"})
+
+				start := time.Now()
+				matched, errs := matchWorkItemCaseJQLs(t.Context(), newJiraClientProvider(configs), items)
+				if took := time.Since(start); took != test.wantTook {
+					t.Errorf("the check took %s, want %s", took, test.wantTook)
+				}
+				if last := len(items) - 1; !matched[last] {
+					t.Errorf("the healthy connection has no match, error = %v", errs[last])
+				}
+			})
 		})
 	}
 }

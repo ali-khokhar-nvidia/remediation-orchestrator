@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ctreminiom/go-atlassian/v2/pkg/infra/models"
@@ -1037,32 +1038,18 @@ func registerHelperActivities(w worker.Worker, clients *jiraClientProvider) {
 // registerPollerActivities registers poller-related activities
 func registerPollerActivities(w worker.Worker, clients *jiraClientProvider) {
 	temporalutil.RegisterActivity(w, ModuleName, ActivityWorkItemCaseJQLMatch, func(ctx context.Context, args workItemCaseJQLMatchArgs) (*workItemCaseJQLMatchResult, error) {
+		matched, errs := matchWorkItemCaseJQLs(ctx, clients, args.Items)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		result := &workItemCaseJQLMatchResult{}
 		temporary := false
-		timedOut := map[string]bool{}
 		for idx, item := range args.Items {
-			if item.JQL == "" {
-				continue
-			}
-			// Waiting for a connection that hangs again and again would use up the
-			// time to check the others.
-			matches, err := false, errConnectionTimedOut
-			if !timedOut[item.ConnectionName] {
-				matches, err = matchWorkItemCaseJQL(ctx, clients, item)
-				if ctx.Err() != nil {
-					return nil, ctx.Err()
-				}
-				var netErr net.Error
-				timedOut[item.ConnectionName] = errors.As(err, &netErr) && netErr.Timeout()
-			}
-			if err != nil {
-				// Keep checking, so one bad condition does not hold up the other waiters.
+			if err := errs[idx]; err != nil {
 				temporary = temporary || isTemporaryJiraError(err)
 				result.Errors = append(result.Errors, fmt.Sprintf("work item %s on connection %q, condition %q: %s",
 					item.WorkItemKey, item.ConnectionName, item.JQL, shortErrorText(err)))
-				continue
-			}
-			if matches {
+			} else if matched[idx] {
 				result.MatchingIndices = append(result.MatchingIndices, idx)
 				result.MatchValues = append(result.MatchValues, item.JQL)
 			}
@@ -1100,6 +1087,40 @@ func shortErrorText(err error) string {
 		return text
 	}
 	return strings.ToValidUTF8(text[:maxLen], "") + "..."
+}
+
+// matchWorkItemCaseJQLs checks the connections side by side and stops at the first
+// timeout on each, so a slow one doesn't use up the time of the others.
+func matchWorkItemCaseJQLs(ctx context.Context, clients *jiraClientProvider, items []workItemCaseJQLMatchItem) ([]bool, []error) {
+	// Matches are lost if the attempt runs out of time, so stop early enough to return them.
+	ctx, cancel := context.WithTimeout(ctx, temporalutil.DefaultFastTimeout.StartToClose*3/4)
+	defer cancel()
+	byConnection := map[string][]int{}
+	for idx, item := range items {
+		if item.JQL != "" {
+			byConnection[item.ConnectionName] = append(byConnection[item.ConnectionName], idx)
+		}
+	}
+	matched := make([]bool, len(items))
+	errs := make([]error, len(items))
+	var wg sync.WaitGroup
+	for _, indices := range byConnection {
+		wg.Go(func() {
+			timedOut := false
+			for _, idx := range indices {
+				if timedOut {
+					errs[idx] = errConnectionTimedOut
+					continue
+				}
+				// Keep checking after other errors, so one bad condition does not hold up the other waiters.
+				matched[idx], errs[idx] = matchWorkItemCaseJQL(ctx, clients, items[idx])
+				var netErr net.Error
+				timedOut = errors.As(errs[idx], &netErr) && netErr.Timeout()
+			}
+		})
+	}
+	wg.Wait()
+	return matched, errs
 }
 
 func matchWorkItemCaseJQL(ctx context.Context, clients *jiraClientProvider, item workItemCaseJQLMatchItem) (bool, error) {
