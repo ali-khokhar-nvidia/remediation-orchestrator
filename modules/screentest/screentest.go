@@ -1786,8 +1786,8 @@ func (m *Module) SetResultsStore(store ResultsStoreProvider) {
 	m.resultsStore = store
 }
 
-// ToStarDict exports the module to Starlark
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+// Bindings exports the module to Starlark
+func (m *Module) Bindings() scriptrt.StarDict {
 	dict := scriptrt.StarDict{
 		"E2E_TOUCHLESS_PIPELINE_TAG": scriptrt.MakeStarValue(
 			"Tag that marks an e2e touchless pipeline run",
@@ -2178,8 +2178,8 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "framework_name", Doc: "Optional framework name for a dispatch validator. When a 3.0 dispatch supplies framework.name, it must match this name before execution.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, validationWorkflow, onNodePass, onNodeFail *scriptrt.Workflow, presetConfigJson string, launchArgsConfig []map[string]interface{}, canLaunch *scriptrt.Callback, nodeLockMode, contract, expectedFramework string) error {
-				return m.screenTest(s, t, validationWorkflow, onNodePass, onNodeFail, presetConfigJson, launchArgsConfig, canLaunch, nodeLockMode, contract, expectedFramework)
+			func(d *scriptrt.Declarer, validationWorkflow, onNodePass, onNodeFail *scriptrt.Workflow, presetConfigJson string, launchArgsConfig []map[string]interface{}, canLaunch *scriptrt.Callback, nodeLockMode, contract, expectedFramework string) error {
+				return m.screenTest(d, validationWorkflow, onNodePass, onNodeFail, presetConfigJson, launchArgsConfig, canLaunch, nodeLockMode, contract, expectedFramework)
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -3565,11 +3565,7 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 }
 
 // screenTest registers a screen test workflow
-func (m *Module) screenTest(s *scriptrt.Session, t *starlark.Thread, validationWorkflow, onNodePass, onNodeFail *scriptrt.Workflow, presetConfigJson string, launchArgsConfig []map[string]interface{}, canLaunchFn *scriptrt.Callback, nodeLockMode, contract, expectedFramework string) error {
-	if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-		return fmt.Errorf("cannot register ScreenTest workflow from within a temporal workflow")
-	}
-
+func (m *Module) screenTest(d *scriptrt.Declarer, validationWorkflow, onNodePass, onNodeFail *scriptrt.Workflow, presetConfigJson string, launchArgsConfig []map[string]interface{}, canLaunchFn *scriptrt.Callback, nodeLockMode, contract, expectedFramework string) error {
 	if validationWorkflow == nil {
 		return fmt.Errorf("validation_workflow is required")
 	}
@@ -3621,8 +3617,7 @@ func (m *Module) screenTest(s *scriptrt.Session, t *starlark.Thread, validationW
 
 	// Register the entrypoint with the workflow specs stored in options
 	// We use the validation workflow's spec as the "main" workflow for the entrypoint
-	return core.RegisterEntrypoint(
-		s,
+	return d.Trigger(
 		validationWorkflow,
 		entrypointName,
 		ScreenTestEntrypoint,

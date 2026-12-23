@@ -88,7 +88,7 @@ func TestOnMachineStateRegisters(t *testing.T) {
 		scriptrt.WithModule("mqtt", scriptrt.ModuleFunc(
 			"mqtt module",
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),
@@ -208,7 +208,7 @@ func TestOnMachineStateRegistersAndRoutesAssignedFailures(t *testing.T) {
 		scriptrt.WithModule("mqtt", scriptrt.ModuleFunc(
 			"mqtt module",
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),

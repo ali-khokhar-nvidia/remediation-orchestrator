@@ -70,7 +70,7 @@ func runResetStarlark(t *testing.T, starBody string) resetBindingRun {
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
 			m.Doc(),
 			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),

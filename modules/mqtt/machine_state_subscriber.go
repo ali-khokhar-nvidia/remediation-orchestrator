@@ -19,7 +19,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const EntrypointTypeOnMachineState scriptrt.EntrypointType = "on_machine_state"
@@ -90,7 +89,7 @@ func WithMachineStateWorkflowStarter(entrypoints machineStateEntrypointProvider,
 	}
 }
 
-func (m *Module) onMachineStateStarFn(s *scriptrt.Session) scriptrt.StarFn {
+func (m *Module) onMachineStateStarFn() scriptrt.StarFn {
 	return scriptrt.MakeStarFn(
 		onMachineStateDoc,
 		[]scriptrt.Param{
@@ -101,12 +100,7 @@ func (m *Module) onMachineStateStarFn(s *scriptrt.Session) scriptrt.StarFn {
 			{Name: "include_assigned_failures", Doc: "Also dispatch failures nested in an assigned host's instance state.", Optional: true, Default: false},
 		},
 		[]scriptrt.Return{},
-		// Entrypoint registration runs while loading the script, before a workflow.Context exists.
-		// MakeStarFn requires the thread form for bindings that must run outside a workflow.
-		func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, topic string, failureCause string, includeAssignedFailures bool) error {
-			if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-				return fmt.Errorf("cannot call mqtt.on_machine_state from a temporal workflow")
-			}
+		func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, topic string, failureCause string, includeAssignedFailures bool) error {
 			if wf.IDFn != nil {
 				return fmt.Errorf("on_machine_state workflows cannot define workflow_id because the incident key provides durable deduplication")
 			}
@@ -124,8 +118,7 @@ func (m *Module) onMachineStateStarFn(s *scriptrt.Session) scriptrt.StarFn {
 				}
 				opts[machineStateFailureCauseOptKey] = failureCause
 			}
-			return core.RegisterEntrypoint(
-				s,
+			return d.Trigger(
 				wf,
 				callbackName,
 				EntrypointTypeOnMachineState,

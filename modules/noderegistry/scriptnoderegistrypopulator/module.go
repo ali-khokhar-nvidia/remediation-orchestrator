@@ -6,14 +6,12 @@ package scriptnoderegistrypopulator
 import (
 	"encoding/json"
 	"fmt"
-	"log/slog"
 
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const EntrypointTypeScriptNodeRegistryPopulator = scriptrt.EntrypointTypeScriptNodeRegistryPopulator
@@ -24,16 +22,6 @@ type ExecuteChildWorkflowFunc func(ctx workflow.Context, req core.WorkflowExecut
 // QueryWorkflowResultFunc queries a completed workflow for its result.
 type QueryWorkflowResultFunc func(ctx workflow.Context, workflowID, runID, workflowName, queryName string, failOnUnknownQueryError bool) (any, error)
 
-// RegisterEntrypointFunc registers an entrypoint for a workflow in memory.
-type RegisterEntrypointFunc func(
-	s *scriptrt.Session,
-	wf *scriptrt.Workflow,
-	name string,
-	et scriptrt.EntrypointType,
-	rawArgs map[string]any,
-	opts map[string]any,
-) error
-
 // GetEntrypointsFunc retrieves entrypoints of a given type from the store.
 type GetEntrypointsFunc func(ctx workflow.Context, et scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error)
 
@@ -42,7 +30,6 @@ type Module struct {
 	executeChildWorkflow ExecuteChildWorkflowFunc
 	queryWorkflowResult  QueryWorkflowResultFunc
 	getEntrypoints       GetEntrypointsFunc
-	registerEntrypoint   RegisterEntrypointFunc
 }
 
 func NewModule(
@@ -51,14 +38,12 @@ func NewModule(
 	executeChildWorkflow ExecuteChildWorkflowFunc,
 	queryWorkflowResult QueryWorkflowResultFunc,
 	getEntrypoints GetEntrypointsFunc,
-	registerEntrypoint RegisterEntrypointFunc,
 ) (*Module, error) {
 	m := &Module{
 		taskQueue:            taskQueue,
 		executeChildWorkflow: executeChildWorkflow,
 		queryWorkflowResult:  queryWorkflowResult,
 		getEntrypoints:       getEntrypoints,
-		registerEntrypoint:   registerEntrypoint,
 	}
 
 	return m, nil
@@ -89,7 +74,7 @@ const (
 	OptKeyDataSource = "data_source"
 )
 
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"set_noderegistry_populator": scriptrt.MakeStarFn(
 			"Sets the node registry populator callback",
@@ -100,14 +85,13 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "data_source", Doc: "Display name of the data source (e.g. BCM, GCP API, or another provider). Shown in the UI tooltip.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, skipIndexing bool, dataSource string) error {
+			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, skipIndexing bool, dataSource string) error {
 				opts := map[string]any{
 					OptKeySkipIndexing: skipIndexing,
 					OptKeyDataSource:   dataSource,
 				}
 
-				err := m.registerEntrypoint(
-					s,
+				err := d.Trigger(
 					wf,
 					callbackName,
 					EntrypointTypeScriptNodeRegistryPopulator,

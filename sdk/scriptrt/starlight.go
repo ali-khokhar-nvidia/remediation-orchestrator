@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"go.temporal.io/sdk/workflow"
@@ -309,14 +308,17 @@ func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, inputs s
 			return starlark.None, err
 		}
 
-		goArguments, err = inputs.prependContext(name, thread, goArguments)
+		goArguments, declarer, err := inputs.prependContext(name, thread, goArguments)
 		if err != nil {
 			return starlark.None, err
 		}
 
-		results := gofn.Call(goArguments)
+		value, err := makeStarOut(rt, gofn.Call(goArguments))
+		if declarer != nil {
+			declarer.finish(err != nil)
+		}
 
-		return fromGoFnResults(rt, name, results, maestroOptions)
+		return fromGoFnResult(name, value, err, maestroOptions)
 	})
 }
 
@@ -501,14 +503,11 @@ func convertStarArgument(thread *starlark.Thread, value starlark.Value, target r
 		if fn == nil {
 			return reflect.Value{}, fmt.Errorf("expected function, got a nil function pointer")
 		}
-		var owner *callbackOwner
-		if active, ok := thread.Local(callbackOwnerKey).(*atomic.Pointer[callbackOwner]); ok {
-			owner = active.Load()
-		}
-		if owner == nil {
+		s := loadingSession(thread)
+		if s == nil {
 			return reflect.Value{}, fmt.Errorf("binding a callback requires active file evaluation")
 		}
-		return reflect.ValueOf(&Callback{fn: fn, owner: *owner}), nil
+		return reflect.ValueOf(&Callback{fn: fn, owner: callbackOwner{rt: s.rt, name: s.script.Name}}), nil
 	case reflect.TypeFor[starlark.Value](), reflect.TypeFor[starlark.IterableMapping](), reflect.TypeFor[starlark.Iterable]():
 		// A Go slice or map would lose the original Starlark interfaces.
 		return convertReflectValue(reflect.ValueOf(value), target)
@@ -523,8 +522,8 @@ func convertStarArgument(thread *starlark.Thread, value starlark.Value, target r
 // toGoFnArguments runs only after binding so conversion cannot influence
 // which Starlark signature is accepted.
 func toGoFnArguments(thread *starlark.Thread, functionName string, paramTypes []reflect.Type, signature starFnSignature, bound starFnArgs) ([]reflect.Value, error) {
-	// Leave room for the workflow context and thread supplied after conversion.
-	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+2)
+	// Leave room for the workflow context, thread and Declarer supplied after conversion.
+	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+3)
 	for i, arg := range bound.requiredValues {
 		value, err := convertStarArgument(thread, arg, paramTypes[i])
 		if err != nil {
@@ -645,25 +644,34 @@ func (copies defaultCopies) cloneStarValue(value starlark.Value) starlark.Value 
 	return copies.clone(reflect.ValueOf(value)).Interface().(starlark.Value)
 }
 
-func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, args []reflect.Value) ([]reflect.Value, error) {
+// prependContext adds the arguments that ScriptRT supplies. It also returns the
+// Declarer, if the function takes one, because the caller has to finish it.
+func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, args []reflect.Value) ([]reflect.Value, *Declarer, error) {
+	var declarer *Declarer
+	if inputs.declarer {
+		s := loadingSession(thread)
+		if s == nil {
+			return nil, nil, fmt.Errorf("%s can only be called while a script loads", name)
+		}
+		declarer = &Declarer{session: s}
+		args = slices.Insert(args, 0, reflect.ValueOf(declarer))
+	}
 	if inputs.thread {
 		args = slices.Insert(args, 0, reflect.ValueOf(thread))
 	}
 	if inputs.workflow {
 		ctx, ok := TemporalWorkflowContextFromThread(thread)
 		if !ok {
-			return nil, fmt.Errorf("cannot call %s from outside temporal workflow", name)
+			return nil, nil, fmt.Errorf("cannot call %s from outside temporal workflow", name)
 		}
 		args = slices.Insert(args, 0, reflect.ValueOf(ctx))
 	}
-	return args, nil
+	return args, declarer, nil
 }
 
-// fromGoFnResults keeps function errors eligible for Result wrapping without
+// fromGoFnResult keeps function errors eligible for Result wrapping without
 // wrapping argument-binding or conversion failures.
-func fromGoFnResults(rt *Runtime, functionName string, out []reflect.Value, maestroOpts map[string]interface{}) (starlark.Value, error) {
-	outVal, err := makeStarOut(rt, out)
-
+func fromGoFnResult(functionName string, outVal starlark.Value, err error, maestroOpts map[string]interface{}) (starlark.Value, error) {
 	// Check if we should wrap in Result type
 	if maestroOpts != nil {
 		if useResult, ok := maestroOpts["use_result"].(bool); ok && useResult {

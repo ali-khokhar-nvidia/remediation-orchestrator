@@ -855,7 +855,7 @@ func testOnTaintEntrypoint(t *testing.T, scriptName, callbackName, clusterName, 
 			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 				"kubernetes module",
 				func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-					return kubernetesModule.ToStarDict(s, l)
+					return kubernetesModule.Bindings()
 				},
 				kubernetesModule.StarTypes()...,
 			)),
@@ -906,7 +906,7 @@ func testOnCordonEntrypoint(t *testing.T, scriptName, callbackName, clusterName 
 			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 				"kubernetes module",
 				func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-					return kubernetesModule.ToStarDict(s, l)
+					return kubernetesModule.Bindings()
 				},
 				kubernetesModule.StarTypes()...,
 			)),

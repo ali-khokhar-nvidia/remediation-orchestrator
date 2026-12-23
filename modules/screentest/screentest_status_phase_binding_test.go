@@ -75,7 +75,7 @@ func runStatusPhaseStarlark(t *testing.T, body string, version *workflow.Version
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(m.Doc(), func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-			return m.ToStarDict(s, logger)
+			return m.Bindings()
 		}, m.StarTypes()...)),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)

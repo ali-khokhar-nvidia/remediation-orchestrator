@@ -32,7 +32,7 @@ func registeredDispatchScript(t *testing.T) (*scriptrt.Runtime, *mockstore.MockS
 	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
 		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(registrationModule.Doc(), func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-			return registrationModule.ToStarDict(session, logger)
+			return registrationModule.Bindings()
 		}, registrationModule.StarTypes()...)),
 	))
 	mainStore := mockstore.NewMockStore(mockstore.MockStoreData{})

@@ -12,7 +12,6 @@ import (
 	"maps"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,7 +51,7 @@ var (
 	temporalLocalKey             = "temporal-context"
 	localStorageInWorkflowCtxKey = "workflow-context-local-storage"
 	metadataValidationLocalKey   = "metadata-validation"
-	callbackOwnerKey             = "scriptrt.callbackOwner"
+	loadingSessionKey            = "scriptrt.loadingSession"
 )
 
 const (
@@ -195,6 +194,7 @@ func (rt *Runtime) ModuleLoaded(moduleName string) bool {
 
 func (rt *Runtime) registerStarTypes(modules *Modules) {
 	rt.registerStarType("", MakeStarType("File is a struct to pass file/blob like data around.", &File{}))
+	rt.registerStarType("", MakeStarTypeWithName("A workflow object.", &Workflow{}, "workflows.Workflow"))
 
 	for _, module := range modules.builtinModules {
 		if hasStarTypes, ok := module.(HasStarTypes); ok {
@@ -561,12 +561,7 @@ func (s *Session) executeGlobal() error {
 		}
 
 		thread := s.getThread()
-		// A cloned thread shares this reference and can outlive evaluation.
-		// Expire the reference without changing an owner already in use.
-		var active atomic.Pointer[callbackOwner]
-		active.Store(&callbackOwner{rt: s.rt, name: s.script.Name})
-		thread.SetLocal(callbackOwnerKey, &active)
-		defer active.Store(nil)
+		defer setLoadingSession(thread, s)()
 		globals, err = prog.Init(thread, builtIns)
 		//workflowcheck:ignore freezing Starlark globals iterates a map in order-independent fashion, matching starlark.ExecFileOptions
 		globals.Freeze()
@@ -776,11 +771,15 @@ func (s *Session) GetEntrypoints() ([]*Entrypoint, error) {
 	return entrypoints, nil
 }
 
+func entrypointKey(et EntrypointType, name string) string {
+	return fmt.Sprintf("%s_%s", et, name)
+}
+
 func (s *Session) GetEntrypoint(et EntrypointType, name string) (*Entrypoint, error) {
 	s.etLock.RLock()
 	defer s.etLock.RUnlock()
 
-	id := fmt.Sprintf("%s_%s", et, name)
+	id := entrypointKey(et, name)
 	e, ok := s.entrypoints[id]
 	if !ok {
 		return nil, fmt.Errorf("entrypoint %s not found", name)
@@ -815,7 +814,7 @@ func (s *Session) RegisterEntrypoint(wf *Workflow, name string, et EntrypointTyp
 	}
 
 	// temporary ID to make sure entrypoints are unique for the same type within a script
-	id := fmt.Sprintf("%s_%s", et, name)
+	id := entrypointKey(et, name)
 
 	if _, ok := s.entrypoints[id]; ok {
 		return nil, fmt.Errorf("entrypoint %s already registered", id)
@@ -823,6 +822,20 @@ func (s *Session) RegisterEntrypoint(wf *Workflow, name string, et EntrypointTyp
 
 	s.entrypoints[id] = e
 	return e, nil
+}
+
+func (s *Session) removeDeclarations(workflows []*Workflow, entrypoints []*Entrypoint) {
+	s.wfLock.Lock()
+	defer s.wfLock.Unlock()
+	for _, wf := range workflows {
+		delete(s.workflows, wf.Name)
+	}
+
+	s.etLock.Lock()
+	defer s.etLock.Unlock()
+	for _, e := range entrypoints {
+		delete(s.entrypoints, entrypointKey(e.et, e.name))
+	}
 }
 
 func (s *Session) getThread() *starlark.Thread {

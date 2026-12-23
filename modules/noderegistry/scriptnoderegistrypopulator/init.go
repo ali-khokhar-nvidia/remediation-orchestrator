@@ -31,7 +31,6 @@ func init() {
 			executeChildWorkflow,
 			queryWorkflowResult,
 			getEntrypoints,
-			core.RegisterEntrypoint,
 		)
 	})
 	// An empty registration offers scriptnoderegistrypopulator in onboarding.

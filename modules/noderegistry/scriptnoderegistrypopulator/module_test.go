@@ -21,33 +21,12 @@ import (
 )
 
 func TestSetNodeRegistryPopulatorInMetadataValidationSession(t *testing.T) {
-	registered := 0
 	module, err := NewModule(
 		&ModuleConfig{},
 		"",
 		nil,
 		nil,
 		nil,
-		func(
-			_ *scriptrt.Session,
-			_ *scriptrt.Workflow,
-			name string,
-			entrypointType scriptrt.EntrypointType,
-			_ map[string]any,
-			opts map[string]any,
-		) error {
-			registered++
-			if name != "populate_noderegistry" {
-				t.Errorf("entrypoint name = %q, want populate_noderegistry", name)
-			}
-			if entrypointType != EntrypointTypeScriptNodeRegistryPopulator {
-				t.Errorf("entrypoint type = %q, want %q", entrypointType, EntrypointTypeScriptNodeRegistryPopulator)
-			}
-			if got := opts[OptKeyDataSource]; got != "BCM" {
-				t.Errorf("data source = %v, want BCM", got)
-			}
-			return nil
-		},
 	)
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)
@@ -60,7 +39,7 @@ func TestSetNodeRegistryPopulatorInMetadataValidationSession(t *testing.T) {
 			scriptrt.WithModule("scriptnoderegistrypopulator", module),
 		),
 	)
-	_, err = runtime.LoadScript(
+	session, err := runtime.LoadScript(
 		&scriptrt.Script{Name: "script_noderegistry_populator.star", Contents: `
 def populate_noderegistry():
     """Populate the node registry.
@@ -78,8 +57,12 @@ scriptnoderegistrypopulator.set_noderegistry_populator("populate_noderegistry", 
 	if err != nil {
 		t.Fatalf("LoadScript() error = %v", err)
 	}
-	if registered != 1 {
-		t.Fatalf("registered entrypoints = %d, want 1", registered)
+	entrypoint, err := session.GetEntrypoint(EntrypointTypeScriptNodeRegistryPopulator, "populate_noderegistry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := scriptrt.GetEntrypointOpt[string](entrypoint, OptKeyDataSource); err != nil || *got != "BCM" {
+		t.Errorf("data source = %v, %v, want BCM", got, err)
 	}
 }
 
@@ -159,16 +142,6 @@ func executeGetAllNodes(t *testing.T, tenantID, tenantUUID, populatorWorkflow, c
 			return []*scriptrt.Entrypoint{
 				scriptrt.NewTestEntrypoint(populatorWorkflow, EntrypointTypeScriptNodeRegistryPopulator, uuid.New(), "populator.star"),
 			}, nil
-		},
-		func(
-			*scriptrt.Session,
-			*scriptrt.Workflow,
-			string,
-			scriptrt.EntrypointType,
-			map[string]any,
-			map[string]any,
-		) error {
-			return nil
 		},
 	)
 	if err != nil {

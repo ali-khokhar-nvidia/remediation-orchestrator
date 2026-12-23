@@ -159,6 +159,7 @@ func (s *starFn) Doc() string {
 type starFnInputs struct {
 	workflow bool
 	thread   bool
+	declarer bool
 	explicit []reflect.Type
 }
 
@@ -171,6 +172,10 @@ func parseStarFnInputs(fn reflect.Type) starFnInputs {
 	}
 	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[*starlark.Thread]() {
 		inputs.thread = true
+		i++
+	}
+	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[*Declarer]() {
+		inputs.declarer = true
 		i++
 	}
 	inputs.explicit = make([]reflect.Type, fn.NumIn()-i)
@@ -359,6 +364,8 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - A function can request *starlark.Thread or workflow.Context as its first parameter.
 //   - A callback whose first parameter is workflow.Context may optionally receive
 //     *starlark.Thread as its second parameter when it must invoke a Starlark callback.
+//   - A function that declares a workflow or a trigger requests *Declarer before its script
+//     arguments. Scripts can only call it while they load.
 //   - The Go function must return an error type.
 //   - Document the script arguments in order, omitting the implicit parameters.
 //   - Optional parameters must come after required parameters.

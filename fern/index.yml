@@ -711,9 +711,6 @@ navigation:
               - page: "teleport.Node"
                 slug: "teleport.node"
                 path: ./pages/reference/starlark/types/teleport.node.mdx
-              - page: "temporal.Schedule"
-                slug: "temporal.schedule"
-                path: ./pages/reference/starlark/types/temporal.schedule.mdx
       # END generated: reference/starlark
       - api: REST API
         api-name: rest

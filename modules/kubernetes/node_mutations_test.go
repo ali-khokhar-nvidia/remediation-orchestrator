@@ -521,7 +521,7 @@ func nodeMutationScript(t *testing.T, module *Module, body string) (*scriptrt.Ru
 			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 				"kubernetes module",
 				func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-					return module.ToStarDict(session, logger)
+					return module.Bindings()
 				},
 				module.StarTypes()...,
 			)),

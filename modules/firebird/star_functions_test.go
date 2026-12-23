@@ -43,12 +43,12 @@ func TestCreateMaintenanceEventStarFunctionHasValidParameterOrder(t *testing.T) 
 
 func TestStarFunctionsUseSupportedExecutionContext(t *testing.T) {
 	t.Parallel()
-	functions := (&module{}).ToStarDict(nil, nil).Functions()
+	functions := (&module{}).Bindings().Functions()
 	for name, function := range functions {
 		firstParameter := function.ReflectType().In(0)
 		if name == "on_maintenance_event" {
-			if firstParameter != reflect.TypeFor[*starlark.Thread]() {
-				t.Fatalf("%s first parameter = %v, want *starlark.Thread", name, firstParameter)
+			if firstParameter != reflect.TypeFor[*scriptrt.Declarer]() {
+				t.Fatalf("%s first parameter = %v, want *scriptrt.Declarer", name, firstParameter)
 			}
 			continue
 		}
@@ -76,7 +76,7 @@ func TestOperationWaitStarFunctionsPassFrozenTimeoutToActivity(t *testing.T) {
 		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
 			m.Doc(),
 			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(session, logger)
+				return m.Bindings()
 			},
 			m.StarTypes()...,
 		)),

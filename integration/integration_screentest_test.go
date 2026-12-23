@@ -607,7 +607,7 @@ register_workflow(try_register)
 	if err == nil || err.Error() == "" {
 		t.Fatal("Expected error for MRST registration from within workflow, got nil")
 	}
-	if want := "cannot register ScreenTest workflow from within a temporal workflow"; !strings.Contains(err.Error(), want) {
+	if want := "screentest.validator can only be called while a script loads"; !strings.Contains(err.Error(), want) {
 		t.Errorf("Expected error to contain %q, got: %v", want, err)
 	}
 }

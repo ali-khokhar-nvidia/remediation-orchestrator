@@ -13,7 +13,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -43,7 +42,7 @@ func (m *module) waitForMaintenanceEventFilter(ctx workflow.Context, args signal
 	return &signalstore.SignalFilterResult{Filtered: filtered, Args: payloads}, nil
 }
 
-func onMaintenanceEventStarFn(m *module, session *scriptrt.Session) scriptrt.StarFn {
+func onMaintenanceEventStarFn(m *module) scriptrt.StarFn {
 	return scriptrt.MakeStarFn(
 		"Register a workflow callback for open Firebird maintenance events (ACTIVE or REQUESTED).",
 		[]scriptrt.Param{
@@ -56,10 +55,7 @@ func onMaintenanceEventStarFn(m *module, session *scriptrt.Session) scriptrt.Sta
 			{Name: "workflow_id_key", Doc: "Optional serialized workflow ID key: bm_id (default) or hostname.", Optional: true, Default: ""},
 		},
 		nil,
-		func(thread *starlark.Thread, callbackName string, callback *scriptrt.Workflow, eventFilterFn, excludeEventFn *scriptrt.Callback, serializeByBM bool, workflowIDPrefix, workflowIDKey string) error {
-			if _, ok := scriptrt.TemporalWorkflowContextFromThread(thread); ok {
-				return fmt.Errorf("cannot call firebird.on_maintenance_event from a temporal workflow")
-			}
+		func(d *scriptrt.Declarer, callbackName string, callback *scriptrt.Workflow, eventFilterFn, excludeEventFn *scriptrt.Callback, serializeByBM bool, workflowIDPrefix, workflowIDKey string) error {
 			if serializeByBM && callback.IDFn != nil {
 				return fmt.Errorf("Firebird maintenance callback %q cannot combine serialize_by_bm with a workflow_id function; use workflow_id_prefix instead", callbackName)
 			}
@@ -81,8 +77,7 @@ func onMaintenanceEventStarFn(m *module, session *scriptrt.Session) scriptrt.Sta
 					maintenanceWorkflowIDKeyHostname,
 				)
 			}
-			return core.RegisterEntrypoint(
-				session,
+			return d.Trigger(
 				callback,
 				callbackName,
 				EntrypointTypeOnMaintenanceEvent,

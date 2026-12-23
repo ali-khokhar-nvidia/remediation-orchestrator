@@ -58,12 +58,11 @@ wf = register_workflow(main_fn)
 	)
 
 	scheduleStr := `
-%s = temporal.schedule("%s", wf, ["%s"], args={"arg1": "ARG1", "arg2": "ARG2"})
-print(%s.url)
+temporal.schedule("%s", wf, ["%s"], args={"arg1": "ARG1", "arg2": "ARG2"})
 `
 
 	// add script with schedule
-	scriptWithSchedule := script + fmt.Sprintf(scheduleStr, "sch", scheduleName, "0 8 * * *", "sch")
+	scriptWithSchedule := script + fmt.Sprintf(scheduleStr, scheduleName, "0 8 * * *")
 	// 1 entrypoint schedule from the script + 1 featureflags module schedule
 	addScriptAndTriggerSync(t, env, scriptName, scriptWithSchedule, 2, 0)
 	sch := assertScriptScheduleExists(t, env, scriptName, scheduleName)
@@ -88,7 +87,7 @@ print(%s.url)
 	}
 
 	// update schedule
-	updatedScriptWithSchedule := script + fmt.Sprintf(scheduleStr, "sch", scheduleName, "0 9 * * *", "sch")
+	updatedScriptWithSchedule := script + fmt.Sprintf(scheduleStr, scheduleName, "0 9 * * *")
 	addScriptAndTriggerSync(t, env, scriptName, updatedScriptWithSchedule, 3, 0)
 	latest := assertScriptScheduleExists(t, env, scriptName, scheduleName)
 
@@ -138,7 +137,7 @@ print(%s.url)
 
 	// add another schedule to the other script
 	anotherScheduleName := "another_schedule"
-	anotherSchedule := scriptWithSchedule + fmt.Sprintf(scheduleStr, "another_sch", anotherScheduleName, "0 10 * * *", "another_sch")
+	anotherSchedule := scriptWithSchedule + fmt.Sprintf(scheduleStr, anotherScheduleName, "0 10 * * *")
 	addScriptAndTriggerSync(t, env, otherScriptName, anotherSchedule, 3, 0)
 	assertScriptScheduleExists(t, env, otherScriptName, anotherScheduleName)
 
@@ -216,40 +215,8 @@ wf = register_workflow(call_schedule)
 	if err == nil {
 		t.Fatal("expected workflow to fail")
 	}
-	if !strings.Contains(err.Error(), "cannot call schedule") {
-		t.Fatalf("got error: %v, expected cannot call schedule error", err)
-	}
-}
-
-func TestTemporalModuleSchedulePrint(t *testing.T) {
-	t.Parallel()
-
-	scriptName := "schedule_print_test.star"
-	scheduleName := "print_schedule_id"
-	expectedID := temporal.GetScheduleID(tenant.DefaultTenantID, scriptName, scheduleName)
-
-	script := fmt.Sprintf(`
-def main_fn():
-	id = sch.id
-	print(id)
-
-	expected = "%s"
-	testing.assert(id, expected)
-
-wf = register_workflow(main_fn)
-sch = temporal.schedule("%s", wf, ["0 8 * * *"])
-`, expectedID, scheduleName)
-
-	env := NewTestEnvironment(t,
-		WithScript(scriptName, script),
-		WithModuleConfig("testing", ""),
-	)
-
-	wfRun := env.RunWorkflow(scriptName, "main_fn", nil)
-
-	err := wfRun.Get(t.Context(), nil)
-	if err != nil {
-		t.Fatalf("couldn't get workflow run: %v", err)
+	if want := "temporal.schedule can only be called while a script loads"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("got error: %v, want %q", err, want)
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -20,8 +19,6 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -332,7 +329,7 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 	}
 }
 
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		graphqlStarFn: scriptrt.MakeStarFn(
 			"Query the configured Nautobot GraphQL API with its service-account permissions. Accepts exactly one query operation; mutations and subscriptions are rejected locally. Returns the data dictionary; HTTP and GraphQL errors raise instead of returning partial data. Nautobot enforces field validation and object view permissions.\n\n"+
@@ -387,12 +384,8 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "args", Doc: "The arguments to pass to the workflow.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, filterFn *scriptrt.Callback, args map[string]any) error {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return fmt.Errorf("cannot call %s from a temporal workflow", onTargetStarFn)
-				}
-
-				return core.RegisterEntrypoint(s, wf, callbackName, targetCallbackEntrypointType, args, map[string]any{
+			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, filterFn *scriptrt.Callback, args map[string]any) error {
+				return d.Trigger(wf, callbackName, targetCallbackEntrypointType, args, map[string]any{
 					"opts": onTargetOpts{FilterFn: filterFn},
 				})
 			},

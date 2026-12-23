@@ -10,12 +10,11 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // Register a handler for Nebius maintenance events.  Takes a callback name,
 // a workflow handle, and an optional instance filter function.
-func onMaintenanceEventStarFn(nm *module, s *scriptrt.Session) scriptrt.StarFn {
+func onMaintenanceEventStarFn() scriptrt.StarFn {
 	return scriptrt.MakeStarFn(
 		"Register a handler for Nebius maintenance events, with an optional filter function.",
 		[]scriptrt.Param{
@@ -25,21 +24,14 @@ func onMaintenanceEventStarFn(nm *module, s *scriptrt.Session) scriptrt.StarFn {
 			{Name: "exclude_instance_fn", Doc: "An optional function to exclude instances from the callback. Returns true to exclude.", Optional: true, Default: nil},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, instanceFilterFn *scriptrt.Callback, excludeInstanceFn *scriptrt.Callback) error {
-			// Prevent calling this from inside a Temporal workflow.  Only
-			// allowed at the top level of a script.
-			if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-				return fmt.Errorf("cannot call on_maintenance_event from a temporal workflow")
-			}
-
+		func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, instanceFilterFn *scriptrt.Callback, excludeInstanceFn *scriptrt.Callback) error {
 			opts := map[string]any{
 				"instance_filter_fn":  instanceFilterFn,
 				"exclude_instance_fn": excludeInstanceFn,
 			}
 
 			// Register the entrypoint and return any errors.
-			return core.RegisterEntrypoint(
-				s,
+			return d.Trigger(
 				wf,
 				callbackName,
 				EntrypointTypeOnMaintenanceEvent,
