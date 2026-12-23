@@ -78,6 +78,7 @@ js_library(
 go_test(
     name = "moduleloader_test",
     srcs = [
+        "broken_module_test.go",
         "dynamic_http_mux_cache_test.go",
         "runtime_cache_test.go",
     ],
@@ -86,6 +87,7 @@ go_test(
         "//modules",
         "//sdk/scriptrt",
         "//sdk/tenant",
+        "//sdk/worker",
         "//sdk/workflowexec",
         "@com_github_neilotoole_slogt//:slogt",
     ],

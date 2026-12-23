@@ -102,7 +102,11 @@ func (structModule) StarTypes() []StarType {
 }
 
 func (structModule) Bindings() StarDict {
-	return StarDict{"config": MakeStarValue("Config.", &structConstant{items: []string{"a"}})}
+	return StarDict{
+		"config": MakeStarValue("Config.", &structConstant{items: []string{"a"}}),
+		"make": MakeStarFn("Make a struct.", nil, []Return{{Name: "config", Doc: "Struct."}},
+			func() (*structConstant, error) { return &structConstant{items: []string{"a"}}, nil }),
+	}
 }
 
 func TestScriptCannotChangeListInStructConstant(t *testing.T) {
@@ -113,6 +117,28 @@ func TestScriptCannotChangeListInStructConstant(t *testing.T) {
 	}
 	if _, err := rt.LoadScript(&Script{Name: "read.star", Contents: "m.config.items == ['a'] or fail(m.config.items)\n"}); err != nil {
 		t.Error(err)
+	}
+}
+
+// A script can change its own struct while it loads, but not afterwards.
+func TestStructInTopLevelVariableIsReadOnlyAfterLoad(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithModule("m", structModule{})))
+	s, err := rt.LoadScript(&Script{Name: "main.star", Contents: `
+config = m.make()
+config.items.append("b")
+
+def change():
+    config.items.append("c")
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn, err := s.GetGlobal("change")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Execute(fn, &Args{}); err == nil || !strings.Contains(err.Error(), "frozen") {
+		t.Errorf("changing a list in a loaded script's struct returned %v, want a frozen error", err)
 	}
 }
 
@@ -153,5 +179,13 @@ func TestLoadModulesReportsUnusableModule(t *testing.T) {
 				t.Error("the module was loaded")
 			}
 		})
+	}
+}
+
+// Scripts use a builtin module without a name, so the error gives its Go type.
+func TestLoadModulesReportsUnusableBuiltinModule(t *testing.T) {
+	err := NewRuntime(slogt.New(t)).LoadModules(NewModules(WithBuiltin(&brokenModule{})))
+	if err == nil || !strings.Contains(err.Error(), "builtin module *scriptrt.brokenModule: error in check") {
+		t.Errorf("LoadModules() = %v, want the module and the function", err)
 	}
 }

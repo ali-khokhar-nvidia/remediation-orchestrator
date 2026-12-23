@@ -161,7 +161,7 @@ func (rt *Runtime) LoadModules(modules *Modules) error {
 	for _, module := range modules.builtinModules {
 		loaded, err := rt.loadModule("", module)
 		if err != nil {
-			return fmt.Errorf("failed to load builtin module: %w", err)
+			return fmt.Errorf("failed to load builtin module %T: %w", module, err)
 		}
 		builtins = append(builtins, loaded)
 	}
