@@ -168,7 +168,7 @@ asset.fields(fields=[])      # fetch typed field values
 
 ## Metrics
 
-`maestro_jira_customer_requests_created_total` counts the requests that scripts create through the Jira Service Management API, with `jira.open()` or `jira.sm.legacy.open()`. It is tagged by `datacenter_name`, `service_desk_id` and `request_type_id`. Work items created through the Issue API are not counted, such as those from `jira.legacy.open()` or a scope without a request type.
+`maestro_jira_customer_requests_created_total` counts the requests that scripts create through the Jira Service Management API, with `jira.open()` or `jira.sm.legacy.open()`. It is tagged by `datacenter_name`, `service_desk_id` and `request_type_id`. Work items created through the Issue API are not counted: those from `jira.legacy.open()`, or from a space or work type scope.
 
 ## Design
 
