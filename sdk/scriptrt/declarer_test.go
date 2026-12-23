@@ -108,18 +108,23 @@ func TestValidationReadsSourceOfHelper(t *testing.T) {
 		{name: "script declares helper's function", script: "load('helper.star', 'repair')\ndeclare.workflow(repair)\n"},
 	} {
 		for body, want := range map[string]string{"pass": "", "return 1": "requires a Returns docstring section"} {
-			t.Run(test.name+"/"+body, func(t *testing.T) {
-				_, err := loadDeclaringScript(t, &declaringModule{}, "main.star", map[string]string{
-					"main.star":   test.script,
-					"helper.star": "def repair():\n    \"\"\"Repair a node.\"\"\"\n    " + body + "\n\ndef setup():\n    declare.workflow(repair)\n",
-				}, WithValidationSession())
-				if want == "" && err != nil {
-					t.Errorf("a documented workflow was refused: %v", err)
-				}
-				if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
-					t.Errorf("error = %v, want %q", err, want)
-				}
-			})
+			helper := "def repair():\n    \"\"\"Repair a node.\"\"\"\n    " + body + "\n\ndef setup():\n    declare.workflow(repair)\n"
+			for from, options := range map[string][]SessionOption{
+				"loaded by name": nil,
+				"sent in bundle": {WithDependencyScripts(map[string]*Script{"helper.star": {Name: "helper.star", Contents: helper}})},
+			} {
+				t.Run(test.name+"/"+body+"/"+from, func(t *testing.T) {
+					_, err := loadDeclaringScript(t, &declaringModule{}, "main.star", map[string]string{
+						"main.star": test.script, "helper.star": helper,
+					}, append(options, WithValidationSession())...)
+					if want == "" && err != nil {
+						t.Errorf("a documented workflow was refused: %v", err)
+					}
+					if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+						t.Errorf("error = %v, want %q", err, want)
+					}
+				})
+			}
 		}
 	}
 }
