@@ -237,6 +237,8 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 			if !slices.Equal(got.MatchingIndices, test.wantMatches) {
 				t.Errorf("matches = %v, want %v", got.MatchingIndices, test.wantMatches)
 			}
+			mu.Lock()
+			defer mu.Unlock()
 			if !maps.Equal(searches, test.wantSearches) {
 				t.Errorf("searches = %v, want %v", searches, test.wantSearches)
 			}
