@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -1853,13 +1852,7 @@ slurm.on_drain_node("test_callback", wf, "0s")
 	slurmModule := &Module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("slurm", scriptrt.ModuleFunc(
-			"slurm module",
-			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-				return slurmModule.Bindings()
-			},
-			slurmModule.StarTypes()...,
-		)),
+		scriptrt.WithModule("slurm", slurmModule),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&script)

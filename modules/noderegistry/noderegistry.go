@@ -231,9 +231,6 @@ type Module struct {
 	kg              knowledge.Graph
 	config          *ModuleConfig
 	entrypointStore store.Store
-	// logger is only for the cluster_id warning, which is also written on replays. The
-	// logger that ScriptRT supplies to a function drops those.
-	logger *slog.Logger
 
 	// clusterID is the deployment cluster ID the loader resolved, see
 	// modules.Config.ClusterID. It is empty for non-slurm deployments, where
@@ -265,12 +262,12 @@ const (
 	MetricNodeRegistryEmptySystemNodeIDTotal = "maestro_noderegistry_empty_system_node_id_total"
 )
 
-func NewModule(w worker.Worker, pool *pgxpool.Pool, metrics *metrics.Module, entrypoints store.Store, kg knowledge.Graph, config *ModuleConfig, clusterID string, syncRunBuffers *SyncRunBuffers, tenantWorkflowExecutor *workflowexec.TenantExecutor, logger *slog.Logger) (*Module, error) {
+func NewModule(w worker.Worker, pool *pgxpool.Pool, metrics *metrics.Module, entrypoints store.Store, kg knowledge.Graph, config *ModuleConfig, clusterID string, syncRunBuffers *SyncRunBuffers, tenantWorkflowExecutor *workflowexec.TenantExecutor) (*Module, error) {
 	if config == nil {
 		config = &ModuleConfig{}
 	}
 	ns := newNodeRegistryStore(pool, metrics, syncRunBuffers)
-	nm := &Module{pool: pool, store: ns, kg: kg, config: config, entrypointStore: entrypoints, clusterID: clusterID, logger: logger}
+	nm := &Module{pool: pool, store: ns, kg: kg, config: config, entrypointStore: entrypoints, clusterID: clusterID}
 
 	nm.getNodeByIDFn = temporalutil.RegisterActivity(w, "noderegistry", "get_node_by_id", ns.getNodeByID, temporalutil.DefaultFastTimeout, temporalutil.WithActivityRetryPolicy(&temporal.RetryPolicy{
 		MaximumAttempts: 1,
@@ -380,11 +377,11 @@ func (n *Module) Bindings() scriptrt.StarDict {
 			"List all nodes in the node registry.",
 			[]scriptrt.Param{
 				{Name: "datacenter_node_id", Doc: "Filter by datacenter node ID.", Optional: true, Default: ""},
-				{Name: "cluster_id", Doc: "Filter by cluster ID.", Optional: true, Default: ""},
+				{Name: "cluster_id", Doc: "Filter by cluster ID.", Optional: true, Default: "", ClusterIDFilter: listNodesClusterIDFilterFunction},
 				{Name: "hostname", Doc: "Filter by hostname.", Optional: true, Default: ""},
 				{Name: "sync_status", Doc: fmt.Sprintf("Filter by sync status ('%s', '%s', '%s').", SyncStatusCurrent, SyncStatusStale, SyncStatusUnknown), Optional: true, Default: ""},
 				{Name: "exact_datacenter_node_ids", Doc: "Filter by exact list of datacenter node IDs.", Optional: true, Default: []string{}},
-				{Name: "exact_cluster_ids", Doc: "Filter by exact list of cluster IDs.", Optional: true, Default: []string{}},
+				{Name: "exact_cluster_ids", Doc: "Filter by exact list of cluster IDs.", Optional: true, Default: []string{}, ClusterIDFilter: listNodesExactClusterIDsFilterFunction},
 				{Name: "exact_hostnames", Doc: "Filter by exact list of hostnames.", Optional: true, Default: []string{}},
 				{Name: "exact_tags", Doc: "Filter by list of tags.", Optional: true, Default: []string{}},
 				{Name: "exact_categories", Doc: "Filter by list of categories (OR logic — nodes matching any of the specified categories are returned).", Optional: true, Default: []string{}},
@@ -401,12 +398,6 @@ func (n *Module) Bindings() scriptrt.StarDict {
 				// Record before the thread fallback below overwrites these, so the
 				// gate measures what callers actually pass.
 				n.recordListNodesClusterIDFilterUsage(clusterID, exactClusterIDs)
-				if clusterID != "" {
-					scriptrt.LogClusterIDFilterUsage(ctx, n.logger, listNodesClusterIDFilterFunction, clusterID)
-				}
-				if len(exactClusterIDs) > 0 {
-					scriptrt.LogClusterIDFilterUsage(ctx, n.logger, listNodesExactClusterIDsFilterFunction, strings.Join(exactClusterIDs, ","))
-				}
 
 				var syncStatus SyncStatus
 				if syncStatusStr != "" {

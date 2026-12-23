@@ -85,7 +85,7 @@ func TestModuleConfigValidate(t *testing.T) {
 	}
 }
 
-func TestModuleToStarDictExportsSupportedSurface(t *testing.T) {
+func TestModuleBindingsExportSupportedSurface(t *testing.T) {
 	dict := (&Module{}).Bindings()
 	wantExports := []string{
 		"FAULTY_BEHAVIOR_BEHAVIOR_UNSPECIFIED",
@@ -115,18 +115,18 @@ func TestModuleToStarDictExportsSupportedSurface(t *testing.T) {
 		"wait_until_instance_running",
 	}
 	if len(dict) != len(wantExports) {
-		t.Fatalf("ToStarDict() returned %d exports, want %d", len(dict), len(wantExports))
+		t.Fatalf("Bindings() returned %d exports, want %d", len(dict), len(wantExports))
 	}
 	for _, name := range wantExports {
 		if _, ok := dict[name]; !ok {
-			t.Errorf("ToStarDict() is missing supported export %q", name)
+			t.Errorf("Bindings() is missing supported export %q", name)
 		}
 	}
 	if !strings.Contains(dict["repair_faulty_host_with_reasons"].Doc(), "Example:") {
 		t.Errorf("repair_faulty_host_with_reasons documentation is missing an example: %q", dict["repair_faulty_host_with_reasons"].Doc())
 	}
 	if _, ok := dict["get_subblocks_with_maintenance_events"]; ok {
-		t.Error("ToStarDict() exposes temporary get_subblocks_with_maintenance_events helper")
+		t.Error("Bindings() exposes temporary get_subblocks_with_maintenance_events helper")
 	}
 }
 

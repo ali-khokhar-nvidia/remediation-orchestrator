@@ -163,8 +163,6 @@ func (m *Module) Bindings() scriptrt.StarDict {
 					if _, err := m.printFn(ctx, printArgs{Message: str}).Get(ctx); err != nil {
 						return err
 					}
-				} else if t.Print != nil {
-					t.Print(t, str)
 				} else {
 					l.Info(str)
 				}

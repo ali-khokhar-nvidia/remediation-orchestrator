@@ -50,7 +50,6 @@ func newStarlarkBindingTestModuleWithConfig(t *testing.T, config *ModuleConfig) 
 		"",
 		nil,
 		workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
-		slogt.New(t),
 	)
 	if err != nil {
 		t.Fatalf("noderegistry.NewModule() error = %v", err)

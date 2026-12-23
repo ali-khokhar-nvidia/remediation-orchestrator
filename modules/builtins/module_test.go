@@ -4,6 +4,7 @@
 package builtins
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -120,6 +121,41 @@ func TestPrintEmitsOneLogOutsideREPL(t *testing.T) {
 
 	if got := logs.count(message); got != 1 {
 		t.Errorf("print log count = %d, want 1", got)
+	}
+}
+
+// A saved function that prints from an activity logs like logging.info does: under the
+// script that registered it, with the helper file that wrote the line.
+func TestSavedCallbackPrintsUnderItsScript(t *testing.T) {
+	var saved *scriptrt.Callback
+	callbacks := scriptrt.ModuleFunc("Save a callback.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+		return scriptrt.StarDict{"save": scriptrt.MakeStarFn("Save a callback.", []scriptrt.Param{{Name: "fn", Doc: "Function."}}, nil,
+			func(fn *scriptrt.Callback) error {
+				saved = fn
+				return nil
+			})}
+	})
+	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(&Module{}), scriptrt.WithBuiltin(callbacks)))
+	shared := &scriptrt.Script{Name: "shared.star", Contents: "def check():\n    print(\"checked\")\n"}
+	if _, err := runtime.LoadScript(&scriptrt.Script{Name: "repair.star", Contents: "load(\"shared.star\", \"check\")\nsave(check)\n"},
+		scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{shared.Name: shared})); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	var suite testsuite.WorkflowTestSuite
+	suite.SetLogger(temporallog.NewStructuredLogger(slog.New(slog.NewTextHandler(&output, nil))))
+	env := suite.NewTestActivityEnvironment()
+	runCheck := func(ctx context.Context) error {
+		_, err := saved.ExecuteInActivity(ctx, nil)
+		return err
+	}
+	env.RegisterActivity(runCheck)
+	if _, err := env.ExecuteActivity(runCheck); err != nil {
+		t.Fatal(err)
+	}
+	if want := "script_name=repair.star loaded_script=shared.star"; !strings.Contains(output.String(), want) {
+		t.Errorf("output = %q, want %q", &output, want)
 	}
 }
 

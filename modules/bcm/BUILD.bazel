@@ -53,6 +53,7 @@ go_test(
         "bcm_test.go",
         "slurm_config_test.go",
         "tenant_isolation_test.go",
+        "trigger_from_helper_test.go",
     ],
     embed = [":bcm"],
     tags = [
@@ -62,11 +63,14 @@ go_test(
     deps = [
         "//modules/oci/ocicompute",
         "//modules/ssh",
+        "//modules/workflows",
         "//sdk/cspdiscovereddomainsstore",
         "//sdk/dbtest",
         "//sdk/knowledge",
+        "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/tenantcontext",
+        "@com_github_neilotoole_slogt//:slogt",
         "@com_github_oracle_oci_go_sdk_v65//core",
         "@io_temporal_go_sdk//activity",
         "@io_temporal_go_sdk//temporal",

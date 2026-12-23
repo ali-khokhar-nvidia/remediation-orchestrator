@@ -79,16 +79,21 @@ go_test(
     name = "moduleloader_test",
     srcs = [
         "broken_module_test.go",
+        "cluster_id_warning_test.go",
         "dynamic_http_mux_cache_test.go",
         "runtime_cache_test.go",
     ],
     embed = [":moduleloader"],
     deps = [
         "//modules",
+        "//modules/noderegistry",
         "//sdk/scriptrt",
         "//sdk/tenant",
         "//sdk/worker",
         "//sdk/workflowexec",
+        "//third_party/starlark-go/starlark",
         "@com_github_neilotoole_slogt//:slogt",
+        "@io_temporal_go_sdk//testsuite",
+        "@io_temporal_go_sdk//workflow",
     ],
 )
