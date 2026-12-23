@@ -1095,27 +1095,46 @@ func matchWorkItemCaseJQLs(ctx context.Context, clients *jiraClientProvider, ite
 	// Matches are lost if the attempt runs out of time, so stop early enough to return them.
 	ctx, cancel := context.WithTimeout(ctx, temporalutil.DefaultFastTimeout.StartToClose*3/4)
 	defer cancel()
-	byConnection := map[string][]int{}
+	// Hundreds of workflows can wait at once, mostly for the same few conditions, so
+	// the items that share a connection and a condition also share a search.
+	byConnection := map[string]map[string][]int{}
 	for idx, item := range items {
-		if item.JQL != "" {
-			byConnection[item.ConnectionName] = append(byConnection[item.ConnectionName], idx)
+		if item.JQL == "" {
+			continue
 		}
+		if byConnection[item.ConnectionName] == nil {
+			byConnection[item.ConnectionName] = map[string][]int{}
+		}
+		byJQL := byConnection[item.ConnectionName]
+		byJQL[item.JQL] = append(byJQL[item.JQL], idx)
 	}
 	matched := make([]bool, len(items))
 	errs := make([]error, len(items))
 	var wg sync.WaitGroup
-	for _, indices := range byConnection {
+	for _, byJQL := range byConnection {
 		wg.Go(func() {
 			timedOut := false
-			for _, idx := range indices {
-				if timedOut {
-					errs[idx] = errConnectionTimedOut
-					continue
+			check := func(indices ...int) error {
+				var found map[string]bool
+				err := errConnectionTimedOut
+				if !timedOut {
+					found, err = searchWorkItemCaseJQL(ctx, clients, items, indices)
+					var netErr net.Error
+					timedOut = errors.As(err, &netErr) && netErr.Timeout()
 				}
-				// Keep checking after other errors, so one bad condition does not hold up the other waiters.
-				matched[idx], errs[idx] = matchWorkItemCaseJQL(ctx, clients, items[idx])
-				var netErr net.Error
-				timedOut = errors.As(errs[idx], &netErr) && netErr.Timeout()
+				for _, idx := range indices {
+					matched[idx], errs[idx] = found[items[idx].WorkItemID], err
+				}
+				return err
+			}
+			// Keep checking after other errors, so one bad condition does not hold up the other waiters.
+			// The map's random order keeps one that times out from always coming before the same ones.
+			for _, indices := range byJQL {
+				if errors.Is(check(indices...), errSharedSearchRejected) {
+					for _, idx := range indices {
+						_ = check(idx)
+					}
+				}
 			}
 		})
 	}
@@ -1123,19 +1142,36 @@ func matchWorkItemCaseJQLs(ctx context.Context, clients *jiraClientProvider, ite
 	return matched, errs
 }
 
-func matchWorkItemCaseJQL(ctx context.Context, clients *jiraClientProvider, item workItemCaseJQLMatchItem) (bool, error) {
-	client, err := clients.Client(ctx, item.ConnectionName)
+// errSharedSearchRejected means Jira refused a search for several work items. One that no
+// longer exists can be enough for that, so they have to be checked one at a time.
+var errSharedSearchRejected = errors.New("search for several work items rejected")
+
+// searchWorkItemCaseJQL returns the IDs of the work items that match. The items at indices
+// must have the same connection and condition.
+func searchWorkItemCaseJQL(ctx context.Context, clients *jiraClientProvider, items []workItemCaseJQLMatchItem, indices []int) (map[string]bool, error) {
+	client, err := clients.Client(ctx, items[indices[0]].ConnectionName)
 	if err != nil {
-		return false, fmt.Errorf("failed to get client: %w", err)
+		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	// Build JQL query: "(key = ITEM-123) AND (user_jql)"
-	fullJQL := fmt.Sprintf("(key = %s) AND (%s)", item.WorkItemKey, item.JQL)
-	results, err := atlassian.ErrorFromResponseWithValue(client.IssueSearchJQL(ctx, fullJQL, nil, nil, 1, ""))
-	if err != nil {
-		return false, fmt.Errorf("failed to search JQL: %w", err)
+	// Build JQL query: "(key in (ITEM-123, ITEM-456)) AND (user_jql)"
+	keys := make([]string, len(indices))
+	for i, idx := range indices {
+		keys[i] = items[idx].WorkItemKey
 	}
-	return len(results.Issues) > 0, nil
+	fullJQL := fmt.Sprintf("(key in (%s)) AND (%s)", strings.Join(keys, ", "), items[indices[0]].JQL)
+	results, resp, err := client.IssueSearchJQL(ctx, fullJQL, []string{"id"}, nil, len(keys), "")
+	if len(keys) > 1 && resp != nil && resp.StatusCode == http.StatusBadRequest {
+		return nil, errSharedSearchRejected
+	}
+	if err = atlassian.ErrorFromResponse(resp, err); err != nil {
+		return nil, fmt.Errorf("failed to search JQL: %w", err)
+	}
+	found := make(map[string]bool, len(results.Issues))
+	for _, issue := range results.Issues {
+		found[issue.ID] = true
+	}
+	return found, nil
 }
 
 // Package-level helper functions for paginated and composite activity execution

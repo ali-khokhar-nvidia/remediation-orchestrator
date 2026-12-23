@@ -172,7 +172,7 @@ asset.fields(fields=[])      # fetch typed field values
 
 **Two primitives.** All work item I/O reduces to `wi.read()` and `wi.write()`. Both exchange `messaging.Revision` objects, the same format used across Remediation Orchestrator modules. Comments, fields, transitions, properties, and remote links are all revisions and can be composed in a single `write` call.
 
-**case_jql poller.** `wi.case_jql(jql)` registers a signal in the signalstore keyed by `(connection, work_item_id, jql)`. A shared poller workflow evaluates all registered JQL conditions at the configured interval and fires signals to waiting workflows. This is how `patterns.select` integrates with Jira state without each workflow managing its own poll loop.
+**case_jql poller.** `wi.case_jql(jql)` registers a signal in the signalstore keyed by `(connection, work_item_id, jql)`. A shared poller workflow evaluates all registered JQL conditions at the configured interval and fires signals to waiting workflows. Work items that wait for the same condition on the same connection share one search. This is how `patterns.select` integrates with Jira state without each workflow managing its own poll loop.
 
 **V2/V3 auto-detection.** On first use of a connection, the module calls `serverInfo` to detect Cloud (V3) vs Server/Data Center (V2). The result is cached in a per-process sync.Map. Scripts do not need to know which API version is in use.
 

@@ -145,41 +145,48 @@ func TestJiraPollerWakesTheMatchingWaiter(t *testing.T) {
 }
 
 func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
-	item := func(connection, key string) workItemCaseJQLMatchItem {
-		return workItemCaseJQLMatchItem{ConnectionName: connection, WorkItemKey: key, WorkItemID: "1", JQL: "status = Done"}
+	item := func(connection, key, jql string) workItemCaseJQLMatchItem {
+		return workItemCaseJQLMatchItem{ConnectionName: connection, WorkItemKey: key, WorkItemID: "id-" + key, JQL: jql}
 	}
+	const done, closed = "status = Done", "status = Closed"
 	tests := []struct {
 		name         string
 		items        []workItemCaseJQLMatchItem
 		wantMatches  []int
-		wantErrors   []string // the work item each error names
-		wantSearches map[string]int
+		wantErrors   []string       // the work item each error names
+		wantSearches map[string]int // by the work items each search names
 	}{
 		{
+			name:         "work items with the same condition share a search",
+			items:        []workItemCaseJQLMatchItem{item("example", "DONE-1", done), item("example", "OPEN-2", done), item("example", "DONE-3", closed), item("example", "DONE-4", done)},
+			wantMatches:  []int{0, 2, 3},
+			wantSearches: map[string]int{"DONE-1 OPEN-2 DONE-4": 1, "DONE-3": 1},
+		},
+		{
 			name:         "permanent failures are set aside at once",
-			items:        []workItemCaseJQLMatchItem{item("example", "DELETED-1"), item("removed", "TEST-2"), {}, item("example", "DONE-3"), item("example", "OPEN-4")},
+			items:        []workItemCaseJQLMatchItem{item("example", "DELETED-1", done), item("removed", "TEST-2", done), {}, item("example", "DONE-3", done), item("example", "OPEN-4", done)},
 			wantMatches:  []int{3},
 			wantErrors:   []string{"DELETED-1", "TEST-2"},
-			wantSearches: map[string]int{"DELETED-1": 1, "DONE-3": 1, "OPEN-4": 1},
+			wantSearches: map[string]int{"DELETED-1 DONE-3 OPEN-4": 1, "DELETED-1": 1, "DONE-3": 1, "OPEN-4": 1},
 		},
 		{
 			name:         "a short failure is retried",
-			items:        []workItemCaseJQLMatchItem{item("example", "BUSY-1"), item("example", "DONE-3")},
+			items:        []workItemCaseJQLMatchItem{item("example", "BUSY-1", done), item("example", "DONE-3", done)},
 			wantMatches:  []int{0, 1},
-			wantSearches: map[string]int{"BUSY-1": 2, "DONE-3": 2},
+			wantSearches: map[string]int{"BUSY-1 DONE-3": 2},
 		},
 		{
 			name:         "a lasting failure does not hold up the match",
-			items:        []workItemCaseJQLMatchItem{item("example", "BROKEN-1"), item("example", "DONE-3")},
+			items:        []workItemCaseJQLMatchItem{item("example", "BROKEN-1", closed), item("example", "DONE-3", done)},
 			wantMatches:  []int{1},
 			wantErrors:   []string{"BROKEN-1"},
 			wantSearches: map[string]int{"BROKEN-1": 3, "DONE-3": 3},
 		},
 		{
 			name:         "a connection that hangs does not use up the time of the others",
-			items:        []workItemCaseJQLMatchItem{item("hanging", "HANGS-1"), item("hanging", "HANGS-2"), item("example", "DONE-3")},
+			items:        []workItemCaseJQLMatchItem{item("hanging", "HANGS-1", done), item("hanging", "HANGS-1", closed), item("example", "DONE-3", done)},
 			wantMatches:  []int{2},
-			wantErrors:   []string{"HANGS-1", "HANGS-2"},
+			wantErrors:   []string{"HANGS-1", "HANGS-1"},
 			wantSearches: map[string]int{"HANGS-1": 3, "DONE-3": 3},
 		},
 	}
@@ -195,26 +202,31 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 				}
 				body, _ := io.ReadAll(r.Body)
 				query, _ := url.QueryUnescape(r.URL.RawQuery)
-				key := regexp.MustCompile(`[A-Z]+-[0-9]`).FindString(query + string(body))
+				keys := regexp.MustCompile(`[A-Z]+-[0-9]`).FindAllString(query+string(body), -1)
+				searched := strings.Join(keys, " ")
 				mu.Lock()
-				searches[key]++
-				first := searches[key] == 1
+				searches[searched]++
+				first := searches[searched] == 1
 				mu.Unlock()
 				switch {
-				case strings.HasPrefix(key, "HANGS"):
+				case strings.Contains(searched, "HANGS"):
 					<-r.Context().Done()
-				case key == "DELETED-1":
+				case strings.Contains(searched, "DELETED-1"):
 					w.WriteHeader(http.StatusBadRequest)
 					fmt.Fprint(w, `{"errorMessages":["An issue with key 'DELETED-1' does not exist."]}`)
-				case key == "BUSY-1" && first:
+				case strings.Contains(searched, "BUSY-1") && first:
 					w.WriteHeader(http.StatusServiceUnavailable)
-				case key == "BROKEN-1":
+				case strings.Contains(searched, "BROKEN-1"):
 					w.WriteHeader(http.StatusBadGateway)
 					fmt.Fprint(w, "<html>"+strings.Repeat("Bad gateway ", 10_000))
-				case key == "OPEN-4":
-					fmt.Fprint(w, `{"issues":[]}`)
 				default:
-					fmt.Fprintf(w, `{"issues":[{"id":"1","key":%q}]}`, key)
+					var issues []string
+					for _, key := range keys {
+						if !strings.HasPrefix(key, "OPEN") {
+							issues = append(issues, fmt.Sprintf(`{"id":"id-%s"}`, key))
+						}
+					}
+					fmt.Fprintf(w, `{"issues":[%s]}`, strings.Join(issues, ","))
 				}
 			}))
 			defer server.Close()
@@ -246,7 +258,7 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 				t.Fatalf("got %d errors, want one each for %v", len(got.Errors), test.wantErrors)
 			}
 			for i, key := range test.wantErrors {
-				if msg := got.Errors[i]; !strings.Contains(msg, key) || !strings.Contains(msg, "status = Done") || len(msg) > 1000 {
+				if msg := got.Errors[i]; !strings.Contains(msg, key) || !strings.Contains(msg, "status = ") || len(msg) > 1000 {
 					t.Errorf("error of %d bytes = %.300q, want a short one naming %s and its condition", len(msg), msg, key)
 				}
 			}
@@ -291,9 +303,9 @@ func TestCaseJQLMatchKeepsConnectionsApart(t *testing.T) {
 				})
 				configs := map[string]*ConnectionConfig{"healthy": basicJiraConnection(site)}
 				var items []workItemCaseJQLMatchItem
-				for _, connection := range test.busy {
+				for i, connection := range test.busy {
 					configs[connection] = basicJiraConnection(site)
-					items = append(items, workItemCaseJQLMatchItem{ConnectionName: connection, WorkItemKey: "BUSY-1", WorkItemID: "2", JQL: "status = Done"})
+					items = append(items, workItemCaseJQLMatchItem{ConnectionName: connection, WorkItemKey: "BUSY-1", WorkItemID: "2", JQL: fmt.Sprintf("status = %d", i)})
 				}
 				items = append(items, workItemCaseJQLMatchItem{ConnectionName: "healthy", WorkItemKey: "DONE-1", WorkItemID: "1", JQL: "status = Done"})
 
@@ -308,4 +320,32 @@ func TestCaseJQLMatchKeepsConnectionsApart(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestCaseJQLMatchGetsPastAHangingCondition(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const site = "https://hanging-condition.example.com"
+		getSharedHTTPClient(site).Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			body := `{"deploymentType":"Cloud"}`
+			if !strings.HasSuffix(r.URL.Path, "/serverInfo") {
+				if search, _ := io.ReadAll(r.Body); strings.Contains(string(search), "text ~ slow") {
+					<-r.Context().Done()
+					return nil, r.Context().Err()
+				}
+				body = `{"issues":[{"id":"2"}]}`
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+		})
+		clients := newJiraClientProvider(map[string]*ConnectionConfig{"example": basicJiraConnection(site)})
+		items := []workItemCaseJQLMatchItem{
+			{ConnectionName: "example", WorkItemKey: "OPEN-1", WorkItemID: "1", JQL: "text ~ slow"},
+			{ConnectionName: "example", WorkItemKey: "DONE-2", WorkItemID: "2", JQL: "status = Done"},
+		}
+		for range 100 {
+			if matched, _ := matchWorkItemCaseJQLs(t.Context(), clients, items); matched[1] {
+				return
+			}
+		}
+		t.Error("the condition behind the hanging one was never checked")
+	})
 }
