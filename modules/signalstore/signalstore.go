@@ -34,9 +34,9 @@ const (
 	MetricSignalstoreRemoveErrors = "maestro_signalstore_remove_errors_total"
 )
 
-// SignalFilterFunc picks the signals to deliver. It may return matches along
-// with an error when only some signals could not be checked: the poller delivers
-// the matches and still reports the error.
+// SignalFilterFunc picks the signals to deliver. In a poller with a FilterBatchSize
+// it may return matches along with an error when only some signals could not be
+// checked: the poller delivers the matches and still reports the error.
 type SignalFilterFunc func(ctx workflow.Context, args SignalFilterArgs) (*SignalFilterResult, error)
 
 // Signal exposes the internal Signal type, since we now need to let modules see it.
@@ -359,9 +359,9 @@ func (m *Module) RegisterPollerWorkflow(w worker.Worker, module, kind string, fi
 		if !batched {
 			raise, err := filterFn(ctx, SignalFilterArgs{Signals: result.Signals})
 			if err != nil {
-				err = fmt.Errorf("failed to filter signals: %w", err)
+				return fmt.Errorf("failed to filter signals: %w", err)
 			}
-			return errors.Join(err, m.deliverPollerSignals(ctx, raise))
+			return m.deliverPollerSignals(ctx, raise)
 		}
 
 		var errs []error
