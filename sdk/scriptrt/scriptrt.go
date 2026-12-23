@@ -870,10 +870,6 @@ func isMetadataValidationThread(thread *starlark.Thread) bool {
 	return metadataValidation
 }
 
-func (s *Session) Script() *Script {
-	return s.script
-}
-
 func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any) (*ExecuteHandle, error) {
 	return executeFn(workflow.GetLogger(wctx), workflow.GetMetricsHandler(wctx), rt, fn, argsMap, WithTemporalThreadModifier(wctx))
 }

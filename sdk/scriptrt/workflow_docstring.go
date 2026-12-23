@@ -37,43 +37,40 @@ func (s *Session) ValidateWorkflowDocstring(fn *starlark.Function) error {
 	if ParseReturnType(fn) != "" {
 		return nil
 	}
-	scripts := append([]*Script{s.Script()}, s.DependencyScriptsList()...)
-	for _, script := range scripts {
-		if script.Name != fn.Position().Filename() {
-			continue
-		}
-		file, err := fileOptions.Parse(script.Name, script.Contents, 0)
-		if err != nil {
-			return err
-		}
-		var returnsValue bool
-		syntax.Walk(file, func(node syntax.Node) bool {
-			def, ok := node.(*syntax.DefStmt)
-			if !ok {
-				return true
-			}
-			if def.Name.Name != fn.Name() || def.Def.Line != fn.Position().Line {
-				return true
-			}
-			for _, stmt := range def.Body {
-				syntax.Walk(stmt, func(node syntax.Node) bool {
-					if _, nested := node.(*syntax.DefStmt); nested {
-						return false
-					}
-					if ret, ok := node.(*syntax.ReturnStmt); ok && ret.Result != nil {
-						if id, ok := ret.Result.(*syntax.Ident); !ok || id.Name != "None" {
-							returnsValue = true
-						}
-					}
-					return true
-				})
-			}
-			return false
-		})
-		if returnsValue {
-			return fmt.Errorf("workflow %s: a function returning a value requires a Returns docstring section", fn.Name())
-		}
-		return nil
+	script, ok := s.scriptOf(fn)
+	if !ok {
+		return fmt.Errorf("workflow %s: source %q is unavailable for docstring validation", fn.Name(), fn.Position().Filename())
 	}
-	return fmt.Errorf("workflow %s: source %q is unavailable for docstring validation", fn.Name(), fn.Position().Filename())
+	file, err := fileOptions.Parse(script.Name, script.Contents, 0)
+	if err != nil {
+		return err
+	}
+	var returnsValue bool
+	syntax.Walk(file, func(node syntax.Node) bool {
+		def, ok := node.(*syntax.DefStmt)
+		if !ok {
+			return true
+		}
+		if def.Name.Name != fn.Name() || def.Def.Line != fn.Position().Line {
+			return true
+		}
+		for _, stmt := range def.Body {
+			syntax.Walk(stmt, func(node syntax.Node) bool {
+				if _, nested := node.(*syntax.DefStmt); nested {
+					return false
+				}
+				if ret, ok := node.(*syntax.ReturnStmt); ok && ret.Result != nil {
+					if id, ok := ret.Result.(*syntax.Ident); !ok || id.Name != "None" {
+						returnsValue = true
+					}
+				}
+				return true
+			})
+		}
+		return false
+	})
+	if returnsValue {
+		return fmt.Errorf("workflow %s: a function returning a value requires a Returns docstring section", fn.Name())
+	}
+	return nil
 }
