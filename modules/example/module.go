@@ -60,7 +60,9 @@ func (m *module) StarTypes() []scriptrt.StarType {
 	}
 }
 
-// ToStarDict is required to implement the scriptrt.Module interface.
+// ToStarDict returns the functions and constants that scripts can use. This
+// module needs it because it logs with the session's logger. Most modules have
+// Bindings instead. See scriptrt.Module.
 func (m *module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
 	return scriptrt.StarDict{
 		// execute is a Starlark function.

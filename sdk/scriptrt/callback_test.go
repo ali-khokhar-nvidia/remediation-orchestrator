@@ -37,9 +37,11 @@ func callbackRuntime(t *testing.T, save StarFn) *Runtime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Save a callback.", func(*Session, *slog.Logger) StarDict {
+	if err := rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Save a callback.", func(*Session, *slog.Logger) StarDict {
 		return StarDict{"save": sharedBinding{save, value}}
-	}))))
+	})))); err != nil {
+		t.Fatal(err)
+	}
 	return rt
 }
 
@@ -175,9 +177,11 @@ func TestCallbackCloneDuringLoadCompletion(t *testing.T) {
 		}()
 		return nil
 	})
-	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Callbacks.", func(*Session, *slog.Logger) StarDict {
+	if err = rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Callbacks.", func(*Session, *slog.Logger) StarDict {
 		return StarDict{"launch": launch}
-	}))))
+	})))); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = rt.LoadScript(&Script{Name: "clone.star", Contents: "def check():\n    pass\nlaunch(check)"}); err != nil {
 		t.Fatal(err)
 	}

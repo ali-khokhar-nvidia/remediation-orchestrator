@@ -61,7 +61,9 @@ func setupScriptServerTest(t *testing.T) (*ScriptServer, *mockstore.MockStore, *
 	logger := slogt.New(t)
 	rt := scriptrt.NewRuntime(logger)
 	mockStore := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt.LoadModules(scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(mockStore))))
+	if err := rt.LoadModules(scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(mockStore)))); err != nil {
+		t.Fatal(err)
+	}
 
 	mockTenantStore := tenantstore.NewMockTenantStore()
 	mockTenantStore.UpsertDefaultTenant(context.Background(), tenant.DefaultTenantUUID, "default", "")
@@ -253,7 +255,9 @@ func TestAddNewScript(t *testing.T) {
 	logger := slogt.New(t)
 	rt := scriptrt.NewRuntime(logger)
 	mockStore := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt.LoadModules(scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(mockStore))))
+	if err := rt.LoadModules(scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(mockStore)))); err != nil {
+		t.Fatal(err)
+	}
 
 	maestro := core.New(mockStore, rt, worker.NewMockWorker(), nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	mockTenantStore := tenantstore.NewMockTenantStore()

@@ -761,7 +761,9 @@ register(test_things)
 		}
 	})))
 
-	rt.LoadModules(modules)
+	if err := rt.LoadModules(modules); err != nil {
+		t.Fatal(err)
+	}
 
 	s, err := rt.LoadScript(&Script{Name: "test.star", Contents: script})
 	if err != nil {
@@ -777,7 +779,7 @@ register(test_things)
 func TestRuntime_FailedListCallReturnsItsError(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	rt.registerStarType("scriptrt", MakeStarType("This is a thing.", &Thing{}))
-	rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
+	if err := rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
 		return StarDict{
 			"get_things": MakeStarFn(
 				"This fails to list things.",
@@ -788,7 +790,9 @@ func TestRuntime_FailedListCallReturnsItsError(t *testing.T) {
 				},
 			),
 		}
-	}))))
+	})))); err != nil {
+		t.Fatal(err)
+	}
 
 	_, err := rt.LoadScript(&Script{Name: "test.star", Contents: "get_things()\n"})
 	if err == nil || !strings.Contains(err.Error(), "listing failed") {
@@ -921,7 +925,9 @@ do_thing(thing)`
 		}
 	})))
 
-	rt.LoadModules(modules)
+	if err := rt.LoadModules(modules); err != nil {
+		t.Fatal(err)
+	}
 
 	_, err := rt.LoadScript(&Script{Name: "test.star", Contents: script})
 	if err != nil {
@@ -1004,7 +1010,9 @@ func TestRuntime_Module(t *testing.T) {
 
 	module := &testModule{}
 	modules := NewModules(WithModule("scriptrt", module))
-	rt.LoadModules(modules)
+	if err := rt.LoadModules(modules); err != nil {
+		t.Fatal(err)
+	}
 
 	docs, err := GenerateModuleDocs(rt, MarkdownDocGenerator())
 	if err != nil {
@@ -1083,7 +1091,9 @@ func TestRuntime_ThreadLocalHook(t *testing.T) {
 			}
 		})),
 	)
-	rt.LoadModules(modules)
+	if err := rt.LoadModules(modules); err != nil {
+		t.Fatal(err)
+	}
 
 	script := `
 def main():
@@ -1308,7 +1318,9 @@ result = [alice_info, bob_info, alice.type]`,
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rt := NewRuntime(slogt.New(t))
-			rt.LoadModules(NewModules())
+			if err := rt.LoadModules(NewModules()); err != nil {
+				t.Fatal(err)
+			}
 
 			script := &Script{
 				Name:     tt.name + ".star",
@@ -1502,7 +1514,9 @@ def main():
 		}
 	})))
 
-	rt.LoadModules(modules)
+	if err := rt.LoadModules(modules); err != nil {
+		t.Fatal(err)
+	}
 
 	testSuite := &testsuite.WorkflowTestSuite{}
 	env := testSuite.NewTestWorkflowEnvironment()

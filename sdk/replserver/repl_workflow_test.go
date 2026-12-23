@@ -799,7 +799,9 @@ func newTenantREPLEnv(t *testing.T, modules map[string]scriptrt.Module) (*testsu
 			moduleOpts = append(moduleOpts, scriptrt.WithModule(name, mod))
 		}
 		tenantRT := scriptrt.NewRuntime(logger)
-		tenantRT.LoadModules(scriptrt.NewModules(moduleOpts...))
+		if err := tenantRT.LoadModules(scriptrt.NewModules(moduleOpts...)); err != nil {
+			return nil, err
+		}
 		return tenantRT, nil
 	})
 	runner := NewREPLRunner(rt, mockWorker, ms, rb)

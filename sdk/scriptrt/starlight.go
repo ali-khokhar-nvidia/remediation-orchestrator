@@ -91,7 +91,10 @@ func (s *wrappedStarStruct) Type() string {
 	return s.starType
 }
 
-func (s *wrappedStarStruct) Freeze() {}
+func (s *wrappedStarStruct) Freeze() {
+	//workflowcheck:ignore freezing the attributes does not depend on their order
+	starlark.StringDict(s.attrs).Freeze()
+}
 
 func (s *wrappedStarStruct) Truth() starlark.Bool {
 	return starlark.Bool(s.v.IsValid())
