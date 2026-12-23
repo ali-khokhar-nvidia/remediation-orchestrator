@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 
 	"go.temporal.io/sdk/workflow"
@@ -215,15 +216,12 @@ func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
 	s.rt.moduleMu.RLock()
 	defer s.rt.moduleMu.RUnlock()
 
-	for _, m := range s.rt.builtinModules {
-		constructed := m.ToStarDict(&Session{rt: s.rt}, s.logger)
-		for name, val := range wfutil.Iterate(constructed) {
-			starVal, err := val.ToStarValue(s.rt, name)
-			if err != nil {
-				return nil, fmt.Errorf("error in %s: %w", name, err)
-			}
-			builtIns[name] = starVal
+	for _, module := range s.rt.builtinModules {
+		values, err := module.starValues(s.rt, &Session{rt: s.rt}, s.logger)
+		if err != nil {
+			return nil, err
 		}
+		maps.Copy(builtIns, values)
 	}
 
 	for name, module := range wfutil.Iterate(s.rt.namedModules) {
@@ -248,20 +246,12 @@ func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
 	return builtIns, nil
 }
 
-func (s *REPLSession) buildNamedModule(name string, module Module, builtIns starlark.StringDict) error {
-	if module == nil {
-		return nil
+func (s *REPLSession) buildNamedModule(name string, module *loadedModule, builtIns starlark.StringDict) error {
+	values, err := module.starValues(s.rt, &Session{rt: s.rt}, s.logger)
+	if err != nil {
+		return err
 	}
-	constructed := module.ToStarDict(&Session{rt: s.rt}, s.logger)
-	starDict := starlark.StringDict{}
-	for fnName, val := range wfutil.Iterate(constructed) {
-		starVal, err := val.ToStarValue(s.rt, name+"."+fnName)
-		if err != nil {
-			return err
-		}
-		starDict[fnName] = starVal
-	}
-	builtIns[name] = starlarkstruct.FromStringDict(starlarkstruct.Default, starDict)
+	builtIns[name] = starlarkstruct.FromStringDict(starlarkstruct.Default, values)
 	return nil
 }
 

@@ -113,7 +113,7 @@ func executeActivity[A any, R any](t *testing.T, fn func(context.Context, A) (*R
 }
 
 func TestModule_ExposesSurvivingFunctionSignatures(t *testing.T) {
-	got := (&Module{}).ToStarDict(nil, nil)
+	got := (&Module{}).Bindings()
 	type argSignature struct {
 		name         string
 		typeName     string
@@ -164,7 +164,7 @@ func TestModule_ExposesSurvivingFunctionSignatures(t *testing.T) {
 	}
 
 	if len(got) != len(want) {
-		t.Fatalf("len(ToStarDict()) = %d, want %d", len(got), len(want))
+		t.Fatalf("len(Bindings()) = %d, want %d", len(got), len(want))
 	}
 	toSignature := func(args []scriptrt.ArgType) []argSignature {
 		result := make([]argSignature, 0, len(args))
@@ -181,12 +181,12 @@ func TestModule_ExposesSurvivingFunctionSignatures(t *testing.T) {
 	for name, wantSignature := range want {
 		value, ok := got[name]
 		if !ok {
-			t.Errorf("ToStarDict() does not contain %q", name)
+			t.Errorf("Bindings() does not contain %q", name)
 			continue
 		}
 		fn, ok := value.(scriptrt.StarFn)
 		if !ok {
-			t.Errorf("ToStarDict()[%q] has type %T, want scriptrt.StarFn", name, value)
+			t.Errorf("Bindings()[%q] has type %T, want scriptrt.StarFn", name, value)
 			continue
 		}
 		params, err := fn.Params(nil)

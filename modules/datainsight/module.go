@@ -95,8 +95,8 @@ func (mod *Module) Doc() string {
 	return "The datainsight module schedules snapshots of configured PostgreSQL tables to Databricks Delta tables."
 }
 
-// ToStarDict exposes module functions to Starlark scripts
-func (mod *Module) ToStarDict(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
+// Bindings exposes module functions to Starlark scripts
+func (mod *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		// Future: Add Starlark functions here if needed
 	}

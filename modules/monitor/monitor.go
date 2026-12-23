@@ -221,8 +221,8 @@ func (m *Module) Doc() string {
 	return "Monitor provides an on-call interface for cluster and node health. It does not expose Starlark functions."
 }
 
-// ToStarDict implements the scriptrt.Module interface
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+// Bindings implements the scriptrt.Module interface
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{}
 }
 

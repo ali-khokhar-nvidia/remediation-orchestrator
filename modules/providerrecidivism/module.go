@@ -38,7 +38,7 @@ func (m *Module) Doc() string {
 	return "Provider Recidivism UI module"
 }
 
-// ToStarDict implements scriptrt.Module. No starlark API exposed for now.
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+// Bindings implements scriptrt.Module. No starlark API exposed for now.
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{}
 }

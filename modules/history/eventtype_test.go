@@ -157,14 +157,14 @@ func TestValidateEventType(t *testing.T) {
 
 // TestEveryDeclaredEventTypeIsExposedToStarlark pins the Starlark bindings to the declared types.
 //
-// ToStarDict is written out by hand beside the declarations, so a new type is easy to declare and
+// Bindings is written out by hand beside the declarations, so a new type is easy to declare and
 // forget to bind. Scripts reach for these as history.<TYPE>, and a missing one is an attribute
 // error at run time rather than a build failure.
 func TestEveryDeclaredEventTypeIsExposedToStarlark(t *testing.T) {
-	exposed := (&Module{}).ToStarDict(nil, nil)
+	exposed := (&Module{}).Bindings()
 	for _, eventType := range EventTypes() {
 		if _, ok := exposed[eventType]; !ok {
-			t.Errorf("%s is declared but not in ToStarDict, so history.%s is undefined in scripts", eventType, eventType)
+			t.Errorf("%s is declared but not in Bindings, so history.%s is undefined in scripts", eventType, eventType)
 		}
 	}
 }

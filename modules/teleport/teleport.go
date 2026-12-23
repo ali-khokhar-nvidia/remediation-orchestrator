@@ -6,7 +6,6 @@ package teleport
 import (
 	"context"
 	"fmt"
-	"log/slog"
 
 	"github.com/gravitational/teleport/api/client"
 	"go.temporal.io/sdk/workflow"
@@ -87,8 +86,8 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 	}
 }
 
-// ToStarDict returns the Starlark dictionary for this module.
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+// Bindings returns the Starlark dictionary for this module.
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"get_nodes": scriptrt.MakeStarFn(
 			"Get the Teleport nodes that match an optional search keyword and labels. Returns a list of teleport.Node objects.",

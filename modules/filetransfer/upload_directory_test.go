@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"log/slog"
 	"reflect"
 	"strings"
 	"testing"
@@ -412,26 +411,21 @@ func TestUploadDirectoryPublicAPIs(t *testing.T) {
 		t.Fatalf("NewModule() error = %v", err)
 	}
 
-	dict := module.ToStarDict(&scriptrt.Session{}, slogt.New(t))
+	dict := module.Bindings()
 	if len(dict) != 2 {
-		t.Fatalf("ToStarDict() function count = %d, want 2", len(dict))
+		t.Fatalf("Bindings() function count = %d, want 2", len(dict))
 	}
 	for _, name := range []string{"upload_directory", "upload_verified_gzip"} {
 		fn, ok := dict[name]
 		if !ok {
-			t.Fatalf("ToStarDict() is missing %s", name)
+			t.Fatalf("Bindings() is missing %s", name)
 		}
 		if !strings.Contains(fn.Doc(), "Example:") {
 			t.Errorf("%s documentation is missing an example: %q", name, fn.Doc())
 		}
 	}
 
-	modules := scriptrt.NewModules(scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-		module.Doc(),
-		func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-			return module.ToStarDict(session, logger)
-		},
-	)))
+	modules := scriptrt.NewModules(scriptrt.WithModule(ModuleName, module))
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():

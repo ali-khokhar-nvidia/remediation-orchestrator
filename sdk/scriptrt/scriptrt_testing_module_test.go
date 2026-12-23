@@ -25,7 +25,7 @@ func TestTestingModuleBindingsFollowTheWorker(t *testing.T) {
 	logger := slogt.New(t)
 	cfg := &TestingModuleConfig{RegisterMemoryFileSource: true}
 
-	dict := NewTestingModuleWithConfig(nil, cfg).ToStarDict(nil, logger)
+	dict := NewTestingModuleWithConfig(nil, cfg).(sessionModule).ToStarDict(nil, logger)
 	for _, name := range activityBacked {
 		if _, ok := dict[name]; ok {
 			t.Errorf("%s is bound without a worker; it would fail at dispatch", name)

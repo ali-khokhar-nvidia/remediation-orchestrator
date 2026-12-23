@@ -9,9 +9,13 @@ import (
 	"slices"
 )
 
+// Module gives scripts a set of functions and constants. Besides Doc, a module
+// has a Bindings() StarDict method that returns them. The runtime calls it once,
+// so the result cannot depend on a script. A module that still needs the session
+// or its logger has ToStarDict(*Session, *slog.Logger) StarDict instead, and the
+// runtime calls that for every session.
 type Module interface {
 	Doc() string
-	ToStarDict(s *Session, l *slog.Logger) StarDict
 }
 
 type HasStarTypes interface {

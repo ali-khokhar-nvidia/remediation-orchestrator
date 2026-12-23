@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"go.temporal.io/sdk/activity"
@@ -75,8 +74,8 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 	}
 }
 
-// ToStarDict implements scriptrt.Module.
-func (m *Module) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+// Bindings implements scriptrt.Module.
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"register": scriptrt.MakeStarFn(
 			"Register a durable waiter for the current workflow run without creating a schedule, polling workflow, request, or timer.",

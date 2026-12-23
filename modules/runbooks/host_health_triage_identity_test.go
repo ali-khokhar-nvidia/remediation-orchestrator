@@ -71,7 +71,7 @@ func TestHostHealthTriageIdentity(t *testing.T) {
 			if !tc.registered {
 				return
 			}
-			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("runbooks", scriptrt.ModuleFunc("", (&Module{}).ToStarDict, (&Module{}).StarTypes()...))))
+			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("runbooks", &Module{})))
 			for _, form := range []struct {
 				value any
 				wire  string

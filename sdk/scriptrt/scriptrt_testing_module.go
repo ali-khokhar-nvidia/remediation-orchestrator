@@ -31,7 +31,7 @@ type TestingModuleConfig struct {
 }
 
 type testingModule struct {
-	Module
+	*moduleFunc
 	starTypes   []StarType
 	fileSources []FileSourceSpec
 }
@@ -294,7 +294,7 @@ func NewTestingModuleWithConfig(w worker.Worker, config *TestingModuleConfig) Mo
 
 	module := ModuleFunc("This module provides utilities for testing.",
 		func(s *Session, l *slog.Logger) StarDict {
-			baseDict := baseModule.ToStarDict(s, l)
+			baseDict := baseModule.(sessionModule).ToStarDict(s, l)
 
 			if config != nil && (config.RegisterMemoryFileSource || config.RegisterDiskFileSource) {
 				baseDict["create_file"] = MakeStarFn(
@@ -422,7 +422,7 @@ func NewTestingModuleWithConfig(w worker.Worker, config *TestingModuleConfig) Mo
 		},
 		starTypes...,
 	)
-	return &testingModule{Module: module, starTypes: starTypes, fileSources: fileSources}
+	return &testingModule{moduleFunc: module.(*moduleFunc), starTypes: starTypes, fileSources: fileSources}
 }
 
 // `convert` package doesn't currently work if the type was defined more simply:

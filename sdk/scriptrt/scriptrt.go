@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -86,8 +87,8 @@ type Runtime struct {
 	logger *slog.Logger
 
 	moduleMu       sync.RWMutex
-	namedModules   map[string]Module
-	builtinModules []Module
+	namedModules   map[string]*loadedModule
+	builtinModules []*loadedModule
 
 	starTypes       map[string]*customStarType
 	starTypesByName map[string]*customStarType
@@ -141,27 +142,46 @@ func NewRuntime(logger *slog.Logger) *Runtime {
 }
 
 // NewRuntimeWithModules is only really used as a convenience method for testing.
+// It panics when a module cannot be loaded.
 func NewRuntimeWithModules(logger *slog.Logger, modules *Modules) *Runtime {
 	rt := NewRuntime(logger)
-	rt.LoadModules(modules)
+	if err := rt.LoadModules(modules); err != nil {
+		panic(err)
+	}
 	return rt
 }
 
 // LoadModules loads modules into the runtime. It overwrites any already loaded modules with the same names.
-func (rt *Runtime) LoadModules(modules *Modules) {
+// Every script, REPL command and generated doc then uses the functions built here.
+func (rt *Runtime) LoadModules(modules *Modules) error {
+	// Functions name the types they take, so all types come first.
+	rt.registerStarTypes(modules)
+
+	builtins := make([]*loadedModule, 0, len(modules.builtinModules))
+	for _, module := range modules.builtinModules {
+		loaded, err := rt.loadModule("", module)
+		if err != nil {
+			return fmt.Errorf("failed to load builtin module: %w", err)
+		}
+		builtins = append(builtins, loaded)
+	}
+	named := make(map[string]*loadedModule, len(modules.namedModules))
+	for name, module := range wfutil.Iterate(modules.namedModules) {
+		loaded, err := rt.loadModule(name, module)
+		if err != nil {
+			return fmt.Errorf("failed to load module %s: %w", name, err)
+		}
+		named[name] = loaded
+	}
+
 	rt.moduleMu.Lock()
+	defer rt.moduleMu.Unlock()
 	if rt.namedModules == nil {
-		rt.namedModules = make(map[string]Module)
+		rt.namedModules = make(map[string]*loadedModule)
 	}
-
-	for name, m := range modules.namedModules {
-		rt.namedModules[name] = m
-	}
-
-	rt.builtinModules = append(rt.builtinModules, modules.builtinModules...)
-	rt.moduleMu.Unlock()
-
-	rt.registerStarTypes()
+	maps.Copy(rt.namedModules, named)
+	rt.builtinModules = append(rt.builtinModules, builtins...)
+	return nil
 }
 
 // ModuleLoaded reports whether a named module is available for script runtime
@@ -173,13 +193,10 @@ func (rt *Runtime) ModuleLoaded(moduleName string) bool {
 	return ok
 }
 
-func (rt *Runtime) registerStarTypes() {
+func (rt *Runtime) registerStarTypes(modules *Modules) {
 	rt.registerStarType("", MakeStarType("File is a struct to pass file/blob like data around.", &File{}))
 
-	rt.moduleMu.RLock()
-	defer rt.moduleMu.RUnlock()
-
-	for _, module := range rt.builtinModules {
+	for _, module := range modules.builtinModules {
 		if hasStarTypes, ok := module.(HasStarTypes); ok {
 			for _, starType := range hasStarTypes.StarTypes() {
 				rt.registerStarType("", starType)
@@ -187,7 +204,7 @@ func (rt *Runtime) registerStarTypes() {
 		}
 	}
 
-	for moduleName, module := range rt.namedModules {
+	for moduleName, module := range modules.namedModules {
 		if hasStarTypes, ok := module.(HasStarTypes); ok {
 			for _, starType := range hasStarTypes.StarTypes() {
 				rt.registerStarType(moduleName, starType)
@@ -238,7 +255,7 @@ func (rt *Runtime) StarModules() map[string]*StarModule {
 	}
 
 	for name, module := range wfutil.Iterate(rt.namedModules) {
-		sd := module.ToStarDict(nil, nil)
+		sd := module.starDict(nil, nil)
 
 		modules[name] = &StarModule{
 			Name:      name,
@@ -250,7 +267,7 @@ func (rt *Runtime) StarModules() map[string]*StarModule {
 	}
 
 	for _, module := range rt.builtinModules {
-		sd := module.ToStarDict(nil, nil)
+		sd := module.starDict(nil, nil)
 
 		for name, starFn := range wfutil.Iterate(sd.Functions()) {
 			modules[""].Functions[name] = starFn
@@ -578,31 +595,20 @@ func (s *Session) constructBuiltIns() (starlark.StringDict, error) {
 	s.rt.moduleMu.RLock()
 	defer s.rt.moduleMu.RUnlock()
 
-	for _, m := range s.rt.builtinModules {
-		constructed := m.ToStarDict(s, s.logger)
-		for name, val := range wfutil.Iterate(constructed) {
-			starVal, err := val.ToStarValue(s.rt, name)
-			if err != nil {
-				return nil, fmt.Errorf("error in %s: %w", name, err)
-			}
-			builtIns[name] = starVal
+	for _, module := range s.rt.builtinModules {
+		values, err := module.starValues(s.rt, s, s.logger)
+		if err != nil {
+			return nil, err
 		}
+		maps.Copy(builtIns, values)
 	}
 
 	for moduleName, module := range wfutil.Iterate(s.rt.namedModules) {
-		constructed := module.ToStarDict(s, s.logger)
-		starDict := starlark.StringDict{}
-
-		for name, val := range wfutil.Iterate(constructed) {
-			qualifiedName := moduleName + "." + name
-			starVal, err := val.ToStarValue(s.rt, qualifiedName)
-			if err != nil {
-				return nil, fmt.Errorf("error in %s: %w", name, err)
-			}
-			starDict[name] = starVal
+		values, err := module.starValues(s.rt, s, s.logger)
+		if err != nil {
+			return nil, err
 		}
-
-		builtIns[moduleName] = starlarkstruct.FromStringDict(starlarkstruct.Default, starDict)
+		builtIns[moduleName] = starlarkstruct.FromStringDict(starlarkstruct.Default, values)
 	}
 
 	// Load core Starlark builtins using deterministic iteration
@@ -1002,14 +1008,14 @@ func (s *Session) cleanupAndError(inErr error) error {
 
 	errlist := []error{inErr}
 	for _, m := range s.rt.builtinModules {
-		if cleaner, ok := m.(sessionCleaner); ok {
+		if cleaner, ok := m.Module.(sessionCleaner); ok {
 			if err := cleanup(cleaner); err != nil {
 				errlist = append(errlist, err)
 			}
 		}
 	}
 	for _, module := range wfutil.Iterate(s.rt.namedModules) {
-		if cleaner, ok := module.(sessionCleaner); ok {
+		if cleaner, ok := module.Module.(sessionCleaner); ok {
 			if err := cleanup(cleaner); err != nil {
 				errlist = append(errlist, err)
 			}

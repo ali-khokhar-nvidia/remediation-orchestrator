@@ -182,8 +182,8 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 	return []scriptrt.StarType{scriptrt.MakeStarType("Verified DPU recovery or escalation", &dpurecovery.Result{})}
 }
 
-// ToStarDict returns the Starlark API for this module
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+// Bindings returns the Starlark API for this module
+func (m *Module) Bindings() scriptrt.StarDict {
 	dict := scriptrt.StarDict{
 		"up_to": scriptrt.MakeStarFn(
 			"Claim one resource below the pool limit. Optional caller-supplied durable policy requires limit=1 and an exclusive stable pool per resource; failed workflows retain ownership. Completion requires typed verified evidence from the NICo recovery monitor. "+
