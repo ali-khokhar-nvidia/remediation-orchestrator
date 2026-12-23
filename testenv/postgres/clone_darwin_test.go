@@ -4,11 +4,25 @@
 package postgres
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestCloneTemplate(t *testing.T) {
+	probe := filepath.Join(t.TempDir(), "probe")
+	if err := os.WriteFile(probe, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Clonefile(probe, probe+"-clone", 0); errors.Is(err, unix.ENOTSUP) {
+		t.Skip("the temporary folder is on a disk that can't clone files")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+
 	want := map[string]bool{"PostgreSQL": true, "Bazel": false, "sandbox": false}
 	for name, template := range templates(t) {
 		t.Run(name, func(t *testing.T) {
