@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+	"golang.org/x/sync/errgroup"
 	"jaytaylor.com/html2text"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
@@ -1066,7 +1066,9 @@ func registerPollerActivities(w worker.Worker, clients *jiraClientProvider) {
 // caseJQLMatchAttempts is how often a batch is checked while Jira fails temporarily.
 const caseJQLMatchAttempts = 3
 
-var errConnectionTimedOut = errors.New("not checked, the connection already timed out")
+// caseJQLSearchesPerConnection is how many conditions are checked at the same time, so one
+// that Jira never answers does not hold up the others.
+const caseJQLSearchesPerConnection = 5
 
 // isTemporaryJiraError reports whether trying again could help. Jira's client errors
 // are already marked non-retryable, and a provider's connections never change.
@@ -1089,8 +1091,8 @@ func shortErrorText(err error) string {
 	return strings.ToValidUTF8(text[:maxLen], "") + "..."
 }
 
-// matchWorkItemCaseJQLs checks the connections side by side and stops at the first
-// timeout on each, so a slow one doesn't use up the time of the others.
+// matchWorkItemCaseJQLs checks the connections side by side, and a few conditions at a time
+// on each, so a slow one doesn't use up the time of the others.
 func matchWorkItemCaseJQLs(ctx context.Context, clients *jiraClientProvider, items []workItemCaseJQLMatchItem) ([]bool, []error) {
 	// Matches are lost if the attempt runs out of time, so stop early enough to return them.
 	ctx, cancel := context.WithTimeout(ctx, temporalutil.DefaultFastTimeout.StartToClose*3/4)
@@ -1110,32 +1112,31 @@ func matchWorkItemCaseJQLs(ctx context.Context, clients *jiraClientProvider, ite
 	}
 	matched := make([]bool, len(items))
 	errs := make([]error, len(items))
+	check := func(indices ...int) error {
+		found, err := searchWorkItemCaseJQL(ctx, clients, items, indices)
+		for _, idx := range indices {
+			matched[idx], errs[idx] = found[items[idx].WorkItemID], err
+		}
+		return err
+	}
 	var wg sync.WaitGroup
 	for _, byJQL := range byConnection {
 		wg.Go(func() {
-			timedOut := false
-			check := func(indices ...int) error {
-				var found map[string]bool
-				err := errConnectionTimedOut
-				if !timedOut {
-					found, err = searchWorkItemCaseJQL(ctx, clients, items, indices)
-					var netErr net.Error
-					timedOut = errors.As(err, &netErr) && netErr.Timeout()
-				}
-				for _, idx := range indices {
-					matched[idx], errs[idx] = found[items[idx].WorkItemID], err
-				}
-				return err
-			}
-			// Keep checking after other errors, so one bad condition does not hold up the other waiters.
-			// The map's random order keeps one that times out from always coming before the same ones.
+			var searches errgroup.Group
+			searches.SetLimit(caseJQLSearchesPerConnection)
+			// Keep checking after an error, so one bad condition does not hold up the other waiters.
 			for _, indices := range byJQL {
-				if errors.Is(check(indices...), errSharedSearchRejected) {
-					for _, idx := range indices {
-						_ = check(idx)
+				indices := indices
+				searches.Go(func() error {
+					if errors.Is(check(indices...), errSharedSearchRejected) {
+						for _, idx := range indices {
+							_ = check(idx)
+						}
 					}
-				}
+					return nil
+				})
 			}
+			_ = searches.Wait()
 		})
 	}
 	wg.Wait()

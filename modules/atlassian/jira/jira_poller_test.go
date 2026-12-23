@@ -187,7 +187,7 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 			items:        []workItemCaseJQLMatchItem{item("hanging", "HANGS-1", done), item("hanging", "HANGS-1", closed), item("example", "DONE-3", done)},
 			wantMatches:  []int{2},
 			wantErrors:   []string{"HANGS-1", "HANGS-1"},
-			wantSearches: map[string]int{"key = HANGS-1": 3, "key = DONE-3": 3},
+			wantSearches: map[string]int{"key = HANGS-1": 6, "key = DONE-3": 3},
 		},
 	}
 	for _, test := range tests {
@@ -277,7 +277,7 @@ func TestCaseJQLMatchKeepsConnectionsApart(t *testing.T) {
 		wantTook time.Duration // an attempt that takes a minute loses its matches
 	}{
 		{name: "several connections hang", busy: []string{"first", "second", "third"}, answer: time.Hour, wantTook: 30 * time.Second},
-		{name: "one connection is slow for every condition", busy: slices.Repeat([]string{"first"}, workItemCaseJQLBatchSize-1), answer: 2 * time.Second, wantTook: 45 * time.Second},
+		{name: "one connection is slow for every condition", busy: slices.Repeat([]string{"first"}, workItemCaseJQLBatchSize-1), answer: 5 * time.Second, wantTook: 45 * time.Second},
 	}
 	for i, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -340,11 +340,11 @@ func TestCaseJQLMatchGetsPastAHangingCondition(t *testing.T) {
 			{ConnectionName: "example", WorkItemKey: "OPEN-1", WorkItemID: "1", JQL: "text ~ slow"},
 			{ConnectionName: "example", WorkItemKey: "DONE-2", WorkItemID: "2", JQL: "status = Done"},
 		}
-		for range 100 {
-			if matched, _ := matchWorkItemCaseJQLs(t.Context(), clients, items); matched[1] {
-				return
+		// The order of the conditions is random, so look more than once.
+		for range 20 {
+			if matched, _ := matchWorkItemCaseJQLs(t.Context(), clients, items); !matched[1] {
+				t.Fatal("the hanging condition held up the other one")
 			}
 		}
-		t.Error("the condition behind the hanging one was never checked")
 	})
 }
