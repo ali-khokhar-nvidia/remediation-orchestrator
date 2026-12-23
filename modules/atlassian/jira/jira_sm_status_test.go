@@ -182,9 +182,10 @@ func TestGetStatusServiceManagementHistoryEdges(t *testing.T) {
 func TestWorkItemStatusHistory(t *testing.T) {
 	day := func(d int) time.Time { return time.Date(2026, time.June, d, 10, 0, 0, 0, time.UTC) }
 	tests := []struct {
-		name  string
-		pages map[int]*smGetCustomerRequestStatusResult
-		want  []smStatusHistoryEntry
+		name    string
+		pages   map[int]*smGetCustomerRequestStatusResult
+		want    []smStatusHistoryEntry
+		wantErr string
 	}{
 		{
 			name: "decision made before closing is kept",
@@ -214,6 +215,11 @@ func TestWorkItemStatusHistory(t *testing.T) {
 				{Status: "Open", StatusDate: day(1)},
 				{Status: "Closed", StatusDate: day(1)},
 			},
+		},
+		{
+			name:    "empty history",
+			pages:   map[int]*smGetCustomerRequestStatusResult{0: {IsLastPage: true}},
+			wantErr: "invalid status history returned",
 		},
 	}
 
@@ -248,7 +254,14 @@ func TestWorkItemStatusHistory(t *testing.T) {
 				current = FieldValue(revs, "status", messaging.FormatToken)
 				return nil
 			})
-			if err := env.GetWorkflowError(); err != nil {
+			err := env.GetWorkflowError()
+			if test.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+					t.Fatalf("StatusHistory error = %v, want %q", err, test.wantErr)
+				}
+				return
+			}
+			if err != nil {
 				t.Fatalf("StatusHistory failed: %v", err)
 			}
 			if !slices.EqualFunc(got, test.want, func(a, b smStatusHistoryEntry) bool {

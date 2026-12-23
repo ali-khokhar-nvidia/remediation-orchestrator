@@ -4,7 +4,6 @@
 package jira
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -349,9 +348,6 @@ func getStatus(ctx workflow.Context, request *LegacyRequest, filters []string) (
 		statuses, err := getSMStatusHistory(ctx, request.wi.ConnectionName, request.wi.Key)
 		if err != nil {
 			return "", err
-		}
-		if len(statuses) == 0 {
-			return "", errors.New("invalid status history returned")
 		}
 		for _, status := range statuses {
 			if status.Status == "" {

@@ -5,6 +5,7 @@ package jira
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -510,6 +511,10 @@ func getSMStatusHistory(ctx workflow.Context, connectionName, issueKeyOrID strin
 			break
 		}
 		startAt += len(result.Statuses)
+	}
+	// A request always has at least its first status.
+	if len(statuses) == 0 {
+		return nil, errors.New("invalid status history returned")
 	}
 	slices.SortStableFunc(statuses, func(a, b smStatusHistoryEntry) int {
 		return b.StatusDate.Compare(a.StatusDate)
