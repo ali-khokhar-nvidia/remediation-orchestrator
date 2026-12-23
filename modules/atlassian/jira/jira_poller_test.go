@@ -154,40 +154,40 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 		items        []workItemCaseJQLMatchItem
 		wantMatches  []int
 		wantErrors   []string       // the work item each error names
-		wantSearches map[string]int // by the work items each search names
+		wantSearches map[string]int // by the work items in the JQL
 	}{
 		{
 			name:         "work items with the same condition share a search",
 			items:        []workItemCaseJQLMatchItem{item("example", "DONE-1", done), item("example", "OPEN-2", done), item("example", "DONE-3", closed), item("example", "DONE-4", done)},
 			wantMatches:  []int{0, 2, 3},
-			wantSearches: map[string]int{"DONE-1 OPEN-2 DONE-4": 1, "DONE-3": 1},
+			wantSearches: map[string]int{"key in (DONE-1, OPEN-2, DONE-4)": 1, "key = DONE-3": 1},
 		},
 		{
 			name:         "permanent failures are set aside at once",
 			items:        []workItemCaseJQLMatchItem{item("example", "DELETED-1", done), item("removed", "TEST-2", done), {}, item("example", "DONE-3", done), item("example", "OPEN-4", done)},
 			wantMatches:  []int{3},
 			wantErrors:   []string{"DELETED-1", "TEST-2"},
-			wantSearches: map[string]int{"DELETED-1 DONE-3 OPEN-4": 1, "DELETED-1": 1, "DONE-3": 1, "OPEN-4": 1},
+			wantSearches: map[string]int{"key in (DELETED-1, DONE-3, OPEN-4)": 1, "key = DELETED-1": 1, "key = DONE-3": 1, "key = OPEN-4": 1},
 		},
 		{
 			name:         "a short failure is retried",
 			items:        []workItemCaseJQLMatchItem{item("example", "BUSY-1", done), item("example", "DONE-3", done)},
 			wantMatches:  []int{0, 1},
-			wantSearches: map[string]int{"BUSY-1 DONE-3": 2},
+			wantSearches: map[string]int{"key in (BUSY-1, DONE-3)": 2},
 		},
 		{
 			name:         "a lasting failure does not hold up the match",
 			items:        []workItemCaseJQLMatchItem{item("example", "BROKEN-1", closed), item("example", "DONE-3", done)},
 			wantMatches:  []int{1},
 			wantErrors:   []string{"BROKEN-1"},
-			wantSearches: map[string]int{"BROKEN-1": 3, "DONE-3": 3},
+			wantSearches: map[string]int{"key = BROKEN-1": 3, "key = DONE-3": 3},
 		},
 		{
 			name:         "a connection that hangs does not use up the time of the others",
 			items:        []workItemCaseJQLMatchItem{item("hanging", "HANGS-1", done), item("hanging", "HANGS-1", closed), item("example", "DONE-3", done)},
 			wantMatches:  []int{2},
 			wantErrors:   []string{"HANGS-1", "HANGS-1"},
-			wantSearches: map[string]int{"HANGS-1": 3, "DONE-3": 3},
+			wantSearches: map[string]int{"key = HANGS-1": 3, "key = DONE-3": 3},
 		},
 	}
 	for _, test := range tests {
@@ -202,8 +202,7 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 				}
 				body, _ := io.ReadAll(r.Body)
 				query, _ := url.QueryUnescape(r.URL.RawQuery)
-				keys := regexp.MustCompile(`[A-Z]+-[0-9]`).FindAllString(query+string(body), -1)
-				searched := strings.Join(keys, " ")
+				searched := regexp.MustCompile(`key (= [A-Z]+-[0-9]|in \([^)]*\))`).FindString(query + string(body))
 				mu.Lock()
 				searches[searched]++
 				first := searches[searched] == 1
@@ -221,7 +220,7 @@ func TestCaseJQLMatchHandlesFailedConditions(t *testing.T) {
 					fmt.Fprint(w, "<html>"+strings.Repeat("Bad gateway ", 10_000))
 				default:
 					var issues []string
-					for _, key := range keys {
+					for _, key := range regexp.MustCompile(`[A-Z]+-[0-9]`).FindAllString(searched, -1) {
 						if !strings.HasPrefix(key, "OPEN") {
 							issues = append(issues, fmt.Sprintf(`{"id":"id-%s"}`, key))
 						}

@@ -1154,12 +1154,17 @@ func searchWorkItemCaseJQL(ctx context.Context, clients *jiraClientProvider, ite
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	// Build JQL query: "(key in (ITEM-123, ITEM-456)) AND (user_jql)"
+	// Build JQL query: "(key = ITEM-123) AND (user_jql)" or "(key in (ITEM-123, ITEM-456)) AND (user_jql)".
+	// Script tests that fake Jira match the first form as text.
 	keys := make([]string, len(indices))
 	for i, idx := range indices {
 		keys[i] = items[idx].WorkItemKey
 	}
-	fullJQL := fmt.Sprintf("(key in (%s)) AND (%s)", strings.Join(keys, ", "), items[indices[0]].JQL)
+	keyJQL := "key = " + keys[0]
+	if len(keys) > 1 {
+		keyJQL = fmt.Sprintf("key in (%s)", strings.Join(keys, ", "))
+	}
+	fullJQL := fmt.Sprintf("(%s) AND (%s)", keyJQL, items[indices[0]].JQL)
 	results, resp, err := client.IssueSearchJQL(ctx, fullJQL, []string{"id"}, nil, len(keys), "")
 	if len(keys) > 1 && resp != nil && resp.StatusCode == http.StatusBadRequest {
 		return nil, errSharedSearchRejected
