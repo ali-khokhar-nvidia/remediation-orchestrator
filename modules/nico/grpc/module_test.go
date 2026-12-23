@@ -49,7 +49,7 @@ func TestNewModuleRegistersGeneratedUnaryMethods(t *testing.T) {
 		t.Errorf("streaming RPC was registered as an activity")
 	}
 
-	functions := module.ToStarDict(nil, nil)
+	functions := module.Bindings()
 	for _, name := range []string{"retry_policy", "no_retry", "retry_until_timeout", "version", "admin_power_control", "admin_bmc_reset", "insert_machine_health_report", "remove_machine_health_report", "trigger_dpu_reprovisioning"} {
 		if _, ok := functions[name]; !ok {
 			t.Errorf("%s Starlark value was not exposed", name)
@@ -118,7 +118,7 @@ func TestNewModuleUsesOptions(t *testing.T) {
 		t.Errorf("nico/grpc/test_method was not registered")
 	}
 
-	functions := module.ToStarDict(nil, nil)
+	functions := module.Bindings()
 	if actual, expected := len(functions), 5; actual != expected {
 		t.Errorf("Starlark value count = %d, expected %d", actual, expected)
 	}

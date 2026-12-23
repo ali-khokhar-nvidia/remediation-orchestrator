@@ -19,7 +19,7 @@ type fakeInventoryModule struct{}
 
 func (*fakeInventoryModule) Doc() string { return "" }
 
-func (*fakeInventoryModule) ToStarDict(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+func (*fakeInventoryModule) Bindings() scriptrt.StarDict {
 	return nil
 }
 

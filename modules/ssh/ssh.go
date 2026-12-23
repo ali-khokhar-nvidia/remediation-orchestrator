@@ -2519,8 +2519,8 @@ func executeActivityOptions(activityTimeout time.Duration, maximumAttempts int) 
 	return options
 }
 
-// ToStarDict converts the module to its Starlark representation.
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+// Bindings converts the module to its Starlark representation.
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"execute": scriptrt.MakeStarFn(
 			"Execute a command over SSH on the specified host. Returns an ExecuteResult.",

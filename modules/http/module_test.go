@@ -971,25 +971,25 @@ func TestPathEscape(t *testing.T) {
 	}
 }
 
-func TestModuleToStarDictExposesPathEscape(t *testing.T) {
-	if _, ok := (&Module{}).ToStarDict(nil, nil)["path_escape"]; !ok {
-		t.Fatal(`http module ToStarDict() missing "path_escape"`)
+func TestModuleBindingsExposesPathEscape(t *testing.T) {
+	if _, ok := (&Module{}).Bindings()["path_escape"]; !ok {
+		t.Fatal(`http module Bindings() missing "path_escape"`)
 	}
 }
 
-func TestModuleToStarDictExposesPut(t *testing.T) {
-	if _, ok := (&Module{}).ToStarDict(nil, nil)["put"]; !ok {
-		t.Fatal(`http module ToStarDict() missing "put"`)
+func TestModuleBindingsExposesPut(t *testing.T) {
+	if _, ok := (&Module{}).Bindings()["put"]; !ok {
+		t.Fatal(`http module Bindings() missing "put"`)
 	}
 }
 
 func TestModuleHTTPFunctionsAcceptRetryPolicy(t *testing.T) {
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("http", &Module{})))
-	functions := (&Module{}).ToStarDict(nil, nil).Functions()
+	functions := (&Module{}).Bindings().Functions()
 	for _, name := range []string{"get", "poll_json", "post", "post_result", "put", "patch", "upload"} {
 		fn, ok := functions[name]
 		if !ok {
-			t.Fatalf(`http module ToStarDict() missing %q`, name)
+			t.Fatalf(`http module Bindings() missing %q`, name)
 		}
 		params, err := fn.Params(rt)
 		if err != nil {

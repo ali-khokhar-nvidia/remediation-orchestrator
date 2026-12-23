@@ -61,8 +61,8 @@ func TestCharacterizeHostFacingSurface(t *testing.T) {
 	if got := module.Doc(); got != "Build semantic causal graphs for workflow runs." {
 		t.Errorf("Doc() = %q", got)
 	}
-	if got := module.ToStarDict(nil, nil); len(got) != 0 {
-		t.Errorf("ToStarDict() = %v, want no Starlark bindings", got)
+	if got := module.Bindings(); len(got) != 0 {
+		t.Errorf("Bindings() = %v, want no Starlark bindings", got)
 	}
 
 	if _, err := NewModule(ModuleConfig{}, nil, nil, nil); err == nil || err.Error() != "llm module is not configured" {

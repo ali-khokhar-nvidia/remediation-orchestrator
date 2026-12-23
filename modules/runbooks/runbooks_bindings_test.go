@@ -5,7 +5,6 @@ package runbooks
 
 import (
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -21,18 +20,7 @@ import (
 // buildRunbooksModuleRuntime constructs a Starlark runtime exposing the provided runbooks Module under the name "runbooks".
 func buildRunbooksModuleRuntime(t *testing.T, m *Module) *scriptrt.Runtime {
 	t.Helper()
-	// Ensure starlark-exposed types are registered for the module
-	starTypes := m.StarTypes()
-	modules := scriptrt.NewModules(
-		scriptrt.WithModule("runbooks", scriptrt.ModuleFunc(
-			"runbooks module",
-			func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-				return m.ToStarDict(s, slogt.New(t))
-			},
-			starTypes...,
-		)),
-	)
-	return scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+	return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("runbooks", m)))
 }
 
 // loadMainScript loads a simple script that constructs a minimal cluster_config and calls the provided body inside main().
@@ -55,7 +43,7 @@ def main():
 func TestRunbooksModuleDoesNotExposeLegacyLogCollectionBindings(t *testing.T) {
 	t.Parallel()
 
-	bindings := (&Module{}).ToStarDict(nil, slogt.New(t))
+	bindings := (&Module{}).Bindings()
 	for _, name := range []string{"prepare_logs", "forge_log_collection"} {
 		if _, ok := bindings[name]; ok {
 			t.Errorf("runbooks module exposes retired %q binding", name)
@@ -66,7 +54,7 @@ func TestRunbooksModuleDoesNotExposeLegacyLogCollectionBindings(t *testing.T) {
 func TestGPUResetStarlarkDocumentationIncludesExample(t *testing.T) {
 	t.Parallel()
 
-	bindings := (&Module{}).ToStarDict(nil, slogt.New(t))
+	bindings := (&Module{}).Bindings()
 	gpuResetFn, ok := bindings["gpu_reset"]
 	if !ok {
 		t.Fatal("runbooks module does not expose gpu_reset")

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -406,13 +405,7 @@ func TestEnrootRunStarlarkBinding(t *testing.T) {
 		{ExitCode: 0},
 	}}
 	module := mustNewTestModule(t, executor, nil)
-	modules := scriptrt.NewModules(scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-		module.Doc(),
-		func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-			return module.ToStarDict(session, logger)
-		},
-		module.StarTypes()...,
-	)))
+	modules := scriptrt.NewModules(scriptrt.WithModule(ModuleName, module))
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
@@ -473,13 +466,7 @@ def main():
 
 func executeEnrootStarlark(t *testing.T, module *Module, contents string) error {
 	t.Helper()
-	modules := scriptrt.NewModules(scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-		module.Doc(),
-		func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-			return module.ToStarDict(session, logger)
-		},
-		module.StarTypes()...,
-	)))
+	modules := scriptrt.NewModules(scriptrt.WithModule(ModuleName, module))
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: contents})
 	if err != nil {

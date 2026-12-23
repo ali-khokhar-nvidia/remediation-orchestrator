@@ -1281,7 +1281,7 @@ func TestModuleExportsFunctions(t *testing.T) {
 		}
 	})
 
-	dict := module.ToStarDict(nil, nil)
+	dict := module.Bindings()
 	for _, name := range []string{
 		"INSTANCE_STATUS_READY",
 		"create_repair_instance",
@@ -1303,7 +1303,7 @@ func TestModuleExportsFunctions(t *testing.T) {
 		"ensure_vpc_peering",
 	} {
 		if _, ok := dict[name]; !ok {
-			t.Errorf("ToStarDict missing %q", name)
+			t.Errorf("Bindings missing %q", name)
 		}
 	}
 	if module.createScreeningOSActFn == nil {

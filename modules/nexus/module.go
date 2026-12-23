@@ -33,7 +33,6 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"time"
 
@@ -84,8 +83,8 @@ func (m *Module) Doc() string {
 		"Cancellation allows up to one second for the operation to close before returning."
 }
 
-// ToStarDict exposes nexus.call with automatic caller identity and JSON results.
-func (m *Module) ToStarDict(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+// Bindings exposes nexus.call with automatic caller identity and JSON results.
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"call": scriptrt.MakeStarFn(
 			"Execute a Nexus operation and block for its result. The calling workflow's tenant "+

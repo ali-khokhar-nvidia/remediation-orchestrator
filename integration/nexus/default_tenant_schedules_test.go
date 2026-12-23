@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -36,7 +35,11 @@ type scheduleProbeConfig struct{}
 
 func (*scheduleProbeConfig) Validate() error { return nil }
 
-type ordinaryScheduleProbe struct{ scriptrt.Module }
+type ordinaryScheduleProbe struct{}
+
+func (*ordinaryScheduleProbe) Doc() string { return "scheduleprobe" }
+
+func (*ordinaryScheduleProbe) Bindings() scriptrt.StarDict { return scriptrt.StarDict{} }
 
 func (*ordinaryScheduleProbe) ScheduleSpecs(queue string) []client.ScheduleOptions {
 	return []client.ScheduleOptions{{
@@ -50,9 +53,7 @@ func init() {
 	// This provider deliberately does not opt into the default-tenant fallback.
 	modules.RegisterConstruct("scheduleprobe", func(_ *scheduleProbeConfig, _ *modules.Loader, _ modules.Infra, w worker.Worker) (scriptrt.Module, error) {
 		w.RegisterWorkflow(ordinaryProbeSchedule, func(workflow.Context) error { return nil })
-		return &ordinaryScheduleProbe{Module: scriptrt.ModuleFunc("scheduleprobe", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
-			return scriptrt.StarDict{}
-		})}, nil
+		return &ordinaryScheduleProbe{}, nil
 	})
 }
 

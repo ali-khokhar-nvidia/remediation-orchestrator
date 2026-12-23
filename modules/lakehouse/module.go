@@ -4,7 +4,7 @@
 package lakehouse
 
 // module.go — the lakehouse module: near-real-time PostgreSQL → Databricks-Delta
-// CDC. This is a thin wrapper that owns the module contract (Doc / ToStarDict /
+// CDC. This is a thin wrapper that owns the module contract (Doc / Bindings /
 // RegisterAuthorizedRoutes) and delegates all CDC logic to the self-contained
 // cdc subpackage. Leaves room for a future lakehouse/ui/ (Delta table browser).
 
@@ -48,8 +48,8 @@ func (mod *Module) Doc() string {
 	return "The lakehouse module replicates Maestro's PostgreSQL tables into Databricks Delta in near real time (CDC) and exposes deduplicated current-state views."
 }
 
-// ToStarDict exposes module functions to Starlark scripts (none today).
-func (mod *Module) ToStarDict(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
+// Bindings exposes module functions to Starlark scripts (none today).
+func (mod *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{}
 }
 

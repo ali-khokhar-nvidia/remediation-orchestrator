@@ -22,8 +22,8 @@ const bmcDurablePackage = "maestro/modules/runbooks"
 // an older binary can read new output on rollback.
 func TestHostBMCPowerResultIdentity(t *testing.T) {
 	t.Parallel()
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("runbooks", scriptrt.ModuleFunc("", (&Module{}).ToStarDict, (&Module{}).StarTypes()...))))
-	bindings := (&Module{}).ToStarDict(nil, nil)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("runbooks", &Module{})))
+	bindings := (&Module{}).Bindings()
 	for _, tc := range []struct {
 		name, binding, payload string
 		result                 scriptrt.HasAttrs

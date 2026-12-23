@@ -560,7 +560,7 @@ var nonRoutedBindings = map[string]bool{
 func TestEveryNICoBindingLeadsWithRequiredDataHall(t *testing.T) {
 	mod := newRoutingModule(t)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
-	functions := mod.ToStarDict(nil, nil).Functions()
+	functions := mod.Bindings().Functions()
 	routed := 0
 	for name, fn := range functions {
 		params, err := fn.Params(rt)

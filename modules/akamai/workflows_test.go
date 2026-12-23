@@ -350,7 +350,7 @@ func TestStarlarkBindings(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(m.Doc(), m.ToStarDict, m.StarTypes()...))))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule(ModuleName, m)))
 	session, e := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
 def main():
     instance = akamai.get_instance(42)
@@ -442,7 +442,7 @@ def invalid():
 	if _, err := scriptrt.GenerateModuleDocs(rt, scriptrt.JSONDocWithLocationGenerator()); err != nil {
 		t.Fatalf("module docs: %v", err)
 	}
-	for name, fn := range m.ToStarDict(nil, nil).Functions() {
+	for name, fn := range m.Bindings().Functions() {
 		if _, e := fn.Params(rt); e != nil {
 			t.Errorf("%s params: %v", name, e)
 		}
@@ -491,7 +491,7 @@ func TestResolverBounds(t *testing.T) {
 }
 
 func TestBreakfixSurface(t *testing.T) {
-	functions := (&module{}).ToStarDict(nil, nil).Functions()
+	functions := (&module{}).Bindings().Functions()
 	for _, name := range []string{"get_lke_cluster", "list_lke_clusters", "list_maintenance", "get_lke_node_pool", "migrate_instance", "delete_instance"} {
 		if _, ok := functions[name]; ok {
 			t.Errorf("%s is outside the v1 breakfix surface", name)
