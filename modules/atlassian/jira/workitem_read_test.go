@@ -491,12 +491,18 @@ func TestReadReturnsNamedFieldsOffTheEditScreen(t *testing.T) {
 		name     string
 		fields   []string
 		editMeta *atlassian.WorkItemEditMeta
+		assignee any
 		want     map[string]any
 	}{
 		{name: "by name", fields: []string{"hostname"}, editMeta: onScreen, want: map[string]any{"Hostname": "node-1"}},
 		{name: "by ID", fields: []string{"customfield_1"}, editMeta: onScreen, want: map[string]any{"Hostname": "node-1"}},
 		{name: "excluded", fields: []string{"Hostname", "-Hostname"}, editMeta: onScreen, want: map[string]any{}},
 		{name: "unassigned", fields: []string{"assignee"}, editMeta: onScreen, want: map[string]any{"assignee": ""}},
+		{
+			name: "assignee error", fields: []string{"assignee"}, editMeta: onScreen,
+			assignee: map[string]any{"errorMessage": "No permission", "i18nErrorMessage": map[string]any{"i18nKey": "no.permission"}},
+			want:     map[string]any{},
+		},
 		// A copy would carry the source's project and reporter along.
 		{name: "all fields", fields: []string{"*all", "-comment"}, editMeta: onScreen, want: map[string]any{"summary": "Broken node"}},
 		{name: "nothing is editable", editMeta: &atlassian.WorkItemEditMeta{Fields: map[string]*atlassian.WorkItemFieldMetadata{}}, want: map[string]any{"summary": "Broken node"}},
@@ -520,7 +526,7 @@ func TestReadReturnsNamedFieldsOffTheEditScreen(t *testing.T) {
 						"summary":       {Type: "string", System: "summary"},
 					},
 					Fields: map[string]any{
-						"assignee":      nil,
+						"assignee":      test.assignee,
 						"created":       "2026-06-29T12:00:00.000+0000",
 						"updated":       "2026-06-29T12:00:00.000+0000",
 						"customfield_1": "node-1",

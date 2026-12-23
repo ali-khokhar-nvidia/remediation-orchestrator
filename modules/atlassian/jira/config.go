@@ -466,6 +466,8 @@ func newConfigFromWorkItem(ctx workflow.Context, workitem *WorkItem, options ...
 				//     }
 				delete(result.FieldMap.Fields, fieldID)
 				delete(result.FieldMap.EditMeta.Fields, fieldID)
+				// without a schema, a read that names the field won't report it as empty.
+				delete(result.FieldMap.Schema, fieldID)
 				continue
 			}
 			// the changelog should be sorted, but we'll make sure.
@@ -607,8 +609,9 @@ type ConfigOption func(opts *config)
 // read, an empty list means status and summary and ["*all"] means every
 // field. Exclusions on their own apply to that default, so ["-summary"] reads
 // status only; use ["*all", "-comment"] to read everything but comments. "*all"
-// covers the fields on the edit screen; name any other field to read it. For a
-// write, the list filters revisions and defaults to all of them.
+// covers the fields on the edit screen; name any other field to read it, except
+// created, updated and issue links. For a write, the list filters revisions and
+// defaults to all of them.
 func WithFieldParticipation(fields []string) ConfigOption {
 	return func(opts *config) {
 		opts.FieldParticipation = append(opts.FieldParticipation, fields...)
