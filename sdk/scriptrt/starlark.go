@@ -249,10 +249,13 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 		if t == reflect.TypeFor[*starlark.Thread]() || t == reflect.TypeFor[workflow.Context]() {
 			return nil, fmt.Errorf("implicit parameter %s must precede script arguments", t)
 		}
+		if canHoldFunction(t) && (!s.inputs.workflow || s.inputs.declarer) {
+			return nil, fmt.Errorf("param %s: a %s only works in a workflow, so the function must list workflow.Context and no *Declarer. Use *Callback for a function that runs later", param.Name, t)
+		}
 		if param.Optional {
 			seenOptional = true
 			if param.Default == nil {
-				if t == reflect.TypeFor[*starlark.Function]() || t == reflect.TypeFor[*Callback]() {
+				if t == reflect.TypeFor[*starlark.Function]() || t == reflect.TypeFor[*Callback]() || t == reflect.TypeFor[FuncOrValue]() {
 					param.Default = reflect.Zero(t).Interface()
 				} else if t != reflect.TypeFor[starlark.Callable]() {
 					return nil, fmt.Errorf("optional param %s must have a default value", param.Name)
@@ -269,12 +272,7 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 			return nil, fmt.Errorf("param %s: ClusterIDFilter is only supported for an optional string or []string", param.Name)
 		}
 
-		// Callback is a Go parameter type. Scripts still pass a function.
-		scriptType := t
-		if t == reflect.TypeFor[*Callback]() {
-			scriptType = reflect.TypeFor[*starlark.Function]()
-		}
-		starType, err := toStarType(rt, scriptType.String())
+		starType, err := toStarType(rt, scriptParamType(t).String())
 		if err != nil {
 			return nil, fmt.Errorf("couldn't convert param %s with type %s to starlark type: %w", param.Name, t.String(), err)
 		}
@@ -292,6 +290,11 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 	}
 
 	return paramTypes, nil
+}
+
+// canHoldFunction reports whether a parameter of type t can hold a Function.
+func canHoldFunction(t reflect.Type) bool {
+	return t == reflect.TypeFor[Function]() || t == reflect.TypeFor[FuncOrValue]() || t == reflect.TypeFor[Dict]()
 }
 
 func (s *starFn) validateReturnSignature() error {
@@ -376,8 +379,8 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //
 //   - A pure function needs only its script arguments and may take no arguments.
 //   - A function can request *starlark.Thread or workflow.Context as its first parameter.
-//   - A callback whose first parameter is workflow.Context may optionally receive
-//     *starlark.Thread as its second parameter when it must invoke a Starlark callback.
+//   - A function whose first parameter is workflow.Context can still request *starlark.Thread
+//     as its second one. A new function that calls a script's function uses Function instead.
 //   - A function that declares a workflow or a trigger requests *Declarer before its script
 //     arguments. Scripts can only call it while they load.
 //   - A function that logs requests *slog.Logger as the last parameter before its script
@@ -386,9 +389,11 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - The Go function must return an error type.
 //   - Document the script arguments in order, omitting the implicit parameters.
 //   - Optional parameters must come after required parameters.
+//   - Use Function for a script's function that is called right away. Use FuncOrValue or Dict
+//     when a script can pass functions and plain values. All three need workflow.Context.
 //   - Use *Callback for functions registered during file evaluation and invoked later.
 //     An optional *Callback defaults to nil and accepts None.
-//   - Optional parameters must provide default values except for *Callback, *starlark.Function and starlark.Callable.
+//   - Optional parameters must provide default values except for *Callback, FuncOrValue, *starlark.Function and starlark.Callable.
 //     Use immutable values or containers of such values. Each call gets private copies of
 //     mutable Go maps and slices and Starlark lists, dictionaries and sets. Frozen containers
 //     stay read-only. Slice copies include only visible elements. Identical slice views share

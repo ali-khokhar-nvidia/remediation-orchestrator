@@ -5,7 +5,6 @@ package patterns
 
 import (
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -61,7 +60,7 @@ func (s *DeadlineEventSource) Hash() (uint32, error) {
 	return starlark.String(s.id).Hash()
 }
 
-func (m *Module) timeoutAttrs(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *Module) timeoutAttrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"timeout": scriptrt.MakeStarFn(
 			"Create a timeout event source that fires after the given duration. Use with patterns.select() or patterns.wait().",
@@ -71,7 +70,7 @@ func (m *Module) timeoutAttrs(_ *scriptrt.Session, _ *slog.Logger) scriptrt.Star
 			[]scriptrt.Return{
 				{Name: "event_source", Doc: "An event source that fires when the timeout expires."},
 			},
-			func(t *starlark.Thread, duration string) (*TimeoutEventSource, error) {
+			func(duration string) (*TimeoutEventSource, error) {
 				d, err := time.ParseDuration(duration)
 				if err != nil {
 					return nil, fmt.Errorf("invalid timeout duration %q: %w", duration, err)

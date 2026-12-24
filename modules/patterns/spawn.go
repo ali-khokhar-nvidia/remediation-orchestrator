@@ -5,7 +5,6 @@ package patterns
 
 import (
 	"fmt"
-	"log/slog"
 
 	"github.com/google/uuid"
 	"go.temporal.io/sdk/workflow"
@@ -70,9 +69,7 @@ func (s *SpawnEventSource) Hash() (uint32, error) {
 }
 
 // spawnAttrs provides the Starlark binding for patterns.spawn().
-// The Starlark version clones the thread so each coroutine gets its own
-// workflow.Context (Temporal forbids sharing contexts across coroutines).
-func (m *Module) spawnAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *Module) spawnAttrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"spawn": scriptrt.MakeStarFn(
 			"Launch a function asynchronously in a Temporal coroutine. Returns an event source that fires when the function completes. Use with patterns.select() or patterns.wait() to collect the result.",
@@ -82,37 +79,14 @@ func (m *Module) spawnAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "event_source", Doc: "An event source that fires when the function completes. p.value in handlers is the function's return value."},
 			},
-			func(t *starlark.Thread, fn any) (*SpawnEventSource, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("spawn must be called within a temporal context")
-				}
-				callable, ok := fn.(starlark.Callable)
-				if !ok {
-					return nil, fmt.Errorf("spawn requires a callable, got %T", fn)
-				}
-
+			func(ctx workflow.Context, fn scriptrt.Function) (*SpawnEventSource, error) {
 				var id string
 				_ = workflow.SideEffect(ctx, func(workflow.Context) interface{} {
 					return uuid.New().String()
 				}).Get(&id)
 
-				rt := s.Runtime()
 				return Spawn(fmt.Sprintf("spawn:%s", id), func(gctx workflow.Context) (any, error) {
-					// Clone the thread so this coroutine has its own workflow.Context.
-					// Temporal forbids sharing a context across coroutines.
-					ct := t.Clone()
-					scriptrt.WithTemporalThreadModifier(gctx)(ct)
-
-					args, err := scriptrt.MakeTuple(rt, []any{&Precursor{}})
-					if err != nil {
-						return nil, fmt.Errorf("spawn: failed to make args: %w", err)
-					}
-					v, err := starlark.Call(ct, callable, args, nil)
-					if err != nil {
-						return nil, err
-					}
-					return scriptrt.FromStarValue(v)
+					return callFunction(gctx, fn, &Precursor{})
 				}), nil
 			}),
 	}

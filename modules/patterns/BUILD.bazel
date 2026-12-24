@@ -35,11 +35,21 @@ go_library(
 
 go_test(
     name = "patterns_test",
-    srcs = ["select_test.go"],
+    srcs = [
+        "replay_test.go",
+        "select_test.go",
+    ],
+    data = glob(["testdata/**"]),
     embed = [":patterns"],
+    embedsrcs = ["testdata/script_calls_history.json"],
     deps = [
+        "//sdk/scriptrt",
+        "@com_github_neilotoole_slogt//:slogt",
+        "@io_temporal_go_sdk//client",
+        "@io_temporal_go_sdk//log",
         "@io_temporal_go_sdk//temporal",
         "@io_temporal_go_sdk//testsuite",
+        "@io_temporal_go_sdk//worker",
         "@io_temporal_go_sdk//workflow",
     ],
 )

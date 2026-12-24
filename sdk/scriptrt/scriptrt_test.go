@@ -11,6 +11,8 @@ import (
 	"iter"
 	"log/slog"
 	"reflect"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -196,6 +198,9 @@ func TestStarFnRejectsInvalidInputs(t *testing.T) {
 	}{
 		{"missing argument", []Param{param}, func() error { return nil }, "expected 0 non-deprecated params"},
 		{"misplaced thread", []Param{param, {Name: "thread", Doc: "Thread."}}, func(string, *starlark.Thread) error { return nil }, "implicit parameter *starlark.Thread"},
+		{"function outside a workflow", []Param{param}, func(Function) error { return nil }, "must list workflow.Context"},
+		{"function while loading", []Param{param}, func(*Declarer, Function) error { return nil }, "must list workflow.Context"},
+		{"dict outside a workflow", []Param{param}, func(Dict) error { return nil }, "must list workflow.Context"},
 		{"variadic", []Param{param}, func(...string) error { return nil }, "non-variadic"},
 		{"duplicate", []Param{param, param}, func(string, string) error { return nil }, `duplicate parameter name "value"`},
 	} {
@@ -668,6 +673,34 @@ register(greet)`
 
 	if printVal != "Hello" {
 		t.Fatalf("did not actually call function, got %q", printVal)
+	}
+}
+
+func TestListIteratorStartsWithTheFirstLoop(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Numbers.", func(*Session, *slog.Logger) StarDict {
+		return StarDict{"numbers": MakeStarFn("Return numbers.", nil, []Return{{Name: "numbers", Doc: "The numbers."}}, func() (*ListIterator[int], error) {
+			return NewListIterator(slices.Values([]int{1, 2, 3, 4})), nil
+		})}
+	}))))
+	before := runtime.NumGoroutine()
+	session, err := rt.LoadScript(&Script{Name: "main.star", Contents: `
+unread = [numbers() for _ in range(1000)]
+once = numbers()
+seen = [(a, [b for b in once]) for a in once]
+again = list(once)
+both = numbers()
+pairs = list(zip(both, both))
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after := runtime.NumGoroutine(); after > before+100 {
+		t.Errorf("1000 iterators that nobody read left %d goroutines, had %d", after, before)
+	}
+	for name, want := range map[string]string{"seen": "[(1, []), (2, []), (3, []), (4, [])]", "again": "[]", "pairs": "[]"} {
+		if got, err := session.GetGlobal(name); err != nil || got.String() != want {
+			t.Errorf("%s = %v, %v, want %s", name, got, err, want)
+		}
 	}
 }
 

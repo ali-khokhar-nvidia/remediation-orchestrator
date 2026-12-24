@@ -4,17 +4,14 @@
 package patterns
 
 import (
-	"errors"
 	"fmt"
-	"log/slog"
 
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func (m *Module) sequenceAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *Module) sequenceAttrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"sequence": scriptrt.MakeStarFn(
 			`Use a state-machine like architecture to drive behavior. Each step provides the next step in the sequence or a value to return. The key values of the provided dict specifies the set of steps in the sequence. Each dict value defines a handler that may do some work, but returns the next step to execute. If the returned value is not in the dict, then the value is returned from the sequence() call.
@@ -29,34 +26,19 @@ func (m *Module) sequenceAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.Sta
 				{Name: "scenario", Doc: "A title for the scenario. This is used to disambiguate and identify scenarios in a script."},
 				{Name: "cases", Doc: "A mapping of states that make up the sequence. Each value is either a value that is a key in the map, a function that will compute a key or value that will be returned."},
 				{Name: "id", Doc: "An identifier for the pattern. May be used by downstream consumers to differentiate scenarios.", Optional: true, Default: ""},
-				{Name: "start", Doc: "The starting step. None by default.", Optional: true, Default: starlark.None},
+				{Name: "start", Doc: "The starting step. None by default.", Optional: true, Default: nil},
 				{Name: "strict", Doc: "If true, fail for unknown values.", Optional: true, Default: false},
 			},
 			[]scriptrt.Return{
 				{Name: "value", Doc: "The final value."},
 			},
-			func(t *starlark.Thread, scenario string, starmap starlark.IterableMapping, id string, starStart any, strict bool) (any, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, errors.New("cannot call sequence from outside temporal workflow")
-				}
-
-				conditionals, err := StarConditionals(t, s.Runtime(), starmap)
+			func(ctx workflow.Context, scenario string, cases scriptrt.Dict, id string, start scriptrt.FuncOrValue, strict bool) (any, error) {
+				scenario, err := scenarioOrParent(ctx, scenario)
 				if err != nil {
 					return nil, err
 				}
 
-				start, err := StarExpression(t, s.Runtime(), starStart)
-				if err != nil {
-					return nil, err
-				}
-
-				scenario, err = StarScenario(t, scenario)
-				if err != nil {
-					return nil, err
-				}
-
-				return Sequence(ctx, conditionals, start, &Options{Scenario: scenario, Strict: strict, ID: id}).Value(ctx, PrecursorFromThread(t))
+				return Sequence(ctx, scriptConditionals(cases), scriptExpression(start), &Options{Scenario: scenario, Strict: strict, ID: id}).Value(ctx, precursorOf(ctx))
 			}),
 	}
 }
@@ -103,7 +85,7 @@ func Sequence(ctx workflow.Context, conditionals []*Conditional, start Expressio
 				step = nil
 				continue
 			}
-			consequent, err := c.Then.Value(ctx, p)
+			consequent, err := SafeExpressionValue(ctx, c.Then, p)
 			if err != nil {
 				return nil, err
 			}

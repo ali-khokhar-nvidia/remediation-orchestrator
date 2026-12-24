@@ -4,17 +4,14 @@
 package patterns
 
 import (
-	"errors"
 	"fmt"
-	"log/slog"
 
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func (m *Module) switchAttrs(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *Module) switchAttrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"switch": scriptrt.MakeStarFn(
 			`Utilize a switch-like pattern where multiple conditions are evaluated. An operand value is provided and compared against the keys of the provided dict. The first match with trigger the corresponding handler. Because both the operand and the keys may be functions, complex logic can be presented in a compact form.
@@ -28,38 +25,18 @@ func (m *Module) switchAttrs(s *scriptrt.Session, l *slog.Logger) scriptrt.StarD
 				{Name: "operand", Doc: "A value or function that provides the value to choose from."},
 				{Name: "cases", Doc: "A mapping of states that make up the sequence. Each value is either a value that is a key in the map, a function that will compute a key or value that will be returned."},
 				{Name: "id", Doc: "An identifier for the pattern. May be used by downstream consumers to differentiate scenarios.", Optional: true, Default: ""},
-				{Name: "otherwise", Doc: "The starting step.", Optional: true, Default: starlark.None},
+				{Name: "otherwise", Doc: "The starting step.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{
 				{Name: "value", Doc: "The final value."},
 			},
-			func(t *starlark.Thread, scenario string, starOperand any, starmap starlark.IterableMapping, id string, starOtherwise any) (any, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, errors.New("cannot call switch from outside temporal workflow")
-				}
-
-				conditionals, err := StarConditionals(t, s.Runtime(), starmap)
+			func(ctx workflow.Context, scenario string, operand scriptrt.FuncOrValue, cases scriptrt.Dict, id string, otherwise scriptrt.FuncOrValue) (any, error) {
+				scenario, err := scenarioOrParent(ctx, scenario)
 				if err != nil {
 					return nil, err
 				}
 
-				operand, err := StarExpression(t, s.Runtime(), starOperand)
-				if err != nil {
-					return nil, err
-				}
-
-				otherwise, err := StarExpression(t, s.Runtime(), starOtherwise)
-				if err != nil {
-					return nil, err
-				}
-
-				scenario, err = StarScenario(t, scenario)
-				if err != nil {
-					return nil, err
-				}
-
-				return Switch(ctx, conditionals, operand, otherwise, &Options{Scenario: scenario, ID: id}).Value(ctx, PrecursorFromThread(t))
+				return Switch(ctx, scriptConditionals(cases), scriptExpression(operand), scriptExpression(otherwise), &Options{Scenario: scenario, ID: id}).Value(ctx, precursorOf(ctx))
 			}),
 	}
 }

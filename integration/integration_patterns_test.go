@@ -370,7 +370,7 @@ func (m *testSelectionModule) ToStarDict(s *scriptrt.Session, l *slog.Logger) sc
 					{When: patterns.NewConstant(&testSelectionEventSource{name: "test1", rt: s.Runtime()}), Then: patterns.NewConstant("pass")},
 				}, &patterns.Options{
 					Scenario: name,
-				}).Value(ctx, patterns.PrecursorFromThread(t))
+				}).Value(ctx, nil)
 			}),
 	}
 }

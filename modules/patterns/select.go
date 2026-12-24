@@ -6,7 +6,6 @@ package patterns
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"reflect"
 
 	"go.temporal.io/sdk/workflow"
@@ -15,7 +14,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func (m *Module) selectAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *Module) selectAttrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"select": scriptrt.MakeStarFn(
 			`Use an event driven architecture to invoke handlers based on workflow signals. A dict provides mapping from events to event handlers. Each key is an event source, provided by other modules, to represent events within their lifecycles. The handler may return any value, which will be returned by the select() call. When until is set, select loops until any handler returns that value.`,
@@ -28,24 +27,15 @@ func (m *Module) selectAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarD
 			[]scriptrt.Return{
 				{Name: "value", Doc: "The final value."},
 			},
-			func(t *starlark.Thread, scenario string, starmap starlark.IterableMapping, id string, starUntil starlark.Value) (any, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, errors.New("cannot call select from outside temporal workflow")
-				}
-
-				conditionals, err := StarConditionals(t, s.Runtime(), starmap)
+			func(ctx workflow.Context, scenario string, cases scriptrt.Dict, id string, starUntil starlark.Value) (any, error) {
+				scenario, err := scenarioOrParent(ctx, scenario)
 				if err != nil {
 					return nil, err
 				}
 
-				scenario, err = StarScenario(t, scenario)
-				if err != nil {
-					return nil, err
-				}
-
+				conditionals := scriptConditionals(cases)
 				opts := &Options{Scenario: scenario, ID: id}
-				precursor := PrecursorFromThread(t)
+				precursor := precursorOf(ctx)
 
 				if starUntil == starlark.None {
 					return Select(ctx, conditionals, opts).Value(ctx, precursor)
