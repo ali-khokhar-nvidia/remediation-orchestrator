@@ -31,8 +31,10 @@ go_library(
 go_test(
     name = "metrics_test",
     srcs = [
+        "boundaries_test.go",
         "metadata_test.go",
         "metrics_test.go",
+        "rollout_test.go",
     ],
     embed = [":metrics"],
     deps = [
@@ -46,7 +48,13 @@ go_test(
         "@io_opentelemetry_go_otel_metric//noop",
         "@io_opentelemetry_go_otel_sdk_metric//:metric",
         "@io_opentelemetry_go_otel_sdk_metric//metricdata",
+        "@io_temporal_go_api//common/v1:common",
+        "@io_temporal_go_api//enums/v1:enums",
+        "@io_temporal_go_api//history/v1:history",
+        "@io_temporal_go_api//taskqueue/v1:taskqueue",
         "@io_temporal_go_sdk//testsuite",
+        "@io_temporal_go_sdk//worker",
         "@io_temporal_go_sdk//workflow",
+        "@org_golang_google_protobuf//types/known/durationpb",
     ],
 )

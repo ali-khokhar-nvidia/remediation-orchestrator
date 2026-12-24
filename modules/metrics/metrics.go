@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"sync"
 	"time"
 
@@ -285,11 +286,21 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 				{Name: "name", Doc: "The name of the metric."},
 				{Name: "value", Doc: "The value to record."},
 				{Name: "attrs", Doc: "A dict of attribute key-value pairs.", Optional: true, Default: map[string]string{}},
+				{Name: "boundaries", Doc: "The boundaries of the histogram's buckets, if the histogram has no definition. The first recording of a name decides them.", Optional: true, Default: []float64{}},
 			},
 			[]scriptrt.Return{
 				{Name: "value", Doc: "The recorded value."},
 			},
-			func(ctx workflow.Context, name string, value float64, attrMap map[string]string) (float64, error) {
+			func(ctx workflow.Context, name string, value float64, attrMap map[string]string, boundaries []float64) (float64, error) {
+				if err := checkBoundaries(name, boundaries); err != nil {
+					return 0, err
+				}
+				if len(boundaries) > 0 {
+					// A name that is already defined keeps its definition.
+					if err := m.DefineFloatHistogram(name, "Recorded without a description.", boundaries); err != nil {
+						return 0, err
+					}
+				}
 				resp, err := m.RecordFloatHistogramFromWorkflow(ctx, RecordFloatHistogramArgs{
 					HistogramName:   name,
 					Value:           value,
@@ -391,16 +402,11 @@ func (m *Module) ensureIntGauge(name, description string) (*telemetry.Timestampe
 	return g, nil
 }
 
-// shouldBypassActivityScheduling returns true on workflow runs that may record
-// metrics directly through OTel instead of scheduling the metrics/* activity.
-//
-// The shared change-ID makes the rollout atomic per workflow run: pre-gate
-// in-flight runs return DefaultVersion at every prior call site and re-issue
-// the historic ExecuteActivity command, while post-gate runs record a single
-// MarkerRecorded event on the first metric call and bypass activity scheduling
-// for that and every subsequent call.
-func (m *Module) shouldBypassActivityScheduling(ctx workflow.Context) bool {
-	return workflow.GetVersion(ctx, "metrics-bypass-activity", workflow.DefaultVersion, 1) == 1
+// markForPreviousRelease writes the marker that the previous release looks for. Without it, that
+// release schedules an activity for the metric and can't continue the run after a rollback.
+// The next release no longer writes it, and this one continues its runs.
+func markForPreviousRelease(ctx workflow.Context) {
+	workflow.GetVersion(ctx, "metrics-bypass-activity", workflow.DefaultVersion, 1)
 }
 
 // setIntGaugeBypass records a gauge directly through the underlying OTel
@@ -438,30 +444,18 @@ func (m *Module) setIntGaugeBypass(ctx workflow.Context, args SetIntGaugeArgs) (
 
 // SetIntGaugeFromWorkflow records a gauge from a Temporal workflow.
 //
-// Post-gate runs bypass activity scheduling and record through the same OTel
+// It records directly, without an activity, through the same OTel
 // instrument used by SetIntGauge, including the TimestampedIntGauge companion
 // "_last_updated_timestamp" series. The bypass path uses workflow.Now(ctx) for
 // the timestamp so emission is deterministic across replays. The bypass
 // helper itself owns the IsReplaying suppression so the workflow function's
 // observable behaviour stays consistent across runs.
-//
-// Pre-gate in-flight runs continue to schedule the metrics/set_int_gauge
-// activity so their history matches on replay.
 func (m *Module) SetIntGaugeFromWorkflow(ctx workflow.Context, args SetIntGaugeArgs) (*SetIntGaugeResult, error) {
 	if m == nil {
 		workflow.GetLogger(ctx).Error("metrics module is nil, skipping set_int_gauge from workflow", "args", args)
 		return &SetIntGaugeResult{Count: args.GaugeValue}, nil
 	}
-	if !m.shouldBypassActivityScheduling(ctx) {
-		m.definitionsLock.Lock()
-		def, ok := m.definedIntGauges[args.GaugeName]
-		m.definitionsLock.Unlock()
-		if !ok {
-			return nil, fmt.Errorf("metric %q not defined", args.GaugeName)
-		}
-		args.GaugeDescription = def.description
-		return m.setIntGaugeFn(ctx, args).Get(ctx)
-	}
+	markForPreviousRelease(ctx)
 	return m.setIntGaugeBypass(ctx, args)
 }
 
@@ -577,28 +571,16 @@ func (m *Module) incrementIntCounterBypass(ctx workflow.Context, args IncrementI
 // IncrementIntCounterFromWorkflow increments a counter from a Temporal
 // workflow.
 //
-// Post-gate runs bypass activity scheduling and record on the same OTel
+// It records directly, without an activity, on the same OTel
 // instrument used by IncrementIntCounter, with the same datacenter_name/tenant
 // tag injection. The bypass helper owns the IsReplaying suppression so error
 // semantics stay consistent across replays.
-//
-// Pre-gate in-flight runs continue to schedule the metrics/increment_int_counter
-// activity so their history matches on replay.
 func (m *Module) IncrementIntCounterFromWorkflow(ctx workflow.Context, args IncrementIntCounterArgs) (*IncrementIntCounterResult, error) {
 	if m == nil {
 		workflow.GetLogger(ctx).Error("metrics module is nil, skipping increment_int_counter from workflow", "args", args)
 		return &IncrementIntCounterResult{Count: args.IncrementValue}, nil
 	}
-	if !m.shouldBypassActivityScheduling(ctx) {
-		m.definitionsLock.Lock()
-		def, ok := m.definedIntCounters[args.CounterName]
-		m.definitionsLock.Unlock()
-		if !ok {
-			return nil, fmt.Errorf("metric %q not defined", args.CounterName)
-		}
-		args.CounterDescription = def.description
-		return m.incrementIntCounterFn(ctx, args).Get(ctx)
-	}
+	markForPreviousRelease(ctx)
 	return m.incrementIntCounterBypass(ctx, args)
 }
 
@@ -726,28 +708,27 @@ func (m *Module) recordFloatHistogramBypass(ctx workflow.Context, args RecordFlo
 // RecordFloatHistogramFromWorkflow records a histogram value from a Temporal
 // workflow.
 //
-// Post-gate runs bypass activity scheduling and record on the same OTel
+// It records directly, without an activity, on the same OTel
 // instrument used by RecordFloatHistogram, with the same datacenter_name/tenant
 // tag injection and the same custom bucket boundaries from DefineFloatHistogram. The bypass helper owns the IsReplaying suppression
 // so error semantics stay consistent across replays.
-//
-// Pre-gate in-flight runs continue to schedule the metrics/record_float_histogram
-// activity so their history matches on replay.
 func (m *Module) RecordFloatHistogramFromWorkflow(ctx workflow.Context, args RecordFloatHistogramArgs) (*RecordFloatHistogramResult, error) {
 	if m == nil {
 		workflow.GetLogger(ctx).Error("metrics module is nil, skipping record_float_histogram from workflow", "args", args)
 		return &RecordFloatHistogramResult{Value: args.Value}, nil
 	}
-	if !m.shouldBypassActivityScheduling(ctx) {
-		m.definitionsLock.Lock()
-		def, ok := m.definedFloatHistograms[args.HistogramName]
-		m.definitionsLock.Unlock()
-		if !ok {
-			return nil, fmt.Errorf("metric %q not defined", args.HistogramName)
-		}
-		args.HistogramDescription = def.description
-		args.HistogramBoundaries = def.boundaries
-		return m.recordFloatHistogramFn(ctx, args).Get(ctx)
-	}
+	markForPreviousRelease(ctx)
 	return m.recordFloatHistogramBypass(ctx, args)
+}
+
+// checkBoundaries returns an error for boundaries that OpenTelemetry refuses, because it would
+// then refuse the name for later recordings too. It accepts an infinite one, but the last bucket
+// has no upper limit anyway.
+func checkBoundaries(name string, boundaries []float64) error {
+	for i, boundary := range boundaries {
+		if math.IsNaN(boundary) || math.IsInf(boundary, 0) || i > 0 && boundary <= boundaries[i-1] {
+			return fmt.Errorf("the boundaries of %s must be finite and rise, got %v", name, boundaries)
+		}
+	}
+	return nil
 }

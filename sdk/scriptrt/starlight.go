@@ -5,6 +5,7 @@ package scriptrt
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"iter"
 	"maps"
@@ -1057,6 +1058,9 @@ func convertReflectValue(val reflect.Value, argT reflect.Type) (reflect.Value, e
 	return reflect.Value{}, fmt.Errorf("expected type %v got %v", argT, val.Type())
 }
 
+// errNoneInList marks a None among the items of a list whose item type has no None.
+var errNoneInList = errors.New("the list can't hold None")
+
 // convertSlice is adapted from starlight/convert.convertSlice.
 func convertSlice(val reflect.Value, argT reflect.Type) (reflect.Value, error) {
 	argElem := argT.Elem()
@@ -1064,17 +1068,15 @@ func convertSlice(val reflect.Value, argT reflect.Type) (reflect.Value, error) {
 	newSlice := reflect.MakeSlice(argT, valLen, valLen)
 
 	for i := 0; i < valLen; i++ {
-		elem := val.Index(i)
-
-		if elem.Type().AssignableTo(argElem) {
-			newSlice.Index(i).Set(elem)
-		} else if elem.Type().ConvertibleTo(argElem) {
-			newSlice.Index(i).Set(elem.Convert(argElem))
-		} else if elem.Elem().Type().ConvertibleTo(argElem) {
-			newSlice.Index(i).Set(elem.Elem().Convert(argElem))
-		} else {
-			return reflect.Value{}, fmt.Errorf("expected slice element type %v got %v", argElem, elem.Type())
+		item := val.Index(i)
+		if item.Kind() == reflect.Interface && item.IsNil() && !item.Type().AssignableTo(argElem) {
+			return reflect.Value{}, fmt.Errorf("list item %d is None, want %v: %w", i, argElem, errNoneInList)
 		}
+		elem, err := convertElemValue(item, argElem)
+		if err != nil {
+			return reflect.Value{}, fmt.Errorf("list item %d conversion failed: %w", i, err)
+		}
+		newSlice.Index(i).Set(elem)
 	}
 
 	return newSlice, nil

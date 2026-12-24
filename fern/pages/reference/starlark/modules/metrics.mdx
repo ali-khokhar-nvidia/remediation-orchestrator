@@ -90,13 +90,14 @@ Increments an integer counter metric.
 
 ## record_float_histogram
 
-<StarlarkMember signature="metrics.record_float_histogram(name, value, attrs?)">
+<StarlarkMember signature="metrics.record_float_histogram(name, value, attrs?, boundaries?)">
 Records a value in a float histogram metric.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
 <StarlarkParam name="value" type="float">The value to record.</StarlarkParam>
 <StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs.</StarlarkParam>
+<StarlarkParam name="boundaries" type="list[float]" optional>The boundaries of the histogram's buckets, if the histogram has no definition. The first recording of a name decides them.</StarlarkParam>
 </StarlarkParams>
 
 <StarlarkParams label="Returns">
