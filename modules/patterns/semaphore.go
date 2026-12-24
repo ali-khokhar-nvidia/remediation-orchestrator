@@ -5,7 +5,6 @@ package patterns
 
 import (
 	"fmt"
-	"log/slog"
 
 	"github.com/google/uuid"
 	"go.temporal.io/sdk/workflow"
@@ -60,11 +59,7 @@ func (s *Semaphore) Attrs() scriptrt.StarDict {
 			"Return a token to the semaphore.",
 			nil,
 			[]scriptrt.Return{},
-			func(t *starlark.Thread) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("release must be called within a temporal context")
-				}
+			func(ctx workflow.Context) error {
 				s.Release(ctx)
 				return nil
 			}),
@@ -75,7 +70,7 @@ func (s *Semaphore) Hash() (uint32, error) {
 	return starlark.String(s.id).Hash()
 }
 
-func (m *Module) semaphoreAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *Module) semaphoreAttrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"semaphore": scriptrt.MakeStarFn(
 			"Create a bounded concurrency semaphore. Use with patterns.wait() or patterns.select() to acquire a token, and call release() to return it.",
@@ -85,11 +80,7 @@ func (m *Module) semaphoreAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.St
 			[]scriptrt.Return{
 				{Name: "semaphore", Doc: "A semaphore that can be used as an event source."},
 			},
-			func(t *starlark.Thread, capacity int) (*Semaphore, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("semaphore must be called within a temporal context")
-				}
+			func(ctx workflow.Context, capacity int) (*Semaphore, error) {
 				if capacity <= 0 {
 					return nil, fmt.Errorf("semaphore capacity must be positive, got %d", capacity)
 				}

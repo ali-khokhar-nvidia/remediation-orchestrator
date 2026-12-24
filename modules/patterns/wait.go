@@ -4,15 +4,12 @@
 package patterns
 
 import (
-	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // Wait blocks until the event source fires, with an optional timeout.
@@ -34,7 +31,7 @@ func Wait(ctx workflow.Context, scenario string, eventSource EventSourceProvider
 	return Select(ctx, conditionals, &Options{Scenario: scenario})
 }
 
-func (m *Module) waitAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+func (m *Module) waitAttrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"wait": scriptrt.MakeStarFn(
 			"Wait for a single event source to fire, with an optional timeout. Returns the resolved value on success, None on timeout. Sugar over patterns.select().",
@@ -46,26 +43,15 @@ func (m *Module) waitAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDic
 			[]scriptrt.Return{
 				{Name: "value", Doc: "The resolved value from the event source, or None on timeout."},
 			},
-			func(t *starlark.Thread, scenario string, eventSource any, timeout string) (any, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, errors.New("cannot call wait from outside temporal workflow")
+			func(ctx workflow.Context, scenario string, eventSource scriptrt.FuncOrValue, timeout string) (any, error) {
+				expr := scriptExpression(eventSource)
+				resolved, err := SafeExpressionValue(ctx, expr, precursorOf(ctx))
+				if err != nil {
+					return nil, err
 				}
-
-				source, ok := eventSource.(EventSourceProvider)
+				source, ok := resolved.(EventSourceProvider)
 				if !ok {
-					expr, err := StarExpression(t, s.Runtime(), eventSource)
-					if err != nil {
-						return nil, fmt.Errorf("wait requires an event source: %w", err)
-					}
-					resolved, err := expr.Value(ctx, PrecursorFromThread(t))
-					if err != nil {
-						return nil, err
-					}
-					source, ok = resolved.(EventSourceProvider)
-					if !ok {
-						return nil, fmt.Errorf("wait requires an event source, got %T", resolved)
-					}
+					return nil, fmt.Errorf("wait requires an event source, got %T", resolved)
 				}
 
 				var d []time.Duration
@@ -77,7 +63,7 @@ func (m *Module) waitAttrs(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDic
 					d = append(d, parsed)
 				}
 
-				return Wait(ctx, scenario, source, d...).Value(ctx, PrecursorFromThread(t))
+				return Wait(ctx, scenario, source, d...).Value(ctx, precursorOf(ctx))
 			}),
 	}
 }

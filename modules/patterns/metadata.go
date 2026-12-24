@@ -9,7 +9,6 @@ import (
 	"reflect"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func (m *Module) metadataStarTypes() []scriptrt.StarType {
@@ -102,7 +101,7 @@ func (m *Metadata) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "value", Doc: "the value of the metadata item."},
 			},
-			func(t *starlark.Thread, key string) (any, error) {
+			func(key string) (any, error) {
 				return m.Value(key), nil
 			}),
 		"set": scriptrt.MakeStarFn("Set a metadata value by key.",
@@ -111,7 +110,7 @@ func (m *Metadata) Attrs() scriptrt.StarDict {
 				{Name: "value", Doc: "the value of the metadata item."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, key string, value any) error {
+			func(key string, value any) error {
 				m.Set(key, value)
 				return nil
 			}),
@@ -121,7 +120,7 @@ func (m *Metadata) Attrs() scriptrt.StarDict {
 				{Name: "value", Doc: "the value of the metadata item."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, key string, value any) error {
+			func(key string, value any) error {
 				m.Append(key, value)
 				return nil
 			}),
