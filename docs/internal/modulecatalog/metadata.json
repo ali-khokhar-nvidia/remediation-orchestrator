@@ -73,12 +73,6 @@
         "setup": "- Add to tenant TOML:\n\n```toml\n[modules.command]\nexecution_method = \"ssh\"\ndefault_timeout = \"1m\"\n```"
     },
     {
-        "name": "cycletracker",
-        "prerequisites": "- None.",
-        "guidance": "Tracks an explicitly updated counter within a script session.",
-        "setup": "- Loads automatically; no configuration required."
-    },
-    {
         "name": "datainsight",
         "prerequisites": "- Databricks workspace with Zerobus ingestion, Unity Catalog, an existing catalog, and a SQL warehouse.\n- OAuth service principal for ingestion; warehouse PAT with destination schema/table management access.",
         "guidance": "Deprecated because it couples scheduled PostgreSQL snapshots to Databricks storage. Retained as an implementation reference for future replacement modules. No removal release is scheduled.",

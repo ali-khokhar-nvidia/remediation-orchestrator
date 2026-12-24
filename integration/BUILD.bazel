@@ -607,7 +607,6 @@ go_test(
         "//sdk/scriptrt",
         "//third_party/starlark-go/starlark",
         "@io_temporal_go_api//enums/v1:enums",
-        "@io_temporal_go_api//workflowservice/v1:workflowservice",
         "@io_temporal_go_sdk//client",
         "@io_temporal_go_sdk//workflow",
     ],
@@ -665,19 +664,6 @@ go_test(
         "//integration/sim/sshdockersim",
         "//integration/sim/sshsim",
     ],
-)
-
-go_test(
-    name = "integration_cycletracker_test",
-    srcs = ["integration_cycletracker_test.go"],
-    embed = [":integration"],
-    tags = [
-        "cpu:2",
-        "manual",
-        "no-remote",
-        "stable-integration-bucketed",
-    ],
-    deps = ["@io_temporal_go_api//enums/v1:enums"],
 )
 
 go_test(
@@ -2243,7 +2229,6 @@ go_test(
         "@com_github_google_uuid//:uuid",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_temporal_go_api//enums/v1:enums",
-        "@io_temporal_go_api//workflowservice/v1:workflowservice",
         "@io_temporal_go_sdk//client",
         "@io_temporal_go_sdk//workflow",
     ],
@@ -2256,7 +2241,6 @@ go_test(
     srcs = [
         "integration_analysis_test.go",
         "integration_bcm_test.go",
-        "integration_cycletracker_test.go",
         "integration_kubernetes_noderegistry_test.go",
         "integration_noderegistry_scale_test.go",
         "integration_scriptindexer_test.go",
@@ -2268,7 +2252,7 @@ go_test(
         "-test.timeout=890s",
     ],
     embed = [":integration"],
-    shard_count = 7,
+    shard_count = 6,
     tags = [
         "cpu:8",
         "no-remote",

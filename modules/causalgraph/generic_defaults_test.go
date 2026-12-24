@@ -16,15 +16,8 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 )
 
-// The generic default pruning inputs, pinned by MEMBERSHIP. The function table
-// carried 46 entries before its deployment-specific names were replaced by
-// generic vocabulary and carries 37 now, measured by reading the assertion
-// below; the subcommand and prefix lists carry 1 and 2. Cardinality alone is
-// not the pin it looks like: renaming an entry in place keeps the count, moves
-// what every unconfigured deployment prunes, and moves the set the recorded
-// deployment fragment resolves to, all without failing anything. Because the
-// merge is additive, an entry that arrives here can never be removed by
-// configuration, so what belongs here is the one thing worth asserting.
+// Check membership because deployments can add to the defaults but cannot
+// remove an entry. A count alone would miss substitutions.
 var (
 	wantDefaultLowSignalFunctions = []string{
 		"_create_result_dict",
@@ -33,9 +26,6 @@ var (
 		"artifacts.list_from_run",
 		"close_all_tickets",
 		"count_unsafe_reservations",
-		"cycletracker.get",
-		"cycletracker.increment",
-		"cycletracker.reset",
 		"get_error_message",
 		"get_node_tags",
 		"globals.get",
@@ -213,7 +203,7 @@ var wantPromptExamplesByRole = map[string][]string{
 	},
 	RoleNoise: {
 		"print", "dict", "format", "metrics.increment_int_counter", "history.record_v2",
-		"slurm.add_tag_to_drain_reason", "cycletracker.get", "cycletracker.increment",
+		"slurm.add_tag_to_drain_reason",
 		"objectstore.get_file", "objectstore.list", "get_node_tags", "is_err",
 		"(*slurm.ParsedDrainReason).has_tag",
 	},

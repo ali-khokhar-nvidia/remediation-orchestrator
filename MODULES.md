@@ -26,7 +26,6 @@ Modules and named families inherit the Experimental project default unless they 
 | `childworkflow` | Experimental |
 | `claim` | Experimental |
 | `command` | Experimental |
-| `cycletracker` | Experimental |
 | `datainsight` | Deprecated |
 | `domains` | Experimental |
 | `enroot` | Experimental |

@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"go.temporal.io/api/enums/v1"
-	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/workflow"
 
@@ -21,8 +20,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
-
-const recoveryHandlerQueryType = "recovery_handler:" + scriptrt.WorkFlowQueryName
 
 // Functional tests (feel free to change the name) that spin up an in-process Remediation Orchestrator environment.
 // They test the orchestrator while allowing internal details to be adjusted,
@@ -346,13 +343,23 @@ func signalTestModuleConstructor(t *testing.T) scriptrt.Module {
 	)
 }
 
+func queryHandlerResult(t *testing.T, c client.Client, wr client.WorkflowRun, handler string, result any) {
+	t.Helper()
+	value, err := c.QueryWorkflow(t.Context(), wr.GetID(), wr.GetRunID(), handler+":"+scriptrt.WorkFlowQueryName, nil)
+	if err != nil {
+		t.Fatalf("query %s: %v", handler, err)
+	}
+	if err := value.Get(result); err != nil {
+		t.Fatalf("decode %s result: %v", handler, err)
+	}
+}
+
 func testOnFailureHandling(t *testing.T) testArgs {
 	cleaner := &testSessionCleaner{t: t}
 	return testArgs{
 		scriptName: "on_failure_test.star",
 		scriptBody: `
 # This script tests the on_failure handler functionality
-# It uses the cycletracker module to track how many times the handler is called
 
 def main_workflow(node_id, reason):
     """Main workflow that will fail and trigger the on_failure handler.
@@ -379,8 +386,8 @@ def recovery_handler(node_id, reason, error=None, errors=None):
     print("On_failure handler called")
     
     # Track how many times this handler has been called
-    cycletracker.increment()
-    count = cycletracker.get()
+    count = (globals.get("recovery_attempts") or 0) + 1
+    globals.set("recovery_attempts", count)
     print("Handler called %s times" % (count))
     
     # Verify we have the basic error parameters
@@ -446,62 +453,25 @@ wf = register_workflow(main_workflow, workflow_id=workflow_id_func, on_failure=r
 			"reason":  "testing on_failure",
 		},
 		testOptions: []TestOption{
-			// Include the cycletracker module
-			WithModuleConfig("cycletracker", ""),
 			WithModule("cleaner", cleaner),
 		},
 		duringWorkflowTest: func(t *testing.T, c client.Client, wr client.WorkflowRun) {
-			time.Sleep(10 * time.Second)
-
-			// Query the workflow to get the result of the on_failure handler
-			tRes, err := c.QueryWorkflow(context.Background(), wr.GetID(), wr.GetRunID(), recoveryHandlerQueryType, nil)
-			if err != nil {
-				t.Logf("Query for on_failure result returned error (may not be finished yet): %v", err)
-				return
+			if err := wr.Get(t.Context(), nil); err != nil {
+				t.Fatalf("wait for recovery: %v", err)
 			}
-
-			var result map[string]interface{}
-			err = tRes.Get(&result)
-			if err != nil {
-				t.Fatalf("Failed to get on_failure result: %v", err)
+			var result map[string]any
+			queryHandlerResult(t, c, wr, "recovery_handler", &result)
+			if got := result["recovery_attempts"]; got != float64(3) {
+				t.Errorf("expected 3 recovery attempts, got %v", got)
 			}
-
-			// Validate the result
-			if result != nil {
-				t.Logf("On_failure handler result: %+v", result)
-
-				// Check recovery attempts count
-				recoveryAttempts, ok := result["recovery_attempts"]
-				if ok && recoveryAttempts.(float64) == 3 {
-					t.Logf("Recovery succeeded after %v attempts as expected", recoveryAttempts)
-				} else {
-					t.Errorf("Expected 3 recovery attempts, got: %v", recoveryAttempts)
-				}
-
-				checkCleanupOpportunities(t, cleaner.wfcounts[fmt.Sprintf("%s/%s", wr.GetID(), wr.GetRunID())])
-
-				// Check if we received the error history
-				if histLen, ok := result["received_history_length"]; ok {
-					t.Logf("Received error history with length: %v", histLen)
-					if histLen.(float64) < 1 {
-						t.Errorf("Expected at least some error history items")
-					}
-				} else {
-					t.Errorf("Expected to receive error history length")
-				}
-
-				// Verify we got some error messages
-				if msg, ok := result["first_error_message"]; ok {
-					t.Logf("First error message: %v", msg)
-					if !strings.Contains(msg.(string), "Intentional failure") {
-						t.Errorf("First error message should contain the original failure reason")
-					}
-				}
-			} else {
-				t.Logf("No result received from on_failure handler yet")
+			if length, ok := result["received_history_length"].(float64); !ok || length < 1 {
+				t.Errorf("expected nonempty error history, got %v", result["received_history_length"])
 			}
+			if message, _ := result["first_error_message"].(string); !strings.Contains(message, "Intentional failure") {
+				t.Errorf("expected the original failure in the first error message, got %q", message)
+			}
+			checkCleanupOpportunities(t, cleaner.wfcounts[fmt.Sprintf("%s/%s", wr.GetID(), wr.GetRunID())], 3)
 		},
-		// We expect the test to pass since we're now more tolerant of variations in error history
 		expectError: false,
 	}
 }
@@ -538,8 +508,8 @@ def basic_recovery_handler(node_id, reason):
     print("Basic on_failure handler called")
     
     # Track how many times this handler has been called
-    cycletracker.increment()
-    count = cycletracker.get()
+    count = (globals.get("recovery_attempts") or 0) + 1
+    globals.set("recovery_attempts", count)
     print("Handler called %s times" % (count))
     
     # Just return success after the second attempt
@@ -568,72 +538,27 @@ wf = register_workflow(main_workflow, workflow_id=workflow_id_func, on_failure=b
 			"reason":  "testing basic on_failure",
 		},
 		testOptions: []TestOption{
-			// Include the cycletracker module
-			WithModuleConfig("cycletracker", ""),
 			WithModule("cleaner", cleaner),
 		},
 		duringWorkflowTest: func(t *testing.T, c client.Client, wr client.WorkflowRun) {
-			time.Sleep(10 * time.Second)
-			err := wr.Get(t.Context(), nil)
-			if err != nil {
-				t.Fatalf("Failed to let workflow end: %v", err)
+			if err := wr.Get(t.Context(), nil); err != nil {
+				t.Fatalf("wait for recovery: %v", err)
 			}
-
-			// Query the workflow to get the result of the on_failure handler
-			tRes, err := c.QueryWorkflow(context.Background(), wr.GetID(), wr.GetRunID(), recoveryHandlerQueryType, nil)
-			if err != nil {
-				t.Logf("Query for on_failure result returned error (may not be finished yet): %v", err)
-				return
+			var result map[string]any
+			queryHandlerResult(t, c, wr, "basic_recovery_handler", &result)
+			if got := result["recovery_attempts"]; got != float64(2) {
+				t.Errorf("expected 2 recovery attempts, got %v", got)
 			}
-
-			var result map[string]interface{}
-			err = tRes.Get(&result)
-			if err != nil {
-				t.Fatalf("Failed to get on_failure result: %v", err)
+			if got := result["received_node_id"]; got != "basic-test-node" {
+				t.Errorf("expected node_id basic-test-node, got %v", got)
 			}
-
-			// Validate the result
-			if result != nil {
-				t.Logf("Basic on_failure handler result: %+v", result)
-
-				// Check recovery attempts count
-				recoveryAttempts, ok := result["recovery_attempts"]
-				if ok && recoveryAttempts.(float64) >= 2 {
-					t.Logf("Basic recovery succeeded after %v attempts as expected", recoveryAttempts)
-				} else {
-					t.Errorf("Expected at least 2 recovery attempts, got: %v", recoveryAttempts)
-				}
-
-				// Verify we received the original parameters
-				if nodeID, ok := result["received_node_id"]; ok {
-					if nodeID != "basic-test-node" {
-						t.Errorf("Expected node_id 'basic-test-node', got: %v", nodeID)
-					}
-				} else {
-					t.Errorf("Missing expected node_id in result")
-				}
-
-				if reason, ok := result["received_reason"]; ok {
-					if reason != "testing basic on_failure" {
-						t.Errorf("Expected reason 'testing basic on_failure', got: %v", reason)
-					}
-				} else {
-					t.Errorf("Missing expected reason in result")
-				}
-
-				checkCleanupOpportunities(t, cleaner.wfcounts[fmt.Sprintf("%s/%s", wr.GetID(), wr.GetRunID())])
-
-				// Verify success flag
-				if success, ok := result["success"]; ok {
-					if !success.(bool) {
-						t.Errorf("Expected success to be true")
-					}
-				} else {
-					t.Errorf("Missing expected success flag in result")
-				}
-			} else {
-				t.Logf("No result received from basic on_failure handler yet")
+			if got := result["received_reason"]; got != "testing basic on_failure" {
+				t.Errorf("expected original failure reason, got %v", got)
 			}
+			if result["success"] != true {
+				t.Errorf("expected successful recovery, got %v", result["success"])
+			}
+			checkCleanupOpportunities(t, cleaner.wfcounts[fmt.Sprintf("%s/%s", wr.GetID(), wr.GetRunID())], 2)
 		},
 		expectError: false,
 	}
@@ -645,7 +570,6 @@ func testOnCancelHandling(t *testing.T) testArgs {
 		scriptName: "on_cancel_test.star",
 		scriptBody: `
 # This script tests the on_cancel handler functionality
-# It uses the cycletracker module to track how many times the handler is called
 
 def main_workflow(node_id, reason):
     """Main workflow that will be cancelled during execution.
@@ -674,9 +598,8 @@ def cancellation_handler(node_id, reason):
     """
     print("On_cancel handler called for node_id=%s, reason=%s" % (node_id, reason))
     
-    # Track that this handler was called (though we can't query this directly)
-    cycletracker.increment()
-    count = cycletracker.get()
+    count = (globals.get("cancel_handler_calls") or 0) + 1
+    globals.set("cancel_handler_calls", count)
     print("cancel handler called %s times" % (count))
 
     return count
@@ -694,77 +617,22 @@ wf = register_workflow(main_workflow, workflow_id=workflow_id_func, on_cancel=ca
 			"reason":  "testing on_cancel",
 		},
 		testOptions: []TestOption{
-			// Include the cycletracker module
-			WithModuleConfig("cycletracker", ""),
 			WithModule("cleaner", cleaner),
 		},
 		duringWorkflowTest: func(t *testing.T, c client.Client, wr client.WorkflowRun) {
-			// Wait a bit for the workflow to start and begin sleeping
-			time.Sleep(2 * time.Second)
-
-			t.Logf("Cancelling workflow %s", wr.GetID())
-
-			// Cancel the workflow
-			err := c.CancelWorkflow(context.Background(), wr.GetID(), wr.GetRunID())
-			if err != nil {
-				t.Fatalf("Failed to cancel workflow: %v", err)
+			waitForTimerStarted(t, c, wr)
+			if err := c.CancelWorkflow(t.Context(), wr.GetID(), wr.GetRunID()); err != nil {
+				t.Fatalf("cancel workflow: %v", err)
 			}
-
-			// Wait for cancellation to complete (up to 10 seconds)
-			ctx := context.Background()
-			start := time.Now()
-			var execution *workflowservice.DescribeWorkflowExecutionResponse
-
-			for time.Since(start) < 10*time.Second {
-				execution, err = c.DescribeWorkflowExecution(ctx, wr.GetID(), wr.GetRunID())
-				if err != nil {
-					t.Fatalf("Failed to describe workflow execution: %v", err)
-				}
-
-				// Check if workflow is no longer running
-				if execution.WorkflowExecutionInfo.Status != enums.WORKFLOW_EXECUTION_STATUS_RUNNING {
-					break
-				}
-				time.Sleep(500 * time.Millisecond)
+			if event := waitForWorkflowClosed(t, c, wr); event != enums.EVENT_TYPE_WORKFLOW_EXECUTION_CANCELED {
+				t.Fatalf("expected workflow Canceled, got close event: %v", event)
 			}
-
-			// Verify the workflow was actually cancelled
-			if execution.WorkflowExecutionInfo.Status != enums.WORKFLOW_EXECUTION_STATUS_CANCELED {
-				t.Errorf("Expected workflow to be cancelled, but status is: %v", execution.WorkflowExecutionInfo.Status)
-			} else {
-				t.Logf("Workflow successfully cancelled with status: %v", execution.WorkflowExecutionInfo.Status)
-			}
-
-			// Query the workflow to get the result of the on_cancel handler
-			tRes, err := c.QueryWorkflow(context.Background(), wr.GetID(), wr.GetRunID(), "on_cancel_handler:"+scriptrt.WorkFlowQueryName, nil)
-			if err != nil {
-				t.Logf("Query for on_cancel result returned error (may not be finished yet): %v", err)
-				return
-			}
-
-			var result map[string]interface{}
-			err = tRes.Get(&result)
-			if err != nil {
-				t.Fatalf("Failed to get on_cancel result: %v", err)
-			}
-
-			// Validate the result
-			if result != nil {
-				t.Logf("On_cancel handler result: %+v", result)
-
-				// Check if the handler was called exactly once
-				if count, ok := result["count"]; ok {
-					if count.(float64) != 1 {
-						t.Errorf("Expected exactly one call to on_cancel handler, got: %v", count)
-					}
-				} else {
-					t.Errorf("Missing expected count in result")
-				}
-			} else {
-				t.Errorf("No result received from on_cancel handler yet")
+			var count int
+			queryHandlerResult(t, c, wr, "cancellation_handler", &count)
+			if count != 1 {
+				t.Errorf("expected exactly one call to cancellation_handler, got %d", count)
 			}
 		},
-		// We expect the workflow to be cancelled, which might be considered an "error" state
 		expectError: true,
 	}
 }
@@ -808,8 +676,8 @@ def cancel_handler(node_id):
         dict: result with call count
     """
     print("on_cancel handler called!")
-    cycletracker.increment()
-    count = cycletracker.get()
+    count = (globals.get("cancel_handler_calls") or 0) + 1
+    globals.set("cancel_handler_calls", count)
     return {"cancelled_during_failure": True, "cancel_handler_calls": count}
 
 register_workflow(main_workflow, on_failure=failure_handler, on_cancel=cancel_handler)
@@ -817,9 +685,6 @@ register_workflow(main_workflow, on_failure=failure_handler, on_cancel=cancel_ha
 		functionName: "main_workflow",
 		workflowStartArgs: map[string]any{
 			"node_id": "test-node",
-		},
-		testOptions: []TestOption{
-			WithModuleConfig("cycletracker", ""),
 		},
 		duringWorkflowTest: func(t *testing.T, c client.Client, wr client.WorkflowRun) {
 			// A fixed delay can cancel before the script has registered its handlers.
@@ -832,64 +697,17 @@ register_workflow(main_workflow, on_failure=failure_handler, on_cancel=cancel_ha
 				t.Fatalf("Failed to cancel workflow: %v", err)
 			}
 
-			// Wait for cancellation to complete
-			ctx := t.Context()
-			start := time.Now()
-			var execution *workflowservice.DescribeWorkflowExecutionResponse
-
-			for time.Since(start) < 5*time.Second {
-				execution, err = c.DescribeWorkflowExecution(ctx, wr.GetID(), wr.GetRunID())
-				if err != nil {
-					t.Fatalf("Failed to describe workflow execution: %v", err)
-				}
-
-				if execution.WorkflowExecutionInfo.Status == enums.WORKFLOW_EXECUTION_STATUS_COMPLETED {
-					break
-				}
-				time.Sleep(200 * time.Millisecond)
+			if event := waitForWorkflowClosed(t, c, wr); event != enums.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED {
+				t.Fatalf("expected workflow Completed after on_cancel, got close event: %v", event)
 			}
 
-			// Verify workflow completed (on_cancel handler ran successfully)
-			// When on_cancel runs and returns successfully, the status becomes Completed
-			// If it fails or doesn't run, status would be Canceled or Failed
-			if execution.WorkflowExecutionInfo.Status != enums.WORKFLOW_EXECUTION_STATUS_COMPLETED {
-				t.Errorf("Expected workflow to complete (on_cancel ran successfully), but status is: %v", execution.WorkflowExecutionInfo.Status)
-			} else {
-				t.Logf("on_cancel handler was called during failure retry and completed successfully!")
+			var result map[string]any
+			queryHandlerResult(t, c, wr, "cancel_handler", &result)
+			if result["cancelled_during_failure"] != true {
+				t.Errorf("expected cancellation during failure, got %v", result)
 			}
-
-			// Query the workflow to validate the on_cancel handler's return value
-			tRes, err := c.QueryWorkflow(t.Context(), wr.GetID(), wr.GetRunID(), "cancel_handler:"+scriptrt.WorkFlowQueryName, nil)
-			if err != nil {
-				t.Fatalf("Failed to query workflow for on_cancel result: %v", err)
-			}
-
-			var result map[string]interface{}
-			err = tRes.Get(&result)
-			if err != nil {
-				t.Fatalf("Failed to get on_cancel result: %v", err)
-			}
-
-			if result == nil {
-				t.Errorf("Expected non-nil result from cancel handler")
-			}
-
-			t.Logf("Cancel handler result: %+v", result)
-
-			if cancelledDuringFailure, ok := result["cancelled_during_failure"]; ok {
-				if cancelledDuringFailure.(bool) != true {
-					t.Errorf("Expected cancelled_during_failure to be true, got: %v", cancelledDuringFailure)
-				}
-			} else {
-				t.Errorf("Missing expected cancelled_during_failure in result")
-			}
-
-			if count, ok := result["cancel_handler_calls"]; ok {
-				if count.(float64) != 1 {
-					t.Errorf("Expected exactly one call to cancel handler, got: %v", count)
-				}
-			} else {
-				t.Errorf("Missing expected cancel_handler_calls in result")
+			if count := result["cancel_handler_calls"]; count != float64(1) {
+				t.Errorf("expected exactly one call to cancel_handler, got %v", count)
 			}
 		},
 		expectError: false, // on_cancel ran successfully, so workflow completes without error
@@ -981,8 +799,8 @@ def cancel_handler(node_id):
     Returns:
         dict: result with invocation count
     """
-    cycletracker.increment()
-    count = cycletracker.get()
+    count = (globals.get("cancel_handler_calls") or 0) + 1
+    globals.set("cancel_handler_calls", count)
     return {"cancel_handler_calls": count}
 
 register_workflow(main_workflow, on_failure=failure_handler, on_cancel=cancel_handler)
@@ -990,9 +808,6 @@ register_workflow(main_workflow, on_failure=failure_handler, on_cancel=cancel_ha
 		functionName: "main_workflow",
 		workflowStartArgs: map[string]any{
 			"node_id": "test-node",
-		},
-		testOptions: []TestOption{
-			WithModuleConfig("cycletracker", ""),
 		},
 		duringWorkflowTest: func(t *testing.T, c client.Client, wr client.WorkflowRun) {
 			// Wait until main_workflow's sleep() timer exists in history before
@@ -1008,22 +823,10 @@ register_workflow(main_workflow, on_failure=failure_handler, on_cancel=cancel_ha
 				t.Fatalf("expected workflow Completed after on_cancel, got close event: %v", closeEvent)
 			}
 
-			tRes, err := c.QueryWorkflow(t.Context(), wr.GetID(), wr.GetRunID(), "cancel_handler:"+scriptrt.WorkFlowQueryName, nil)
-			if err != nil {
-				t.Fatalf("failed to query cancel handler result: %v", err)
-			}
-
-			var result map[string]interface{}
-			if err = tRes.Get(&result); err != nil {
-				t.Fatalf("failed to decode cancel handler result: %v", err)
-			}
-
-			if count, ok := result["cancel_handler_calls"]; ok {
-				if count.(float64) != 1 {
-					t.Errorf("expected exactly one call to cancel handler, got: %v", count)
-				}
-			} else {
-				t.Errorf("missing cancel_handler_calls in cancel handler result")
+			var result map[string]any
+			queryHandlerResult(t, c, wr, "cancel_handler", &result)
+			if count := result["cancel_handler_calls"]; count != float64(1) {
+				t.Errorf("expected exactly one call to cancel_handler, got %v", count)
 			}
 		},
 		expectError: false,
@@ -1093,17 +896,14 @@ func testCancelWithoutOnCancel(functionName string) testArgs {
 	}
 }
 
-// cleanupOpportunitiesPerRun is how often one run of the on_failure test
-// workflows reaches the cleaner. That is once for the global script, three times
-// for the recovered failures and once for the success.
-const cleanupOpportunitiesPerRun = 5
-
 // checkCleanupOpportunities expects the run plus at least one replay. Every query
 // replays the workflow and reaches the cleaner again. The test's own query is one,
 // and the featureflags consistency check, which queries running workflows every
 // five minutes, can add another.
-func checkCleanupOpportunities(t *testing.T, got int) {
+func checkCleanupOpportunities(t *testing.T, got, handlerAttempts int) {
 	t.Helper()
+	// Each run cleans up after script initialization, the main function and each handler attempt.
+	cleanupOpportunitiesPerRun := 2 + handlerAttempts
 	if got < 2*cleanupOpportunitiesPerRun || got%cleanupOpportunitiesPerRun != 0 {
 		t.Errorf("Expected a multiple of %d cleanup opportunities, at least %d, got: %d",
 			cleanupOpportunitiesPerRun, 2*cleanupOpportunitiesPerRun, got)

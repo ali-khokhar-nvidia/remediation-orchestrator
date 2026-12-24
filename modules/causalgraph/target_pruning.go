@@ -100,7 +100,7 @@ var starlarkBuiltins = map[string]bool{
 // defaultLowSignalFunctions names calls that carry no causal signal in any
 // operations workflow. Most are bookkeeping, passive lookups or serialization,
 // but the set is not confined to those: it also prunes calls that change state,
-// such as closing tickets, dropping reservations, resetting counters, writing
+// such as closing tickets, dropping reservations, writing
 // globals, scheduling work and minting upload credentials. The test for
 // membership is whether the call is part of the story the graph tells, not
 // whether it is read-only, so a deployment weighing an addition should judge it
@@ -115,9 +115,6 @@ var defaultLowSignalFunctions = map[string]bool{
 	"artifacts.list_from_run":                 true,
 	"close_all_tickets":                       true,
 	"count_unsafe_reservations":               true,
-	"cycletracker.get":                        true,
-	"cycletracker.increment":                  true,
-	"cycletracker.reset":                      true,
 	"get_error_message":                       true,
 	"get_node_tags":                           true,
 	"globals.get":                             true,

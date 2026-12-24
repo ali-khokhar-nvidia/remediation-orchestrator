@@ -179,9 +179,6 @@ navigation:
               - page: "command"
                 slug: "command"
                 path: ./pages/reference/starlark/modules/command.mdx
-              - page: "cycletracker"
-                slug: "cycletracker"
-                path: ./pages/reference/starlark/modules/cycletracker.mdx
               - page: "domains"
                 slug: "domains"
                 path: ./pages/reference/starlark/modules/domains.mdx
