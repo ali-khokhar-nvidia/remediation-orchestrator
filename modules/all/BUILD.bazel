@@ -22,7 +22,6 @@ go_library(
         "//modules/childworkflows",
         "//modules/claim",
         "//modules/command",
-        "//modules/cycletracker",
         "//modules/datainsight",
         "//modules/domains",
         "//modules/enroot",

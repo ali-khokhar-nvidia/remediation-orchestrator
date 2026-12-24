@@ -20,7 +20,6 @@ import (
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/childworkflows"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/claim"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
-	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/cycletracker"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/datainsight"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/domains"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/enroot"

@@ -48,7 +48,7 @@ ROLES (use exactly these values):
 - TERMINAL: workflow exits, node returned to production or final failure
   Examples: return_to_prod, handle_in_production, record_exited_breakfix
 - NOISE: utility calls that add no causal signal (metrics, tags, prints, lookups, state bookkeeping)
-  Examples: print, dict, format, metrics.increment_int_counter, history.record_v2, slurm.add_tag_to_drain_reason, cycletracker.get, cycletracker.increment, objectstore.get_file, objectstore.list, get_node_tags, is_err, (*slurm.ParsedDrainReason).has_tag
+  Examples: print, dict, format, metrics.increment_int_counter, history.record_v2, slurm.add_tag_to_drain_reason, objectstore.get_file, objectstore.list, get_node_tags, is_err, (*slurm.ParsedDrainReason).has_tag
 
 RULES:
 1. Be aggressive with NOISE. If a function only logs, increments counters, checks tags, does passive lookups, does pure bookkeeping, or implements an already-visible parent call, it is NOISE.
