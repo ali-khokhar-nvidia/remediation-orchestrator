@@ -91,7 +91,7 @@ func newInspectionWithTransport(t *testing.T, useTeleport bool) *inspectionFixtu
 		Sync: noderegistry.SyncInfo{Status: noderegistry.SyncStatusCurrent},
 	}}
 	w := worker.NewMockWorker()
-	nr, err := noderegistry.NewModule(w, nil, metrics.NewModule(w, noop.NewMeterProvider(), "test", slogt.New(t)),
+	nr, err := noderegistry.NewModule(w, nil, metrics.NewModule(noop.NewMeterProvider(), "test", slogt.New(t)),
 		nil, nil, nil, "", nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	if err != nil {
 		t.Fatal(err)

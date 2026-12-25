@@ -103,7 +103,7 @@ func (c *runtimeCache) get(tenantID, configTOML string) (*scriptrt.Runtime, erro
 // distinct tenantIDs never share a runtime even when their TOML is identical,
 // and an empty tenantID bypasses the cache so missing tenant identity can
 // never share entries across tenants. Within one tenant and config version,
-// runtime-scoped state such as Starlark metrics.define_* declarations persists
+// runtime-scoped state such as a module's clients and caches persists
 // until LRU eviction or process restart (matching the default tenant's runtime
 // sharing model). External placeholders ({env:}, {file:}, {jsonfile:},
 // {jsonfile_as_file:}) and environment fallbacks are resolved once per cache

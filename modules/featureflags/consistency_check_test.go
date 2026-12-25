@@ -59,7 +59,7 @@ func newTestModule(t *testing.T, s store.Store) *Module {
 func newTestModuleWithMeterProvider(t *testing.T, s store.Store, meterProvider otelmetric.MeterProvider) *Module {
 	t.Helper()
 	logger := slogt.New(t)
-	metricsModule := metrics.NewModule(worker.NewMockWorker(), meterProvider, "test", logger)
+	metricsModule := metrics.NewModule(meterProvider, "test", logger)
 	m := &Module{
 		store:   s,
 		config:  &ModuleConfig{},

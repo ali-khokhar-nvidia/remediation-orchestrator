@@ -888,3 +888,22 @@ func TestRuntime_RequiredKeywordArguments(t *testing.T) {
 		})
 	}
 }
+
+func TestNoneInATypedListIsAnError(t *testing.T) {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Lists.", func(*Session, *slog.Logger) StarDict {
+		return StarDict{
+			"numbers": MakeStarFn("Takes numbers.", []Param{{Name: "n", Doc: "Numbers."}}, nil, func(*starlark.Thread, []float64) error { return nil }),
+			"values":  MakeStarFn("Takes values.", []Param{{Name: "v", Doc: "Values."}}, nil, func(*starlark.Thread, []any) error { return nil }),
+		}
+	}))))
+	for call, wantErr := range map[string]string{
+		"numbers([1, 2.5])":  "",
+		"numbers([1, None])": "list item 1 is None, want float64",
+		"values([1, None])":  "",
+	} {
+		_, err := rt.LoadScript(&Script{Name: "main.star", Contents: call})
+		if wantErr == "" && err != nil || wantErr != "" && (err == nil || !strings.Contains(err.Error(), wantErr)) {
+			t.Errorf("%s: %v, want %q", call, err, wantErr)
+		}
+	}
+}

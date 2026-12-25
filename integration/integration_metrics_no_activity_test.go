@@ -11,11 +11,8 @@ import (
 )
 
 // TestMetricsGaugeNoActivityScheduling verifies that calling
-// metrics.set_int_gauge from a Starlark workflow does NOT schedule the
-// metrics/set_int_gauge activity. The *FromWorkflow path must record directly
-// through OTel instead of going through workflow.ExecuteActivity, both to
-// remove workflow-history bloat and to make it safe to add/remove metric calls
-// without Temporal version branches.
+// metrics.set_int_gauge from a Starlark workflow does NOT schedule
+// an activity.
 func TestMetricsGaugeNoActivityScheduling(t *testing.T) {
 	t.Parallel()
 	env := NewTestEnvironment(t,
@@ -41,7 +38,7 @@ metrics.define_int_gauge('no_activity_gauge', 'no_activity_gauge_desc')
 
 // TestMetricsCounterNoActivityScheduling verifies that calling
 // metrics.increment_int_counter from a Starlark workflow does NOT schedule
-// the metrics/increment_int_counter activity on post-gate workflow runs.
+// an activity.
 func TestMetricsCounterNoActivityScheduling(t *testing.T) {
 	t.Parallel()
 	env := NewTestEnvironment(t,
@@ -66,8 +63,8 @@ metrics.define_int_counter('no_activity_counter', 'no_activity_counter_desc')
 }
 
 // TestMetricsHistogramNoActivityScheduling verifies that calling
-// metrics.record_float_histogram from a Starlark workflow does NOT schedule
-// the metrics/record_float_histogram activity on post-gate workflow runs.
+// metrics.record_histogram from a Starlark workflow does NOT schedule
+// an activity.
 func TestMetricsHistogramNoActivityScheduling(t *testing.T) {
 	t.Parallel()
 	env := NewTestEnvironment(t,
@@ -76,10 +73,9 @@ func TestMetricsHistogramNoActivityScheduling(t *testing.T) {
 		WithModuleConfig("metrics", ``),
 		WithScript("metrics_histogram_no_activity_test.star", `
 def test_histogram_no_activity():
-	metrics.record_float_histogram('no_activity_histogram', 0.5, attrs={"k": "v"})
+	metrics.record_histogram('no_activity_histogram', 0.5, [0.1, 0.5, 1.0], attrs={"k": "v"})
 
 register_workflow(test_histogram_no_activity)
-metrics.define_float_histogram('no_activity_histogram', 'no_activity_histogram_desc', [0.1, 0.5, 1.0])
 `),
 	)
 

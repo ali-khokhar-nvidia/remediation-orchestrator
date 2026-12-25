@@ -5,6 +5,7 @@ package scriptrt
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -320,6 +321,8 @@ func (at *ArgTypes) Validate(rt *Runtime, args map[string]any) error {
 
 		if _, err := convertReflectValue(v, argType.ReflectType); err == nil {
 			continue
+		} else if errors.Is(err, errNoneInList) {
+			return fmt.Errorf("couldn't validate arg %s with type %s: %w", name, argType.Type, err)
 		}
 
 		if _, err := argType.toStarValue(rt, argType.Type, value); err == nil {

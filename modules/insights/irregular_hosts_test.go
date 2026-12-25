@@ -564,7 +564,7 @@ func TestInsights_SkipNoWorkflowClearsMetricsWithoutSlurm(t *testing.T) {
 		cfg:           &ModuleConfig{},
 		logger:        logger,
 		historyModule: historyModule,
-		metricsModule: metrics.NewModule(worker.NewMockWorker(), provider, "test-datacenter", logger),
+		metricsModule: metrics.NewModule(provider, "test-datacenter", logger),
 	}
 	mod.defineMetrics()
 	temporalClient := &fakeIrregularHostsTemporalClient{responses: []*workflowservice.ListWorkflowExecutionsResponse{{}, {}, {}}}

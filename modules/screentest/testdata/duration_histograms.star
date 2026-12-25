@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Duration buckets are an instrumentation contract, not benchmark baselines.
-metrics.define_float_histogram(
-    "maestro_screen_test_phase_duration_seconds",
-    "Duration of screen test phases in seconds",
-    [60.0, 300.0, 600.0, 1800.0, 3600.0, 7200.0, 14400.0, 28800.0, 43200.0, 86400.0],
-)
-metrics.define_float_histogram(
-    "maestro_screen_test_total_duration_seconds",
-    "Total duration of screen test workflows in seconds",
-    [300.0, 600.0, 1800.0, 3600.0, 7200.0, 14400.0, 28800.0, 43200.0, 86400.0, 172800.0],
-)
+def record_durations(phase_seconds, total_seconds):
+    metrics.record_histogram(
+        "maestro_screen_test_phase_duration_seconds",
+        phase_seconds,
+        boundaries = [60.0, 300.0, 600.0, 1800.0, 3600.0, 7200.0, 14400.0, 28800.0, 43200.0, 86400.0],
+    )
+    metrics.record_histogram(
+        "maestro_screen_test_total_duration_seconds",
+        total_seconds,
+        boundaries = [300.0, 600.0, 1800.0, 3600.0, 7200.0, 14400.0, 28800.0, 43200.0, 86400.0, 172800.0],
+    )

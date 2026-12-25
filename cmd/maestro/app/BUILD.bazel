@@ -74,7 +74,6 @@ go_library(
         "@com_github_lmittmann_tint//:tint",
         "@com_github_oklog_run//:run",
         "@com_github_peterbourgon_ff_v3//ffcli",
-        "@com_github_prometheus_client_golang//prometheus/promhttp",
         "@io_opentelemetry_go_contrib_instrumentation_google_golang_org_grpc_otelgrpc//:otelgrpc",
         "@io_opentelemetry_go_contrib_instrumentation_net_http_otelhttp//:otelhttp",
         "@io_opentelemetry_go_otel//:otel",

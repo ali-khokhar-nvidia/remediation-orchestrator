@@ -137,6 +137,17 @@ func TestArgTypes_Validate(t *testing.T) {
 			jsonArgs: `{"arg1": null}`,
 			wantErr:  true,
 		},
+		{
+			name:     "null in a typed list",
+			argTypes: []string{"arg1", "list[string]"},
+			jsonArgs: `{"arg1": ["a", null]}`,
+			wantErr:  true,
+		},
+		{
+			name:     "null in a list of any",
+			argTypes: []string{"arg1", "list[any]"},
+			jsonArgs: `{"arg1": ["a", null]}`,
+		},
 	}
 
 	for _, tt := range testCases {

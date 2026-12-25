@@ -16,16 +16,16 @@ import (
 )
 
 // starlarkHistogramBounds text-parses the bucket list out of a
-// metrics.define_float_histogram call. Executing the Starlark would need the
+// metrics.record_histogram call. Executing the Starlark would need the
 // full script runtime.
 func starlarkHistogramBounds(t *testing.T, template, metricName string) []float64 {
 	t.Helper()
 	call := regexp.MustCompile(
-		`metrics\.define_float_histogram\(\s*"` + regexp.QuoteMeta(metricName) + `"\s*,\s*"[^"]*"\s*,\s*\[([^\]]*)\]`,
+		`metrics\.record_histogram\(\s*"` + regexp.QuoteMeta(metricName) + `"\s*,[^\[]*boundaries = \[([^\]]*)\]`,
 	)
 	m := call.FindStringSubmatch(template)
 	if m == nil {
-		t.Fatalf("no define_float_histogram call for %q in duration_histograms.star", metricName)
+		t.Fatalf("no record_histogram call for %q in duration_histograms.star", metricName)
 	}
 
 	var bounds []float64
