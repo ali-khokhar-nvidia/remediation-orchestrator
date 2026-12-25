@@ -31,7 +31,6 @@ import (
 	"github.com/lmittmann/tint"
 	"github.com/oklog/run"
 	"github.com/peterbourgon/ff/v3/ffcli"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
@@ -867,7 +866,7 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 
 	authMux.HandlePublicFunc("GET /auth/profile", authprofile.Handler(logger, authorizer))
 	authMux.HandlePublicFunc("GET /static/{file...}", staticfiles.Serve)
-	authMux.HandlePublic("GET /metrics", promhttp.Handler())
+	authMux.HandlePublic("GET /metrics", telemetry.MetricsHandler(logger))
 	authz.RegisterTemporalWebAuthorization(authMux)
 	if routeErr := temporalcodec.RegisterRoutes(authMux, maestroConfig.TemporalPayloadCompression, externalStorage); routeErr != nil {
 		return fmt.Errorf("initialize Temporal payload endpoint: %w", routeErr)

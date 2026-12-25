@@ -42,7 +42,7 @@ func TestDCGMValidationReplaysVersionOneFlagActivities(t *testing.T) {
 			const workflowName = "dcgm-flag-activity-replay"
 			logger := slogt.New(t)
 			mockWorker := workerimpl.NewMockWorker()
-			meter := metrics.NewModule(mockWorker, noop.NewMeterProvider(), "test", logger)
+			meter := metrics.NewModule(noop.NewMeterProvider(), "test", logger)
 			// The real getter must consume the recorded activity; a plain boolean
 			// stub would hide removal of a historical command during replay.
 			flags, err := featureflags.NewModule(&featureflags.ModuleConfig{}, mockWorker, nil, meter, logger)
@@ -109,7 +109,7 @@ func TestDCGMValidationReplaysVersionThreeWfrunFlagLookup(t *testing.T) {
 			t.Parallel()
 			const workflowName = "dcgm-wfrun-flag-replay"
 			logger := slogt.New(t)
-			meter := metrics.NewModule(workerimpl.NewMockWorker(), noop.NewMeterProvider(), "test", logger)
+			meter := metrics.NewModule(noop.NewMeterProvider(), "test", logger)
 			// No backing store: replay must consume the recorded flag activity.
 			flags, err := featureflags.NewModule(&featureflags.ModuleConfig{}, workerimpl.NewMockWorker(), nil, meter, logger)
 			if err != nil {

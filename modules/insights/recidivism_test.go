@@ -196,7 +196,7 @@ func TestActivityRecidivismCountPublicationError(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	mod.metricsModule = metrics.NewModule(worker.NewMockWorker(), recidivismErrorProvider{provider, wantErr}, "test-datacenter", slogt.New(t))
+	mod.metricsModule = metrics.NewModule(recidivismErrorProvider{provider, wantErr}, "test-datacenter", slogt.New(t))
 	mod.defineMetrics()
 	_, err := mod.activityRecidivism(t.Context(), recidivismInputArgs{Now: time.Now()})
 	if !errors.Is(err, wantErr) {
@@ -229,7 +229,7 @@ func newRecidivismCountTest(t *testing.T, config *recidivism.ModuleConfig) (*Mod
 	mod := &Module{
 		historyModule:    historyModule,
 		recidivismModule: recidivismModule,
-		metricsModule:    metrics.NewModule(worker.NewMockWorker(), provider, "test-datacenter", logger),
+		metricsModule:    metrics.NewModule(provider, "test-datacenter", logger),
 		logger:           logger,
 	}
 	mod.defineMetrics()

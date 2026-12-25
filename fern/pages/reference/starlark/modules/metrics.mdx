@@ -32,12 +32,13 @@ This module provides utilities for recording workflow metrics.
 - [define_int_gauge](#define_int_gauge)
 - [increment_int_counter](#increment_int_counter)
 - [record_float_histogram](#record_float_histogram)
+- [record_histogram](#record_histogram)
 - [set_int_gauge](#set_int_gauge)
 
 ## define_float_histogram
 
 <StarlarkMember signature="metrics.define_float_histogram(name, description, boundaries)">
-Defines a new float histogram metric.
+Deprecated: does nothing, because record\_histogram takes the boundaries. No removal release is scheduled.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
@@ -50,7 +51,7 @@ Defines a new float histogram metric.
 ## define_int_counter
 
 <StarlarkMember signature="metrics.define_int_counter(name, description)">
-Defines a new integer counter metric.
+Deprecated: does nothing, because increment\_int\_counter needs only the name of the counter. No removal release is scheduled.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
@@ -62,7 +63,7 @@ Defines a new integer counter metric.
 ## define_int_gauge
 
 <StarlarkMember signature="metrics.define_int_gauge(name, description)">
-Defines a new integer gauge metric.
+Deprecated: does nothing, because set\_int\_gauge needs only the name of the gauge. No removal release is scheduled.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
@@ -79,7 +80,7 @@ Increments an integer counter metric.
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
 <StarlarkParam name="value" type="int">The value to increment the metric by.</StarlarkParam>
-<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs.</StarlarkParam>
+<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs. Put values that vary here and not into the name, because each name stays in memory until the orchestrator restarts. A histogram can't have the attribute le.</StarlarkParam>
 </StarlarkParams>
 
 <StarlarkParams label="Returns">
@@ -91,12 +92,30 @@ Increments an integer counter metric.
 ## record_float_histogram
 
 <StarlarkMember signature="metrics.record_float_histogram(name, value, attrs?)">
-Records a value in a float histogram metric.
+Deprecated: records only in a histogram that Go code defines in this module. Use record\_histogram, which takes the boundaries. No removal release is scheduled.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
 <StarlarkParam name="value" type="float">The value to record.</StarlarkParam>
-<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs.</StarlarkParam>
+<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs. Put values that vary here and not into the name, because each name stays in memory until the orchestrator restarts. A histogram can't have the attribute le.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="value" type="float">The value.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## record_histogram
+
+<StarlarkMember signature="metrics.record_histogram(name, value, boundaries, attrs?)">
+Records a value in a histogram metric.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
+<StarlarkParam name="value" type="float">The value to record.</StarlarkParam>
+<StarlarkParam name="boundaries" type="list[float]">The boundaries of the histogram's buckets, finite and rising. The first recording of a name decides them until the orchestrator restarts, also if another tenant made it. A histogram that Go code defines in this module keeps its own.</StarlarkParam>
+<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs. Put values that vary here and not into the name, because each name stays in memory until the orchestrator restarts. A histogram can't have the attribute le.</StarlarkParam>
 </StarlarkParams>
 
 <StarlarkParams label="Returns">
@@ -113,7 +132,7 @@ Sets the value of an integer gauge metric.
 <StarlarkParams label="Parameters">
 <StarlarkParam name="name" type="string">The name of the metric.</StarlarkParam>
 <StarlarkParam name="value" type="int">The value to set.</StarlarkParam>
-<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs.</StarlarkParam>
+<StarlarkParam name="attrs" type="dict[string:string]" optional>A dict of attribute key-value pairs. Put values that vary here and not into the name, because each name stays in memory until the orchestrator restarts. A histogram can't have the attribute le.</StarlarkParam>
 </StarlarkParams>
 
 <StarlarkParams label="Returns">

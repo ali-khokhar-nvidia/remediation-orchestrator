@@ -33,7 +33,7 @@ func TestModule_RegisterRoutes(t *testing.T) {
 	t.Cleanup(pool.Close)
 
 	w := worker.NewMockWorker()
-	metricsModule := metrics.NewModule(w, noop.NewMeterProvider(), "test-datacenter", slogt.New(t))
+	metricsModule := metrics.NewModule(noop.NewMeterProvider(), "test-datacenter", slogt.New(t))
 	module, err := NewModule(w, pool, metricsModule, nil, nil, nil, "", nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
 	if err != nil {
 		t.Fatalf("NewModule() failed: %v", err)

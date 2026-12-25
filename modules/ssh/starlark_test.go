@@ -43,7 +43,7 @@ func newStarlarkBindingTestModuleWithConfig(t *testing.T, config *ModuleConfig) 
 	nodeRegistry, err := noderegistry.NewModule(
 		mockWorker,
 		nil,
-		maestrometrics.NewModule(mockWorker, noop.NewMeterProvider(), "test-datacenter", slogt.New(t)),
+		maestrometrics.NewModule(noop.NewMeterProvider(), "test-datacenter", slogt.New(t)),
 		nil,
 		nil,
 		&noderegistry.ModuleConfig{},

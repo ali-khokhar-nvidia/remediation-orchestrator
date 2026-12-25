@@ -32,6 +32,6 @@ func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 // it as a hard dependency.
 func (ModuleConfig) AutoLoad() bool { return true }
 
-// ProcessRuntime builds metrics into the process-wide runtime as well, so its
-// activities register on the process worker.
+// ProcessRuntime also builds metrics into the runtime that compiles scripts
+// before any tenant is known.
 func (ModuleConfig) ProcessRuntime() bool { return true }

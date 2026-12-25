@@ -131,10 +131,9 @@ is the pattern documented in
 `k8s_pod_name` rides on the OpenTelemetry resource rather than on the gauge:
 `buildResourceAttributes` in `remediation-orchestrator/sdk/telemetry/telemetry.go` sets
 `k8s.pod.name` from `HOSTNAME`, and the collector's k8sattributes processor
-matches on it. `setIntGaugeBypass` adds only `datacenter_name` and `tenant` to
-gauge attributes and — unlike the counter path — does not add `worker_id`. If
-your pipeline labels pod identity differently, substitute that label on both
-sides of the `on (...)`.
+matches on it. The metrics module adds only `datacenter_name` and `tenant` to
+gauge attributes. If your pipeline labels pod identity differently, substitute
+that label on both sides of the `on (...)`.
 
 `NewTimestampedIntGauge` names the companion `<gauge>_last_updated_timestamp`
 and declares unit `s`. Exporters may append `_seconds` when translating units.
@@ -1037,7 +1036,7 @@ phase appears under `SNST` or `MNST`.
 
 ### Workflow-Defined Emission
 
-Deployment-owned Starlark workflows can also define and record histograms
+Deployment-owned Starlark workflows can also record histograms
 through the `metrics` module. Keep bucket boundaries consistent with the Go
 instruments and choose stable phase names and script/entrypoint labels. For
 example, a workflow may map a multi-rack test to `MRST` or a workload test to
@@ -1045,13 +1044,7 @@ example, a workflow may map a multi-rack test to `MRST` or a workload test to
 twice when it also runs through the Go orchestrator.
 
 ```python
-metrics.define_float_histogram(
-    "maestro_screen_test_phase_duration_seconds",
-    "Duration of screen test phases in seconds",
-    [60.0, 300.0, 600.0, 1800.0, 3600.0, 7200.0, 14400.0, 28800.0, 43200.0, 86400.0],
-)
-
-metrics.record_float_histogram(
+metrics.record_histogram(
     "maestro_screen_test_phase_duration_seconds",
     float(validation_duration),
     attrs = {
@@ -1060,13 +1053,14 @@ metrics.record_float_histogram(
         "entrypoint_name": "multi_rack_screen_test",
         "status": "completed" if validation_success else "failed",
     },
+    boundaries = [60.0, 300.0, 600.0, 1800.0, 3600.0, 7200.0, 14400.0, 28800.0, 43200.0, 86400.0],
 )
 ```
 
 ### Legacy Duration Gauge
 
-Some workflow scripts retain `maestro_screentest_duration_seconds`, defined
-with `metrics.define_int_gauge` and emitted with `metrics.set_int_gauge`.
+Some workflow scripts retain `maestro_screentest_duration_seconds`, emitted
+with `metrics.set_int_gauge`.
 Its availability depends on those scripts; the current Go orchestrator does
 not emit it. Keep it for dashboards that still depend on it, and use the
 histograms above for duration distributions and quantiles.

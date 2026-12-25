@@ -25,7 +25,7 @@ func constructRegistered(t *testing.T, clusterID string) *Module {
 	infra.Config.ClusterID = clusterID
 	w := worker.NewMockWorker()
 	l := modules.NewLoader(modules.ModuleSpec{Name: "metrics", Load: func(*modules.Loader) (modules.ModuleFeatures, error) {
-		return modules.ModuleFeatures{Name: "metrics", Module: metrics.NewModule(w, noop.NewMeterProvider(), "dc1", infra.Logger)}, nil
+		return modules.ModuleFeatures{Name: "metrics", Module: metrics.NewModule(noop.NewMeterProvider(), "dc1", infra.Logger)}, nil
 	}})
 	built, err := r.Construct(&ModuleConfig{}, l, infra, w)
 	if err != nil {
