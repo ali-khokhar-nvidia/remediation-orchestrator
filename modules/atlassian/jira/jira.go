@@ -6,7 +6,6 @@ package jira
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -23,7 +22,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -191,7 +189,7 @@ func (m *Module) ScheduleSpecs(taskQueue string) []client.ScheduleOptions {
 	return specs
 }
 
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"open": scriptrt.MakeStarFn("Open a Jira connection.",
 			[]scriptrt.Param{
@@ -200,13 +198,13 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "connection", Doc: "The connection"},
 			},
-			func(t *starlark.Thread, name string) (*Connection, error) {
-				return &Connection{Name: name, session: s}, nil
+			func(name string) (*Connection, error) {
+				return &Connection{Name: name}, nil
 			},
 			scriptrt.AllowDuringValidation(),
 		),
-		"legacy": scriptrt.MakeStarValue("jirasm-compatible interface for standard Jira Cloud/on-prem. DEPRECATED: Use jira.open() for new code.", &LegacyNamespace{session: s}),
-		"sm":     scriptrt.MakeStarValue("Jira Service Management namespace.", &ServiceManagementNamespace{session: s}),
+		"legacy": scriptrt.MakeStarValue("jirasm-compatible interface for standard Jira Cloud/on-prem. DEPRECATED: Use jira.open() for new code.", &LegacyNamespace{}),
+		"sm":     scriptrt.MakeStarValue("Jira Service Management namespace.", &ServiceManagementNamespace{}),
 		"property": scriptrt.MakeStarFn("Create a Jira property revision.",
 			[]scriptrt.Param{
 				{Name: "name", Doc: "The name of the property."},
@@ -215,7 +213,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "revision", Doc: "The property revision"},
 			},
-			func(t *starlark.Thread, name string, value any) (*messaging.Revision, error) {
+			func(name string, value any) (*messaging.Revision, error) {
 				return Property(name, value), nil
 			}),
 		"remote_link": scriptrt.MakeStarFn("Create a Jira remote-link revision. When written to a work item it creates (or updates, when global_id is supplied) a remote link pointing at the given URL.",
@@ -230,7 +228,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "revision", Doc: "The remote-link revision"},
 			},
-			func(t *starlark.Thread, url, title, globalID, relationship, summary string, app *RemoteLinkApplication) (*messaging.Revision, error) {
+			func(url, title, globalID, relationship, summary string, app *RemoteLinkApplication) (*messaging.Revision, error) {
 				return RemoteLink(url, title, globalID, relationship, summary, app), nil
 			}),
 		"remote_link_application": scriptrt.MakeStarFn("Create a Jira remote-link application reference used with jira.remote_link. The name is the section heading shown in Jira's UI; the type is the stable reverse-DNS identifier Jira groups links by. Both are required.",
@@ -241,7 +239,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "application", Doc: "A remote-link application reference."},
 			},
-			func(t *starlark.Thread, name, typ string) (*RemoteLinkApplication, error) {
+			func(name, typ string) (*RemoteLinkApplication, error) {
 				return NewRemoteLinkApplication(name, typ)
 			}),
 		"MAESTRO_REMOTE_LINK_APPLICATION": scriptrt.MakeStarValue("Default remote-link application grouping for Remediation Orchestrator links. Equivalent to jira.remote_link_application(\"Maestro\", \"com.nvidia.maestro\").", MaestroRemoteLinkApplication),
@@ -252,7 +250,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "revision", Doc: "The property revision"},
 			},
-			func(t *starlark.Thread, name string) (*messaging.Revision, error) {
+			func(name string) (*messaging.Revision, error) {
 				return Transition(name), nil
 			}),
 		"field_value": scriptrt.MakeStarFn("Get the value of a field from a set of revisions.",
@@ -264,7 +262,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "value", Doc: "The field value."},
 			},
-			func(t *starlark.Thread, revisions []*messaging.Revision, name, format string) (any, error) {
+			func(revisions []*messaging.Revision, name, format string) (any, error) {
 				return FieldValue(revisions, name, format), nil
 			}),
 		"comment_visibility": scriptrt.MakeStarFn("Create metadata that restricts a Jira comment to a visibility role or group, or pass None to clear an existing visibility on edit.",
@@ -275,7 +273,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "headers", Doc: "Metadata headers for messaging.comment(..., headers=...)."},
 			},
-			func(t *starlark.Thread, value any, type_ string) (map[string]any, error) {
+			func(value any, type_ string) (map[string]any, error) {
 				if value == nil {
 					return map[string]any{MetadataKeyCommentVisibility: (*CommentVisibility)(nil)}, nil
 				}
@@ -296,7 +294,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "headers", Doc: "Metadata headers for messaging.comment(..., headers=...)."},
 			},
-			func(t *starlark.Thread, properties map[string]any) (map[string]any, error) {
+			func(properties map[string]any) (map[string]any, error) {
 				if len(properties) == 0 {
 					return map[string]any{}, nil
 				}

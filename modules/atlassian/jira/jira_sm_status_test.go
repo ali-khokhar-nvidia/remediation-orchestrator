@@ -17,14 +17,12 @@ import (
 	"time"
 
 	"github.com/ctreminiom/go-atlassian/v2/pkg/infra/models"
-	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
 
 type statusPageResponse struct {
@@ -179,13 +177,8 @@ func TestGetStatusServiceManagementHistoryEdges(t *testing.T) {
 }
 
 func TestGetStatusRegularJiraUsesFactoryOwnership(t *testing.T) {
-	rt := scriptrt.NewRuntime(slogt.New(t))
-	session, err := rt.LoadScript(&scriptrt.Script{Name: "regular-jira.star"})
-	if err != nil {
-		t.Fatalf("loading script session: %v", err)
-	}
 	request := (&ServiceManagementLegacyConnection{
-		conn: &Connection{Name: "test", session: session},
+		conn: &Connection{Name: "test"},
 	}).legacyRequest(&WorkItem{ConnectionName: "test", Key: "DEMO-1"})
 	if request.isServiceManagement {
 		t.Fatal("regular Jira request was marked as service management")

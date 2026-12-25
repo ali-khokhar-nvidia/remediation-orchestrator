@@ -13,9 +13,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // createRequestSM creates a service management request via the SM API.
@@ -85,9 +83,7 @@ func (lc *ServiceManagementLegacyConnection) createRequestSM(ctx workflow.Contex
 
 // ServiceManagementLegacyNamespace provides jirasm-compatible interface under jira.sm.legacy
 // This namespace exists only to ease migration from jirasm to jira.
-type ServiceManagementLegacyNamespace struct {
-	session *scriptrt.Session
-}
+type ServiceManagementLegacyNamespace struct{}
 
 func (ln *ServiceManagementLegacyNamespace) Attrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
@@ -103,9 +99,9 @@ func (ln *ServiceManagementLegacyNamespace) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "connection", Doc: "A connection with jirasm-compatible methods."},
 			},
-			func(t *starlark.Thread, name string, serviceDeskID, requestTypeID int, defaultCreateFields, defaultQueryFields map[string]any) (*ServiceManagementLegacyConnection, error) {
+			func(name string, serviceDeskID, requestTypeID int, defaultCreateFields, defaultQueryFields map[string]any) (*ServiceManagementLegacyConnection, error) {
 				return &ServiceManagementLegacyConnection{
-					conn:                &Connection{Name: name, session: ln.session},
+					conn:                &Connection{Name: name},
 					defaultCreateFields: defaultCreateFields,
 					defaultQueryFields:  defaultQueryFields,
 					serviceDeskID:       serviceDeskID,
@@ -133,7 +129,6 @@ func (lc *ServiceManagementLegacyConnection) legacyRequest(wi *WorkItem) *Legacy
 	return &LegacyRequest{
 		wi:                  wi,
 		isServiceManagement: lc.serviceDeskID != 0,
-		rt:                  lc.conn.session.Runtime(),
 	}
 }
 
@@ -200,12 +195,7 @@ func (lc *ServiceManagementLegacyConnection) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "request", Doc: "The created work item."},
 			},
-			func(t *starlark.Thread, summary string, fields map[string]any) (*LegacyRequest, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("create_request must be called within a temporal context")
-				}
-
+			func(ctx workflow.Context, summary string, fields map[string]any) (*LegacyRequest, error) {
 				// jira.sm.legacy uses the SM API; jira.legacy uses the Issue API
 				if lc.serviceDeskID != 0 {
 					return lc.createRequestSM(ctx, summary, fields)
@@ -231,12 +221,7 @@ func (lc *ServiceManagementLegacyConnection) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "request", Doc: "The work item."},
 			},
-			func(t *starlark.Thread, issueKey string) (*LegacyRequest, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("get_request must be called within a temporal context")
-				}
-
+			func(ctx workflow.Context, issueKey string) (*LegacyRequest, error) {
 				wi, err := lc.conn.EnsureWorkItem(ctx, issueKey, nil)
 				if err != nil {
 					return nil, err
@@ -252,12 +237,7 @@ func (lc *ServiceManagementLegacyConnection) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "requests", Doc: "List of matching work items."},
 			},
-			func(t *starlark.Thread, query string) ([]*LegacyRequest, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("query_requests must be called within a temporal context")
-				}
-
+			func(ctx workflow.Context, query string) ([]*LegacyRequest, error) {
 				queryDefaults, err := lc.resolveQueryDefaults(ctx)
 				if err != nil {
 					return nil, err
@@ -283,20 +263,13 @@ func (lc *ServiceManagementLegacyConnection) Attrs() scriptrt.StarDict {
 				{Name: "query", Doc: "The JQL query to check."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, query string) error {
-				if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return fmt.Errorf("cannot call start_workflow_when from a temporal workflow")
-				}
-				if lc.conn.session == nil {
-					return fmt.Errorf("start_workflow_when requires a script-load session")
-				}
-				return core.RegisterEntrypoint(lc.conn.session, wf,
-					callbackName, scriptrt.EntrypointTypeOnJiraRequestQuery, nil, map[string]any{
-						"opts": startWorkflowWhenOpts{
-							ConnectionName: lc.conn.Name,
-							Query:          query,
-						},
-					})
+			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, query string) error {
+				return d.Trigger(wf, callbackName, scriptrt.EntrypointTypeOnJiraRequestQuery, nil, map[string]any{
+					"opts": startWorkflowWhenOpts{
+						ConnectionName: lc.conn.Name,
+						Query:          query,
+					},
+				})
 			},
 			scriptrt.AllowDuringValidation(),
 		),
@@ -331,7 +304,6 @@ func (lc *ServiceManagementLegacyConnection) transitionGraph(ctx workflow.Contex
 type LegacyRequest struct {
 	wi                  *WorkItem
 	isServiceManagement bool
-	rt                  *scriptrt.Runtime
 }
 
 func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
@@ -351,11 +323,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 				{Name: "comment", Doc: "Optional comment to add with attachment.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, file *scriptrt.File, comment string) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("attach must be called within a temporal context")
-				}
+			func(ctx workflow.Context, file *scriptrt.File, comment string) error {
 				return attachWithComment(ctx, lw.wi, file, comment)
 			}),
 
@@ -365,11 +333,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "attachments", Doc: "List of file attachments."},
 			},
-			func(t *starlark.Thread) ([]*scriptrt.File, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("attachments must be called within a temporal context")
-				}
+			func(ctx workflow.Context) ([]*scriptrt.File, error) {
 				return getAttachments(ctx, lw.wi)
 			}),
 
@@ -379,11 +343,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 				{Name: "comment", Doc: "The comment text."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, comment string) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("comment must be called within a temporal context")
-				}
+			func(ctx workflow.Context, comment string) error {
 				return addComment(ctx, lw.wi, comment)
 			}),
 
@@ -393,11 +353,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "comments", Doc: "List of Comment objects."},
 			},
-			func(t *starlark.Thread) ([]*Comment, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("comments must be called within a temporal context")
-				}
+			func(ctx workflow.Context) ([]*Comment, error) {
 				return getComments(ctx, lw.wi)
 			}),
 
@@ -408,11 +364,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 				{Name: "value", Doc: "The value to set for the field."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, fieldNameOrID string, value any) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("update_custom_field must be called within a temporal context")
-				}
+			func(ctx workflow.Context, fieldNameOrID string, value any) error {
 				return updateField(ctx, lw.wi, fieldNameOrID, value)
 			}),
 
@@ -424,11 +376,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "status", Doc: "The current status or first historical match."},
 			},
-			func(t *starlark.Thread, historical []string) (string, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return "", fmt.Errorf("status must be called within a temporal context")
-				}
+			func(ctx workflow.Context, historical []string) (string, error) {
 				return getStatus(ctx, lw, historical)
 			}),
 
@@ -440,11 +388,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 				{Name: "fields", Doc: "Optional fields to update during transition.", Optional: true, Default: map[string]any{}},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, state string, comment string, fields map[string]any) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("transition must be called within a temporal context")
-				}
+			func(ctx workflow.Context, state string, comment string, fields map[string]any) error {
 				return transitionState(ctx, lw.wi, state, comment, fields)
 			}),
 
@@ -456,11 +400,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "transformed", Doc: "The rendered template text."},
 			},
-			func(t *starlark.Thread, template string) (string, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return "", fmt.Errorf("transform must be called within a temporal context")
-				}
+			func(ctx workflow.Context, template string) (string, error) {
 				return transformWorkItem(ctx, lw.wi, template)
 			}),
 
@@ -469,15 +409,11 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 			[]scriptrt.Param{
 				{Name: "query", Doc: "The JQL query condition (e.g., 'status = CLOSED')."},
 				{Name: "timeout", Doc: "Optional timeout duration (e.g., '1h', '30m').", Optional: true, Default: ""},
-				{Name: "retry_timeout_fn", Doc: "Optional function to call on timeout. Should accept the work item and return bool.", Optional: true, Default: nil},
+				{Name: "retry_timeout_fn", Doc: "Optional function to call on timeout. It gets the work item, and returns True to keep waiting.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, query string, timeout string, retryTimeoutFn *starlark.Function) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("wait_for_change must be called within a temporal context")
-				}
-				return waitForChange(ctx, lw, query, timeout, retryTimeoutFn, t)
+			func(ctx workflow.Context, query string, timeout string, retryTimeoutFn scriptrt.Function) error {
+				return waitForChange(ctx, lw, query, timeout, retryTimeoutFn)
 			}),
 
 		"fields": scriptrt.MakeStarFn(
@@ -488,11 +424,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "field_values", Doc: "Dict mapping field names to their values."},
 			},
-			func(t *starlark.Thread, fields []string) (map[string]any, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("fields must be called within a temporal context")
-				}
+			func(ctx workflow.Context, fields []string) (map[string]any, error) {
 				return getFields(ctx, lw.wi, fields)
 			}),
 
@@ -500,7 +432,7 @@ func (lw *LegacyRequest) Attrs() scriptrt.StarDict {
 			[]scriptrt.Param{},
 			[]scriptrt.Return{
 				{Name: "workitem", Doc: "The jira.open() work item."},
-			}, func(t *starlark.Thread) (*WorkItem, error) {
+			}, func() (*WorkItem, error) {
 				return lw.wi, nil
 			}),
 	}

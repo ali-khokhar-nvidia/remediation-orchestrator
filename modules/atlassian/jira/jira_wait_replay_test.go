@@ -20,25 +20,13 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestWaitForChangeReplaysRepeatedRegistrations(t *testing.T) {
 	const name = "legacy-ticket-wait"
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
-	session, err := rt.LoadScript(&scriptrt.Script{Name: "retry.star", Contents: "def retry():\n    return True\n"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	value, err := session.GetGlobal("retry")
-	if err != nil {
-		t.Fatal(err)
-	}
 	replayer := worker.NewWorkflowReplayer()
-	replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
-		return waitForChange(ctx, &LegacyRequest{wi: &WorkItem{ConnectionName: "example", Key: "TEST-1", ID: "1"}}, "status = Done", "1s", value.(*starlark.Function), &starlark.Thread{Name: "retry"})
-	}, workflow.RegisterOptions{Name: name})
+	request := &LegacyRequest{wi: &WorkItem{ConnectionName: "example", Key: "TEST-1", ID: "1"}}
+	replayer.RegisterWorkflowWithOptions(waitInScript(t, request, "def retry(request):\n    return True\ndef main():\n    ticket().wait_for_change('status = Done', timeout = '1s', retry_timeout_fn = retry)\n", nil), workflow.RegisterOptions{Name: name})
 	h := &historypb.History{Events: []*historypb.HistoryEvent{{
 		EventId: 1, EventType: enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
 		Attributes: &historypb.HistoryEvent_WorkflowExecutionStartedEventAttributes{WorkflowExecutionStartedEventAttributes: &historypb.WorkflowExecutionStartedEventAttributes{

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -21,7 +22,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestFieldsToRevisions(t *testing.T) {
@@ -120,34 +120,49 @@ func TestFieldsToRevisions(t *testing.T) {
 	}
 }
 
+// waitInScript returns a workflow that runs script, in which ticket() is request.
+// builtins are extra functions for the script.
+func waitInScript(t *testing.T, request *LegacyRequest, script string, builtins scriptrt.StarDict) func(workflow.Context) error {
+	t.Helper()
+	functions := scriptrt.StarDict{"ticket": scriptrt.MakeStarFn("The request.", nil, []scriptrt.Return{{Name: "request"}},
+		func() (*LegacyRequest, error) { return request, nil })}
+	maps.Copy(functions, builtins)
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(scriptrt.ModuleFunc(
+		"Test functions.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict { return functions }, (&Module{}).StarTypes()...))))
+	session, err := rt.LoadScript(&scriptrt.Script{Name: "wait.star", Contents: script})
+	if err != nil {
+		t.Fatal(err)
+	}
+	main, err := session.GetGlobal("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(ctx workflow.Context) error {
+		_, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		return err
+	}
+}
+
 func TestWaitForChangeLifecycle(t *testing.T) {
 	for _, tc := range []struct {
 		name, callback, wantError string
 	}{
 		{"timeout", "", "timeout waiting for JQL"},
-		{"false", "def retry():\n    return False\n", "retry function returned false"},
-		{"error", "def retry():\n    return 1 // 0\n", "retry function failed"},
-		{"type", "def retry():\n    return 1\n", "retry function must return bool"},
-		{"arity", "def retry(a, b):\n    return True\n", "retry function must accept 0 or 1"},
-		{"cancel", "def retry():\n    return True\n", "canceled"},
+		{"false", "def retry(request):\n    return False\n", "retry function returned false"},
+		{"error", "def retry(request):\n    return 1 // 0\n", "retry function failed"},
+		{"type", "def retry(request):\n    return 1\n", "retry function must return bool"},
+		{"no parameter", "def retry():\n    return True\n", "accepts no arguments (1 given)"},
+		{"arity", "def retry(a, b):\n    return True\n", "missing 1 argument (b)"},
+		{"cancel", "def retry(request):\n    return True\n", "canceled"},
 		{"create failure", "", "failed to create signal"},
 		{"cleanup failure", "", ""},
-		{"legacy", "def retry():\n    return True\n", ""},
+		{"legacy", "def retry(request):\n    return True\n", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
-			var retry *starlark.Function
+			script := "def main():\n    ticket().wait_for_change('status = Done', timeout = '1s')\n"
 			if tc.callback != "" {
-				rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
-				session, err := rt.LoadScript(&scriptrt.Script{Name: "retry.star", Contents: tc.callback})
-				if err != nil {
-					t.Fatal(err)
-				}
-				value, err := session.GetGlobal("retry")
-				if err != nil {
-					t.Fatal(err)
-				}
-				retry = value.(*starlark.Function)
+				script = tc.callback + "def main():\n    ticket().wait_for_change('status = Done', timeout = '1s', retry_timeout_fn = retry)\n"
 			}
 			if tc.name == "legacy" {
 				env.OnGetVersion("jira-wait-for-change-single-registration", workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
@@ -179,10 +194,8 @@ func TestWaitForChangeLifecycle(t *testing.T) {
 			case "legacy":
 				env.RegisterDelayedCallback(func() { env.SignalWorkflow("wait-3", nil) }, 2500*time.Millisecond)
 			}
-			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				request := &LegacyRequest{wi: &WorkItem{ConnectionName: "example", Key: "TEST-1", ID: "1"}}
-				return waitForChange(ctx, request, "status = Done", "1s", retry, &starlark.Thread{Name: "retry"})
-			})
+			request := &LegacyRequest{wi: &WorkItem{ConnectionName: "example", Key: "TEST-1", ID: "1"}}
+			env.ExecuteWorkflow(waitInScript(t, request, script, nil))
 			err := env.GetWorkflowError()
 			if tc.wantError == "" && err != nil || tc.wantError != "" && (err == nil || !strings.Contains(err.Error(), tc.wantError)) {
 				t.Fatalf("error = %v, want %q", err, tc.wantError)
@@ -507,54 +520,15 @@ func TestCommentRevisionToLegacy(t *testing.T) {
 
 func TestWaitForChangeRetryReceivesOriginalRequest(t *testing.T) {
 	var captured *LegacyRequest
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(scriptrt.ModuleFunc(
-			"Test callback capture.",
-			func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
-				return scriptrt.StarDict{
-					"capture_request": scriptrt.MakeStarFn(
-						"Capture a request.",
-						[]scriptrt.Param{{Name: "request", Doc: "The request passed to the retry callback."}},
-						[]scriptrt.Return{{Name: "retry"}},
-						func(_ *starlark.Thread, value starlark.Value) (bool, error) {
-							goValue, err := scriptrt.FromStarValue(value)
-							if err != nil {
-								return false, err
-							}
-							var ok bool
-							captured, ok = goValue.(*LegacyRequest)
-							if !ok {
-								return false, fmt.Errorf("callback argument type = %T, want *LegacyRequest", goValue)
-							}
-							return false, nil
-						},
-					),
-				}
-			},
-			(&Module{}).StarTypes()...,
-		)),
-	))
-	session, err := rt.LoadScript(&scriptrt.Script{
-		Name: "retry.star",
-		Contents: `
-def retry(request):
-    return capture_request(request)
-`,
-	})
-	if err != nil {
-		t.Fatalf("loading retry callback: %v", err)
-	}
-	retryValue, err := session.GetGlobal("retry")
-	if err != nil {
-		t.Fatalf("getting retry callback: %v", err)
-	}
-	retry, ok := retryValue.(*starlark.Function)
-	if !ok {
-		t.Fatalf("retry callback type = %T, want *starlark.Function", retryValue)
-	}
-
+	capture := scriptrt.StarDict{"capture_request": scriptrt.MakeStarFn("Capture a request.",
+		[]scriptrt.Param{{Name: "request", Doc: "The request passed to the retry function."}},
+		[]scriptrt.Return{{Name: "retry"}},
+		func(request *LegacyRequest) (bool, error) {
+			captured = request
+			return false, nil
+		})}
 	request := (&ServiceManagementLegacyConnection{
-		conn:          &Connection{session: session},
+		conn:          &Connection{},
 		serviceDeskID: 1,
 	}).legacyRequest(&WorkItem{ConnectionName: "test", Key: "DEMO-1", ID: "10001"})
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
@@ -571,9 +545,7 @@ def retry(request):
 		activity.RegisterOptions{Name: signalstore.ModuleName + "/" + signalstore.ActivityNameRemoveSignal},
 	)
 
-	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		return waitForChange(ctx, request, "key = PARITY-IMPOSSIBLE", "1ms", retry, &starlark.Thread{Name: "retry"})
-	})
+	env.ExecuteWorkflow(waitInScript(t, request, "def retry(request):\n    return capture_request(request)\ndef main():\n    ticket().wait_for_change('status = Done', timeout = '1s', retry_timeout_fn = retry)\n", capture))
 	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "retry function returned false") {
 		t.Fatalf("waitForChange error = %v", err)
 	}
@@ -583,38 +555,23 @@ def retry(request):
 	if !captured.isServiceManagement {
 		t.Fatal("retry callback request lost service management ownership")
 	}
-	if captured.rt != rt {
-		t.Fatal("retry callback request lost its script runtime")
-	}
 }
 
 func TestWaitForChangeReusesRegistration(t *testing.T) {
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	created, removed := 0, 0
 	callbacks := 0
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(scriptrt.ModuleFunc(
-		"Test retry callback.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
-			return scriptrt.StarDict{"retry_pause": scriptrt.MakeStarFn("Allow a signal during the retry callback.", nil, []scriptrt.Return{{Name: "retry"}}, func(ctx workflow.Context) (bool, error) {
-				callbacks++
-				if callbacks == 2 {
-					env.RegisterDelayedCallback(func() {
-						env.SignalWorkflow(fmt.Sprintf("wait-%d", created), nil)
-						env.SignalWorkflow("retry-finished", nil)
-					}, 0)
-					workflow.GetSignalChannel(ctx, "retry-finished").Receive(ctx, nil)
-				}
-				return true, nil
-			})}
-		},
-	))))
-	session, err := rt.LoadScript(&scriptrt.Script{Name: "retry.star", Contents: "def retry():\n    return retry_pause()\n"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	value, err := session.GetGlobal("retry")
-	if err != nil {
-		t.Fatal(err)
-	}
+	pause := scriptrt.StarDict{"retry_pause": scriptrt.MakeStarFn("Allow a signal during the retry callback.", nil, []scriptrt.Return{{Name: "retry"}}, func(ctx workflow.Context) (bool, error) {
+		callbacks++
+		if callbacks == 2 {
+			env.RegisterDelayedCallback(func() {
+				env.SignalWorkflow(fmt.Sprintf("wait-%d", created), nil)
+				env.SignalWorkflow("retry-finished", nil)
+			}, 0)
+			workflow.GetSignalChannel(ctx, "retry-finished").Receive(ctx, nil)
+		}
+		return true, nil
+	})}
 	request := &LegacyRequest{wi: &WorkItem{ConnectionName: "example", Key: "TEST-1", ID: "1"}}
 	env.RegisterActivityWithOptions(func(context.Context, map[string]any) (*signalstore.CreateSignalResult, error) {
 		created++
@@ -627,11 +584,7 @@ func TestWaitForChangeReusesRegistration(t *testing.T) {
 		}
 		return &signalstore.RemoveSignalResult{}, nil
 	}, activity.RegisterOptions{Name: "signalstore/remove_signal"})
-	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		thread := &starlark.Thread{Name: "retry"}
-		scriptrt.WithTemporalThreadModifier(ctx)(thread)
-		return waitForChange(ctx, request, "status = Done", "1s", value.(*starlark.Function), thread)
-	})
+	env.ExecuteWorkflow(waitInScript(t, request, "def retry(request):\n    return retry_pause()\ndef main():\n    ticket().wait_for_change('status = Done', timeout = '1s', retry_timeout_fn = retry)\n", pause))
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}

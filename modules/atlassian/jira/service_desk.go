@@ -10,7 +10,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // ServiceDesk is a JSM service desk handle: the entry point for the SM
@@ -29,23 +28,7 @@ type ServiceDesk struct {
 	ServiceDeskID  string
 }
 
-// Resolve fills ProjectKey from the SM API if not already set. Idempotent.
-func (sd *ServiceDesk) Resolve(ctx workflow.Context) error {
-	if sd.ProjectKey != "" {
-		return nil
-	}
-	result, err := executeSMGetServiceDesk(ctx, sd.ConnectionName, sd.ServiceDeskID)
-	if err != nil {
-		return err
-	}
-	sd.ProjectKey = result.ProjectKey
-	return nil
-}
-
 func (sd *ServiceDesk) EnsureRequest(ctx workflow.Context, query string, create []*messaging.Revision) (*WorkItem, error) {
-	if err := sd.Resolve(ctx); err != nil {
-		return nil, err
-	}
 	scoped := ensureJQL(query)
 	if scoped != "" {
 		scoped = scopedJQL(fmt.Sprintf("project = %s", sd.ProjectKey), scoped)
@@ -71,9 +54,6 @@ func (sd *ServiceDesk) EnsureRequest(ctx workflow.Context, query string, create 
 }
 
 func (sd *ServiceDesk) SearchRequests(ctx workflow.Context, jql string) ([]*WorkItem, error) {
-	if err := sd.Resolve(ctx); err != nil {
-		return nil, err
-	}
 	conn := &Connection{Name: sd.ConnectionName}
 	return conn.SearchWorkItems(ctx, scopedJQL(fmt.Sprintf("project = %s", sd.ProjectKey), jql))
 }
@@ -81,9 +61,6 @@ func (sd *ServiceDesk) SearchRequests(ctx workflow.Context, jql string) ([]*Work
 // Info returns project metadata (project type, name, etc.). Includes
 // service_desk_id so callers don't have to look it up twice.
 func (sd *ServiceDesk) Info(ctx workflow.Context) (*SpaceInfo, error) {
-	if err := sd.Resolve(ctx); err != nil {
-		return nil, err
-	}
 	return fetchSpaceInfo(ctx, sd.ConnectionName, sd.ProjectKey)
 }
 
@@ -120,7 +97,7 @@ func (sd *ServiceDesk) Attrs() scriptrt.StarDict {
 				{Doc: "Request type id (int) or name (string).", Name: "name_or_id"},
 			},
 			[]scriptrt.Return{{Doc: "A RequestTypeScope for the given request type.", Name: "request_type"}},
-			func(t *starlark.Thread, nameOrID any) (*RequestTypeScope, error) {
+			func(nameOrID any) (*RequestTypeScope, error) {
 				id, name, err := coerceIDOrName(nameOrID, "request_type")
 				if err != nil {
 					return nil, err

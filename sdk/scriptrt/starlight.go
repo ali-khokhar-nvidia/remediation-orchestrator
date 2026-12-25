@@ -554,8 +554,8 @@ func toGoFnArguments(rt *Runtime, thread *starlark.Thread, functionName string, 
 	optional := rvs[len(bound.requiredValues):]
 	for _, kwarg := range bound.optionalKeywords {
 		param := signature.optionalParams[kwarg.index]
-		if param.ReflectType == reflect.TypeFor[*Callback]() && kwarg.value == starlark.None {
-			// The only valid callback default is nil.
+		if isFunctionParam(param.ReflectType) && kwarg.value == starlark.None {
+			// The only valid default for a function is nil.
 			continue
 		}
 		value, err := convertStarArgument(rt, thread, kwarg.value, param.ReflectType)

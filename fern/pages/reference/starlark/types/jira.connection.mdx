@@ -90,7 +90,7 @@ Get a JSM service desk handle. Entry point for SM-portal operations (creating cu
 ## space
 
 <StarlarkMember signature="jira.Connection.space(key)">
-Get a project handle by key. At workflow time, looks up the project to confirm it exists. At load time, returns a sparse handle (project key only); the API call happens lazily when a leaf method first needs metadata. Space exposes the standard issue API — for JSM service-desk operations (creating customer requests with proper request-type routing), use service\_desk(sd\_id).
+Get a project handle by key. Looks up the project to confirm it exists. Space exposes the standard issue API — for JSM service-desk operations (creating customer requests with proper request-type routing), use service\_desk(sd\_id).
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="key" type="string">Project key (alphanumeric, e.g. "DEMO").</StarlarkParam>

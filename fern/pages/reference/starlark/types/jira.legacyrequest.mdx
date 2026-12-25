@@ -168,7 +168,7 @@ Wait for the work item to match a JQL condition.
 <StarlarkParams label="Parameters">
 <StarlarkParam name="query" type="string">The JQL query condition (e.g., 'status = CLOSED').</StarlarkParam>
 <StarlarkParam name="timeout" type="string" optional>Optional timeout duration (e.g., '1h', '30m').</StarlarkParam>
-<StarlarkParam name="retry_timeout_fn" type="function" optional>Optional function to call on timeout. Should accept the work item and return bool.</StarlarkParam>
+<StarlarkParam name="retry_timeout_fn" type="function" optional>Optional function to call on timeout. It gets the work item, and returns True to keep waiting.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>

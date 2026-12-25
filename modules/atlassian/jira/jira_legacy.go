@@ -5,14 +5,11 @@ package jira
 
 import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // LegacyNamespace provides the jira.legacy namespace for standard Jira Cloud / on-prem instances.
 // Use jira.sm.legacy instead when talking to a Jira Service Management server.
-type LegacyNamespace struct {
-	session *scriptrt.Session
-}
+type LegacyNamespace struct{}
 
 func (ln *LegacyNamespace) Attrs() scriptrt.StarDict {
 	return scriptrt.StarDict{
@@ -28,7 +25,7 @@ func (ln *LegacyNamespace) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "connection", Doc: "A connection with jirasm-compatible methods."},
 			},
-			func(t *starlark.Thread, name, projectKey, issueTypeName string, defaultCreateFields, defaultQueryFields map[string]any) (*ServiceManagementLegacyConnection, error) {
+			func(name, projectKey, issueTypeName string, defaultCreateFields, defaultQueryFields map[string]any) (*ServiceManagementLegacyConnection, error) {
 				effectiveCreate := make(map[string]any, len(defaultCreateFields)+2)
 				for k, v := range defaultCreateFields {
 					effectiveCreate[k] = v
@@ -43,7 +40,7 @@ func (ln *LegacyNamespace) Attrs() scriptrt.StarDict {
 				effectiveQuery["project"] = projectKey
 
 				return &ServiceManagementLegacyConnection{
-					conn:                &Connection{Name: name, session: ln.session},
+					conn:                &Connection{Name: name},
 					defaultCreateFields: effectiveCreate,
 					defaultQueryFields:  effectiveQuery,
 				}, nil

@@ -10,10 +10,8 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type ConnectionInfo struct {
@@ -43,11 +41,6 @@ func (ci *ConnectionInfo) Attrs() scriptrt.StarDict {
 type Connection struct {
 	Name        string
 	PublicRoles []string
-
-	// session is the script-load session, used by start_workflow_when to
-	// register entrypoints. Set only by jira.open(); zero on runtime
-	// constructions (workflow callbacks, scope helpers).
-	session *scriptrt.Session
 }
 
 // coerceID accepts a Starlark id argument as either int or
@@ -90,7 +83,7 @@ func connectionFn(connectionName string) scriptrt.StarFn {
 	return scriptrt.MakeStarFn("Get the Jira connection backing this scope.",
 		nil,
 		[]scriptrt.Return{{Name: "connection", Doc: "A Jira connection handle."}},
-		func(t *starlark.Thread) (*Connection, error) {
+		func() (*Connection, error) {
 			return &Connection{Name: connectionName}, nil
 		},
 		scriptrt.AllowDuringValidation(),
@@ -172,11 +165,7 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 		"info": scriptrt.MakeStarFn("Get server information about this connection.", nil,
 			[]scriptrt.Return{
 				{Doc: "The server information", Name: "info"},
-			}, func(t *starlark.Thread) (*ConnectionInfo, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("workitem must be called within a temporal context")
-				}
+			}, func(ctx workflow.Context) (*ConnectionInfo, error) {
 				return conn.ServerInfo(ctx)
 			}),
 
@@ -197,11 +186,7 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 			},
 			[]scriptrt.Return{
 				{Doc: "A work item", Name: "workitem"},
-			}, func(t *starlark.Thread, query string, create []*messaging.Revision) (*WorkItem, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("workitem must be called within a temporal context")
-				}
+			}, func(ctx workflow.Context, query string, create []*messaging.Revision) (*WorkItem, error) {
 				return conn.EnsureWorkItem(ctx, query, create)
 			}),
 
@@ -211,28 +196,18 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 			},
 			[]scriptrt.Return{
 				{Doc: "A list of work items matching the query", Name: "workitems"},
-			}, func(t *starlark.Thread, jql string) ([]*WorkItem, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("workitems must be called within a temporal context")
-				}
+			}, func(ctx workflow.Context, jql string) ([]*WorkItem, error) {
 				return conn.SearchWorkItems(ctx, jql)
 			}),
 
-		"space": scriptrt.MakeStarFn("Get a project handle by key. At workflow time, looks up the project to confirm it exists. At load time, returns a sparse handle (project key only); the API call happens lazily when a leaf method first needs metadata. Space exposes the standard issue API — for JSM service-desk operations (creating customer requests with proper request-type routing), use service_desk(sd_id).",
+		"space": scriptrt.MakeStarFn("Get a project handle by key. Looks up the project to confirm it exists. Space exposes the standard issue API — for JSM service-desk operations (creating customer requests with proper request-type routing), use service_desk(sd_id).",
 			[]scriptrt.Param{
 				{Doc: "Project key (alphanumeric, e.g. \"DEMO\").", Name: "key"},
 			},
 			[]scriptrt.Return{
 				{Doc: "A Space handle.", Name: "space"},
-			}, func(t *starlark.Thread, key string) (*Space, error) {
-				if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return conn.Space(ctx, key)
-				}
-				return &Space{
-					ConnectionName: conn.Name,
-					ProjectKey:     key,
-				}, nil
+			}, func(ctx workflow.Context, key string) (*Space, error) {
+				return conn.Space(ctx, key)
 			}),
 
 		"assets": scriptrt.MakeStarFn("Get an Atlassian Assets workspace scope.",
@@ -241,7 +216,7 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 			},
 			[]scriptrt.Return{
 				{Doc: "An AssetsWorkspace handle.", Name: "workspace"},
-			}, func(t *starlark.Thread, workspaceID string) (*AssetsWorkspace, error) {
+			}, func(workspaceID string) (*AssetsWorkspace, error) {
 				return &AssetsWorkspace{ConnectionName: conn.Name, WorkspaceID: workspaceID}, nil
 			}),
 
@@ -251,18 +226,12 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 			},
 			[]scriptrt.Return{
 				{Doc: "A ServiceDesk handle.", Name: "service_desk"},
-			}, func(t *starlark.Thread, id any) (*ServiceDesk, error) {
+			}, func(ctx workflow.Context, id any) (*ServiceDesk, error) {
 				sdID, err := coerceID(id, "service_desk")
 				if err != nil {
 					return nil, err
 				}
-				if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					return conn.ServiceDesk(ctx, sdID)
-				}
-				return &ServiceDesk{
-					ConnectionName: conn.Name,
-					ServiceDeskID:  sdID,
-				}, nil
+				return conn.ServiceDesk(ctx, sdID)
 			}),
 	}
 	attrs["start_workflow_when"] = scriptrt.MakeStarFn(
@@ -273,14 +242,8 @@ func (conn *Connection) Attrs() scriptrt.StarDict {
 			{Name: "query", Doc: "The JQL query to check. Passed through verbatim."},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, callbackName string, wf *scriptrt.Workflow, query string) error {
-			if _, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-				return fmt.Errorf("cannot call start_workflow_when from a temporal workflow")
-			}
-			if conn.session == nil {
-				return fmt.Errorf("start_workflow_when requires a script-load session")
-			}
-			return core.RegisterEntrypoint(conn.session, wf, callbackName, scriptrt.EntrypointTypeOnJiraRequestQuery, nil, map[string]any{
+		func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, query string) error {
+			return d.Trigger(wf, callbackName, scriptrt.EntrypointTypeOnJiraRequestQuery, nil, map[string]any{
 				"opts": startWorkflowWhenOpts{
 					ConnectionName: conn.Name,
 					Query:          query,

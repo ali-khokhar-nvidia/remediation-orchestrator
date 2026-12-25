@@ -204,7 +204,7 @@ func (wi *WorkItem) Attrs() scriptrt.StarDict {
 			[]scriptrt.Param{},
 			[]scriptrt.Return{
 				{Name: "connection", Doc: "The connection for this work item."},
-			}, func(t *starlark.Thread) (*Connection, error) {
+			}, func() (*Connection, error) {
 				return &Connection{Name: wi.ConnectionName}, nil
 			}),
 		"read": scriptrt.MakeStarFn("Get the changes to the work item.",
@@ -260,7 +260,7 @@ func (wi *WorkItem) Attrs() scriptrt.StarDict {
 			},
 			[]scriptrt.Return{
 				{Name: "event_source", Doc: "An event source suitable for use as a key in patterns.select() cases."},
-			}, func(t *starlark.Thread, jql string) (*WorkItemCaseJQLEventSource, error) {
+			}, func(jql string) (*WorkItemCaseJQLEventSource, error) {
 				return &WorkItemCaseJQLEventSource{
 					workItem: wi,
 					jql:      strings.TrimSpace(jql),
@@ -407,7 +407,7 @@ func (s *WorkItemCaseJQLEventSource) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "value", Doc: "The JQL that matched, or the payload sent with the signal."},
 			},
-			func(t *starlark.Thread) (string, error) {
+			func() (string, error) {
 				return s.receivedValue, nil
 			}),
 	}

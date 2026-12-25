@@ -255,15 +255,15 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 		if param.Optional {
 			seenOptional = true
 			if param.Default == nil {
-				if t == reflect.TypeFor[*starlark.Function]() || t == reflect.TypeFor[*Callback]() || t == reflect.TypeFor[FuncOrValue]() {
+				if t == reflect.TypeFor[*starlark.Function]() || isFunctionParam(t) || t == reflect.TypeFor[FuncOrValue]() {
 					param.Default = reflect.Zero(t).Interface()
 				} else if t != reflect.TypeFor[starlark.Callable]() {
 					return nil, fmt.Errorf("optional param %s must have a default value", param.Name)
 				}
 			} else if defaultType := reflect.TypeOf(param.Default); !defaultType.AssignableTo(t) {
 				return nil, fmt.Errorf("default value for param %s with type %s is not assignable to function param type %s", param.Name, defaultType, t)
-			} else if t == reflect.TypeFor[*Callback]() && param.Default != (*Callback)(nil) {
-				return nil, fmt.Errorf("callback param %s can only default to nil", param.Name)
+			} else if isFunctionParam(t) && !reflect.ValueOf(param.Default).IsNil() {
+				return nil, fmt.Errorf("function param %s can only default to nil", param.Name)
 			}
 		} else if seenOptional {
 			return nil, fmt.Errorf("optional params must come after required params")
@@ -290,6 +290,11 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 	}
 
 	return paramTypes, nil
+}
+
+// isFunctionParam reports whether a script passes a function for a parameter of type t.
+func isFunctionParam(t reflect.Type) bool {
+	return t == reflect.TypeFor[*Callback]() || t == reflect.TypeFor[Function]()
 }
 
 // canHoldFunction reports whether a parameter of type t can hold a Function.
@@ -392,8 +397,8 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - Use Function for a script's function that is called right away. Use FuncOrValue or Dict
 //     when a script can pass functions and plain values. All three need workflow.Context.
 //   - Use *Callback for functions registered during file evaluation and invoked later.
-//     An optional *Callback defaults to nil and accepts None.
-//   - Optional parameters must provide default values except for *Callback, FuncOrValue, *starlark.Function and starlark.Callable.
+//   - An optional Function or *Callback defaults to nil and accepts None.
+//   - Optional parameters must provide default values except for functions, FuncOrValue and starlark.Callable.
 //     Use immutable values or containers of such values. Each call gets private copies of
 //     mutable Go maps and slices and Starlark lists, dictionaries and sets. Frozen containers
 //     stay read-only. Slice copies include only visible elements. Identical slice views share

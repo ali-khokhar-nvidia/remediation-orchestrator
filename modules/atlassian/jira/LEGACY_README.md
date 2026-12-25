@@ -54,15 +54,22 @@ conn = jira.legacy.open("example", "DEMO", "Example Support Request")
 ticket = conn.create_request("Summary", fields={...})
 ```
 
-All method signatures are identical between the two and match the old jirasm interface.
+All method signatures are identical between the two and match the old jirasm interface. These work differently than in jirasm:
+
+- The `retry_timeout_fn` of `wait_for_change` must take the work item. A function without parameters fails the wait, but only when the timeout is reached.
+- `wait_for_change` needs a query. With an empty one, jirasm waited for any status change. Here the wait times out.
+- `start_workflow_when` searches with your query only. jirasm added the project, the issue type and the request type of the connection.
+- The workflow that `start_workflow_when` starts gets a `WorkItem` of the modern interface. Call `conn.get_request(item.key)` for the ticket with the methods below.
+- `ticket.transform()` isn't implemented and always fails.
 
 ### Checklist
 
 1. Add `[modules.jira.connections.<name>]` config
 2. Choose `jira.sm.legacy` (keep numeric IDs) or `jira.legacy` (translate to string names)
 3. Replace `jirasm_name.` with `conn = jira.*.legacy.open(...); conn.`
-4. Test workflows in development before deploying
-5. Optionally migrate to the modern revision-based interface (`jira.open()`) once stable
+4. Go through the differences above, first the parameter of every `retry_timeout_fn`
+5. Test workflows in development before deploying
+6. Optionally migrate to the modern revision-based interface (`jira.open()`) once stable
 
 ### Rollback
 
@@ -174,11 +181,11 @@ tickets = conn.query_requests('status != "CLOSED" AND assignee = currentUser()')
 Registers a workflow to run when work items match a JQL query. Must be called at registration time (top-level of a workflow script), not during workflow execution.
 
 - `callback_name` (string): name for this registration
-- `workflow` (Workflow): workflow to execute
-- `query` (string): JQL to match
+- `workflow` (Workflow): workflow to execute. It takes one argument, a `WorkItem` of the modern interface
+- `query` (string): JQL to match, in every project that the connection can read
 
 ```python
-conn.start_workflow_when("triage", handle_new_ticket, 'status = "Open"')
+conn.start_workflow_when("triage", handle_new_ticket, 'project = "DEMO" AND status = "Open"')
 ```
 
 #### `conn.transition_graph()`
@@ -278,7 +285,7 @@ Waits for the work item to match a JQL condition.
 
 - `query` (string): JQL condition
 - `timeout` (string, optional): duration e.g. `"1h"`, `"30m"`; defaults to one week
-- `retry_timeout_fn` (function, optional): called on timeout with the work item; return `True` to retry, `False` to stop
+- `retry_timeout_fn` (function, optional): called on timeout with the work item, which it must take; return `True` to retry, `False` to stop
 
 ```python
 ticket.wait_for_change('status = "APPROVED"', timeout="4h")
@@ -291,7 +298,7 @@ ticket.wait_for_change('status = "RESOLVED"', timeout="1h", retry_timeout_fn=sho
 
 #### `ticket.transform(template)`
 
-Renders a Go template against the work item fields.
+Not implemented. The call always fails.
 
 ## Examples
 

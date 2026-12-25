@@ -33,9 +33,12 @@ func (functionModule) StarTypes() []StarType { return nil }
 func (functionModule) Bindings() StarDict {
 	return StarDict{
 		"retry": MakeStarFn("Call a retry function.",
-			[]Param{{Name: "fn", Doc: "The function."}},
+			[]Param{{Name: "fn", Doc: "The function.", Optional: true, Default: nil}},
 			[]Return{{Name: "again", Doc: "Its result."}},
 			func(ctx workflow.Context, fn Function) (string, error) {
+				if fn == nil {
+					return "no function", nil
+				}
 				again, err := fn(ctx, "node-1")
 				return fmt.Sprint(again), err
 			}),
@@ -96,6 +99,8 @@ func TestModuleCallsScriptFunction(t *testing.T) {
 		"gets the arguments": {body: `return m.retry(fn = lambda node: node == "node-1")`, want: "True"},
 		"must take them":     {body: `return m.change(lambda: "none")`, wantErr: "accepts no arguments (2 given)"},
 		"must take them all": {body: `return m.change(lambda after: after)`, wantErr: "accepts 1 positional argument (2 given)"},
+		"is optional":        {body: `return m.retry()`, want: "no function"},
+		"accepts None":       {body: `return m.retry(fn = None)`, want: "no function"},
 		"too many arguments": {body: `return m.retry(fn = lambda a, b: True)`, wantErr: "missing 1 argument (b)"},
 		"not a function":     {body: `return m.retry(fn = "yes")`, wantErr: "expected function, got string"},
 		"fails":              {body: `return m.retry(fn = lambda node: fail("broken"))`, wantErr: "broken"},
@@ -212,12 +217,15 @@ func TestFunctionInCoroutineRunsUnderTheHooks(t *testing.T) {
 	}
 }
 
-type takesFunction struct{ fn any }
+type takesFunction struct {
+	fn       any
+	defaults any
+}
 
 func (takesFunction) Doc() string           { return "Takes a function." }
 func (takesFunction) StarTypes() []StarType { return nil }
 func (m takesFunction) Bindings() StarDict {
-	return StarDict{"take": MakeStarFn("Take a function.", []Param{{Name: "fn", Doc: "The function."}}, nil, m.fn)}
+	return StarDict{"take": MakeStarFn("Take a function.", []Param{{Name: "fn", Doc: "The function.", Optional: m.defaults != nil, Default: m.defaults}}, nil, m.fn)}
 }
 
 // A script function has one Go type, so any other function type stops startup.
@@ -237,6 +245,16 @@ func TestScriptFunctionParamTypes(t *testing.T) {
 				t.Errorf("LoadModules() = %v, want %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestScriptFunctionDefault(t *testing.T) {
+	err := NewRuntime(slogt.New(t)).LoadModules(NewModules(WithModule("m", takesFunction{
+		fn:       func(workflow.Context, Function) error { return nil },
+		defaults: Function(func(workflow.Context, ...any) (starlark.Value, error) { return nil, nil }),
+	})))
+	if want := "function param fn can only default to nil"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("LoadModules() = %v, want %q", err, want)
 	}
 }
 
