@@ -747,6 +747,7 @@ func (s *Session) RegisterWorkflow(
 	}
 
 	wf := &Workflow{
+		rt:             s.rt,
 		Name:           fn.Name(),
 		Script:         s.script.Name,
 		MainFn:         fn,

@@ -42,7 +42,7 @@ var (
 	_ LaunchLifecycle = (*testModule)(nil)
 )
 
-func (*testModule) ValidateRegistration(*scriptrt.Session, *scriptrt.Workflow) error {
+func (*testModule) ValidateRegistration(*scriptrt.Workflow) error {
 	return nil
 }
 
@@ -160,10 +160,6 @@ func TestOnFactInvalidRegistrations(t *testing.T) {
 		{"wrong match type", `breakfix.on_fact("cb", wf, "slurm", slurm.facts.node_state, match={"state": 1})`, "must be strings"},
 		{"match is not a dictionary", `breakfix.on_fact("cb", wf, "slurm", slurm.facts.node_state, match="ready")`, "must be a dictionary"},
 		{"wrong workflow type", `breakfix.on_fact("cb", handle_fact, "slurm", slurm.facts.node_state)`, "couldn't convert"},
-		{"nested registration", `
-def setup():
-    breakfix.on_fact("cb", wf, "slurm", slurm.facts.node_state)
-setup()`, "must be called at script top level"},
 		{"duplicate callback", `
 breakfix.on_fact("cb", wf, "slurm", slurm.facts.node_state)
 breakfix.on_fact("cb", wf, "inventory", inventory.facts.rack_ready)`, "already registered"},
@@ -207,7 +203,7 @@ def runtime_registration():
 		return err
 	})
 	err := env.GetWorkflowError()
-	if err == nil || !strings.Contains(err.Error(), "cannot call on_fact from a temporal workflow") {
+	if err == nil || !strings.Contains(err.Error(), "on_fact can only be called while a script loads") {
 		t.Fatalf("workflow error = %v", err)
 	}
 }
@@ -224,25 +220,22 @@ func TestNewControllerRequiresTypeAndLifecycle(t *testing.T) {
 	}
 }
 
-func TestOnFactRejectsUnloadedSource(t *testing.T) {
-	session, err := factRuntime(t).LoadScript(&scriptrt.Script{Name: "source.star", Contents: factWorkflowScript})
+func TestOnFactFromHelperFile(t *testing.T) {
+	helper := &scriptrt.Script{Name: "helper.star", Contents: `
+def setup(wf):
+    breakfix.on_fact("cb", wf, "slurm", slurm.facts.node_state)
+`}
+	script := &scriptrt.Script{Name: "main.star", Contents: `load("helper.star", "setup")` + factWorkflowScript + "setup(wf)\n"}
+	session, err := factRuntime(t).LoadScript(script, scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{helper.Name: helper}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	entrypoint, err := session.GetEntrypoint(scriptrt.EntrypointTypeHTTP, "handle_fact")
+	trigger, err := session.GetEntrypoint(scriptrt.EntrypointTypeOnFact, "cb")
 	if err != nil {
 		t.Fatal(err)
 	}
-	controller, err := NewController("breakfix", &testModule{}, workertest.NewRecordingWorker(), ControllerConfig{}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = controller.OnFact(session, "extra", entrypoint.Workflow(), Trigger{
-		Source: "extra", FactName: "ready",
-		Fact: &knowledge.Fact{System: "extra"},
-	})
-	if err == nil || !strings.Contains(err.Error(), "is not loaded") {
-		t.Fatalf("missing provider error = %v", err)
+	if trigger.ScriptName() != script.Name {
+		t.Errorf("the trigger belongs to %s, want %s", trigger.ScriptName(), script.Name)
 	}
 }
 

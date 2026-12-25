@@ -45,7 +45,7 @@ Every fact-driven workflow module must provide a controller through
 `OrchestrationController()`. Embedding `*orchestration.Controller` supplies that
 method and the common `on_fact()` function. Alternatively, the module can keep a
 named controller field, return it from the accessor, and forward its
-`ToStarDict()` and `ScheduleSpecs()` methods.
+`Bindings()` and `ScheduleSpecs()` methods.
 
 The module passes its orchestration type, `LaunchLifecycle`, worker,
 `ControllerConfig`, and runtime dependencies to `NewController`. Embedding the
@@ -66,7 +66,8 @@ validation and observation identity, and `reconcile.go` follows up pending runs.
 `run.go` defines the persisted `Run`, ingestion states, and `RunStore`.
 
 Every concrete module implements `LaunchLifecycle.ValidateRegistration` to check
-its expected workflow inputs during `OnFact`, before registration is saved.
+its expected workflow inputs when a script calls `on_fact`, before registration
+is saved.
 Modules needing no additional checks must still implement the method and
 return `nil`.
 
@@ -193,7 +194,7 @@ registration validation, workflow launch preparation, and best-effort outcome re
 
 ```go
 type LaunchLifecycle interface {
-    ValidateRegistration(*scriptrt.Session, *scriptrt.Workflow) error
+    ValidateRegistration(*scriptrt.Workflow) error
     PrepareFactLaunch(context.Context, *scriptrt.Entrypoint, Trigger, *knowledge.Fact, string) (*PreparedLaunch, error)
     FactLaunchSucceeded(context.Context, *PreparedLaunch, client.WorkflowRun) error
     FactLaunchFailed(context.Context, *PreparedLaunch, error) error
@@ -333,7 +334,7 @@ catalog, err := knowledgestar.NewFactCatalog(map[string]*knowledge.Fact{
 })
 ```
 
-The provider exposes `catalog` as `"facts"` in `ToStarDict()` and includes
+The provider exposes `catalog` as `"facts"` in `Bindings()` and includes
 `knowledgestar.StarTypes()` in its `StarTypes()` result. The `knowledgestar`
 package is imported from `sdk/knowledge/starlark`. The catalog snapshots its
 inputs. Its Starlark adapter exposes `name`, `system`, and
@@ -383,19 +384,19 @@ separate runs.
 | Argument | Meaning |
 | --- | --- |
 | `callback_name` | Required name, unique across all `on_fact` registrations in the script, including different workflow modules. |
-| `workflow` | Workflow object returned by `register_workflow`. |
-| `source` | Required loaded provider name; must equal the selector's `System`. |
+| `workflow` | Workflow object that this script registered, also through a helper's function. One that a helper file registered while it was loaded is refused. |
+| `source` | Required name of the system the fact comes from; must equal the selector's `System`. |
 | `fact` | Named Knowledge Graph selector selected from the provider's catalog. |
 | `match` | Optional dictionary of exact string property values; defaults to `{}`. Every specified property must match an observation value, in addition to the selector's fixed properties. |
 
-The controller validates names, selector shape, source availability and ownership,
-string match properties, top-level use, and duplicate callbacks. Match property
+The controller validates names, selector shape, that the source owns the selector,
+string match properties, and duplicate callbacks. Match property
 names must be nonempty; no declared property schema restricts their names.
 Misspelled match keys can therefore register but match no observations.
 Required properties and cardinality are not declared in the catalog.
 
 Registration runs during metadata validation and ordinary script loading, and
-rejects calls from a running Temporal workflow. Declarations reconstructed during
+rejects calls after the script has loaded. Declarations reconstructed during
 workflow script loading do not launch or persist an execution.
 
 Registration creates a `scriptrt.EntrypointTypeOnFact` entrypoint. Its `opts`

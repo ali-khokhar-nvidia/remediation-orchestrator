@@ -81,7 +81,7 @@ Look up a saved request in the current tenant. Returns None if it is not found. 
 ## on_fact
 
 <StarlarkMember signature="screentestfact.on_fact(callback_name, workflow, source, fact, match?)">
-Register a workflow for a provider fact during top-level script loading.
+Register a workflow for a provider fact while the script loads.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="callback_name" type="string">Unique callback name within this script's on\_fact registrations.</StarlarkParam>

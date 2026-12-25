@@ -77,7 +77,11 @@ func TestValidateRegistration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = (&Module{}).ValidateRegistration(session, &scriptrt.Workflow{MainFn: value.(*starlark.Function)})
+			wf, err := session.RegisterWorkflow(value.(*starlark.Function), nil, nil, nil, nil, 0, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = (&Module{}).ValidateRegistration(wf)
 			if (err == nil) != tc.valid {
 				t.Fatalf("registration error = %v, want valid=%t", err, tc.valid)
 			}
@@ -387,7 +391,7 @@ func TestGetRequestBindingReturnsTenantSettingsOrNone(t *testing.T) {
 
 	logger := slogt.New(t)
 	rt := scriptrt.NewRuntime(logger)
-	binding, err := m.ToStarDict(nil, logger)["get_request"].ToStarValue(rt, ModuleName+".get_request")
+	binding, err := m.Bindings()["get_request"].ToStarValue(rt, ModuleName+".get_request")
 	if err != nil {
 		t.Fatal(err)
 	}

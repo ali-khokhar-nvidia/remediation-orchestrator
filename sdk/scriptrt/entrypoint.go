@@ -28,6 +28,20 @@ type Workflow struct {
 
 	MaxConcurrency int
 	CircuitBreaker *CircuitBreaker
+
+	rt *Runtime
+}
+
+// ArgTypes returns the arguments the workflow documents.
+func (w *Workflow) ArgTypes() (ArgTypes, error) {
+	return NewArgTypes(w.rt, w.MainFn)
+}
+
+// CheckArgs reports whether args fit the arguments that the workflow documents. It does not look
+// at the parameters of the function itself.
+func (w *Workflow) CheckArgs(args map[string]any) error {
+	_, err := NewArgsFromMap(w.rt, w.MainFn, args)
+	return err
 }
 
 func (w *Workflow) Attrs() StarDict {
@@ -39,16 +53,16 @@ func (w *Workflow) Attrs() StarDict {
 
 // ExecuteIDFn computes the ID of a new run from a workflow. Like a Callback, the
 // function belongs to the script that registered w, even if a helper defines it.
-func (w *Workflow) ExecuteIDFn(ctx workflow.Context, rt *Runtime, args map[string]any) (*ExecuteHandle, error) {
-	idFn := &Callback{fn: w.IDFn, owner: callbackOwner{rt: rt, name: w.Script}}
+func (w *Workflow) ExecuteIDFn(ctx workflow.Context, args map[string]any) (*ExecuteHandle, error) {
+	idFn := &Callback{fn: w.IDFn, owner: callbackOwner{rt: w.rt, name: w.Script}}
 	return idFn.Execute(ctx, args)
 }
 
 // ExecuteIDFnInActivity is ExecuteIDFn for an activity. args are already built for
 // the main function, so the ID function gets its argument types.
-func (w *Workflow) ExecuteIDFnInActivity(ctx context.Context, rt *Runtime, args *Args) (*ExecuteHandle, error) {
+func (w *Workflow) ExecuteIDFnInActivity(ctx context.Context, args *Args) (*ExecuteHandle, error) {
 	logger := activity.GetLogger(ctx)
-	return callFn(logger, activity.GetMetricsHandler(ctx), rt, w.IDFn, args, func(t *starlark.Thread) {
+	return callFn(logger, activity.GetMetricsHandler(ctx), w.rt, w.IDFn, args, func(t *starlark.Thread) {
 		setScriptLogger(t, logger, w.Script)
 	})
 }

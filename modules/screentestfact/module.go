@@ -116,8 +116,8 @@ func (m *Module) Doc() string {
 	return "Accept or skip provider facts, optionally look up saved requests, and launch tracked screen tests."
 }
 
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-	dict := m.Controller.ToStarDict(s, l)
+func (m *Module) Bindings() scriptrt.StarDict {
+	dict := m.Controller.Bindings()
 	dict["facts"] = scriptrt.MakeStarValue("Use screentestfact.facts.requested to match a saved request.", m.factCatalog)
 	dict["request_screen_test"] = scriptrt.MakeStarFn(
 		"Save the test settings and publish a requested fact. Returns the request ID. Requires a workflow context. A publication error leaves the request saved and is returned to the caller.",
@@ -168,7 +168,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 func (m *Module) StarTypes() []scriptrt.StarType { return knowledgestar.StarTypes() }
 
 // ValidateRegistration rejects callbacks that cannot receive the supplied fact.
-func (*Module) ValidateRegistration(s *scriptrt.Session, wf *scriptrt.Workflow) error {
+func (*Module) ValidateRegistration(wf *scriptrt.Workflow) error {
 	fn := wf.MainFn
 	count := fn.NumParams()
 	if fn.HasVarargs() {
@@ -189,15 +189,14 @@ func (*Module) ValidateRegistration(s *scriptrt.Session, wf *scriptrt.Workflow) 
 			return fmt.Errorf("workflow %q requires parameter %q, but screentestfact supplies only fact", fn.Name(), name)
 		}
 	}
-	argTypes, err := scriptrt.NewArgTypes(s.Runtime(), fn)
+	argTypes, err := wf.ArgTypes()
 	if err != nil {
 		return err
 	}
 	if len(argTypes.PositionalArgsOrder) != 1 || argTypes.PositionalArgsOrder[0] != "fact" || !argTypes.Args["fact"].Positional {
 		return fmt.Errorf("workflow %q must document fact exactly once under Args", fn.Name())
 	}
-	_, err = argTypes.NewArgsFromMap(s.Runtime(), map[string]any{"fact": map[string]any{}})
-	return err
+	return wf.CheckArgs(map[string]any{"fact": map[string]any{}})
 }
 
 // DefaultTenantScheduleFallback keeps fact polling enabled for the default tenant

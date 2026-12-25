@@ -6,7 +6,6 @@ package breakfix
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"maps"
 	"time"
 
@@ -65,8 +64,8 @@ func (m *Module) StarTypes() []scriptrt.StarType {
 	return nil
 }
 
-func (m *Module) ToStarDict(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-	bindings := maps.Clone(m.Controller.ToStarDict(s, logger))
+func (m *Module) Bindings() scriptrt.StarDict {
+	bindings := maps.Clone(m.Controller.Bindings())
 	bindings["accept"] = scriptrt.MakeStarFn(
 		"Accept this repair admission.",
 		[]scriptrt.Param{{Name: "repair", Doc: "Provider observation dictionary supplied to this workflow."}, {Name: "reason", Doc: "Why this asset is eligible for repair.", Optional: true, Default: "accepted by workflow"}},
@@ -90,7 +89,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, logger *slog.Logger) scriptrt.S
 // Break-Fix supplies only repair, as the first positional argument, so repair must
 // be the first positional parameter, documented exactly once under Args as
 // dict[string:any]. Additional parameters must have defaults.
-func (*Module) ValidateRegistration(s *scriptrt.Session, wf *scriptrt.Workflow) error {
+func (*Module) ValidateRegistration(wf *scriptrt.Workflow) error {
 	fn := wf.MainFn
 	count := fn.NumParams()
 	if fn.HasVarargs() {
@@ -113,17 +112,13 @@ func (*Module) ValidateRegistration(s *scriptrt.Session, wf *scriptrt.Workflow) 
 			return fmt.Errorf("workflow %q requires parameter %q, but Break-Fix supplies only repair", fn.Name(), name)
 		}
 	}
-	argTypes, err := scriptrt.NewArgTypes(s.Runtime(), fn)
+	argTypes, err := wf.ArgTypes()
 	if err != nil {
 		return fmt.Errorf("workflow %q cannot accept the repair dictionary: %w", fn.Name(), err)
 	}
 	repairType := argTypes.Args["repair"]
 	if len(argTypes.PositionalArgsOrder) != 1 || argTypes.PositionalArgsOrder[0] != "repair" || !repairType.Positional || repairType.Type != repairArgumentType {
 		return fmt.Errorf("workflow %q cannot accept the repair dictionary: document repair exactly once under Args as %s", fn.Name(), repairArgumentType)
-	}
-	// Use the executor's argument validation for the remaining documented inputs.
-	if _, err := argTypes.NewArgsFromMap(s.Runtime(), map[string]any{"repair": map[string]any{}}); err != nil {
-		return fmt.Errorf("workflow %q cannot accept the repair dictionary: %w", fn.Name(), err)
 	}
 	return nil
 }

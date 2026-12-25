@@ -289,7 +289,7 @@ func TestScreenTestAdmissionBindings(t *testing.T) {
 			}
 			logger := slogt.New(t)
 			rt := scriptrt.NewRuntime(logger)
-			bindings := m.ToStarDict(nil, logger)
+			bindings := m.Bindings()
 			globals := starlark.StringDict{}
 			for _, name := range []string{"accept", "skip", "start_screen_test", "get_request"} {
 				binding, err := bindings[name].ToStarValue(rt, ModuleName+"."+name)
