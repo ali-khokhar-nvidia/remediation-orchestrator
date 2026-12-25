@@ -76,7 +76,7 @@ sd.info()
 
 ### WorkTypeScope and RequestTypeScope
 
-Use these to pin a default issue or request type so every create in a workflow goes to the right type without repeating it at each call site. Scopes are pure-data structs — no API call happens at construction, so they can be built at script load time.
+Use these to pin a default issue or request type so every create in a workflow goes to the right type without repeating it at each call site. Scopes are pure-data structs. `space()` and `service_desk()` look the project up in Jira, so they only work while a workflow runs. Build scopes there and not while the script loads.
 
 ```python
 rt = conn.service_desk(123).request_type(456)
@@ -99,10 +99,9 @@ wi.key                          # "DEMO-1234"
 wi.read(fields=[], since=None, properties=[])  # returns [Revision]
 wi.write([revisions], properties=[])           # applies state changes
 wi.case_jql(jql)                # event source for waiting on state changes
-wi.attachments()                # returns attachment revisions
 ```
 
-`wi.read()` and `wi.write()` are the only two operations that hit the Jira API. Everything else in the module is scoping.
+`wi.read()` reads the state of a work item, and `wi.write()` changes it.
 
 `wi.read()` returns a list of `messaging.Revision` objects. Use `jira.field_value(revisions, name)` to extract a specific field. Both `fields` and `properties` accept inclusion/exclusion lists (`"-fieldname"` excludes, `"*all"` includes everything).
 
@@ -168,7 +167,7 @@ asset.fields(fields=[])      # fetch typed field values
 
 ## Design
 
-**Scope chain.** The API is a funnel: `Connection` → `Space` / `ServiceDesk` → `WorkTypeScope` / `RequestTypeScope` → `WorkItem`. Each step narrows the target without making an API call. Scripts build scopes at load time (before a workflow context exists) and only hit the network when calling leaf methods like `request()` or `read()`.
+**Scope chain.** The API is a funnel: `Connection` → `Space` / `ServiceDesk` → `WorkTypeScope` / `RequestTypeScope` → `WorkItem`. Each step narrows the target. `space()` and `service_desk()` only work while a workflow runs.
 
 **Two primitives.** All work item I/O reduces to `wi.read()` and `wi.write()`. Both exchange `messaging.Revision` objects, the same format used across Remediation Orchestrator modules. Comments, fields, transitions, properties, and remote links are all revisions and can be composed in a single `write` call.
 

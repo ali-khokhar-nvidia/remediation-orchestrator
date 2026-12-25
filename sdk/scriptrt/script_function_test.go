@@ -33,9 +33,12 @@ func (functionModule) StarTypes() []StarType { return nil }
 func (functionModule) Bindings() StarDict {
 	return StarDict{
 		"retry": MakeStarFn("Call a retry function.",
-			[]Param{{Name: "fn", Doc: "The function."}},
+			[]Param{{Name: "fn", Doc: "The function.", Optional: true, Default: nil}},
 			[]Return{{Name: "again", Doc: "Its result."}},
 			func(ctx workflow.Context, fn Function) (string, error) {
+				if fn == nil {
+					return "no function", nil
+				}
 				again, err := fn(ctx, "node-1")
 				return fmt.Sprint(again), err
 			}),
@@ -96,6 +99,8 @@ func TestModuleCallsScriptFunction(t *testing.T) {
 		"gets the arguments": {body: `return m.retry(fn = lambda node: node == "node-1")`, want: "True"},
 		"must take them":     {body: `return m.change(lambda: "none")`, wantErr: "accepts no arguments (2 given)"},
 		"must take them all": {body: `return m.change(lambda after: after)`, wantErr: "accepts 1 positional argument (2 given)"},
+		"is optional":        {body: `return m.retry()`, want: "no function"},
+		"accepts None":       {body: `return m.retry(fn = None)`, want: "no function"},
 		"too many arguments": {body: `return m.retry(fn = lambda a, b: True)`, wantErr: "missing 1 argument (b)"},
 		"not a function":     {body: `return m.retry(fn = "yes")`, wantErr: "expected function, got string"},
 		"fails":              {body: `return m.retry(fn = lambda node: fail("broken"))`, wantErr: "broken"},

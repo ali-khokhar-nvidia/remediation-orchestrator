@@ -246,7 +246,7 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 		if param.Optional {
 			seenOptional = true
 			if param.Default == nil {
-				if t == reflect.TypeFor[*starlark.Function]() || t == reflect.TypeFor[*Callback]() || t == reflect.TypeFor[FuncOrValue]() {
+				if t == reflect.TypeFor[*starlark.Function]() || isFunctionParam(t) || t == reflect.TypeFor[FuncOrValue]() {
 					param.Default = reflect.Zero(t).Interface()
 				} else if t != reflect.TypeFor[starlark.Callable]() {
 					return nil, fmt.Errorf("optional param %s must have a default value", param.Name)
@@ -281,6 +281,11 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 	}
 
 	return paramTypes, nil
+}
+
+// isFunctionParam reports whether a script passes a function for a parameter of type t.
+func isFunctionParam(t reflect.Type) bool {
+	return t == reflect.TypeFor[*Callback]() || t == reflect.TypeFor[Function]()
 }
 
 // canHoldFunction reports whether a parameter of type t can hold a Function.
@@ -372,8 +377,8 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - Use Function for a script's function that is called right away. Use FuncOrValue or Dict
 //     when a script can pass functions and plain values. All three need workflow.Context.
 //   - Use *Callback for functions registered during file evaluation and invoked later.
-//     An optional *Callback defaults to nil and accepts None.
-//   - Optional parameters must provide default values except for *Callback, FuncOrValue, *starlark.Function and starlark.Callable.
+//   - An optional Function or *Callback defaults to nil and accepts None.
+//   - Optional parameters must provide default values except for functions, FuncOrValue and starlark.Callable.
 //     A default map or slice can only hold strings, numbers and bools, and each call gets its own
 //     copy. A default Starlark value is frozen. Any other default, such as a pointer, is the same one
 //     in every call, so the function must not change it.

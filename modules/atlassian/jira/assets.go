@@ -11,7 +11,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // AssetsWorkspace is a (connection, workspace) scope for Atlassian Assets.
@@ -88,7 +87,7 @@ func (a *Asset) Attrs() scriptrt.StarDict {
 		"ref": scriptrt.MakeStarFn("Return a reference dict for use in Asset-type Jira fields.",
 			nil,
 			[]scriptrt.Return{{Name: "ref", Doc: `{"id": globalID, "objectId": id, "workspaceId": wsID}`}},
-			func(t *starlark.Thread) (map[string]any, error) {
+			func() (map[string]any, error) {
 				return map[string]any{
 					"id":          a.GlobalID,
 					"objectId":    a.ID,

@@ -72,7 +72,7 @@ func convertFunctions(rt *Runtime, thread *starlark.Thread, value starlark.Value
 // above are Go parameter types. Scripts pass a function, any value or a dict.
 func scriptParamType(t reflect.Type) reflect.Type {
 	switch {
-	case t == reflect.TypeFor[*Callback](), t == reflect.TypeFor[Function]():
+	case isFunctionParam(t):
 		return reflect.TypeFor[*starlark.Function]()
 	case t == reflect.TypeFor[FuncOrValue]():
 		return reflect.TypeFor[any]()

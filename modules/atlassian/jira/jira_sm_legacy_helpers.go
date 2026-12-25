@@ -483,7 +483,7 @@ func transformWorkItem(ctx workflow.Context, wi *WorkItem, template string) (str
 }
 
 // waitForChange waits for a work item to match a JQL condition
-func waitForChange(ctx workflow.Context, request *LegacyRequest, jql string, timeout string, retryFn *starlark.Function, thread *starlark.Thread) error {
+func waitForChange(ctx workflow.Context, request *LegacyRequest, jql string, timeout string, retryFn scriptrt.Function) error {
 	duration := 7 * 24 * time.Hour // default 1 week
 	if timeout != "" {
 		d, err := time.ParseDuration(timeout)
@@ -534,31 +534,15 @@ func waitForChange(ctx workflow.Context, request *LegacyRequest, jql string, tim
 			return fmt.Errorf("timeout waiting for JQL: %s", jql)
 		}
 
-		// Call retry function
-		if retryFn.NumParams() > 1 {
-			return fmt.Errorf("retry function must accept 0 or 1 arguments (the work item), got %d", retryFn.NumParams())
-		}
-
-		var args starlark.Tuple
-		if retryFn.NumParams() == 1 {
-			tuple, tupleErr := scriptrt.MakeTuple(request.rt, []any{request})
-			if tupleErr != nil {
-				return fmt.Errorf("failed to create retry function args: %w", tupleErr)
-			}
-			args = tuple
-		}
-
-		result2, err := starlark.Call(thread, retryFn, args, nil)
+		result, err := retryFn(ctx, request)
 		if err != nil {
 			return fmt.Errorf("retry function failed: %w", err)
 		}
-
-		retry, ok := result2.(starlark.Bool)
+		retry, ok := result.(starlark.Bool)
 		if !ok {
-			return fmt.Errorf("retry function must return bool, got %T", result2)
+			return fmt.Errorf("retry function must return bool, got %T", result)
 		}
-
-		if !bool(retry) {
+		if !retry {
 			return fmt.Errorf("retry function returned false, stopping wait")
 		}
 

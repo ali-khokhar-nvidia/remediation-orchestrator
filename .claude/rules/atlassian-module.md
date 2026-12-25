@@ -14,7 +14,7 @@ Starlark modules for Jira, Jira Service Management (JSM), and Atlassian Assets, 
 |---|---|
 | `atlassian` (this folder) | Shared Jira REST helpers with no Starlark surface: authentication config, error mapping (`response_error.go`), ADF and wiki markup conversion, field coercion (`reconcile_fields.go`), and overrides of go-atlassian models that drop or mistype fields (`api_get_workitem.go`). |
 | `jira/` | The `jira` module. All new Jira work goes here. User docs are `jira/README.md` and `jira/LEGACY_README.md`. |
-| `jirasm/` | The older per-project JSM module. Kept for scripts that have not migrated; do not add features. `jira.sm.legacy` in `jira/` is its drop-in replacement. |
+| `jirasm/` | The older per-project JSM module. Kept for scripts that have not migrated; do not add features. `jira.sm.legacy` in `jira/` replaces it. `jira/LEGACY_README.md` names the differences. |
 | `jsmassets/` | Standalone Assets module. `jira` also exposes Assets through `conn.assets()`. |
 
 ### Inside `jira/`
@@ -22,7 +22,7 @@ Starlark modules for Jira, Jira Service Management (JSM), and Atlassian Assets, 
 | Files | Responsibility |
 |---|---|
 | `jira.go`, `module_config.go` | Module entry, namespaces (`jira.open`, `jira.sm`, `jira.legacy`), connection config. |
-| `connection.go`, `space.go`, `service_desk.go`, `work_type_scope.go`, `request_type_scope.go` | The scope chain: Starlark handles that narrow the target without calling Jira. |
+| `connection.go`, `space.go`, `service_desk.go`, `work_type_scope.go`, `request_type_scope.go` | The scope chain: Starlark handles that narrow the target. `space()` and `service_desk()` look it up in Jira, so they only work while a workflow runs. |
 | `workitem.go`, `workitem.read.go`, `workitem.write.go` | Work item handle and the `read()` / `write()` primitives. |
 | `workitem_updates.go`, `config.go`, `helpers.go` | Translating revisions into one Jira update, using the fetched field metadata and edit metadata. Transition matching lives in `workitem_updates.go`. |
 | `activities.go` | Activity names, the core argument and result types and registration, plus the workflow-side `execute*` helpers. `jira_sm_activities.go`, `assets_activities.go` and `transition_graph.go` register their own activities. |

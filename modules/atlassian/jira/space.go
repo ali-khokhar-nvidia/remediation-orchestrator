@@ -13,7 +13,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // Space is a Jira project handle. Exposes the standard issue API:
@@ -81,7 +80,7 @@ func (s *Space) Attrs() scriptrt.StarDict {
 				{Doc: "Issue type id (int) or name (string).", Name: "name_or_id"},
 			},
 			[]scriptrt.Return{{Doc: "A WorkTypeScope for the given issue type.", Name: "work_type"}},
-			func(t *starlark.Thread, nameOrID any) (*WorkTypeScope, error) {
+			func(nameOrID any) (*WorkTypeScope, error) {
 				id, name, err := coerceIDOrName(nameOrID, "work_type")
 				if err != nil {
 					return nil, err
