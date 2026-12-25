@@ -112,7 +112,7 @@ type ToolDefinition struct {
 type AgentWorkflowArgs struct {
 	InitialPrompt string                                       `json:"initial_prompt"`
 	Choices       map[string]string                            `json:"choices"`
-	Tools         []RegisteredTool                             `json:"tools"`       // All tools (inline + registry), pre-built and validated
+	Tools         []RegisteredTool                             `json:"tools"`       // All tools, pre-built and validated
 	ToolParams    map[string]map[string]*scriptrt.DurableValue `json:"tool_params"` // Parameters for tools
 	Label         string                                       `json:"label"`       // Label to identify this agent (default: "default")
 	DebugMetadata map[string]interface{}                       `json:"debug_metadata,omitempty"`
@@ -471,14 +471,14 @@ func (mod *Module) StarTypes() []scriptrt.StarType {
 	}
 }
 
-func (mod *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (mod *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"execute": scriptrt.MakeStarFn(
-			"run an ai agent with tools from registry or inline definitions",
+			"run an ai agent with the given tools",
 			[]scriptrt.Param{
 				{Name: "prompt", Doc: "The prompt describing what are you fixing/doing?"},
 				{Name: "choices", Doc: "The choices the agent can make before returning"},
-				{Name: "tools", Doc: "List of tools: [func1, func2] or [{tool: name, source: expr, approval_required: bool}, ...]. Functions use default options. Dicts specify source (inline) or omit for registry."},
+				{Name: "tools", Doc: "List of tools: [func1, func2] or [{tool: name, source: expr, approval_required: bool}, ...]. Functions use default options. In a dict, tool is a function, or a name with its source."},
 				{Name: "tool_params", Doc: "Parameters available to tools via param() function"},
 				{Name: "label", Doc: "Label to identify this agent in the index", Optional: true, Default: "default"},
 				{Name: "debug_metadata", Doc: "Arbitrary key-value data stored alongside the agent run for later analysis", Optional: true, Default: map[string]interface{}(nil)},
@@ -495,20 +495,7 @@ func (mod *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.Star
 				}
 				workflow.GetLogger(ctx).Info("agent.execute: starting agent workflow", "label", label)
 
-				tls, _ := scriptrt.GetThreadLocalStorageFromContext(ctx)
-
-				var parentScript *scriptrt.Script
-				if s != nil {
-					parentScript = s.GetScript()
-				}
-
-				var loadedScripts []*scriptrt.Script
-				if s != nil {
-					// Includes the full transitive dependency closure (pinned at workflow start).
-					loadedScripts = s.DependencyScriptsList()
-				}
-
-				allTools, err := buildAndValidateAllTools(tls, parentScript, loadedScripts, tools, toolParams)
+				allTools, err := buildAndValidateAllTools(tools, toolParams)
 				if err != nil {
 					return &AgentWorkflowResults{
 						Choice:               "ERROR",

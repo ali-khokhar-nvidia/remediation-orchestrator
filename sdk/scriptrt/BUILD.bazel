@@ -17,6 +17,7 @@ go_library(
         "durable_value.go",
         "entrypoint.go",
         "file.go",
+        "function_source.go",
         "load_deps.go",
         "logger.go",
         "module.go",
@@ -41,7 +42,6 @@ go_library(
     deps = [
         "//sdk/md",
         "//sdk/scriptrt/docstring",
-        "//sdk/starlarkutil",
         "//sdk/telemetry",
         "//sdk/wfutil",
         "//sdk/worker",
@@ -73,6 +73,7 @@ go_test(
         "durable_value_test.go",
         "execution_limit_test.go",
         "file_test.go",
+        "function_source_test.go",
         "load_deps_test.go",
         "logger_test.go",
         "metadata_session_test.go",

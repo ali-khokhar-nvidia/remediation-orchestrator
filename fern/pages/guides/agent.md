@@ -126,7 +126,7 @@ result = agent.execute(
 | --- | --- | --- |
 | `prompt` | yes | A string telling the agent what to investigate, what matters, and when to stop. |
 | `choices` | yes | A dict of final choice ID to human-readable meaning. The agent must eventually call `choose("CHOICE", "DESCRIPTION")` with one of these IDs. |
-| `tools` | yes | A list of tool functions, tool names, or tool dicts. Details below. |
+| `tools` | yes | A list of tool functions or tool dicts. Details below. |
 | `tool_params` | yes | A nested dict consumed by `param(module, key)` inside tools. All statically referenced params are validated before the child workflow starts. |
 | `label` | no | Stored in `agent_runs.agent_label` and shown in `/system/agents`. Defaults to `default`. Use a stable label like `diagnosis`, `node-triage`, or `failure_handler`. |
 | `debug_metadata` | no | JSON-like metadata stored with the run for later analysis. This is not added to the prompt. |
@@ -172,7 +172,6 @@ A `tools` list item may be:
 ```starlark
 tools = [
     agent_healthcheck,                 # function value from this script or a loaded script
-    "agent_check_bcm",                 # function name resolved from the root script binding
     {
         "tool": "uptime",
         "source": 'ssh.execute(param("ssh", "host"), "uptime")',
@@ -207,42 +206,45 @@ agent must emit the exact registered expression when it wants to call that tool.
 
 ## Tool Resolution
 
-Registry tools without inline `source` are resolved from the script context at the time
-`agent.execute` is called.
-
-Allowed:
+A function carries its own source, so pass the function itself. It can come from this script or from
+a script it loads, also under another name:
 
 ```starlark
-load("agent_tools.star", "agent_healthcheck")
+load("agent_tools.star", "agent_healthcheck", check_bmc = "agent_check_bmc")
 
 def run():
-    return agent.execute(prompt, choices, [agent_healthcheck], tool_params)
+    return agent.execute(prompt, choices, [agent_healthcheck, check_bmc], tool_params)
 ```
 
-Also allowed:
+The agent sees the name the function was defined with, here `agent_check_bmc`. It loads all functions into one session,
+so there this name means the function in this list, also when another tool uses it. That can be another function than in
+the file of that other tool, so don't mix two functions of the same name. Don't use a name that the agent has itself
+either, such as `choose`, `param` or `print`. A function can only call functions that come before it in the list, and
+those that are given as text with `source`, which are loaded first. An expression, such as `uptime` above, can't be
+called by another tool.
+
+To ask for approval before a tool runs, put the function in a tool dict:
 
 ```starlark
-load("agent_tools.star", "agent_healthcheck")
-
-def run():
-    return agent.execute(prompt, choices, ["agent_healthcheck"], tool_params)
+tools = [{"tool": agent_power_reset, "approval_required": True}]
 ```
+
+This needs `require_approval = true` under `[modules.agent]` in the deployment's configuration. It is off by default, and
+then every tool runs without asking.
+
+`approval_required` counts for the command that the agent writes. What a tool's own code calls runs without asking, so a
+tool that calls `agent_power_reset` needs it too.
 
 Not allowed:
 
 ```starlark
-# agent_hidden exists in agent_tools.star, but it is not loaded into this script.
 def run():
-    return agent.execute(prompt, choices, ["agent_hidden"], tool_params)
+    # A name alone says nothing about which function is meant.
+    return agent.execute(prompt, choices, ["agent_healthcheck"], tool_params)
 ```
 
-The resolver only exposes functions defined in the root script or explicitly imported with
-`load(...)` into the root script. Functions hidden inside dependency scripts are not tools. If the
-same name is loaded more than once, Starlark's last-write-wins binding is used.
-
-In REPL-style execution where there is no parent script, tools can be resolved from the current
-thread-local function source cache. In normal workflow scripts, prefer explicit definitions or
-explicit `load(...)` bindings.
+Only a function that a script, or a REPL command, defines at its top level can be a tool. A `lambda` or
+a function defined inside another function cannot. A tool dict with a name needs its `source`.
 
 ## Param Passing Contract
 
@@ -433,8 +435,8 @@ your own repository.
   separate `command` and `http` parameter namespaces. Give each agent invocation
   a descriptive label such as `node-triage`.
 - Keep diagnostic tools in a helper such as `agent_tools.star`, then explicitly
-  load `run_agent_diagnosis` into the entrypoint script. Loaded tools must be
-  bound into the calling script's closure to be available to the agent.
+  load `run_agent_diagnosis` into the entrypoint script. The helper passes its
+  tools to the agent itself, so the entrypoint script doesn't load them.
 - For a small loaded-tool smoke test, define `classify_value` in `tools.star`,
   load it into the calling script, pass `[classify_value]`, and invoke
   `agent.execute` with a small parameter map.
@@ -493,7 +495,7 @@ Be explicit:
 Avoid:
 
 - Tool functions with arguments.
-- Hidden dependency functions that are not explicitly loaded.
+- Tools that call a function which is not in the list of tools. The agent does not have it.
 - Dynamic `param` module or key names.
 - Multiple registered tool calls in one generated expression.
 - Computed `choose` values.

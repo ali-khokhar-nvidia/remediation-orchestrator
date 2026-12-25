@@ -23,17 +23,14 @@ type dependencyScriptLoader struct {
 	// Used for non-workflow sessions (HTTP, tests) to fetch scripts on-demand.
 	source ScriptSource
 
-	// cache, loaded and stack are mutated during Load() and must be accessed under mu.
+	// cache and stack are mutated during Load() and must be accessed under mu.
 	cache map[string]starlark.StringDict
-	// loaded has every script that ran, by the file name that its functions carry.
-	loaded map[string]*Script
-	stack  []string
+	stack []string
 }
 
 func newDependencyScriptLoader() *dependencyScriptLoader {
 	return &dependencyScriptLoader{
-		cache:  make(map[string]starlark.StringDict),
-		loaded: make(map[string]*Script),
+		cache: make(map[string]starlark.StringDict),
 	}
 }
 
@@ -97,22 +94,9 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 
 	sl.mu.Lock()
 	sl.cache[scriptName] = loadedSession.globals
-	sl.loaded[loadedScript.Name] = loadedScript
 	sl.mu.Unlock()
 
 	return loadedSession.globals, nil
-}
-
-// scriptOf returns the script that defines fn: the session's own or one it loaded.
-func (s *Session) scriptOf(fn *starlark.Function) (*Script, bool) {
-	name := fn.Position().Filename()
-	if s.script.Name == name {
-		return s.script, true
-	}
-	s.depScriptLoader.mu.Lock()
-	defer s.depScriptLoader.mu.Unlock()
-	script, ok := s.depScriptLoader.loaded[name]
-	return script, ok
 }
 
 func (sl *dependencyScriptLoader) resolveScript(s *Session, scriptName string) (*Script, error) {

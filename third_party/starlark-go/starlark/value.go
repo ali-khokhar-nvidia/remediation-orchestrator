@@ -742,6 +742,10 @@ func (fn *Function) Position() syntax.Position { return fn.funcode.Pos }
 func (fn *Function) NumParams() int            { return fn.funcode.NumParams }
 func (fn *Function) NumKwonlyParams() int      { return fn.funcode.NumKwonlyParams }
 
+// FileSource returns the text of the file that defines fn, or "" if the program
+// was not compiled from a whole file that was passed as a string.
+func (fn *Function) FileSource() string { return fn.funcode.Prog.Source }
+
 // Param returns the name and position of the ith parameter,
 // where 0 <= i < NumParams().
 // The *args and **kwargs parameters are at the end

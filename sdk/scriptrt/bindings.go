@@ -6,6 +6,7 @@ package scriptrt
 import (
 	"fmt"
 	"log/slog"
+	"reflect"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -55,6 +56,22 @@ func (rt *Runtime) loadModule(name string, m Module) (*loadedModule, error) {
 	values.Freeze()
 	loaded.values = values
 	return loaded, nil
+}
+
+// ArgsFn reads its own arguments from the script. ScriptRT converts its result.
+type ArgsFn func(args starlark.Tuple, kwargs []starlark.Tuple) (any, error)
+
+// MakeArgsFn makes a function that reads its own arguments, such as an extra builtin of a REPL
+// session. MakeStarFn reads them from a Go function. Unlike those, fn also runs while a script
+// is only validated, so it may do no more than build a value.
+func MakeArgsFn(rt *Runtime, name string, fn ArgsFn) starlark.Value {
+	return starlark.NewBuiltin(name, func(_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+		value, err := fn(args, kwargs)
+		if err != nil {
+			return starlark.None, err
+		}
+		return toStarValue(rt, reflect.ValueOf(value))
+	})
 }
 
 func (m *loadedModule) starDict(s *Session, l *slog.Logger) StarDict {

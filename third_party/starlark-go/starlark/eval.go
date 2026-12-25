@@ -422,6 +422,7 @@ func SourceProgramOptions(opts *syntax.FileOptions, filename string, src interfa
 	if err != nil {
 		return nil, nil, err
 	}
+	f.Source, _ = src.(string)
 	prog, err := FileProgram(f, isPredeclared)
 	return f, prog, err
 }
@@ -451,6 +452,7 @@ func FileProgram(f *syntax.File, isPredeclared func(string) bool) (*Program, err
 
 	module := f.Module.(*resolve.Module)
 	compiled := compile.File(f.Options, f.Stmts, pos, "<toplevel>", module.Locals, module.Globals)
+	compiled.Source = f.Source
 
 	return &Program{compiled}, nil
 }
@@ -508,6 +510,7 @@ func ExecREPLChunk(f *syntax.File, thread *Thread, globals StringDict) error {
 
 	module := f.Module.(*resolve.Module)
 	compiled := compile.File(f.Options, f.Stmts, pos, "<toplevel>", module.Locals, module.Globals)
+	compiled.Source = f.Source
 	prog := &Program{compiled}
 
 	// -- variant of Program.Init --

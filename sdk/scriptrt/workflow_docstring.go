@@ -37,11 +37,7 @@ func (s *Session) ValidateWorkflowDocstring(fn *starlark.Function) error {
 	if ParseReturnType(fn) != "" {
 		return nil
 	}
-	script, ok := s.scriptOf(fn)
-	if !ok {
-		return fmt.Errorf("workflow %s: source %q is unavailable for docstring validation", fn.Name(), fn.Position().Filename())
-	}
-	file, err := fileOptions.Parse(script.Name, script.Contents, 0)
+	file, err := fileOptions.Parse(fn.Position().Filename(), fn.FileSource(), 0)
 	if err != nil {
 		return err
 	}

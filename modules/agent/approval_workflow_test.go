@@ -96,7 +96,7 @@ func (f *approvalWorkflowFixture) execute() AgentWorkflowResults {
 func TestAgentPreloadedToolPrintInCurrentCommand(t *testing.T) {
 	f := newApprovalWorkflowFixture(t, "act()", `choose("DONE", "Done")`)
 	f.args.Tools[0].ApprovalRequired = false
-	f.args.Tools[0].Source = "def act():\n    print(42)\n"
+	f.args.Tools[0].Source = "def act():\n    print(42)  # the answer?\n"
 	if result := f.execute(); result.Choice != "DONE" {
 		t.Fatalf("unexpected result: %+v", result)
 	}

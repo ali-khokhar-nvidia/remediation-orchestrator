@@ -73,6 +73,7 @@ type File struct {
 	Path  string
 	Stmts []Stmt
 
+	Source  string      // text of the file, or "" if whoever parsed it did not set it
 	Module  interface{} // a *resolve.Module, set by resolver
 	Options *FileOptions
 }

@@ -184,7 +184,7 @@ def diagnose_issue(hostname, cluster_config):
 ## Key Rules
 
 1. **No Parameters in Tool Functions**: Tools must be parameter-free. Use `param()` to access data
-2. **Same Script**: All tools must be defined in the same script that calls `agent.execute()`
+2. **Top-Level Functions**: A tool is a function at the top level of your script, or of a script it loads
 3. **Return Values**: Tools should return dicts or simple values the agent can interpret
 4. **Docstrings**: Add clear docstrings - the agent uses these to understand tool purpose
 
@@ -201,8 +201,8 @@ def good_tool():  #No parameters
     return ssh.execute(hostname, "ls")
 ```
 
-### Approval Required (not currently in use)
-Set `approval_required: true` for sensitive operations:
+### Approval Required
+Set `approval_required: true` for sensitive operations. It only counts with `require_approval = true` under `[modules.agent]`, which is off by default:
 
 ```starlark
 tools = [

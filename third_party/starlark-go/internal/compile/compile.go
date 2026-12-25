@@ -326,6 +326,10 @@ type Program struct {
 	Globals   []Binding // for error messages and tracing
 	Toplevel  *Funcode  // module initialization function
 	Recursion bool      // disable recursion check for functions in this file
+
+	// -- transient state --
+
+	Source string // text of the file, not serialized
 }
 
 // The type of a bytes literal value, to distinguish from text string.
