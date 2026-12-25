@@ -49,7 +49,7 @@ type launchHooks struct {
 	prepare                       func() (*PreparedLaunch, error)
 }
 
-func (*launchHooks) ValidateRegistration(*scriptrt.Session, *scriptrt.Workflow) error {
+func (*launchHooks) ValidateRegistration(*scriptrt.Workflow) error {
 	return nil
 }
 

@@ -48,6 +48,8 @@ screentestfact.on_fact(
 )
 ```
 
+Document the parameter `fact` as `dict[string:any]`, as above. `on_fact` refuses any other type.
+
 Register additional fact selectors with `on_fact` to consider other observations.
 
 ## Optional: save and publish a request

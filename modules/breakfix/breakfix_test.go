@@ -276,7 +276,7 @@ func TestMetadataConstructor(t *testing.T) {
 		if len(w.Activities) != 2 || len(w.Workflows) != 1 {
 			t.Fatalf("metadata dispatch handlers: activities=%v workflows=%v", w.Activities, w.Workflows)
 		}
-		bindings := m.ToStarDict(nil, slogt.New(t))
+		bindings := m.Bindings()
 		for _, name := range []string{"on_fact", "accept", "skip"} {
 			if _, ok := bindings[name]; !ok {
 				t.Errorf("missing %s binding", name)
@@ -350,10 +350,9 @@ func TestOnFactWorkflowParameters(t *testing.T) {
 		{name: "repair documented as keyword", params: "repair", docs: "Kwargs:\n        repair: dict[string:any], Triggering observation.", want: "document repair exactly once under Args as dict[string:any]"},
 		{name: "variadic repair is not a named parameter", params: "*repair", want: `must declare "repair" as its first positional parameter`},
 	} {
-		for _, direct := range []bool{false, true} {
-			for _, validation := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s/direct=%t/validation=%t", tc.name, direct, validation), func(t *testing.T) {
-					script := &scriptrt.Script{Name: "registration.star", Contents: fmt.Sprintf(`
+		for _, validation := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/validation=%t", tc.name, validation), func(t *testing.T) {
+				script := &scriptrt.Script{Name: "registration.star", Contents: fmt.Sprintf(`
 def repair_asset(%s):
     """Process an observation.
 
@@ -361,50 +360,26 @@ def repair_asset(%s):
     """
     pass
 wf = register_workflow(repair_asset)
+breakfix.on_fact("repair_candidate", wf, "inventory", inventory.facts.asset_health)
 `, tc.params, tc.docs)}
-					if !direct {
-						script.Contents += `breakfix.on_fact("repair_candidate", wf, "inventory", inventory.facts.asset_health)`
+				var options []scriptrt.SessionOption
+				if validation {
+					options = append(options, scriptrt.WithMetadataValidationSession())
+				}
+				session, err := rt.LoadScript(script, options...)
+				if tc.want != "" {
+					if err == nil || !strings.Contains(err.Error(), tc.want) {
+						t.Fatalf("registration error = %v, want %q", err, tc.want)
 					}
-					var options []scriptrt.SessionOption
-					if validation {
-						options = append(options, scriptrt.WithMetadataValidationSession())
-					}
-					session, err := rt.LoadScript(script, options...)
-					if direct {
-						if err != nil {
-							t.Fatal(err)
-						}
-						value, getErr := session.GetGlobal("wf")
-						if getErr != nil {
-							t.Fatal(getErr)
-						}
-						raw, convertErr := scriptrt.FromStarValue(value)
-						if convertErr != nil {
-							t.Fatal(convertErr)
-						}
-						err = m.OnFact(session, "repair_candidate", raw.(*scriptrt.Workflow), orchestration.Trigger{
-							Source: "inventory", FactName: "asset_health", Fact: &knowledge.Fact{System: "inventory"},
-						})
-					}
-					if tc.want != "" {
-						if err == nil || !strings.Contains(err.Error(), tc.want) {
-							t.Fatalf("registration error = %v, want %q", err, tc.want)
-						}
-						if direct {
-							if _, lookupErr := session.GetEntrypoint(scriptrt.EntrypointTypeOnFact, "repair_candidate"); lookupErr == nil {
-								t.Fatal("incompatible workflow registered an entrypoint")
-							}
-						}
-						return
-					}
-					if err != nil {
-						t.Fatal(err)
-					}
-					if _, err := session.GetEntrypoint(scriptrt.EntrypointTypeOnFact, "repair_candidate"); err != nil {
-						t.Fatal(err)
-					}
-				})
-			}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := session.GetEntrypoint(scriptrt.EntrypointTypeOnFact, "repair_candidate"); err != nil {
+					t.Fatal(err)
+				}
+			})
 		}
 	}
 }
@@ -451,7 +426,11 @@ def repair_asset(%s):
 				t.Fatal(err)
 			}
 			fn := value.(*starlark.Function)
-			regErr := m.ValidateRegistration(session, &scriptrt.Workflow{MainFn: fn})
+			wf, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			regErr := m.ValidateRegistration(wf)
 			if tc.registers != (regErr == nil) {
 				t.Fatalf("registration error = %v, want accepted=%t", regErr, tc.registers)
 			}

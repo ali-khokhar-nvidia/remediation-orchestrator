@@ -67,6 +67,7 @@ func TestValidateRegistration(t *testing.T) {
 		{name: "required extra parameter", params: "fact, region", docs: factDoc},
 		{name: "duplicate documentation", params: `fact, region=None`, docs: factDoc + "\n        fact: dict[string:any], Duplicate observation."},
 		{name: "wrong documented type", params: "fact", docs: "Args:\n        fact: string, Invalid observation."},
+		{name: "any as documented type", params: "fact", docs: "Args:\n        fact: any, Provider observation."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			session, err := rt.LoadScript(&scriptrt.Script{Name: "callback.star", Contents: fmt.Sprintf("def callback(%s):\n    \"\"\"Process an observation.\n\n    %s\n    \"\"\"\n    pass\n", tc.params, tc.docs)})
@@ -77,7 +78,11 @@ func TestValidateRegistration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = (&Module{}).ValidateRegistration(session, &scriptrt.Workflow{MainFn: value.(*starlark.Function)})
+			wf, err := session.RegisterWorkflow(value.(*starlark.Function), nil, nil, nil, nil, 0, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = (&Module{}).ValidateRegistration(wf)
 			if (err == nil) != tc.valid {
 				t.Fatalf("registration error = %v, want valid=%t", err, tc.valid)
 			}
@@ -387,7 +392,7 @@ func TestGetRequestBindingReturnsTenantSettingsOrNone(t *testing.T) {
 
 	logger := slogt.New(t)
 	rt := scriptrt.NewRuntime(logger)
-	binding, err := m.ToStarDict(nil, logger)["get_request"].ToStarValue(rt, ModuleName+".get_request")
+	binding, err := m.Bindings()["get_request"].ToStarValue(rt, ModuleName+".get_request")
 	if err != nil {
 		t.Fatal(err)
 	}
