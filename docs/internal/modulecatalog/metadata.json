@@ -270,8 +270,8 @@
     },
     {
         "name": "ocisr",
-        "prerequisites": "- Configured [signalstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#signalstore).\n- OCI user OCID, tenancy OCID, region, and customer support ID.\n- OCI Customer Incident Management API access for that support identity.\n- API signing fingerprint and worker-readable private key.",
-        "guidance": "Creates and closes OCI technical support requests and monitors subscribed incidents.",
+        "prerequisites": "- OCI user OCID, tenancy OCID, region, and customer support ID.\n- OCI Customer Incident Management API access for that support identity.\n- API signing fingerprint and worker-readable private key.",
+        "guidance": "Creates and closes OCI technical support requests.",
         "setup": "- Enable the module:\n\n```toml\n[modules.ocisr]\nuser_ocid = \"ocid1.user...\"\ntenancy_ocid = \"ocid1.tenancy...\"\nregion = \"us-ashburn-1\"\ncustomer_support_id = \"<support-id>\"\nfingerprint = \"<key-fingerprint>\"\nprivate_key_file_path = \"/run/secrets/oci.pem\"\n```\n\n- Set `private_key_passphrase` for an encrypted key."
     },
     {

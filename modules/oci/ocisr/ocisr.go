@@ -7,20 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/oracle/oci-go-sdk/v65/cims"
 	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/log"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/oci"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -33,7 +28,7 @@ const (
 // ModuleConfig configures the OCI support request module.
 //
 //moduleforms:title OCI Support Requests
-//moduleforms:summary Opens, closes and tracks OCI support requests
+//moduleforms:summary Opens and closes OCI support requests
 type ModuleConfig struct {
 	oci.BaseModuleConfig
 
@@ -44,12 +39,6 @@ type ModuleConfig struct {
 	// CustomerSupportID is the customer support identifier (CSI) that support
 	// requests are filed under.
 	CustomerSupportID string `toml:"customer_support_id" form:"required,label=Customer Support ID"`
-}
-
-// Dependencies lets onboarding reject an ocisr table without signalstore,
-// which holds the signals of the support request poller.
-func (ModuleConfig) Dependencies() []string {
-	return []string{"signalstore"}
 }
 
 func (mc ModuleConfig) Validate() error {
@@ -65,75 +54,44 @@ func (mc ModuleConfig) Validate() error {
 }
 
 type Module struct {
-	store Store
-
-	observeTerminationFn         temporalutil.ExecuteActivityFunc[observeTerminationArgs, observeTerminationResult]
-	createIncidentFn             temporalutil.ExecuteActivityFunc[createIncidentArgs, createIncidentResult]
-	closeIncidentFn              temporalutil.ExecuteActivityFunc[closeIncidentArgs, closeIncidentResult]
-	fetchIncidentsFromOciFn      temporalutil.ExecuteActivityFunc[fetchIncidentsFromOciArgs, fetchIncidentsFromOciResult]
-	fetchIncidentsFromDatabaseFn temporalutil.ExecuteActivityFunc[fetchIncidentsFromDatabaseArgs, fetchIncidentsFromDatabaseResult]
-	updateIncidentsInDatabaseFn  temporalutil.ExecuteActivityFunc[updateIncidentsInDatabaseArgs, updateIncidentsInDatabaseResult]
-
-	srPollerReg      *signalstore.PollerRegistration
-	createSrSignalFn signalstore.CreatePollerSignalFunc
-	removeSrSignalFn signalstore.RemovePollerSignalFunc
+	observeTerminationFn temporalutil.ExecuteActivityFunc[observeTerminationArgs, observeTerminationResult]
+	createIncidentFn     temporalutil.ExecuteActivityFunc[createIncidentArgs, createIncidentResult]
+	closeIncidentFn      temporalutil.ExecuteActivityFunc[closeIncidentArgs, closeIncidentResult]
 }
 
-func NewModule(mc *ModuleConfig, w worker.Worker, sig *signalstore.Module, pool *pgxpool.Pool) (*Module, error) {
+func NewModule(mc *ModuleConfig, w worker.Worker, pool *pgxpool.Pool) *Module {
 	if mc == nil {
-		return nil, nil
-	}
-
-	s, err := NewStore(pool)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create oci sr store: %w", err)
+		return nil
 	}
 
 	activities := &ocisrActivities{
 		getIncidentClient: newOCIIncidentClientGetter(mc.BaseModuleConfig, mc.CimsAPIEndpointOverride),
-		store:             s,
 		tenancyID:         mc.TenancyOCID,
 		userID:            mc.UserOCID,
 		region:            mc.Region,
 		customerSupportID: mc.CustomerSupportID,
 	}
 
-	m := &Module{
-		store: s,
-	}
+	m := &Module{}
 
 	m.observeTerminationFn = temporalutil.RegisterActivity(w, ModuleName, "observe_termination", (&terminationObservationStore{pool: pool}).Observe, temporalutil.DefaultFastTimeout)
 	m.createIncidentFn = temporalutil.RegisterActivity(w, ModuleName, "create_incident", activities.createIncident, temporalutil.DefaultFastTimeout)
 	m.closeIncidentFn = temporalutil.RegisterActivity(w, ModuleName, "close_incident", activities.closeIncident, temporalutil.DefaultFastTimeout)
-	m.fetchIncidentsFromOciFn = temporalutil.RegisterActivity(w, ModuleName, "fetch_incidents_from_oci", activities.fetchIncidentsFromOci, temporalutil.Timeout{
-		StartToClose:    activityFetchIncidentsStartToCloseTimeout,
-		ScheduleToClose: activityFetchIncidentsScheduleToCloseTimeout,
-	})
-	m.fetchIncidentsFromDatabaseFn = temporalutil.RegisterActivity(w, ModuleName, "fetch_incidents_from_database", activities.fetchIncidentsFromDatabase, temporalutil.DefaultFastTimeout)
-	m.updateIncidentsInDatabaseFn = temporalutil.RegisterActivity(w, ModuleName, "update_incidents_in_database", activities.updateIncidentsInDatabase, temporalutil.DefaultFastTimeout)
 
-	m.createSrPoller(w, sig)
-
-	return m, nil
+	return m
 }
 
 func (m *Module) Doc() string {
 	return "This module provides utilities for interacting with OCI support requests."
 }
 
-func (m *Module) ScheduleSpecs(taskQueue string) []client.ScheduleOptions {
-	return []client.ScheduleOptions{m.srPollerReg.ScheduleOptions(taskQueue)}
-}
-
 func (m *Module) StarTypes() []scriptrt.StarType {
 	return []scriptrt.StarType{
 		scriptrt.MakeStarType("A struct that represents an OCI support request or incident.", &supportRequest{}),
-		scriptrt.MakeStarType("A struct that represents the state of an OCI support request or incident at some point in time.", &incidentState{}),
-		scriptrt.MakeStarType("A struct that represents a change in the state of an OCI support request or incident.", &incidentChangeEvent{}),
 	}
 }
 
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (m *Module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
 		"observe_termination": scriptrt.MakeStarFn(
 			"Persist a verified lifecycle observation and measure the uninterrupted observed termination period.",
@@ -157,12 +115,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 			[]scriptrt.Return{
 				{Name: "request", Doc: "The created support request reference."},
 			},
-			func(t *starlark.Thread, title, description, severity string) (*supportRequest, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, errors.New("cannot call create_request from outside temporal workflow")
-				}
-
+			func(ctx workflow.Context, title, description, severity string) (*supportRequest, error) {
 				severityEnum, ok := cims.GetMappingCreateTicketDetailsSeverityEnum(severity)
 				if !ok {
 					return nil, errors.New("invalid severity passed, expected either 'HIGHEST', 'HIGH', 'MEDIUM', 'LOW'")
@@ -177,15 +130,7 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 					return nil, fmt.Errorf("failed to create OCI service request: %w", err)
 				}
 
-				// Create a SupportRequest object with the incident and closeIncidentFn
-				return &supportRequest{
-					incident:              result.Incident,
-					closeIncidentFn:       m.closeIncidentFn,
-					createSrSignalFn:      m.createSrSignalFn,
-					removeSrSignalFn:      m.removeSrSignalFn,
-					rt:                    s.Runtime(),
-					onIncidentEventErrors: make([]error, 0),
-				}, nil
+				return &supportRequest{key: result.Incident.Key, closeIncidentFn: m.closeIncidentFn}, nil
 			},
 		),
 	}
@@ -193,7 +138,6 @@ func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDi
 
 type ocisrActivities struct {
 	getIncidentClient func() (ociIncidentClient, error)
-	store             Store
 	tenancyID         string
 	userID            string
 	region            string
@@ -261,28 +205,14 @@ func (a *ocisrActivities) createIncident(ctx context.Context, args createInciden
 		return nil, fmt.Errorf("failed to create oci incident: %w", err)
 	}
 
-	i := resp.Incident
-	key := *i.Key
-	l.Info("Incident created successfully", "IncidentKey", key)
+	incident := resp.Incident
+	if incident.Key == nil || *incident.Key == "" {
+		// The request is open at OCI. A retry would open another one.
+		return nil, temporal.NewNonRetryableApplicationError("OCI returned no key for the incident it created", "MissingIncidentKey", nil)
+	}
 
-	l.Info("Adding incident to db", "IncidentKey", key)
-	tkt := i.Ticket
-	var timeCreated, timeUpdated time.Time
-	if tkt.TimeCreated != nil {
-		timeCreated = time.Unix(int64(*tkt.TimeCreated), 0)
-	}
-	if tkt.TimeUpdated != nil {
-		timeUpdated = time.Unix(int64(*tkt.TimeUpdated), 0)
-	}
-	if err := a.store.Create(ctx, key, *tkt.Title, i.ProblemType, tkt.LifecycleState, tkt.LifecycleDetails, timeCreated, timeUpdated); err != nil {
-		l.Error("failed to add incident to db", "error", err)
-		return nil, fmt.Errorf("failed to add incident to db: %w", err)
-	}
-	l.Info("Incident added to db successfully")
-
-	return &createIncidentResult{
-		Incident: i,
-	}, nil
+	l.Info("Incident created successfully", "IncidentKey", *incident.Key)
+	return &createIncidentResult{Incident: incident}, nil
 }
 
 type (
@@ -332,7 +262,5 @@ func (a *ocisrActivities) closeIncident(ctx context.Context, args closeIncidentA
 	}
 
 	l.Info("Updated incident successfully", "Incident", resp.Incident)
-	return &closeIncidentResult{
-		Incident: resp.Incident,
-	}, nil
+	return &closeIncidentResult{Incident: resp.Incident}, nil
 }

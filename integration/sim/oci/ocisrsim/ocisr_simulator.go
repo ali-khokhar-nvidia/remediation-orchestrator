@@ -9,7 +9,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"sort"
 	"sync"
 	"testing"
 	"time"
@@ -39,7 +38,6 @@ func NewOCIServiceRequestSimulator(t *testing.T) (*OCIServiceRequestSimulator, e
 		w.WriteHeader(http.StatusOK)
 	})
 	s.mux.HandleFunc("POST /20181231/v2/incidents", s.createIncident)
-	s.mux.HandleFunc("GET /20181231/v2/incidents", s.listIncidents)
 	s.mux.HandleFunc("PUT /20181231/v2/incidents/{incidentKey}", s.updateIncident)
 
 	privateKeyPath, err := ocisim.WriteFakePrivateKey(t)
@@ -148,75 +146,6 @@ func (s *OCIServiceRequestSimulator) createIncident(w http.ResponseWriter, r *ht
 	}
 
 	w.WriteHeader(http.StatusCreated)
-	w.Header().Set("Content-Type", "application/json")
-	w.Write(responseBytes)
-}
-
-func (s *OCIServiceRequestSimulator) listIncidents(w http.ResponseWriter, r *http.Request) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	slog.Info("list incidents request received")
-
-	var sortBy cims.ListIncidentsSortByEnum
-	sortByParam := r.URL.Query().Get("sortBy")
-	if sortByParam == "" {
-		sortBy = cims.ListIncidentsSortByDateupdated
-	}
-
-	var sortOrder cims.ListIncidentsSortOrderEnum
-	sortOrderParam := r.URL.Query().Get("sortOrder")
-	if sortOrderParam == "" {
-		sortOrder = cims.ListIncidentsSortOrderAsc
-	}
-
-	slog.Info("listing incidents", "sortBy", sortBy, "sortOrder", sortOrder)
-
-	incidents := make([]cims.IncidentSummary, 0, len(s.incidents))
-	for _, incident := range s.incidents {
-		incidents = append(incidents, cims.IncidentSummary{
-			Key:           incident.Key,
-			CompartmentId: incident.CompartmentId,
-			ProblemType:   incident.ProblemType,
-			Ticket: &cims.Ticket{
-				Title:            incident.Ticket.Title,
-				Description:      incident.Ticket.Description,
-				Severity:         incident.Ticket.Severity,
-				ResourceList:     incident.Ticket.ResourceList,
-				TimeCreated:      incident.Ticket.TimeCreated,
-				TimeUpdated:      incident.Ticket.TimeUpdated,
-				LifecycleState:   incident.Ticket.LifecycleState,
-				LifecycleDetails: incident.Ticket.LifecycleDetails,
-			},
-		})
-	}
-
-	// applying the sortOrder and sortBy to the results
-	sort.Slice(incidents, func(i, j int) bool {
-		switch sortBy {
-		case cims.ListIncidentsSortByDateupdated:
-			if sortOrder == cims.ListIncidentsSortOrderAsc {
-				return *incidents[i].Ticket.TimeUpdated < *incidents[j].Ticket.TimeUpdated
-			} else {
-				return *incidents[i].Ticket.TimeUpdated > *incidents[j].Ticket.TimeUpdated
-			}
-		case cims.ListIncidentsSortBySeverity:
-			if sortOrder == cims.ListIncidentsSortOrderAsc {
-				return getSeverityInt(incidents[i].Ticket.Severity) < getSeverityInt(incidents[j].Ticket.Severity)
-			} else {
-				return getSeverityInt(incidents[i].Ticket.Severity) > getSeverityInt(incidents[j].Ticket.Severity)
-			}
-		}
-		return false
-	})
-
-	responseBytes, err := json.Marshal(incidents)
-	if err != nil {
-		http.Error(w, "Failed to marshal response", http.StatusInternalServerError)
-		return
-	}
-
-	w.WriteHeader(http.StatusOK)
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(responseBytes)
 }
@@ -336,21 +265,6 @@ func (s *OCIServiceRequestSimulator) updateIncident(w http.ResponseWriter, r *ht
 			incident.Ticket.LifecycleDetails = cims.LifecycleDetailsCloseRequested
 			addActivityItem(&itemDetails, &incident)
 
-			// simulate the closing of the incident after 30 seconds
-			go func(key string) {
-				time.Sleep(30 * time.Second)
-				s.mu.Lock()
-				defer s.mu.Unlock()
-
-				i, ok := s.incidents[key]
-				if !ok {
-					// do nothing if the incident is not found
-					return
-				}
-				closeIncident(&i)
-				s.incidents[incidentKey] = i
-			}(*incident.Key)
-
 		case cims.UpdateActivityItemDetailsActivityTypeUpdate:
 			addActivityItem(&itemDetails, &incident)
 		default:
@@ -390,42 +304,12 @@ func (s *OCIServiceRequestSimulator) GetIncident(incidentKey string) (*cims.Inci
 	return &incident, nil
 }
 
-func (s *OCIServiceRequestSimulator) UpdateIncident(incidentKey string, state cims.LifecycleStateEnum, details cims.LifecycleDetailsEnum) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	incident, ok := s.incidents[incidentKey]
-	if !ok {
-		return fmt.Errorf("incident not found")
-	}
-
-	incident.Ticket.LifecycleState = state
-	incident.Ticket.LifecycleDetails = details
-	incident.Ticket.TimeUpdated = intPtr(int(time.Now().Add(time.Minute).Unix()))
-	return nil
-}
-
 func stringPtr(s string) *string {
 	return &s
 }
 
 func intPtr(i int) *int {
 	return &i
-}
-
-func getSeverityInt(severity cims.TicketSeverityEnum) int {
-	switch severity {
-	case cims.TicketSeverityHighest:
-		return 0
-	case cims.TicketSeverityHigh:
-		return 1
-	case cims.TicketSeverityMedium:
-		return 2
-	case cims.TicketSeverityLow:
-		return 3
-	}
-
-	return 4
 }
 
 func addActivityItem(itemDetails *cims.UpdateActivityItemDetails, incident *cims.Incident) {
@@ -443,22 +327,6 @@ func addActivityItem(itemDetails *cims.UpdateActivityItemDetails, incident *cims
 			ActivityAuthor: cims.ActivityItemActivityAuthorCustomer,
 			ActivityType:   cims.ActivityItemActivityTypeNotes,
 			ItemType:       cims.ActivityItemItemTypeComments,
-		},
-	})
-}
-
-func closeIncident(incident *cims.Incident) {
-	incident.Ticket.LifecycleState = cims.LifecycleStateClosed
-	incident.Ticket.LifecycleDetails = cims.LifecycleDetailsClosed
-	incident.Ticket.TimeUpdated = intPtr(int(time.Now().Unix()))
-	incident.Ticket.ResourceList = append(incident.Ticket.ResourceList, cims.Resource{
-		Item: cims.ActivityItem{
-			Comments:       stringPtr("Incident closed"),
-			TimeCreated:    intPtr(int(time.Now().Unix())),
-			TimeUpdated:    intPtr(int(time.Now().Unix())),
-			ItemKey:        stringPtr(uuid.New().String()),
-			ActivityAuthor: cims.ActivityItemActivityAuthorOracle,
-			ActivityType:   cims.ActivityItemActivityTypeClose,
 		},
 	})
 }

@@ -16,7 +16,6 @@ import (
 type ociIncidentClient interface {
 	CreateIncident(context.Context, cims.CreateIncidentRequest) (cims.CreateIncidentResponse, error)
 	UpdateIncident(context.Context, cims.UpdateIncidentRequest) (cims.UpdateIncidentResponse, error)
-	ListIncidents(context.Context, cims.ListIncidentsRequest) (cims.ListIncidentsResponse, error)
 }
 
 func newOCIIncidentClientGetter(config oci.BaseModuleConfig, endpointOverride string) func() (ociIncidentClient, error) {

@@ -11,7 +11,7 @@ import "github.com/dsx-ai-factory/remediation-orchestrator/modules"
 func (ModuleConfig) ConfigDescriptor() modules.ModuleConfigDescriptor {
 	return modules.ModuleConfigDescriptor{
 		DisplayName: "OCI Support Requests",
-		Description: "Opens, closes and tracks OCI support requests",
+		Description: "Opens and closes OCI support requests",
 		FieldGroups: []modules.FormFieldGroup{
 			{
 				Rows: []modules.FormRow{

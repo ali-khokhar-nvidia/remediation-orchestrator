@@ -980,11 +980,10 @@ private_key_file_path = "/secrets/oci-key.pem"
 
 **Experimental.** For evaluation. Interfaces, configuration, and behavior may change incompatibly.
 
-Creates and closes OCI technical support requests and monitors subscribed incidents.
+Creates and closes OCI technical support requests.
 
 #### Prerequisites
 
-- Configured [signalstore](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/fern/pages/reference/starlark/catalog.mdx#signalstore).
 - OCI user OCID, tenancy OCID, region, and customer support ID.
 - OCI Customer Incident Management API access for that support identity.
 - API signing fingerprint and worker-readable private key.
