@@ -31,10 +31,12 @@ go_test(
     srcs = ["cancellation_test.go"],
     tags = ["cpu:2"],
     deps = [
+        "//moduleloader",
         "//modules/all",
         "//sdk/core",
         "//sdk/scriptrt",
         "//sdk/scriptworkflow",
+        "//sdk/worker",
         "//testenv",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_temporal_go_api//enums/v1:enums",

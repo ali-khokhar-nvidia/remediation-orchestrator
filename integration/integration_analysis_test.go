@@ -804,11 +804,8 @@ register_workflow(main_workflow)
 
 			env := NewTestEnvironment(t,
 				WithMockDB(),
+				WithModule("analysis_test", mockTestingModule),
 			)
-			// Load the defined mock module into the runtime
-			if err := env.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("analysis_test", mockTestingModule))); err != nil {
-				t.Fatal(err)
-			}
 
 			err := env.AddScript(tc.name+".star", tc.scriptContent)
 			if err != nil {

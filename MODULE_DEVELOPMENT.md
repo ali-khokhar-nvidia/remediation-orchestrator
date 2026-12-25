@@ -110,6 +110,10 @@ Note the use of `temporalutil.RegisterActivity`, which registers the activity to
 
 ## Step 5: Implement `scriptrt.Module`
 
+Give the module a `Doc()` method and a `Bindings()` method that returns its functions. A runtime calls `Bindings()` when it loads the module, not for each script, and all its scripts use the same functions. A process can build several runtimes, such as one for each tenant. Each function lists what it needs, such as `workflow.Context`, and `scriptrt.MakeStarFn` describes what it can list. A module does not keep anything that belongs to one script or one run.
+
+Some modules still have `ToStarDict` instead of `Bindings`. Do not copy them.
+
 See [example/module.go](./modules/example/module.go) for an example module.
 
 ## Step 6: Register your module

@@ -23,12 +23,14 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	// builtins looks up its optional slurm dependency by name, which fails
 	// unless slurm is linked, so the tests link every public module.
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/all"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/testenv"
 )
 
@@ -335,7 +337,7 @@ func newEnvironment(t *testing.T, hook testenv.ActivityHook) *testenv.Environmen
 		TestName:          t.Name(),
 		MockDB:            true,
 		Scripts:           map[string]string{"cancellation.star": cancellationScript},
-		AdditionalModules: []scriptrt.ModuleOptions{scriptrt.WithModule("testsignal", testSignal{})},
+		ModuleLoadOptions: []moduleloader.ModuleLoadOption{moduleloader.WithModuleForTest("testsignal", func(worker.Worker) scriptrt.Module { return testSignal{} })},
 		ActivityHook:      hook,
 	})
 	if env != nil {

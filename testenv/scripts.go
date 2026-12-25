@@ -359,15 +359,6 @@ func (env *Environment) ReplayExecuteFunctionWorkflow(cr client.WorkflowRun) err
 	return err
 }
 
-// AddModule panics when the module cannot be loaded.
-func (env *Environment) AddModule(moduleName string, module scriptrt.Module) {
-	opt := scriptrt.WithModule(moduleName, module)
-	env.Config.AdditionalModules = append(env.Config.AdditionalModules, opt)
-	if err := env.Runtime.LoadModules(scriptrt.NewModules(opt)); err != nil {
-		panic(err)
-	}
-}
-
 // Context returns the test environment's context with timeout
 // Tests should use this context when waiting for workflows to ensure proper timeouts
 func (env *Environment) Context() context.Context {

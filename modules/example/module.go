@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
@@ -64,7 +64,7 @@ func (m *module) StarTypes() []scriptrt.StarType {
 // scriptrt.Module.
 func (m *module) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{
-		// execute is a Starlark function. ScriptRT supplies its thread and its logger.
+		// execute is a Starlark function. ScriptRT supplies its workflow.Context and its logger.
 		"execute": scriptrt.MakeStarFn(
 			"This is an example function.",
 			[]scriptrt.Param{
@@ -74,12 +74,7 @@ func (m *module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "This is a return value of the function."},
 			},
-			func(t *starlark.Thread, l *slog.Logger, param string, optionalParam string) (*customStarStruct, error) {
-				wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("cannot call `execute` outside of a Temporal workflow")
-				}
-
+			func(wctx workflow.Context, l *slog.Logger, param string, optionalParam string) (*customStarStruct, error) {
 				l.Info(fmt.Sprintf("got param %q and optional param %q", param, optionalParam))
 
 				// Within this Starlark function, we can execute Temporal activities.

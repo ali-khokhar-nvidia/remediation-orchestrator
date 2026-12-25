@@ -1255,11 +1255,10 @@ register_workflow(repeated_calls)
 
 func TestNexusStaticDefaultTenantDiscoveryAndOfflineReplay(t *testing.T) {
 	endpoint := "static-replay-" + uuid.NewString()
-	env := NewTestEnvironment(t, WithModuleConfig("nexus", fmt.Sprintf("services=[{endpoint=%q,name=\"inventory\"}]", endpoint)))
+	env := NewTestEnvironment(t, WithModuleConfig("nexus", fmt.Sprintf("services=[{endpoint=%q,name=\"inventory\"}]", endpoint)), WithModuleConfig("testsync", ""))
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 
-	env.AddModule("testsync", newNexusTestSynchronization())
 	var describes, calls atomic.Int32
 	var upgraded atomic.Bool
 	rediscover := make(chan struct{})

@@ -68,8 +68,8 @@ func TestModuleFunctionsAreBuiltOnce(t *testing.T) {
 	if _, err := GenerateModuleDocs(rt, JSONDocGenerator()); err != nil {
 		t.Error(err)
 	}
-	if err := rt.LoadModules(NewModules(WithModule("other", &countedModule{}))); err != nil {
-		t.Error(err)
+	if err := rt.LoadModules(NewModules(WithModule("other", &countedModule{}))); err == nil {
+		t.Error("the runtime took more modules after startup")
 	}
 
 	// Once under its name and once as a builtin.
@@ -182,10 +182,68 @@ func TestLoadModulesReportsUnusableModule(t *testing.T) {
 	}
 }
 
+// reentrantModule loads modules into its own runtime while that runtime loads it.
+type reentrantModule struct {
+	countedModule
+	rt  *Runtime
+	err error
+}
+
+func (m *reentrantModule) Bindings() StarDict {
+	m.err = m.rt.LoadModules(NewModules(WithModule("other", &countedModule{})))
+	return m.countedModule.Bindings()
+}
+
+func TestRuntimeTakesModulesOnce(t *testing.T) {
+	t.Run("not again after an error", func(t *testing.T) {
+		rt := NewRuntime(slogt.New(t))
+		if err := rt.LoadModules(NewModules(WithModule("example", &brokenModule{}))); err == nil {
+			t.Fatal("the broken module loaded")
+		}
+		if err := rt.LoadModules(NewModules(WithModule("example", &countedModule{}))); err == nil {
+			t.Error("the runtime took modules again after a failed load")
+		}
+	})
+	t.Run("not while it loads", func(t *testing.T) {
+		rt := NewRuntime(slogt.New(t))
+		module := &reentrantModule{rt: rt}
+		if err := rt.LoadModules(NewModules(WithModule("example", module))); err != nil {
+			t.Fatal(err)
+		}
+		if module.err == nil {
+			t.Error("the runtime took modules from a module that it was loading")
+		}
+	})
+}
+
 // Scripts use a builtin module without a name, so the error gives its Go type.
 func TestLoadModulesReportsUnusableBuiltinModule(t *testing.T) {
 	err := NewRuntime(slogt.New(t)).LoadModules(NewModules(WithBuiltin(&brokenModule{})))
 	if err == nil || !strings.Contains(err.Error(), "builtin module *scriptrt.brokenModule: error in check") {
 		t.Errorf("LoadModules() = %v, want the module and the function", err)
+	}
+}
+
+// keepingModule keeps the map that it gave to the runtime, and changes it later.
+type keepingModule struct{ bindings StarDict }
+
+func (*keepingModule) Doc() string { return "A module that changes its own functions." }
+
+func (m *keepingModule) Bindings() StarDict { return m.bindings }
+
+func TestModuleCannotChangeItsFunctionsAfterStartup(t *testing.T) {
+	size := func(size int) *starFn {
+		return MakeStarFn(fmt.Sprintf("Always %d.", size), nil, []Return{{Name: "size", Doc: "Size."}}, func() (int, error) { return size, nil })
+	}
+	module := &keepingModule{bindings: StarDict{"size": size(1)}}
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithModule("m", module)))
+	module.bindings["size"] = size(2)
+	module.bindings["more"] = size(3)
+	if _, err := rt.LoadScript(&Script{Name: "size.star", Contents: "(m.size() == 1 and not hasattr(m, 'more')) or fail('the functions changed')\n"}); err != nil {
+		t.Error(err)
+	}
+	functions := rt.StarModules()["m"].Functions
+	if len(functions) != 1 || functions["size"].Doc() != "Always 1." {
+		t.Errorf("documented functions = %v, want the size of startup only", functions)
 	}
 }

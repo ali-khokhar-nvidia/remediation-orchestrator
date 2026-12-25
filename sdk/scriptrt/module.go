@@ -11,9 +11,11 @@ import (
 
 // Module gives scripts a set of functions and constants. Besides Doc, a module
 // has a Bindings() StarDict method that returns them. The runtime calls it once,
-// so the result cannot depend on a script. A module that still needs the session,
-// or that keeps state for each script, has ToStarDict(*Session, *slog.Logger) StarDict
-// instead, and the runtime calls that for every session. A module cannot have both.
+// when it loads the module, so the result cannot depend on a script. A function
+// lists what it needs, as MakeStarFn describes.
+//
+// ToStarDict(*Session, *slog.Logger) StarDict is the old form, which the runtime
+// calls for every session. Do not use it in a new module. A module cannot have both.
 type Module interface {
 	Doc() string
 }
@@ -86,6 +88,8 @@ func (mf *moduleFunc) ToStarDict(s *Session, l *slog.Logger) StarDict {
 	return mf.fn(s, l)
 }
 
+// ModuleFunc makes a test module whose functions are built again for each session.
+// TODO: Delete it together with sessionModule. A new test module has Bindings.
 func ModuleFunc(doc string, fn func(s *Session, l *slog.Logger) StarDict, starTypes ...StarType) Module {
 	return &moduleFunc{fn: fn, doc: doc, starTypes: starTypes}
 }
