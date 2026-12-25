@@ -9,27 +9,16 @@ go_library(
     srcs = [
         "expression_parser.go",
         "function_parser.go",
-        "load_parser.go",
-        "script_parser.go",
         "validate.go",
     ],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/sdk/starlarkutil",
     visibility = ["//visibility:public"],
-    deps = [
-        "//third_party/starlark-go/syntax",
-        "@com_github_google_uuid//:uuid",
-    ],
+    deps = ["//third_party/starlark-go/syntax"],
 )
 
 go_test(
     name = "starlarkutil_test",
-    srcs = [
-        "script_parser_test.go",
-        "starlarkutil_test.go",
-    ],
+    srcs = ["starlarkutil_test.go"],
     embed = [":starlarkutil"],
-    deps = [
-        "//third_party/starlark-go/syntax",
-        "@com_github_google_uuid//:uuid",
-    ],
+    deps = ["//third_party/starlark-go/syntax"],
 )

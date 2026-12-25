@@ -12,7 +12,6 @@ import (
 
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starlarkutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
 	starlarkjson "github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/lib/json"
 	starlarkmath "github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/lib/math"
@@ -89,7 +88,7 @@ func (s *REPLSession) initialize() error {
 
 type REPLOptions struct {
 	tms           []ThreadModifier
-	extraBuiltins map[string]*starlark.Builtin
+	extraBuiltins map[string]ArgsFn
 }
 
 type REPLExecuteOption func(ro *REPLOptions)
@@ -100,17 +99,28 @@ func WithREPLThreadModifiers(extraTms ...ThreadModifier) REPLExecuteOption {
 	}
 }
 
-func WithExtraBuiltin(name string, fn *starlark.Builtin) REPLExecuteOption {
+func WithExtraBuiltin(name string, fn ArgsFn) REPLExecuteOption {
 	return func(ro *REPLOptions) {
 		if ro.extraBuiltins == nil {
-			ro.extraBuiltins = make(map[string]*starlark.Builtin)
+			ro.extraBuiltins = make(map[string]ArgsFn)
 		}
 		ro.extraBuiltins[name] = fn
 	}
 }
 
-// Execute evaluates code and returns the last expression's value and the output of the print statements.
+// Execute runs a command and returns the last expression's value and the output of the print statements.
+// A command that ends with a question mark asks for help.
 func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.Value, string, error) {
+	return s.execute(preprocessREPLInput(code), reo...)
+}
+
+// Define runs source that defines functions for later commands.
+func (s *REPLSession) Define(source string, reo ...REPLExecuteOption) error {
+	_, _, err := s.execute(source, reo...)
+	return err
+}
+
+func (s *REPLSession) execute(code string, reo ...REPLExecuteOption) (starlark.Value, string, error) {
 	if !s.initialized {
 		if err := s.initialize(); err != nil {
 			return nil, "", fmt.Errorf("failed to initialize REPL session: %w", err)
@@ -152,18 +162,14 @@ func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.V
 
 	// Add extra builtins from options
 	for name, fn := range wfutil.Iterate(opts.extraBuiltins) {
-		s.globals[name] = fn
+		s.globals[name] = MakeArgsFn(s.rt, name, fn)
 	}
-
-	code = preprocessREPLInput(code)
 
 	file, err := replFileOptions.Parse(replFilename, code, syntax.RetainComments)
 	if err != nil {
 		return nil, "", fmt.Errorf("error parsing code: %w", err)
 	}
-
-	// Track function definitions (pass the thread to access ThreadLocalStorage)
-	s.trackFunctionDefinitions(file, code, thread)
+	file.Source = code
 
 	var resultVal starlark.Value
 	if expr := soleExpr(file); expr != nil {
@@ -415,19 +421,4 @@ func replPrint(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple
 
 	thread.Print(thread, sb.String())
 	return starlark.None, nil
-}
-
-// trackFunctionDefinitions extracts and stores function source in TLS for use by agent module
-func (s *REPLSession) trackFunctionDefinitions(file *syntax.File, code string, thread *starlark.Thread) {
-	for _, stmt := range file.Stmts {
-		if defStmt, ok := stmt.(*syntax.DefStmt); ok {
-			funcName := defStmt.Name.Name
-			funcSource := starlarkutil.ExtractFunctionSourceFromDef(defStmt, code)
-			if funcSource != "" {
-				if tls, ok := GetThreadLocalStorage(thread); ok {
-					tls.SetFunctionSource(funcName, funcSource)
-				}
-			}
-		}
-	}
 }

@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -75,18 +74,17 @@ func (mod *Module) removeCodeBlockFromResponse(response string) string {
 	return strings.Join(resultLines, "\n")
 }
 
-func createChooseBuiltin() *starlark.Builtin {
-	return starlark.NewBuiltin("choose", func(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-		var choice, description string
-		if err := starlark.UnpackArgs("choose", args, kwargs, "choice", &choice, "description", &description); err != nil {
-			return nil, err
-		}
+// choose is the function `choose(choice, description)` of the agent's code.
+func choose(args starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
+	var choice, description string
+	if err := starlark.UnpackArgs("choose", args, kwargs, "choice", &choice, "description", &description); err != nil {
+		return nil, err
+	}
 
-		return &ChoiceResult{
-			Choice:      choice,
-			Description: description,
-		}, nil
-	})
+	return &ChoiceResult{
+		Choice:      choice,
+		Description: description,
+	}, nil
 }
 
 func extractChoiceFromValue(val starlark.Value) *ChoiceResult {
@@ -96,9 +94,9 @@ func extractChoiceFromValue(val starlark.Value) *ChoiceResult {
 	return nil
 }
 
-// createParamBuiltin returns a starlark builtin function `param(module, key)`
-func createParamBuiltin(rt *scriptrt.Runtime, toolParamsMap map[string]map[string]any) *starlark.Builtin {
-	return starlark.NewBuiltin("param", func(_ *starlark.Thread, _ *starlark.Builtin, argsT starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+// paramFn returns the function `param(module, key)` of the agent's code.
+func paramFn(toolParamsMap map[string]map[string]any) scriptrt.ArgsFn {
+	return func(argsT starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
 		var modName, key string
 		if err := starlark.UnpackArgs("param", argsT, kwargs, "module", &modName, "key", &key); err != nil {
 			return nil, err
@@ -111,20 +109,8 @@ func createParamBuiltin(rt *scriptrt.Runtime, toolParamsMap map[string]map[strin
 		if !ok {
 			return nil, fmt.Errorf("param: key %q missing in module %q", key, modName)
 		}
-
-		// If the value is already a starlark.Value
-		if sv, ok := val.(starlark.Value); ok {
-			return sv, nil
-		}
-
-		// Use scriptrt to convert arbitrary Go values
-		starWrapper := scriptrt.MakeStarValue("param value", val)
-		starVal, err := starWrapper.ToStarValue(rt, "param")
-		if err != nil {
-			return nil, fmt.Errorf("param: failed to convert value for %s.%s to starlark type: %w", modName, key, err)
-		}
-		return starVal, nil
-	})
+		return val, nil
+	}
 }
 
 // ValidateAgentCode validates generated agent code and returns enhanced errors
@@ -292,12 +278,22 @@ func extractToolDefinitions(tools map[string]any) ([]ToolDefinition, error) {
 // buildAndValidateTools builds RegisteredTool structs and validates required parameters
 func buildAndValidateTools(toolDefs []ToolDefinition, toolParams map[string]map[string]any) ([]RegisteredTool, error) {
 	var registeredTools []RegisteredTool
+	givenNames, builtNames := make(map[string]bool), make(map[string]bool)
 
 	for _, toolDef := range toolDefs {
+		if givenNames[toolDef.Name] {
+			return nil, fmt.Errorf("duplicate tool name %q", toolDef.Name)
+		}
+		givenNames[toolDef.Name] = true
 		tool, err := BuildRegisteredTool(toolDef)
 		if err != nil {
 			return nil, fmt.Errorf("failed to build tool %s: %w", toolDef.Name, err)
 		}
+		// The source of a function can give the tool another name.
+		if builtNames[tool.Name] {
+			return nil, fmt.Errorf("duplicate tool name %q", tool.Name)
+		}
+		builtNames[tool.Name] = true
 		registeredTools = append(registeredTools, *tool)
 	}
 
@@ -308,69 +304,44 @@ func buildAndValidateTools(toolDefs []ToolDefinition, toolParams map[string]map[
 	return registeredTools, nil
 }
 
-// RegistryToolConfig holds metadata for a tool loaded from registry
-type RegistryToolConfig struct {
-	Name             string
-	ApprovalRequired bool
-}
-
-// buildAndValidateAllTools builds and validates all tools (inline + registry)
-func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *scriptrt.Script, loadedScripts []*scriptrt.Script, tools []interface{}, toolParams map[string]map[string]any) ([]RegisteredTool, error) {
+// buildAndValidateAllTools builds and validates all tools
+func buildAndValidateAllTools(tools []interface{}, toolParams map[string]map[string]any) ([]RegisteredTool, error) {
 	if len(tools) == 0 {
 		return nil, nil
 	}
 
-	// Collect all tool definitions (inline + registry)
-	var allToolDefs []ToolDefinition
-	seenNames := make(map[string]bool) // Track duplicates
-	type registryReq struct {
-		name             string
-		approvalRequired bool
-	}
-	registryReqs := make([]registryReq, 0, len(tools))
+	// The agent loads tools one by one, and a function can call a tool that is given as text.
+	var inlineTools, functionTools []ToolDefinition
+	var functions []*starlark.Function // of functionTools
 
 	for i, item := range tools {
 		var toolName string
-		var approvalRequired bool
+		var approvalRequired, hasSource bool
 		var source string
-		var hasSource bool
+		var fn *starlark.Function
 
 		switch v := item.(type) {
 		case string:
 			toolName = v
-			approvalRequired = false
 
 		case *starlark.Function:
-			toolName = v.Name()
-			approvalRequired = false
-
-		case starlark.Value:
-			if fn, ok := v.(*starlark.Function); ok {
-				toolName = fn.Name()
-				approvalRequired = false
-			} else {
-				return nil, fmt.Errorf("invalid tool at index %d: expected string, function, or dict, got starlark.Value of type %T", i, v)
-			}
+			fn = v
 
 		case map[string]any:
-			nameVal, hasName := v["tool"]
-			if !hasName {
-				return nil, fmt.Errorf("tool dict at index %d missing 'tool' key", i)
-			}
-
-			// Handle both string and *starlark.Function as tool name
-			if fn, ok := nameVal.(*starlark.Function); ok {
-				toolName = fn.Name()
-			} else if name, ok := nameVal.(string); ok {
-				toolName = name
-			} else {
-				return nil, fmt.Errorf("tool dict at index %d has invalid 'tool' value: expected string or function, got %T", i, nameVal)
+			switch tool := v["tool"].(type) {
+			case string:
+				toolName = tool
+			case *starlark.Function:
+				fn = tool
+			case nil:
+				return nil, fmt.Errorf("tool dict at index %d has no tool under 'tool'", i)
+			default:
+				return nil, fmt.Errorf("tool dict at index %d has invalid 'tool' value: expected string or function, got %T", i, tool)
 			}
 
 			// Extract source if present (inline tool)
 			if sourceVal, hasSourceVal := v["source"]; hasSourceVal {
-				source, hasSource = sourceVal.(string)
-				if !hasSource {
+				if source, hasSource = sourceVal.(string); !hasSource {
 					return nil, fmt.Errorf("tool dict at index %d has non-string 'source' value: %T", i, sourceVal)
 				}
 			}
@@ -383,117 +354,36 @@ func buildAndValidateAllTools(tls *scriptrt.ThreadLocalStorage, parentScript *sc
 			}
 
 		default:
-			return nil, fmt.Errorf("invalid tool at index %d: expected string, function, or dict, got %T", i, item)
+			return nil, fmt.Errorf("invalid tool at index %d: expected function or dict, got %T", i, item)
 		}
 
-		// Check for duplicates
-		if seenNames[toolName] {
-			return nil, fmt.Errorf("duplicate tool name %q at index %d", toolName, i)
+		list := &inlineTools
+		if fn != nil {
+			toolName = fn.Name()
+			if !hasSource {
+				functions = append(functions, fn)
+				list = &functionTools
+			}
+		} else if !hasSource {
+			return nil, fmt.Errorf("tool %q at index %d is only a name: pass the function itself, or its 'source'", toolName, i)
 		}
-		seenNames[toolName] = true
 
-		// Build tool definition
-		if hasSource {
-			// Inline tool with source code
-			allToolDefs = append(allToolDefs, ToolDefinition{
-				Name:             toolName,
-				Source:           source,
-				ApprovalRequired: approvalRequired,
-			})
-		} else {
-			// Registry tool - resolve from script closure / REPL cache after we know all needed names.
-			registryReqs = append(registryReqs, registryReq{name: toolName, approvalRequired: approvalRequired})
-		}
+		*list = append(*list, ToolDefinition{
+			Name:             toolName,
+			Source:           source,
+			ApprovalRequired: approvalRequired,
+		})
 	}
 
-	if len(registryReqs) > 0 {
-		// Prefer REPL cache only when no script context is available.
-		if parentScript == nil && len(loadedScripts) == 0 && tls != nil && tls.HasFunctionSources() {
-			functions := tls.GetFunctionSources()
-			for _, req := range registryReqs {
-				source, found := functions[req.name]
-				if !found {
-					return nil, fmt.Errorf(
-						"tool %q was not found in the current context. "+
-							"All agent tools must be defined in the same REPL session as agent.execute() or provided inline with 'source'",
-						req.name,
-					)
-				}
-				allToolDefs = append(allToolDefs, ToolDefinition{
-					Name:             req.name,
-					Source:           source,
-					ApprovalRequired: req.approvalRequired,
-				})
-			}
-		} else {
-			if parentScript == nil {
-				return nil, fmt.Errorf("cannot resolve registry tools without a parent script context")
-			}
-
-			wanted := make(map[string]struct{}, len(registryReqs))
-			for _, req := range registryReqs {
-				wanted[req.name] = struct{}{}
-			}
-
-			// Build dependency module -> function name -> source.
-			deps := make([]*scriptrt.Script, 0, len(loadedScripts))
-			for _, sc := range loadedScripts {
-				if sc != nil {
-					deps = append(deps, sc)
-				}
-			}
-			sort.SliceStable(deps, func(i, j int) bool { return deps[i].Name < deps[j].Name })
-
-			depFn := make(map[string]map[string]string, len(deps))
-			for _, sc := range deps {
-				fns, err := starlarkutil.ExtractFunctions(sc.Name, sc.Contents, sc.ID, sc.ContentsSHA256)
-				if err != nil {
-					return nil, fmt.Errorf("failed to parse functions from script %q: %w", sc.Name, err)
-				}
-				m := make(map[string]string, len(fns))
-				for _, fn := range fns {
-					m[fn.Name] = fn.Source
-				}
-				depFn[sc.Name] = m
-			}
-
-			resolveImported := func(module, from string) (string, bool) {
-				if m, ok := depFn[module]; ok {
-					src, ok2 := m[from]
-					return src, ok2
-				}
-				return "", false
-			}
-
-			bound, err := starlarkutil.ResolveBoundFunctionSources(parentScript.Name, parentScript.Contents, wanted, resolveImported)
-			if err != nil {
-				return nil, fmt.Errorf("failed to resolve tool bindings from root script %q: %w", parentScript.Name, err)
-			}
-
-			// Add tool defs in the original requested order, using the final bound name in the root script.
-			for _, req := range registryReqs {
-				src, ok := bound[req.name]
-				if !ok || strings.TrimSpace(src) == "" {
-					return nil, fmt.Errorf(
-						"tool %q is not available as a function in root script %q. "+
-							"Tools must be either defined as `def %s(): ...` in the root script, or explicitly imported via load(..., %q) from a dependency script",
-						req.name, parentScript.Name, req.name, req.name,
-					)
-				}
-				allToolDefs = append(allToolDefs, ToolDefinition{
-					Name:             req.name,
-					Source:           src,
-					ApprovalRequired: req.approvalRequired,
-				})
-				if tls != nil {
-					tls.SetFunctionSource(req.name, src)
-				}
-			}
-		}
+	sources, err := scriptrt.FunctionSources(functions)
+	if err != nil {
+		return nil, fmt.Errorf("source of the tools: %w", err)
 	}
-
+	for i, source := range sources {
+		functionTools[i].Source = source
+	}
 	// Build and validate ALL tools together using the same pipeline
-	return buildAndValidateTools(allToolDefs, toolParams)
+	return buildAndValidateTools(append(inlineTools, functionTools...), toolParams)
 }
 
 // performRemainingTimeCheck checks the workflow context and remaining time,

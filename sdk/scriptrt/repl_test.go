@@ -155,6 +155,21 @@ print(x + y)
 	}
 }
 
+// Only a command can ask for help with a question mark at its end.
+func TestREPLSession_Define(t *testing.T) {
+	session := setupREPLTest(t)
+	if err := session.Define("def probe():\n    return 'helper'  # current?\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, output, err := session.Execute("probe()"); err != nil || output != "helper" {
+		t.Errorf("output = %s, err = %v", output, err)
+	}
+	// An agent run can hold a command that was refused, so that has to stay.
+	if _, _, err := session.Execute("probe()  # current?"); err == nil {
+		t.Error("the command ran")
+	}
+}
+
 func TestREPLSession_GetCompletions(t *testing.T) {
 	repl := setupREPLTest(t)
 

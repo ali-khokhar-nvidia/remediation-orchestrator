@@ -92,7 +92,7 @@ func TestCreateParamBuiltin(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			paramBuiltin := createParamBuiltin(rt, tt.toolParams)
+			paramBuiltin := scriptrt.MakeArgsFn(rt, "param", paramFn(tt.toolParams)).(starlark.Callable)
 
 			thread := &starlark.Thread{}
 			args := starlark.Tuple{
@@ -150,9 +150,9 @@ func TestCreateParamBuiltin(t *testing.T) {
 
 func TestCreateParamBuiltin_InvalidArgs(t *testing.T) {
 	rt := scriptrt.NewRuntime(nil)
-	paramBuiltin := createParamBuiltin(rt, map[string]map[string]any{
+	paramBuiltin := scriptrt.MakeArgsFn(rt, "param", paramFn(map[string]map[string]any{
 		"test": {"key": "value"},
-	})
+	})).(starlark.Callable)
 
 	thread := &starlark.Thread{}
 

@@ -513,29 +513,6 @@ func (s *Session) GetScript() *Script {
 	return s.script
 }
 
-// DependencyScriptsList returns the load() dependency script set as a deterministic list.
-// This is primarily useful inside Temporal workflows, where load() must be satisfied
-// by pre-resolved scripts. The returned slice is ordered by script name.
-func (s *Session) DependencyScriptsList() []*Script {
-	if s == nil || s.depScriptLoader == nil {
-		return nil
-	}
-
-	deps := s.depScriptLoader.dependencyScripts
-
-	if deps == nil {
-		return nil
-	}
-
-	out := make([]*Script, 0, len(deps))
-	for _, sc := range wfutil.Iterate(deps) {
-		if sc != nil {
-			out = append(out, sc)
-		}
-	}
-	return out
-}
-
 func (s *Session) executeGlobal() error {
 	var err error
 	var globals starlark.StringDict
@@ -1144,8 +1121,6 @@ type ThreadLocalStorage struct {
 	featureFlags        map[string]bool
 	workflowLockedFlags map[string]struct{} // flags locked to this workflow; batch signals skip locked flags
 	anyVals             map[string]any      // arbitrary Go values for module-specific data
-
-	functionSources map[string]string
 }
 
 func (t *ThreadLocalStorage) Get(key string) starlark.Value {
@@ -1233,21 +1208,6 @@ func (t *ThreadLocalStorage) RunningWorkflow() (RunningWorkflow, bool) {
 	return t.running, t.running.ScriptID != uuid.Nil && t.running.ScriptName != "" && t.running.Workflow != ""
 }
 
-// GetFunctionSources returns all cached function definitions
-func (t *ThreadLocalStorage) GetFunctionSources() map[string]string {
-	return t.functionSources
-}
-
-// SetFunctionSource stores a function definition
-func (t *ThreadLocalStorage) SetFunctionSource(name, source string) {
-	t.functionSources[name] = source
-}
-
-// HasFunctionSources checks if any functions are cached
-func (t *ThreadLocalStorage) HasFunctionSources() bool {
-	return len(t.functionSources) > 0
-}
-
 func NewThreadLocalStorage(clusterID, datacenterID string) *ThreadLocalStorage {
 	return &ThreadLocalStorage{
 		ClusterID:           clusterID,
@@ -1257,7 +1217,6 @@ func NewThreadLocalStorage(clusterID, datacenterID string) *ThreadLocalStorage {
 		featureFlags:        make(map[string]bool),
 		workflowLockedFlags: make(map[string]struct{}),
 		anyVals:             make(map[string]any),
-		functionSources:     make(map[string]string),
 	}
 }
 

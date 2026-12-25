@@ -105,8 +105,8 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 	}
 	repl := scriptrt.NewREPLSession(mod.runtime, nil, threadModifiers...)
 	execOpts := []scriptrt.REPLExecuteOption{
-		scriptrt.WithExtraBuiltin("choose", createChooseBuiltin()),
-		scriptrt.WithExtraBuiltin("param", createParamBuiltin(mod.runtime, unwrappedParams)),
+		scriptrt.WithExtraBuiltin("choose", choose),
+		scriptrt.WithExtraBuiltin("param", paramFn(unwrappedParams)),
 	}
 
 	// lastModel/lastEffort capture the most recent successful generateCode
@@ -517,7 +517,7 @@ func extractToolNames(tools []RegisteredTool) []string {
 func (mod *Module) preloadTools(repl *scriptrt.REPLSession, tools []RegisteredTool, execOpts ...scriptrt.REPLExecuteOption) error {
 	for _, tool := range tools {
 		if tool.ToolType == ToolTypeFunction {
-			if _, _, err := repl.Execute(tool.Source, execOpts...); err != nil {
+			if err := repl.Define(tool.Source, execOpts...); err != nil {
 				return fmt.Errorf("failed to load tool %s: %w", tool.Name, err)
 			}
 		}

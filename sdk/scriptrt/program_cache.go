@@ -85,6 +85,9 @@ func (c *programCache) getOrCompile(name, contents string, predeclared starlark.
 		return cp.program, nil
 	}
 
+	if admit && c.canAdmit(name, contents) {
+		contents = c.internContents(contents) // the program keeps its text
+	}
 	cp, err := compileProgram(name, contents, predeclared)
 	if err != nil {
 		return nil, err

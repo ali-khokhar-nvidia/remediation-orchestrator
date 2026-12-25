@@ -19,6 +19,8 @@ import (
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 )
 
 type customParam struct {
@@ -324,6 +326,15 @@ func TestBuildRegisteredTool(t *testing.T) {
 	}
 }
 
+func scriptFunctions(t *testing.T, contents string) starlark.StringDict {
+	t.Helper()
+	globals, err := starlark.ExecFileOptions(&syntax.FileOptions{}, &starlark.Thread{}, "test.star", contents, starlark.StringDict{"param": starlark.None})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return globals
+}
+
 // TestAgentToolsInSameScript verifies that agent can use tools defined in the same script
 func TestAgentToolsInSameScript(t *testing.T) {
 	// Create a script with tool functions
@@ -342,18 +353,15 @@ def check_disk_space():
 	return {"free": "100GB", "used": "50GB"}
 `
 
-	script := &scriptrt.Script{
-		Name:     "test.star",
-		Contents: scriptContents,
-	}
+	defs := scriptFunctions(t, scriptContents)
 
 	tools := []any{
-		"validate_host",
+		defs["validate_host"],
 		map[string]any{
-			"tool":              "restart_service",
+			"tool":              defs["restart_service"],
 			"approval_required": true,
 		},
-		"check_disk_space",
+		defs["check_disk_space"],
 	}
 
 	toolParams := map[string]map[string]any{
@@ -362,7 +370,7 @@ def check_disk_space():
 		},
 	}
 
-	registeredTools, err := buildAndValidateAllTools(nil, script, nil, tools, toolParams)
+	registeredTools, err := buildAndValidateAllTools(tools, toolParams)
 	if err != nil {
 		t.Fatalf("buildAndValidateAllTools failed: %v", err)
 	}
@@ -432,14 +440,11 @@ def check_disk():
 	return {"free": "100GB"}
 `
 
-	script := &scriptrt.Script{
-		Name:     "test.star",
-		Contents: scriptContents,
-	}
+	defs := scriptFunctions(t, scriptContents)
 
 	tools := []any{
-		"validate_host",
-		"check_disk",
+		defs["validate_host"],
+		defs["check_disk"],
 		map[string]any{
 			"tool": "restart_node",
 			"source": `def restart_node():
@@ -463,7 +468,7 @@ def check_disk():
 		},
 	}
 
-	registeredTools, err := buildAndValidateAllTools(nil, script, nil, tools, toolParams)
+	registeredTools, err := buildAndValidateAllTools(tools, toolParams)
 	if err != nil {
 		t.Fatalf("buildAndValidateAllTools failed: %v", err)
 	}
@@ -533,20 +538,17 @@ def check_disk():
 	return {"free": "100GB"}
 `
 
-	script := &scriptrt.Script{
-		Name:     "test.star",
-		Contents: scriptContents,
-	}
+	defs := scriptFunctions(t, scriptContents)
 
 	tools := []any{
-		"validate_host",
+		defs["validate_host"],
 		"nonexistent_function",
 	}
 
 	toolParams := map[string]map[string]any{}
 
-	// Build and validate tools - should fail (pass nil TLS for unit test)
-	_, err := buildAndValidateAllTools(nil, script, nil, tools, toolParams)
+	// Build and validate tools - should fail
+	_, err := buildAndValidateAllTools(tools, toolParams)
 	if err == nil {
 		t.Fatal("Expected error when tool function not found, got nil")
 	}
@@ -556,237 +558,14 @@ def check_disk():
 	if !stringContains(errMsg, "nonexistent_function") {
 		t.Errorf("Error message should mention 'nonexistent_function', got: %s", errMsg)
 	}
-	if !stringContains(errMsg, "not available") && !stringContains(errMsg, "not found") && !stringContains(errMsg, "not defined") {
+	if !stringContains(errMsg, "pass the function itself") {
 		t.Errorf("Error message should mention function not found/unavailable, got: %s", errMsg)
-	}
-}
-
-// TestThreadLocalStorageFunctions verifies ThreadLocalStorage function storage and retrieval
-func TestThreadLocalStorageFunctions(t *testing.T) {
-	// Create ThreadLocalStorage and test function storage
-	tls := scriptrt.NewThreadLocalStorage("test-cluster", "test-dc")
-
-	// Test SetFunctionSource and GetFunctionSources
-	tls.SetFunctionSource("func1", `def func1():
-	'''Function 1'''
-	return "result1"`)
-
-	tls.SetFunctionSource("func2", `def func2():
-	'''Function 2'''
-	return "result2"`)
-
-	// Verify HasFunctionSources
-	if !tls.HasFunctionSources() {
-		t.Fatal("ThreadLocalStorage should have functions")
-	}
-
-	// Verify GetFunctionSources
-	functions := tls.GetFunctionSources()
-	if len(functions) != 2 {
-		t.Fatalf("Expected 2 functions, got %d", len(functions))
-	}
-
-	if _, ok := functions["func1"]; !ok {
-		t.Error("func1 not found in ThreadLocalStorage")
-	}
-	if _, ok := functions["func2"]; !ok {
-		t.Error("func2 not found in ThreadLocalStorage")
-	}
-}
-
-// TestAgentToolsWithThreadLocalStorage verifies that agent can use tools from ThreadLocalStorage (REPL scenario)
-func TestAgentToolsWithThreadLocalStorage(t *testing.T) {
-	// Create ThreadLocalStorage and populate with REPL functions
-	tls := scriptrt.NewThreadLocalStorage("test-cluster", "test-dc")
-	tls.SetFunctionSource("repl_tool1", `def repl_tool1():
-	'''Tool 1 from REPL'''
-	return "result1"`)
-
-	tls.SetFunctionSource("repl_tool2", `def repl_tool2():
-	'''Tool 2 from REPL'''
-	param1 = param("module1", "key1")
-	return "result2 with " + param1`)
-
-	// No script (REPL scenario)
-	var parentScript *scriptrt.Script = nil
-
-	// Define tools referencing the REPL functions
-	tools := []any{
-		"repl_tool1",
-		map[string]any{
-			"tool":              "repl_tool2",
-			"approval_required": true,
-		},
-	}
-
-	toolParams := map[string]map[string]any{
-		"module1": {
-			"key1": "value1",
-		},
-	}
-
-	// Build and validate tools using ThreadLocalStorage
-	registeredTools, err := buildAndValidateAllTools(tls, parentScript, nil, tools, toolParams)
-	if err != nil {
-		t.Fatalf("buildAndValidateAllTools failed: %v", err)
-	}
-
-	// Verify we got both tools
-	if len(registeredTools) != 2 {
-		t.Fatalf("Expected 2 tools, got %d", len(registeredTools))
-	}
-
-	// Verify tool1
-	if registeredTools[0].Name != "repl_tool1" {
-		t.Errorf("Tool 1 name mismatch: got %q", registeredTools[0].Name)
-	}
-	if registeredTools[0].Docstring != "Tool 1 from REPL" {
-		t.Errorf("Tool 1 docstring mismatch: got %q", registeredTools[0].Docstring)
-	}
-
-	// Verify tool2
-	if registeredTools[1].Name != "repl_tool2" {
-		t.Errorf("Tool 2 name mismatch: got %q", registeredTools[1].Name)
-	}
-	if registeredTools[1].ApprovalRequired != true {
-		t.Error("Tool 2 should require approval")
-	}
-	if len(registeredTools[1].RequiredParams["module1"]) != 1 || registeredTools[1].RequiredParams["module1"][0] != "key1" {
-		t.Errorf("Tool 2 required params mismatch: got %v", registeredTools[1].RequiredParams)
-	}
-}
-
-// TestAgentToolsInLoadedScripts verifies that agent can resolve tools defined in loaded dependency scripts.
-func TestAgentToolsInLoadedScripts(t *testing.T) {
-	parent := &scriptrt.Script{
-		Name:     "root.star",
-		Contents: "load(\"dep.star\", \"dep_tool\")\n\ndef root_fn():\n\t'''Root fn'''\n\treturn True\n",
-	}
-	dep := &scriptrt.Script{
-		Name: "dep.star",
-		Contents: `
-def dep_tool():
-	'''Tool defined in a loaded script'''
-	return "ok"
-`,
-	}
-
-	tools := []any{"dep_tool"}
-	toolParams := map[string]map[string]any{}
-
-	got, err := buildAndValidateAllTools(nil, parent, []*scriptrt.Script{dep}, tools, toolParams)
-	if err != nil {
-		t.Fatalf("buildAndValidateAllTools failed: %v", err)
-	}
-	if len(got) != 1 || got[0].Name != "dep_tool" {
-		t.Fatalf("expected [dep_tool], got %#v", got)
-	}
-	if got[0].Docstring != "Tool defined in a loaded script" {
-		t.Fatalf("unexpected docstring: %q", got[0].Docstring)
-	}
-}
-
-// TestAgentToolMissingFromClosure verifies tools must be explicitly bound in the root script.
-func TestAgentToolMissingFromClosure(t *testing.T) {
-	parent := &scriptrt.Script{
-		Name:     "root.star",
-		Contents: "def root_fn():\n\t'''Root fn'''\n\treturn True\n",
-	}
-	dep := &scriptrt.Script{
-		Name:     "dep.star",
-		Contents: "def dep_other():\n\t'''Other'''\n\treturn True\n\ndef hidden_tool():\n\t'''Hidden'''\n\treturn True\n",
-	}
-
-	tools := []any{"missing_tool"}
-	toolParams := map[string]map[string]any{}
-
-	_, err := buildAndValidateAllTools(nil, parent, []*scriptrt.Script{dep}, tools, toolParams)
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-	if !stringContains(err.Error(), "missing_tool") {
-		t.Fatalf("error should mention missing tool name, got: %v", err)
-	}
-}
-
-// TestAgentToolNotLoadedFromDep verifies that functions in dependency scripts are not tools unless loaded into root.
-func TestAgentToolNotLoadedFromDep(t *testing.T) {
-	parent := &scriptrt.Script{
-		Name: "root.star",
-		Contents: `
-load("dep.star", "dep_other")
-`,
-	}
-	dep := &scriptrt.Script{
-		Name: "dep.star",
-		Contents: `
-def dep_other():
-	'''Loaded ok'''
-	return True
-
-def hidden_tool():
-	'''Should not be allowed unless loaded'''
-	return True
-`,
-	}
-
-	tools := []any{"hidden_tool"}
-	toolParams := map[string]map[string]any{}
-
-	_, err := buildAndValidateAllTools(nil, parent, []*scriptrt.Script{dep}, tools, toolParams)
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-	if !stringContains(err.Error(), "hidden_tool") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-// TestAgentToolSecondLoadWins verifies we mimic Starlark-style last-write-wins for repeated load() bindings.
-func TestAgentToolSecondLoadWins(t *testing.T) {
-	parent := &scriptrt.Script{
-		Name: "root.star",
-		Contents: `
-load("b.star", "help")
-load("c.star", "help")
-`,
-	}
-	b := &scriptrt.Script{
-		Name: "b.star",
-		Contents: `
-def help():
-	'''From b'''
-	return "b"
-`,
-	}
-	c := &scriptrt.Script{
-		Name: "c.star",
-		Contents: `
-def help():
-	'''From c'''
-	return "c"
-`,
-	}
-
-	tools := []any{"help"}
-	toolParams := map[string]map[string]any{}
-
-	got, err := buildAndValidateAllTools(nil, parent, []*scriptrt.Script{b, c}, tools, toolParams)
-	if err != nil {
-		t.Fatalf("buildAndValidateAllTools failed: %v", err)
-	}
-	if len(got) != 1 || got[0].Name != "help" {
-		t.Fatalf("expected [help], got %#v", got)
-	}
-	// Should resolve to c.star's docstring.
-	if got[0].Docstring != "From c" {
-		t.Fatalf("expected docstring from c, got %q", got[0].Docstring)
 	}
 }
 
 // TestBuildRegisteredToolFromREPLFunction verifies building tools from REPL function sources
 func TestBuildRegisteredToolFromREPLFunction(t *testing.T) {
-	// Test building a tool from a function source (as would be stored in ThreadLocalStorage)
+	// Test building a tool from a function source
 	toolDef := ToolDefinition{
 		Name: "repl_tool",
 		Source: `def repl_tool():

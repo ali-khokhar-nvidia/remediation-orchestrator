@@ -43,12 +43,12 @@ This module provides Agentic breakfix capabilities.
 ## execute
 
 <StarlarkMember signature="agent.execute(prompt, choices, tools, tool_params, label?, debug_metadata?, reflect_gaps?, reflect_handoff?)">
-run an ai agent with tools from registry or inline definitions
+run an ai agent with the given tools
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="prompt" type="string">The prompt describing what are you fixing/doing?</StarlarkParam>
 <StarlarkParam name="choices" type="dict[string:string]">The choices the agent can make before returning</StarlarkParam>
-<StarlarkParam name="tools" type="list[any]">List of tools: \[func1, func2\] or \[\{tool: name, source: expr, approval\_required: bool\}, ...\]. Functions use default options. Dicts specify source (inline) or omit for registry.</StarlarkParam>
+<StarlarkParam name="tools" type="list[any]">List of tools: \[func1, func2\] or \[\{tool: name, source: expr, approval\_required: bool\}, ...\]. Functions use default options. In a dict, tool is a function, or a name with its source.</StarlarkParam>
 <StarlarkParam name="tool_params" type="dict[string:dict[string:any]]">Parameters available to tools via param() function</StarlarkParam>
 <StarlarkParam name="label" type="string" optional>Label to identify this agent in the index</StarlarkParam>
 <StarlarkParam name="debug_metadata" type="dict[string:any]" optional>Arbitrary key-value data stored alongside the agent run for later analysis</StarlarkParam>
