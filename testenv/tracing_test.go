@@ -22,12 +22,14 @@ import (
 	"go.temporal.io/sdk/contrib/opentelemetry"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/telemetry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
 func TestTracingAcrossApplicationClients(t *testing.T) {
@@ -244,7 +246,7 @@ register_workflow(outer)
 	env, err := New(ctx, slogt.New(t), Config{
 		TestName: t.Name(), MockDB: true, TracingInterceptor: tracing, TraceScriptFunctions: true,
 		Scripts:           map[string]string{"rejected.star": script},
-		AdditionalModules: []scriptrt.ModuleOptions{scriptrt.WithModule("guard", guard)},
+		ModuleLoadOptions: []moduleloader.ModuleLoadOption{moduleloader.WithModuleForTest("guard", func(worker.Worker) scriptrt.Module { return guard })},
 	})
 	if env != nil {
 		t.Cleanup(func() {
@@ -355,7 +357,7 @@ register_workflow(outer)
 			TestName: t.Name(), Services: services, WorkerIdentity: identity,
 			TracingInterceptor: tracing, TraceScriptFunctions: true,
 			Scripts:           map[string]string{"restart_trace.star": script},
-			AdditionalModules: []scriptrt.ModuleOptions{scriptrt.WithModule("gate", gate)},
+			ModuleLoadOptions: []moduleloader.ModuleLoadOption{moduleloader.WithModuleForTest("gate", func(worker.Worker) scriptrt.Module { return gate })},
 		})
 		if env != nil {
 			t.Cleanup(func() {

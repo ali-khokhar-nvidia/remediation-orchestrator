@@ -90,6 +90,7 @@ func TestRuntime_ToStarValue(t *testing.T) {
 	rt.registerStarType("scriptrt", MakeStarType("Some int type.", someIntType(5)))
 	rt.registerStarType("scriptrt", MakeStarType("Some float type.", someFloatType(5.5)))
 	rt.registerStarType("scriptrt", MakeStarType("Some bool type.", someBoolType(true)))
+	rt.indexStarTypes()
 
 	someInt := 5
 	someFloat := 5.5
@@ -347,6 +348,7 @@ func TestRuntime_ToStarType(t *testing.T) {
 	rt.registerStarType("scriptrt", MakeStarType("Some int type.", someIntType(5)))
 	rt.registerStarType("scriptrt", MakeStarType("Some float type.", someFloatType(5.5)))
 	rt.registerStarType("scriptrt", MakeStarType("Some bool type.", someBoolType(true)))
+	rt.indexStarTypes()
 
 	someInt := 5
 	someFloat := 5.5
@@ -458,6 +460,7 @@ func TestRuntime_ToReflectType(t *testing.T) {
 	rt.registerStarType("scriptrt", MakeStarType("Some int type.", someIntType(5)))
 	rt.registerStarType("scriptrt", MakeStarType("Some float type.", someFloatType(5.5)))
 	rt.registerStarType("scriptrt", MakeStarType("Some bool type.", someBoolType(true)))
+	rt.indexStarTypes()
 
 	testCases := []struct {
 		starType string
@@ -510,6 +513,7 @@ func TestRuntime_FromStarValue(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	rt.registerStarType("scriptrt", MakeStarType("Some struct.", &someStructType{}))
 	rt.registerStarType("scriptrt", MakeStarType("Some nested struct.", &someNestedStructType{}))
+	rt.indexStarTypes()
 
 	someInt := 5
 	someFloat := 5.5

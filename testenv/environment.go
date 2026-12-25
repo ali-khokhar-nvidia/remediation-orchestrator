@@ -199,8 +199,6 @@ type Config struct {
 	ModuleConfigs           map[string]string // module name -> TOML config (merged after RawTOMLConfig)
 	AdditionalModuleConfigs map[string]string // module name -> additional TOML config to append (applied after simulators)
 
-	AdditionalModules []scriptrt.ModuleOptions
-
 	// SetupEnvBeforeServerListenHook is an optional callback to configure the environment
 	// before the HTTP server starts listening. It's called after the base routes are
 	// registered but before the server starts. Used by integration_ui.go to register

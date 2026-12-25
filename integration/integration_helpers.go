@@ -19,6 +19,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/testenv"
 )
@@ -187,11 +188,14 @@ env_color = "#76b900"
 }
 
 func WithModule(moduleName string, module scriptrt.Module) TestOption {
-	return func(env *TestEnvironment) {
-		env.Config.AdditionalModules = append(env.Config.AdditionalModules,
-			scriptrt.WithModule(moduleName, module),
-		)
-	}
+	return WithModuleLoadOptionsForTest(moduleloader.WithModuleForTest(moduleName, func(worker.Worker) scriptrt.Module { return module }))
+}
+
+// WithChannelModule adds the module of NewChannelModule.
+func WithChannelModule(ch chan string, timeout time.Duration) TestOption {
+	return WithModuleLoadOptionsForTest(moduleloader.WithModuleForTest("channel", func(w worker.Worker) scriptrt.Module {
+		return NewChannelModule(w, ch, timeout)
+	}))
 }
 
 // WithModuleLoadOptionsForTest supplies construction-only module dependencies.

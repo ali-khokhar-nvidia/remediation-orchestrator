@@ -70,7 +70,8 @@ type ModuleLoadResult struct {
 }
 
 type moduleLoadOptions struct {
-	constructors map[string]modules.Constructor
+	constructors    map[string]modules.Constructor
+	additionalSpecs []ModuleSpecConstructor
 }
 
 // ModuleLoadOption supplies construction-only module dependencies.
@@ -90,6 +91,23 @@ func WithConstructorForTest[T any, PT interface {
 			loadOptions.constructors = map[string]modules.Constructor{}
 		}
 		loadOptions.constructors[name] = modules.NewConstructor(name, construct)
+	}
+}
+
+// WithModuleForTest adds a module that is not registered and has no config. It
+// loads together with the registered ones. With DynamicLoading it is left out,
+// like every module that a tenant's runtime loads. Production callers do not
+// pass this option.
+func WithModuleForTest(name string, construct func(w worker.Worker) scriptrt.Module) ModuleLoadOption {
+	return func(loadOptions *moduleLoadOptions) {
+		loadOptions.additionalSpecs = append(loadOptions.additionalSpecs, newModuleSpec(name, false, true,
+			func(_ *ParsedTOMLConfig, _ ModuleInfra, _ *modules.Loader, w worker.Worker) (scriptrt.Module, error) {
+				module := construct(w)
+				if module == nil {
+					return nil, fmt.Errorf("test module %q is nil", name)
+				}
+				return module, nil
+			}))
 	}
 }
 
@@ -216,7 +234,7 @@ func NewModulesFromParsedTOMLConfig(
 		constructors: loadOptions.constructors,
 	}
 
-	specs := moduleSpecs(parsedTOMLConfig, infra)
+	specs := moduleSpecs(parsedTOMLConfig, infra, loadOptions.additionalSpecs...)
 	if DynamicLoading {
 		// Tenant modules stay in the list as not-configured stubs rather than
 		// vanishing, so a process-runtime module's optional dependency on one

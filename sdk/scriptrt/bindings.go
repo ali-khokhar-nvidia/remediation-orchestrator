@@ -6,6 +6,7 @@ package scriptrt
 import (
 	"fmt"
 	"log/slog"
+	"maps"
 	"reflect"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
@@ -18,6 +19,7 @@ type sharedModule interface {
 }
 
 // sessionModule is a module whose functions are built again for each session.
+// TODO: Delete it when the last module that has ToStarDict moved to Bindings.
 type sessionModule interface {
 	ToStarDict(s *Session, l *slog.Logger) StarDict
 }
@@ -44,7 +46,8 @@ func (rt *Runtime) loadModule(name string, m Module) (*loadedModule, error) {
 	case sessionModule:
 		return loaded, nil
 	case sharedModule:
-		loaded.bindings = m.Bindings()
+		// The module can keep its map and change it later.
+		loaded.bindings = maps.Clone(m.Bindings())
 	default:
 		return nil, fmt.Errorf("%T has neither Bindings nor ToStarDict", m)
 	}

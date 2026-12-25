@@ -286,8 +286,8 @@ const getEntrypointsFromStoreActivityName = "core/get_entrypoints_from_store"
 // loadEntrypointsWithDeps to resolve an entrypoint on a freshly reloaded
 // session: entrypoints live in a session's in-memory map populated only by
 // executing the script, never by copying an earlier session's registrations.
-func testScheduleRegistrar() *scriptrt.Modules {
-	return scriptrt.NewModules(scriptrt.WithModule("testmod", scriptrt.ModuleFunc(
+func testScheduleRegistrar(extra ...scriptrt.ModuleOptions) *scriptrt.Modules {
+	return scriptrt.NewModules(append(extra, scriptrt.WithModule("testmod", scriptrt.ModuleFunc(
 		"Test-only helper for registering a schedule entrypoint.",
 		func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
 			return scriptrt.StarDict{
@@ -307,7 +307,7 @@ func testScheduleRegistrar() *scriptrt.Modules {
 				),
 			}
 		},
-	)))
+	)))...)
 }
 
 // persistScheduleEntrypoint registers a real, loadable schedule entrypoint in
@@ -330,10 +330,10 @@ func persistScheduleEntrypoint(t *testing.T, ctx context.Context, st store.Store
 	}
 }
 
-func newGetEntrypointTestMaestro(t *testing.T) (*Maestro, *mockstore.MockStore) {
+func newGetEntrypointTestMaestro(t *testing.T, extra ...scriptrt.ModuleOptions) (*Maestro, *mockstore.MockStore) {
 	t.Helper()
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), testScheduleRegistrar())
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), testScheduleRegistrar(extra...))
 	m := &Maestro{Store: st, Runtime: rt}
 	m.getEntrypointsFromStoreFn = temporalutil.NewExecuteActivityFunc[getEntrypointsFromStoreArgs, getEntrypointsFromStoreResult](
 		"core", "get_entrypoints_from_store", nil, temporalutil.DefaultFastTimeout,
@@ -349,14 +349,10 @@ func TestGetEntrypointIssuesScopedLookupAndResolves(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	m, st := newGetEntrypointTestMaestro(t)
+	cleanupCalls := 0
+	m, st := newGetEntrypointTestMaestro(t, scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls}))
 	persistScheduleEntrypoint(t, ctx, st, m.Runtime, "target.star", "target_entrypoint")
 	persistScheduleEntrypoint(t, ctx, st, m.Runtime, "other.star", "other_entrypoint")
-
-	cleanupCalls := 0
-	if err := m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls}))); err != nil {
-		t.Fatal(err)
-	}
 
 	a := &activities{store: st, runtime: m.Runtime, maestro: m}
 	var gotArgs getEntrypointsFromStoreArgs
@@ -402,12 +398,8 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 		{name: "missing", entrypointName: "missing", wantCleanupCalls: 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m, st := newGetEntrypointTestMaestro(t)
-			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "target.star", "target_entrypoint")
-			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "other.star", "other_entrypoint")
-
 			cleanupCalls := 0
-			if err := m.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{
+			m, st := newGetEntrypointTestMaestro(t, scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{
 				calls: &cleanupCalls,
 				cleanupFn: func(ctx workflow.Context) error {
 					cleanup := temporalutil.NewExecuteActivityFunc[struct{}, struct{}](
@@ -416,9 +408,9 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 					_, err := cleanup(ctx, struct{}{}).Get(ctx)
 					return err
 				},
-			}))); err != nil {
-				t.Fatal(err)
-			}
+			}))
+			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "target.star", "target_entrypoint")
+			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "other.star", "other_entrypoint")
 
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			cleanupActivities := 0

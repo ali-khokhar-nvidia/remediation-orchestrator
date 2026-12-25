@@ -86,13 +86,12 @@ func WithThreadLocalStorageInContext(ctx workflow.Context, localStorage *ThreadL
 type Runtime struct {
 	logger *slog.Logger
 
-	moduleMu       sync.RWMutex
-	namedModules   map[string]*loadedModule
-	builtinModules []*loadedModule
-
+	// LoadModules writes these fields once, and nothing changes them afterwards.
+	loading         bool
+	namedModules    map[string]*loadedModule
+	builtinModules  []*loadedModule
 	starTypes       map[string]*customStarType
 	starTypesByName map[string]*customStarType
-	mu              sync.RWMutex
 
 	// programCache overrides sharedPrograms in tests that verify cache bounds
 	// or isolation without mutating process-wide state.
@@ -153,9 +152,15 @@ func NewRuntimeWithModules(logger *slog.Logger, modules *Modules) *Runtime {
 	return rt
 }
 
-// LoadModules loads modules into the runtime. It overwrites any already loaded modules with the same names.
-// Every script, REPL command and generated doc then uses the functions built here.
+// LoadModules loads all modules of the runtime. It can only be called once. Nothing may use the
+// runtime while it loads them, or after it returned an error. Every script, REPL command and
+// generated doc then uses the functions that the modules return here. Only a module with ToStarDict
+// builds its functions again for each session.
 func (rt *Runtime) LoadModules(modules *Modules) error {
+	if rt.loading {
+		return errors.New("a runtime takes its modules once")
+	}
+	rt.loading = true
 	// Functions name the types they take, so all types come first.
 	rt.registerStarTypes(modules)
 
@@ -176,21 +181,14 @@ func (rt *Runtime) LoadModules(modules *Modules) error {
 		named[name] = loaded
 	}
 
-	rt.moduleMu.Lock()
-	defer rt.moduleMu.Unlock()
-	if rt.namedModules == nil {
-		rt.namedModules = make(map[string]*loadedModule)
-	}
-	maps.Copy(rt.namedModules, named)
-	rt.builtinModules = append(rt.builtinModules, builtins...)
+	rt.namedModules = named
+	rt.builtinModules = builtins
 	return nil
 }
 
 // ModuleLoaded reports whether a named module is available for script runtime
 // validation without constructing its Starlark values.
 func (rt *Runtime) ModuleLoaded(moduleName string) bool {
-	rt.moduleMu.RLock()
-	defer rt.moduleMu.RUnlock()
 	_, ok := rt.namedModules[moduleName]
 	return ok
 }
@@ -207,13 +205,14 @@ func (rt *Runtime) registerStarTypes(modules *Modules) {
 		}
 	}
 
-	for moduleName, module := range modules.namedModules {
+	for moduleName, module := range wfutil.Iterate(modules.namedModules) {
 		if hasStarTypes, ok := module.(HasStarTypes); ok {
 			for _, starType := range hasStarTypes.StarTypes() {
 				rt.registerStarType(moduleName, starType)
 			}
 		}
 	}
+	rt.indexStarTypes()
 }
 
 func (rt *Runtime) registerStarType(moduleName string, starType StarType) {
@@ -236,16 +235,10 @@ func (rt *Runtime) registerStarType(moduleName string, starType StarType) {
 		specificStarType = moduleName + "." + specificStarType
 	}
 
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
 	rt.starTypes[specificStarType] = star
-	rt.starTypesByName = nil
 }
 
 func (rt *Runtime) StarModules() map[string]*StarModule {
-	rt.moduleMu.RLock()
-	defer rt.moduleMu.RUnlock()
-
 	modules := make(map[string]*StarModule)
 
 	// unified module for builtins
@@ -566,9 +559,6 @@ func (s *Session) executeGlobal() error {
 
 func (s *Session) constructBuiltIns() (starlark.StringDict, error) {
 	builtIns := make(starlark.StringDict)
-
-	s.rt.moduleMu.RLock()
-	defer s.rt.moduleMu.RUnlock()
 
 	for _, module := range s.rt.builtinModules {
 		values, err := module.starValues(s.rt, s, s.logger)
@@ -1015,9 +1005,6 @@ func (s *Session) cleanupAndError(inErr error) error {
 		}
 		return err
 	}
-
-	s.rt.moduleMu.RLock()
-	defer s.rt.moduleMu.RUnlock()
 
 	errlist := []error{inErr}
 	for _, m := range s.rt.builtinModules {

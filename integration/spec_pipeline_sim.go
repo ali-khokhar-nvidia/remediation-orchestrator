@@ -26,6 +26,8 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/mcs"
 	mcsrender "github.com/dsx-ai-factory/remediation-orchestrator/mcs/render"
 	"github.com/dsx-ai-factory/remediation-orchestrator/mcs/simcore"
+	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest"
@@ -37,6 +39,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/testenv/mcsenv"
 )
 
@@ -545,11 +548,9 @@ type specSimHarness struct {
 	extra         []TestOption
 }
 
-// the touchless module is built in the pre-worker hook because it wraps the
-// loader-built screentest module, which exists only after module loading
 func setupSpecSimEnv(t *testing.T, sim *specSimCluster, harness specSimHarness) *TestEnvironment {
 	t.Helper()
-	opts, assemble := specSimEngineOptions(t, sim, harness)
+	opts := specSimEngineOptions(t, sim, harness)
 	mcsrender.RegisterDefaults(sim.cluster)
 	cluster := &mcsenv.Cluster{State: sim.cluster, SyncInterval: "1s"}
 	opts = append(opts, func(env *TestEnvironment) {
@@ -565,10 +566,7 @@ func setupSpecSimEnv(t *testing.T, sim *specSimCluster, harness specSimHarness) 
 		// reservation placeholders included, and collide with the scenario's
 		// own SeedRegistryNodes; only the scontrol control row is seeded here
 		WithSetupEnvBeforeWorkerStartHook(func(env *TestEnvironment) error {
-			if err := seedSpecSimControlRow(env, sim.cluster.ClusterID()); err != nil {
-				return err
-			}
-			return assemble(env)
+			return seedSpecSimControlRow(env, sim.cluster.ClusterID())
 		}),
 	)
 	opts = append(opts, harness.extra...)
@@ -591,7 +589,7 @@ func seedSpecSimControlRow(env *TestEnvironment, clusterID string) error {
 	return nil
 }
 
-func specSimEngineOptions(t *testing.T, sim *specSimCluster, harness specSimHarness) ([]TestOption, func(*TestEnvironment) error) {
+func specSimEngineOptions(t *testing.T, sim *specSimCluster, harness specSimHarness) []TestOption {
 	t.Helper()
 	webhookURL, webhookPosts := specSimNotificationWebhook(t)
 	if harness.notifications != nil {
@@ -602,6 +600,7 @@ func specSimEngineOptions(t *testing.T, sim *specSimCluster, harness specSimHarn
 		WithModuleConfig("screentest", ""),
 		WithModuleConfig("noderegistry", ""),
 		WithModuleConfig("testing", ""),
+		WithModuleConfig("touchless", fmt.Sprintf("platform = %q", harness.config.Platform)),
 		// a configured sender lets the notification dedup row commit, as in
 		// production, instead of rolling back every send
 		WithModuleConfig("slack", fmt.Sprintf(`
@@ -636,38 +635,22 @@ func specSimEngineOptions(t *testing.T, sim *specSimCluster, harness specSimHarn
 	if engineScripts > 1 {
 		t.Fatalf("harness registers %d engine scripts; each runs as the live pipeline's one script", engineScripts)
 	}
-	assemble := func(env *TestEnvironment) error {
-		screentestAny, ok := env.LoadedModules.GetModule("screentest")
-		if !ok {
-			return fmt.Errorf("screentest module not loaded")
+	construct := func(_ *touchless.ModuleConfig, l *modules.Loader, _ modules.Infra, _ worker.Worker) (scriptrt.Module, error) {
+		screentestMod, err := modules.LoadDependency[*screentest.Module](l, "screentest")
+		if err != nil {
+			return nil, err
 		}
-		screentestMod, ok := screentestAny.(*screentest.Module)
-		if !ok {
-			return fmt.Errorf("screentest module has unexpected type %T", screentestAny)
+		registryMod, err := modules.LoadDependency[*noderegistry.Module](l, "noderegistry")
+		if err != nil {
+			return nil, err
 		}
-		registryAny, ok := env.LoadedModules.GetModule("noderegistry")
-		if !ok {
-			return fmt.Errorf("noderegistry module not loaded")
+		historyMod, err := modules.LoadDependency[*history.Module](l, "history")
+		if err != nil {
+			return nil, err
 		}
-		registryMod, ok := registryAny.(*noderegistry.Module)
-		if !ok {
-			return fmt.Errorf("noderegistry module has unexpected type %T", registryAny)
-		}
-		historyAny, ok := env.LoadedModules.GetModule("history")
-		if !ok {
-			return fmt.Errorf("history module not loaded")
-		}
-		historyMod, ok := historyAny.(*history.Module)
-		if !ok {
-			return fmt.Errorf("history module has unexpected type %T", historyAny)
-		}
-		slurmAny, ok := env.LoadedModules.GetModule("slurm")
-		if !ok {
-			return fmt.Errorf("slurm module not loaded")
-		}
-		slurmMod, ok := slurmAny.(*slurm.Module)
-		if !ok {
-			return fmt.Errorf("slurm module has unexpected type %T", slurmAny)
+		slurmMod, err := modules.LoadDependency[*slurm.Module](l, "slurm")
+		if err != nil {
+			return nil, err
 		}
 		platform := touchless.NewSlurmModuleAPI(slurmMod)
 		if harness.wrapPlatform != nil {
@@ -684,7 +667,6 @@ func specSimEngineOptions(t *testing.T, sim *specSimCluster, harness specSimHarn
 			bcm = harness.bcm
 		}
 		var engine *touchless.Module
-		var err error
 		if harness.notifications != nil {
 			harness.notifications.specSimLaunchGate = gate
 			engine, err = touchless.NewSimPipeline(harness.config, platform, harness.notifications, registry, specSimMetrics{}, historyMod, bcm)
@@ -692,11 +674,11 @@ func specSimEngineOptions(t *testing.T, sim *specSimCluster, harness specSimHarn
 			engine, err = touchless.NewSimPipeline(harness.config, platform, gate, registry, specSimMetrics{}, historyMod, bcm)
 		}
 		if err != nil {
-			return fmt.Errorf("assemble sim touchless module: %w", err)
+			return nil, fmt.Errorf("assemble sim touchless module: %w", err)
 		}
-		return env.Runtime.LoadModules(scriptrt.NewModules(scriptrt.WithModule("touchless", engine)))
+		return engine, nil
 	}
-	return opts, assemble
+	return append(opts, WithModuleLoadOptionsForTest(moduleloader.WithConstructorForTest("touchless", construct)))
 }
 
 func specSimTenantContext(t *testing.T) context.Context {

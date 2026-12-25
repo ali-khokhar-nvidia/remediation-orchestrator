@@ -250,16 +250,13 @@ register_workflow(no_discard_select_until)
 
 	t.Parallel()
 
-	// Create a test environment
-	env := NewTestEnvironment(t,
-		WithModule("test_selection", &testSelectionModule{}),
-	)
-
 	// add channel module
 	ch := make(chan string, 1)
-
 	defer close(ch)
-	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, 30*time.Second))
+	env := NewTestEnvironment(t,
+		WithModule("test_selection", &testSelectionModule{}),
+		WithChannelModule(ch, 30*time.Second),
+	)
 
 	// add script
 	if err := env.AddScript("test.star", script); err != nil {
@@ -758,14 +755,13 @@ register_workflow(test_spawn_cross_coroutine_mutation)
 
 	t.Parallel()
 
+	ch := make(chan string, 1)
+	defer close(ch)
 	env := NewTestEnvironment(t,
 		WithModuleConfig("testing", "register_memory_file_source = true"),
 		WithModule("test_selection", &testSelectionModule{}),
+		WithChannelModule(ch, 30*time.Second),
 	)
-
-	ch := make(chan string, 1)
-	defer close(ch)
-	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, 30*time.Second))
 
 	if err := env.AddScript("test.star", script); err != nil {
 		t.Fatalf("failed to add script: %v", err)

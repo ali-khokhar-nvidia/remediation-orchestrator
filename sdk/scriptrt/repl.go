@@ -229,9 +229,6 @@ func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
 	// noop param builtin for repl sessions to work with agent
 	builtIns["param"] = MakeParamBuiltin()
 
-	s.rt.moduleMu.RLock()
-	defer s.rt.moduleMu.RUnlock()
-
 	for _, module := range s.rt.builtinModules {
 		values, err := module.starValues(s.rt, &Session{rt: s.rt}, s.logger)
 		if err != nil {

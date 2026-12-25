@@ -308,9 +308,6 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 			}
 		}
 	}
-	if err = env.Runtime.LoadModules(scriptrt.NewModules(env.Config.AdditionalModules...)); err != nil {
-		return err
-	}
 
 	dynamicDefinitionOptions := env.Config.DynamicDefinitionOptions
 

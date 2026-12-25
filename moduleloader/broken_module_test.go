@@ -50,3 +50,15 @@ func TestTenantWithBrokenModuleGetsError(t *testing.T) {
 		})
 	}
 }
+
+func TestNilTestModuleGetsError(t *testing.T) {
+	var options moduleLoadOptions
+	WithModuleForTest("fake", func(worker.Worker) scriptrt.Module { return nil })(&options)
+	infra := NoopModuleInfra()
+	infra.Logger = slogt.New(t)
+
+	_, err := buildDynamicActivity("tenant", "", infra, options.additionalSpecs...)
+	if err == nil || !strings.Contains(err.Error(), `test module "fake" is nil`) {
+		t.Errorf("loading a nil test module returned %v", err)
+	}
+}

@@ -105,6 +105,7 @@ go_test(
         "//sdk/temporalutil",
         "//sdk/tenant",
         "//sdk/tenantcontext",
+        "//sdk/worker",
         "//sdk/workflowexec",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_opentelemetry_go_otel_sdk//trace",

@@ -41,6 +41,7 @@ func (v *validStarArgType) Attrs() StarDict {
 func TestArgTypes_Validate(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	rt.registerStarType("scriptrt", MakeStarType("A valid starlark arg type.", &validStarArgType{}))
+	rt.indexStarTypes()
 
 	testCases := []struct {
 		name     string
@@ -252,6 +253,7 @@ func TestArgs_AddKwargFollowsDeclaredSlot(t *testing.T) {
 func TestArgs_MarshalJSON(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	rt.registerStarType("scriptrt", MakeStarType("A valid starlark arg type.", &validStarArgType{}))
+	rt.indexStarTypes()
 
 	testCases := []struct {
 		name string

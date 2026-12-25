@@ -1424,15 +1424,14 @@ func TestScriptWorkflowControl(t *testing.T) {
 	cleaner := &testSessionCleaner{t: t}
 
 	// Create a test environment with shared Temporal
-	env := NewTestEnvironment(t,
-		WithMockDB(), // optimize to not run postgres if we don't need it for the test
-		WithModule("cleaner", cleaner),
-	)
-
 	chTimeout := 30 * time.Second
 	ch := make(chan string, 1)
 	defer close(ch)
-	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
+	env := NewTestEnvironment(t,
+		WithMockDB(), // optimize to not run postgres if we don't need it for the test
+		WithModule("cleaner", cleaner),
+		WithChannelModule(ch, chTimeout),
+	)
 
 	// add script
 	if err := env.AddScript("workflow_control.star", `
