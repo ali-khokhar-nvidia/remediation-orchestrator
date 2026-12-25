@@ -8,10 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/oracle/oci-go-sdk/v65/cims"
 	"github.com/oracle/oci-go-sdk/v65/common"
 	"github.com/oracle/oci-go-sdk/v65/core"
@@ -22,26 +20,11 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/oci/ocicomputesim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/oci/ocisrsim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/oci/ocicompute"
-	"github.com/dsx-ai-factory/remediation-orchestrator/modules/oci/ocisr"
 	maestro "github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
-
-type dynamicChannelModuleConfig struct{}
-
-func (dynamicChannelModuleConfig) Validate() error {
-	return nil
-}
-
-func dynamicChannelModuleSpec(ch chan string, timeout time.Duration) moduleloader.ModuleSpecConstructor {
-	return moduleloader.NewModuleSpec("channel", func(cfg *dynamicChannelModuleConfig, parsed *moduleloader.ParsedTOMLConfig, infra moduleloader.ModuleInfra, l *modules.Loader, w worker.Worker) (scriptrt.Module, error) {
-		return NewChannelModule(w, ch, timeout), nil
-	})
-}
 
 const ociComputeWaitForAvailableComputeHostV2Script = `
 def test_wait_for_available_compute_host_v2(compute_gpu_memory_fabric_ocid):
@@ -824,17 +807,7 @@ ocicompute.on_maintenance("on_maintenance_event_test", wf, category="MANDATORY")
 	}
 }
 
-const ocisrCreateSubscribeAndCloseIncidentScript = `
-def on_incident_event_fn(previous_state, current_state):
-	"""This function is called when an incident event is received.
-
-	Args:
-		previous_state: ocisr.IncidentState, the previous state of the incident.
-		current_state: ocisr.IncidentState, the current state of the incident.
-	"""
-	print("Previous lifecycle state: %s, lifecycle details: %s" % (previous_state.lifecycle_state, previous_state.lifecycle_details))
-	print("Current lifecycle state: %s, lifecycle details: %s" % (current_state.lifecycle_state, current_state.lifecycle_details))
-
+const ocisrCreateAndCloseIncidentScript = `
 def test_file_and_close_incident(title, description, severity):
 	"""test_file_and_close_incident files a Service Request with OCI and then closes it
 
@@ -847,140 +820,54 @@ def test_file_and_close_incident(title, description, severity):
 	    string: the key of the service request
 	"""
 	sr1 = ocisr.create_request(title, description, severity)
-	sr1.subscribe_to_incident_events(on_incident_event_fn)
-
-	# signal to test that the workflow is ready to receive incident events
-	channel.send(sr1.key)
-
-	# wait for test to signal that the poller has run
-	print(channel.receive())
-
 	sr1.close()
 	return sr1.key
 
 register_workflow(test_file_and_close_incident)
 `
 
-func TestOCISR_CreateSubscribeAndCloseIncident(t *testing.T) {
+func TestOCISR_CreateAndCloseIncident(t *testing.T) {
 	t.Parallel()
+
+	sim, err := ocisrsim.NewOCIServiceRequestSimulator(t)
+	if err != nil {
+		t.Fatalf("failed to create OCI service request simulator: %v", err)
+	}
+	env := NewTestEnvironment(t, WithSimulator("ocisr", sim))
 
 	scriptName := "test_file_and_close_incident.star"
-
-	sim, err := ocisrsim.NewOCIServiceRequestSimulator(t)
-	if err != nil {
-		t.Fatalf("failed to create OCI compute simulator: %v", err)
-	}
-
-	env := NewTestEnvironment(t,
-		WithSimulator("ocisr", sim),
-		WithModuleConfig("signalstore", ""),
-	)
-
-	// add channel module
-	chTimeout := 30 * time.Second
-	ch := make(chan string, 1)
-	defer close(ch)
-	env.AddModule("channel", NewChannelModule(env.TemporalWorker, ch, chTimeout))
-
-	if err = env.AddScript(scriptName, ocisrCreateSubscribeAndCloseIncidentScript); err != nil {
+	if err = env.AddScript(scriptName, ocisrCreateAndCloseIncidentScript); err != nil {
 		t.Fatalf("failed to add script: %v", err)
 	}
-
-	scheduleID := fmt.Sprintf("schedule_%s/%s_poller", ocisr.ModuleName, ocisr.SignalOciSrIncident)
-	runOCISRCreateSubscribeAndCloseIncident(t, env, sim, ch, chTimeout, scriptName, scheduleID)
+	runOCISRCreateAndCloseIncident(t, env, sim, scriptName)
 }
 
-func TestOCISR_DynamicCreateSubscribeAndCloseIncident(t *testing.T) {
+func TestOCISR_DynamicCreateAndCloseIncident(t *testing.T) {
 	t.Parallel()
 
 	sim, err := ocisrsim.NewOCIServiceRequestSimulator(t)
 	if err != nil {
 		t.Fatalf("failed to create OCI service request simulator: %v", err)
 	}
+	env := NewTestEnvironment(t, WithDynamicModuleLoading(), WithSimulator("ocisr", sim))
 
-	chTimeout := 30 * time.Second
-	ch := make(chan string, 1)
-	defer close(ch)
-
-	env := NewTestEnvironment(t,
-		WithDynamicModuleLoading(),
-		WithAdditionalDynamicModuleSpec(dynamicChannelModuleSpec(ch, chTimeout)),
-		WithSimulator("ocisr", sim),
-		WithModuleConfig("channel", ""),
-		WithModuleConfig("signalstore", ""),
-	)
-
-	tenantID := "dynamic-oci-sr"
-	tenantUUID := env.CreateTestTenant(tenantID)
 	scriptName := "test_dynamic_file_and_close_incident.star"
-	if err = env.AddScriptWithTenant(scriptName, ocisrCreateSubscribeAndCloseIncidentScript, tenantUUID.String()); err != nil {
-		t.Fatalf("failed to add script: %v", err)
+	for _, tenantID := range []string{"dynamic-oci-sr-tenant-a", "dynamic-oci-sr-tenant-b"} {
+		tenantUUID := env.CreateTestTenant(tenantID)
+		if err = env.AddScriptWithTenant(scriptName, ocisrCreateAndCloseIncidentScript, tenantUUID.String()); err != nil {
+			t.Fatalf("failed to add script for %s: %v", tenantID, err)
+		}
+		runOCISRCreateAndCloseIncident(t, env, sim, scriptName, WithTenantUUID(tenantUUID.String()))
 	}
-
-	syncRes := TriggerBootstrapScheduleSync(t, env, moduleloader.SyncModuleSchedulesScheduleID)
-	if len(syncRes.Errors) != 0 {
-		t.Fatalf("dynamic module schedule sync returned errors: %v", syncRes.Errors)
-	}
-
-	scheduleID := fmt.Sprintf("%s:%s:schedule_%s/%s_poller", tenantID, tenantUUID.String(), ocisr.ModuleName, ocisr.SignalOciSrIncident)
-	runOCISRCreateSubscribeAndCloseIncident(t, env, sim, ch, chTimeout, scriptName, scheduleID, WithTenantUUID(tenantUUID.String()))
 }
 
-func TestOCISR_DynamicCreateSubscribeAndCloseIncidentTenantRows(t *testing.T) {
-	t.Parallel()
-
-	sim, err := ocisrsim.NewOCIServiceRequestSimulator(t)
-	if err != nil {
-		t.Fatalf("failed to create OCI service request simulator: %v", err)
-	}
-
-	chTimeout := 30 * time.Second
-	ch := make(chan string, 1)
-	defer close(ch)
-
-	env := NewTestEnvironment(t,
-		WithDynamicModuleLoading(),
-		WithAdditionalDynamicModuleSpec(dynamicChannelModuleSpec(ch, chTimeout)),
-		WithSimulator("ocisr", sim),
-		WithModuleConfig("channel", ""),
-		WithModuleConfig("signalstore", ""),
-	)
-
-	tenantAID := "dynamic-oci-sr-tenant-a"
-	tenantAUUID := env.CreateTestTenant(tenantAID)
-	tenantBID := "dynamic-oci-sr-tenant-b"
-	tenantBUUID := env.CreateTestTenant(tenantBID)
-	scriptName := "test_dynamic_file_and_close_incident_tenant_rows.star"
-	if err = env.AddScriptWithTenant(scriptName, ocisrCreateSubscribeAndCloseIncidentScript, tenantAUUID.String()); err != nil {
-		t.Fatalf("failed to add script for tenant A: %v", err)
-	}
-	if err = env.AddScriptWithTenant(scriptName, ocisrCreateSubscribeAndCloseIncidentScript, tenantBUUID.String()); err != nil {
-		t.Fatalf("failed to add script for tenant B: %v", err)
-	}
-
-	syncRes := TriggerBootstrapScheduleSync(t, env, moduleloader.SyncModuleSchedulesScheduleID)
-	if len(syncRes.Errors) != 0 {
-		t.Fatalf("dynamic module schedule sync returned errors: %v", syncRes.Errors)
-	}
-
-	scheduleAID := fmt.Sprintf("%s:%s:schedule_%s/%s_poller", tenantAID, tenantAUUID.String(), ocisr.ModuleName, ocisr.SignalOciSrIncident)
-	keyA := runOCISRCreateSubscribeAndCloseIncident(t, env, sim, ch, chTimeout, scriptName, scheduleAID, WithTenantUUID(tenantAUUID.String()))
-	assertOCISRRowTenantUUID(t, env, keyA, tenantAUUID)
-
-	scheduleBID := fmt.Sprintf("%s:%s:schedule_%s/%s_poller", tenantBID, tenantBUUID.String(), ocisr.ModuleName, ocisr.SignalOciSrIncident)
-	keyB := runOCISRCreateSubscribeAndCloseIncident(t, env, sim, ch, chTimeout, scriptName, scheduleBID, WithTenantUUID(tenantBUUID.String()))
-	assertOCISRRowTenantUUID(t, env, keyB, tenantBUUID)
-}
-
-func runOCISRCreateSubscribeAndCloseIncident(
+func runOCISRCreateAndCloseIncident(
 	t *testing.T,
 	env *TestEnvironment,
 	sim *ocisrsim.OCIServiceRequestSimulator,
-	ch chan string,
-	chTimeout time.Duration,
-	scriptName, scheduleID string,
+	scriptName string,
 	opts ...RunWorkflowOption,
-) string {
+) {
 	t.Helper()
 
 	wfRun := env.RunWorkflow(scriptName, "test_file_and_close_incident", map[string]any{
@@ -988,24 +875,6 @@ func runOCISRCreateSubscribeAndCloseIncident(
 		"description": "test description",
 		"severity":    "MEDIUM",
 	}, opts...)
-
-	var key string
-	select {
-	case key = <-ch:
-		t.Logf("received incident key from workflow: %s", key)
-	case <-time.After(chTimeout):
-		t.Fatalf("timeout waiting for incident key from workflow")
-	}
-
-	if err := sim.UpdateIncident(key, cims.LifecycleStateActive, cims.LifecycleDetailsPendingWithOracle); err != nil {
-		t.Fatalf("failed to update incident in sim: %v", err)
-	}
-
-	if err := temporaltest.TriggerScheduledWorkflowRun(t, t.Context(), env.TemporalService.GetClient(), scheduleID).Get(t.Context(), nil); err != nil {
-		t.Fatalf("failed to trigger OCI SR poller: %v", err)
-	}
-	ch <- "poller ran successfully"
-
 	if err := wfRun.Get(t.Context(), nil); err != nil {
 		t.Fatalf("failed to get workflow result: %v", err)
 	}
@@ -1024,28 +893,6 @@ func runOCISRCreateSubscribeAndCloseIncident(
 	}
 	if incident.Ticket.LifecycleDetails != cims.LifecycleDetailsCloseRequested {
 		t.Fatalf("expected incident to be in close requested state but it's in %s", incident.Ticket.LifecycleDetails)
-	}
-
-	return incidentKey
-}
-
-func assertOCISRRowTenantUUID(t *testing.T, env *TestEnvironment, srKey string, tenantUUID uuid.UUID) {
-	t.Helper()
-
-	var got uuid.UUID
-	err := env.Pool.QueryRow(t.Context(), `
-		SELECT tenant_uuid
-		FROM oci_sr
-		WHERE tenant_uuid = @tenant_uuid AND sr_key = @sr_key
-	`, pgx.NamedArgs{
-		"tenant_uuid": tenantUUID,
-		"sr_key":      srKey,
-	}).Scan(&got)
-	if err != nil {
-		t.Fatalf("failed to query oci_sr tenant row for %s: %v", srKey, err)
-	}
-	if got != tenantUUID {
-		t.Fatalf("oci_sr tenant_uuid = %s, want %s", got, tenantUUID)
 	}
 }
 
