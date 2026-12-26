@@ -121,7 +121,7 @@ func createArchive(name string, files map[string]*scriptrt.File) (*archiveCreato
 	}
 
 	// Create a file reference to the archive
-	archiveFile, err := ac.toFile(nil)
+	archiveFile, err := ac.toFile()
 	if err != nil {
 		return ac, nil, err
 	}
@@ -381,7 +381,7 @@ func TestErrorHandling(t *testing.T) {
 		}
 
 		// Finalizing an empty archive should fail
-		_, err := ac.toFile(nil)
+		_, err := ac.toFile()
 		if err == nil {
 			t.Error("toFile() succeeded with empty archive, expected an error")
 		}
@@ -394,7 +394,7 @@ func TestErrorHandling(t *testing.T) {
 		}
 
 		// Adding a nil file should fail
-		err := ac.addFile(nil, nil, "")
+		err := ac.addFile(nil, "")
 		if err == nil {
 			t.Error("addFile(nil) succeeded, expected an error")
 		}
@@ -408,7 +408,7 @@ func TestErrorHandling(t *testing.T) {
 
 		// Add file with default path (should use file's name)
 		file := scriptrt.NewFile("default_name.txt", "mock_source", "id")
-		err := ac.addFile(nil, file, "")
+		err := ac.addFile(file, "")
 		if err != nil {
 			t.Fatalf("addFile() with default path failed: %v", err)
 		}
