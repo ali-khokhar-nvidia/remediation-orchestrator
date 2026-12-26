@@ -3,12 +3,20 @@
 
 package scriptrt
 
-import "go.temporal.io/sdk/workflow"
+import (
+	"github.com/google/uuid"
+	"go.temporal.io/sdk/workflow"
+)
 
 // Run says what a run of a script is for.
 type Run struct {
 	ClusterID    string
 	DatacenterID string
+
+	// The script version and the workflow function, empty outside a script workflow, such as in the REPL or an agent.
+	ScriptID   uuid.UUID
+	ScriptName string
+	Workflow   string
 }
 
 // RunOf returns the run that ctx belongs to. It is empty outside a run.
@@ -20,5 +28,9 @@ func RunOf(ctx workflow.Context) Run {
 	if !ok {
 		return Run{}
 	}
-	return Run{ClusterID: storage.ClusterID, DatacenterID: storage.DatacenterID}
+	run := Run{ClusterID: storage.ClusterID, DatacenterID: storage.DatacenterID}
+	if running, ok := storage.RunningWorkflow(); ok {
+		run.ScriptID, run.ScriptName, run.Workflow = running.ScriptID, running.ScriptName, running.Workflow
+	}
+	return run
 }

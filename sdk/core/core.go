@@ -384,6 +384,21 @@ func loadEntrypointsWithDeps(
 	return loaded, nil
 }
 
+// LoadEntrypoint loads the script of a stored entrypoint for code outside a workflow, such as a page that shows
+// what the entrypoint offers. The script gets the versions of its helper files that a run of it would get.
+func (m *Maestro) LoadEntrypoint(ctx context.Context, e *store.Entrypoint) (*scriptrt.Entrypoint, error) {
+	tenantID := tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID).String()
+	rt, err := m.runtimeForTenant(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve runtime for tenant %q: %w", tenantID, err)
+	}
+	session, err := scriptrt.LoadScriptWithPinnedDependencies(ctx, rt, m.Store, e.Script)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load script %q: %w", e.Script.Name, err)
+	}
+	return session.GetEntrypoint(e.Type, e.Name)
+}
+
 // GetEntrypoints is a method form of the free function, usable as a method value
 // matching entrypointpoller.GetEntrypointsFunc.
 func (m *Maestro) GetEntrypoints(ctx workflow.Context, et scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error) {

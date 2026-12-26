@@ -231,7 +231,7 @@ func TestCloneScreenTestVerifiedRun(t *testing.T) {
 			client.On("DescribeWorkflowExecution", mock.Anything, "wf-1", "").Return(screenTestDescription(tc.owner, ScreenTestOrchestrationWorkflowName, "resolved"), nil).Once()
 			retries, reads := 1, 0
 			module := &Module{
-				logger: slogt.New(t), Runtime: runtime, mainStore: mainStore, config: &ModuleConfig{RetryAttempts: &retries},
+				logger: slogt.New(t), mainStore: mainStore, config: &ModuleConfig{RetryAttempts: &retries},
 				wfOps: WorkflowOps{GetWorkflowArgsFn: func(_ context.Context, workflowID, runID string, out any) error {
 					reads++
 					if workflowID != "wf-1" || runID != "resolved" {
@@ -242,7 +242,7 @@ func TestCloneScreenTestVerifiedRun(t *testing.T) {
 						NodeSelection: &NodeSelectionConfig{ExplicitNodes: []string{"source-node"}},
 					}
 					return nil
-				}},
+				}, LoadEntrypointFn: core.NewWorkflowMinimal(mainStore, runtime, nil, nil).LoadEntrypoint},
 			}
 			req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/screen-test/new/clone/wf-1?includeNodes="+tc.includeNodes, nil)
 			req.SetPathValue("workflowID", "wf-1")

@@ -227,8 +227,8 @@ func newModuleFromConfig(cfg *ModuleConfig, l *modules.Loader, infra modules.Inf
 		return nil, err
 	}
 
-	// Workflow-context ops dispatch via core.Maestro; the workflow-flavored
-	// constructor is enough because all five take workflow.Context.
+	// The workflow-flavored constructor is enough: none of the methods of
+	// core.Maestro below needs a Temporal client.
 	m := infra.Maestro(w)
 	wfOps := WorkflowOps{
 		GetLatestScriptFn:          m.GetLatestScript,
@@ -238,13 +238,13 @@ func newModuleFromConfig(cfg *ModuleConfig, l *modules.Loader, infra modules.Inf
 		GetEntrypointsFn:           m.GetEntrypoints,
 		GetEntrypointFn:            m.GetEntrypoint,
 		GetEntrypointsByScriptIDFn: m.GetEntrypointsByScriptID,
+		LoadEntrypointFn:           m.LoadEntrypoint,
 		GetWorkflowArgsFn:          infra.GetWorkflowArgs,
 	}
 
 	return NewModule(
 		cfg,
 		w,
-		infra.Runtime,
 		infra.Logger,
 		topologyProvider,
 		slurmProvider,

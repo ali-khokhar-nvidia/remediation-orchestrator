@@ -102,7 +102,7 @@ func TestHandleScreenTestStartDispatchGrouping(t *testing.T) {
 			module := &Module{
 				logger:                 logger,
 				config:                 &ModuleConfig{MaxParallelTests: 3},
-				Runtime:                runtime,
+				wfOps:                  WorkflowOps{LoadEntrypointFn: core.NewWorkflowMinimal(mainStore, runtime, nil, nil).LoadEntrypoint},
 				mainStore:              mainStore,
 				nodeRegistryProvider:   registry,
 				tenantWorkflowExecutor: singleTenantWorkflowExecutor(),

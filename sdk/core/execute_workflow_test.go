@@ -1058,6 +1058,31 @@ func TestPrepareWorkflowExecutionFromScript_UsesActivityTenantWhenHTTPContextHas
 	}
 }
 
+func TestLoadEntrypointUsesTheRuntimeOfTheTenant(t *testing.T) {
+	tenantUUID := uuid.New().String()
+	ctx := tenantcontext.WithTenantUUIDInContext(t.Context(), tenantUUID)
+	st := mockstore.NewMockStore(mockstore.MockStoreData{})
+	script, err := st.AddNewScript(ctx, "nightly.star", "def nightly():\n    pass\ntestmod.register(nightly)\n", store.DefaultUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Maestro{
+		Store:   st,
+		Runtime: scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()),
+		tenantRuntimeBuilder: func(_ context.Context, id string) (*scriptrt.Runtime, error) {
+			if id != tenantUUID {
+				t.Errorf("runtime of tenant %q, want %q", id, tenantUUID)
+			}
+			return scriptrt.NewRuntimeWithModules(slogt.New(t), testScheduleRegistrar()), nil
+		},
+	}
+	// Only the tenant's runtime has the module that declares the entrypoint.
+	ep, err := m.LoadEntrypoint(ctx, &store.Entrypoint{Name: "nightly", Type: scriptrt.EntrypointTypeSchedule, Script: script})
+	if err != nil || ep.Name() != "nightly" {
+		t.Fatalf("LoadEntrypoint() = %v, %v", ep, err)
+	}
+}
+
 // TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime covers the
 // onboarding smoke-test fix. A tenant being onboarded has no active config, so
 // the active-config runtime carries no module namespaces and a smoke-test

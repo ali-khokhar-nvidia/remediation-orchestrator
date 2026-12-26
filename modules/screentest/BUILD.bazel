@@ -193,7 +193,6 @@ go_library(
         "//sdk/worker",
         "//sdk/workflowexec",
         "//sdk/workflownames",
-        "//third_party/starlark-go/starlark",
         "//validation/schemas/3.0.0:schema_go",
         "//validation/schemas/validator",
         "@com_github_azure_azure_sdk_for_go_sdk_azcore//policy",

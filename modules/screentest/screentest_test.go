@@ -791,7 +791,7 @@ func TestScreenTestWorkflowIDWithNodes_PostgresBound(t *testing.T) {
 }
 
 func TestNewModuleRequiresLogger(t *testing.T) {
-	_, err := NewModule(nil, nil, nil, nil, nil, nil, "", "", nil, nil, nil, nil, nil, "", "", nil, nil, nil, nil, nil, nil, nil)
+	_, err := NewModule(nil, nil, nil, nil, nil, "", "", nil, nil, nil, nil, nil, "", "", nil, nil, nil, nil, nil, nil, nil)
 	if err == nil || err.Error() != "logger is required" {
 		t.Fatalf("NewModule with a nil logger: err = %v, want %q", err, "logger is required")
 	}
