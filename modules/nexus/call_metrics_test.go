@@ -12,19 +12,21 @@ import (
 	"time"
 
 	nexusrpc "github.com/nexus-rpc/sdk-go/nexus"
-	"go.temporal.io/sdk/activity"
+	"github.com/stretchr/testify/mock"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/internal/nexusidentity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexusdiscovery"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexuslifecycle"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
 
-// Repeating each call in one run also catches counters accidentally attached to
-// cached admission, discovery, or endpoint checks instead of individual calls.
+// Repeating each call in one run also catches counters that count a run or a
+// service instead of individual calls.
 func TestCallCounterIncludesFailuresBeforeDispatch(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
@@ -35,13 +37,12 @@ func TestCallCounterIncludesFailuresBeforeDispatch(t *testing.T) {
 		operationError error
 	}{
 		{name: "not enabled", wantError: "not enabled for this tenant", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
-		{name: "admission", wantError: "admission refused", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
+		{name: "admission", wantError: "not available in the current deployment", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
 		{name: "discovery pending", wantError: "never been successfully discovered", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
 		{name: "discovery exhausted", wantError: "four-hour retry budget", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
-		{name: "discovery activity", wantError: "cache read failed", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
+		{name: "lookup activity", wantError: "cache read failed", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
 		{name: "invalid description", wantError: "invalid Nexus module description", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
 		{name: "missing endpoint", wantError: `nexus endpoint "test-modules" does not exist`, operation: testOperation, outcome: "error"},
-		{name: "endpoint validation", wantError: "endpoint check refused", operation: testOperation, outcome: "error"},
 		{name: "capacity", wantError: "already has 30 Nexus calls in flight", operation: testOperation, outcome: "error"},
 		{name: "unknown operation", wantError: "not exposed", operation: nexusdiscovery.UnknownOperation, outcome: "error"},
 		{name: "success", operation: testOperation, outcome: "ok", dispatch: true},
@@ -63,42 +64,33 @@ func TestCallCounterIncludesFailuresBeforeDispatch(t *testing.T) {
 			suite.SetMetricsHandler(countingHandler{mu: mu, tags: map[string]string{}, calls: &samples})
 			env := suite.NewTestWorkflowEnvironment()
 			m := *testModule
-			registerLookup(env, defaultLookup)
-			env.RegisterActivityWithOptions(func(context.Context, nexuslifecycle.AcquireArgs) (struct{}, error) {
-				if tc.name == "admission" {
-					return struct{}{}, temporal.NewNonRetryableApplicationError("admission refused", "test", nil)
-				}
-				return struct{}{}, nil
-			}, activity.RegisterOptions{Name: "nexus/acquire"})
 			args := validArgs()
+			registerLookup(env, func(ctx context.Context, in nexuslifecycle.AcquireArgs) (*lookupResult, error) {
+				found, err := defaultLookup(ctx, in)
+				switch tc.name {
+				case "admission":
+					found.Unavailable = true
+				case "discovery pending":
+					found.LookupResult = nexusdiscovery.LookupResult{}
+				case "discovery exhausted":
+					found.LookupResult = nexusdiscovery.LookupResult{Exhausted: true}
+				case "lookup activity":
+					return nil, temporal.NewNonRetryableApplicationError("cache read failed", "test", nil)
+				case "invalid description":
+					found.Description = nexusdiscovery.Description{}
+				case "missing endpoint":
+					found.EndpointMissing = true
+				}
+				return found, err
+			})
 			switch tc.name {
-			case "not enabled":
-				registerLookup(env, func(context.Context, nexusdiscovery.LookupRequest) (*lookupResult, error) {
-					return &lookupResult{}, nil
-				})
-			case "discovery pending", "discovery exhausted", "discovery activity", "invalid description":
-
-				env.RegisterActivityWithOptions(func(context.Context, nexusdiscovery.LookupRequest) (*lookupResult, error) {
-					switch tc.name {
-					case "discovery exhausted":
-						return &lookupResult{Allowed: true, LookupResult: nexusdiscovery.LookupResult{Exhausted: true}}, nil
-					case "discovery activity":
-						return nil, temporal.NewNonRetryableApplicationError("cache read failed", "test", nil)
-					case "invalid description":
-						return &lookupResult{Allowed: true, LookupResult: nexusdiscovery.LookupResult{Ready: true}}, nil
-					default:
-						return &lookupResult{Allowed: true}, nil
-					}
-				}, activity.RegisterOptions{Name: "nexus/lookup"})
+			case "capacity":
+				env.SetWorkerOptions(worker.Options{Interceptors: []interceptor.WorkerInterceptor{nexusidentity.NewInterceptor()}})
+				env.OnNexusOperation(testService, nexusrpc.NewOperationReference[string, string]("occupy"), "", mock.Anything).
+					Return(&nexusrpc.HandlerStartOperationResultAsync{OperationToken: "pending"}, nil)
 			case "unknown operation":
 				args.Operation = "script_supplied_invalid_operation"
 			}
-			env.RegisterActivityWithOptions(func(context.Context, checkEndpointArgs) (*checkEndpointResult, error) {
-				if tc.name == "endpoint validation" {
-					return nil, temporal.NewNonRetryableApplicationError("endpoint check refused", "test", nil)
-				}
-				return &checkEndpointResult{Missing: tc.name == "missing endpoint"}, nil
-			}, activity.RegisterOptions{Name: "nexus/check_endpoint"})
 			if tc.dispatch {
 				var result any = &nexusrpc.HandlerStartOperationResultSync[map[string]any]{Value: map[string]any{"ok": true}}
 				if tc.name == "empty result" {
@@ -120,11 +112,9 @@ func TestCallCounterIncludesFailuresBeforeDispatch(t *testing.T) {
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				ctx = tenantcontext.WithTenantUUID(ctx, testTenantUUID)
 				ctx = tenantcontext.WithTenantID(ctx, testTenantID)
-				ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
 				if tc.name == "capacity" {
-					for range maxConcurrentCalls {
-						future, _ := workflow.NewFuture(ctx)
-						stateOf(ctx).pending = append(stateOf(ctx).pending, future)
+					for range 30 {
+						workflow.NewNexusClient(testEndpoint, testService).ExecuteOperation(ctx, "occupy", "", workflow.NexusOperationOptions{})
 					}
 				}
 				for i := range 2 {
@@ -166,7 +156,7 @@ func TestCallCounterIncludesFailuresBeforeDispatch(t *testing.T) {
 					"nexus_endpoint": testEndpoint, "nexus_service": testService,
 					"nexus_operation": tc.operation, "tenant": testTenantID, "outcome": tc.outcome,
 				}
-				if tc.name == "not enabled" || tc.name == "discovery activity" {
+				if tc.name == "not enabled" || tc.name == "lookup activity" {
 					wantTags["nexus_endpoint"] = "unknown_endpoint"
 					wantTags["nexus_service"] = "unknown_service"
 				}

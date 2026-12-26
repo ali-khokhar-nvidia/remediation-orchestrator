@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
@@ -15,9 +14,7 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
 
 const (
@@ -32,22 +29,16 @@ type AcquireArgs struct {
 	Service Service
 }
 
-// AcquireResult is the empty successful dependency-admission result.
-type AcquireResult struct{}
-
-// Acquire is the admission activity implementation. Tenant mismatches and missing
-// deployment service generations fail without retries; other store failures remain retryable.
-func Acquire(ctx context.Context, s Store, in AcquireArgs) (*AcquireResult, error) {
+// Acquire records the run of the calling activity as a user of the service, once
+// for each run. A tenant mismatch fails without retries, a missing deployment
+// service generation returns ErrUnavailable, and other failures are retryable.
+func Acquire(ctx context.Context, s Store, in AcquireArgs) error {
 	identity := tenantcontext.ExecutionTenantIdentityFromContext(ctx)
 	if in.Tenant == "" || in.Tenant != identity.TenantUUID {
-		return nil, temporal.NewNonRetryableApplicationError("Nexus dependency tenant does not match caller", "NexusTenantMismatch", nil)
+		return temporal.NewNonRetryableApplicationError("Nexus dependency tenant does not match caller", "NexusTenantMismatch", nil)
 	}
 	info := activity.GetInfo(ctx)
-	err := s.Acquire(ctx, in.Tenant, in.Service, Execution{Namespace: info.WorkflowNamespace, WorkflowID: info.WorkflowExecution.ID, RunID: info.WorkflowExecution.RunID})
-	if errors.Is(err, ErrUnavailable) {
-		return nil, temporal.NewNonRetryableApplicationError(err.Error(), "NexusDependencyUnavailable", err)
-	}
-	return &AcquireResult{}, err
+	return s.Acquire(ctx, in.Tenant, in.Service, Execution{Namespace: info.WorkflowNamespace, WorkflowID: info.WorkflowExecution.ID, RunID: info.WorkflowExecution.RunID})
 }
 
 // TemporalClient provides exact-run status and termination for reconciliation.
@@ -118,12 +109,4 @@ func reconcileBatch(ctx context.Context, s Store, c TemporalClient, namespace, t
 		count++
 	}
 	return count, errors.Join(errs...)
-}
-
-// Register installs the tenant module's admission activity and returns its typed helper.
-func Register(w worker.Worker, s Store) temporalutil.ExecuteActivityFunc[AcquireArgs, AcquireResult] {
-	return temporalutil.RegisterActivity(w, "nexus", "acquire",
-		func(ctx context.Context, in AcquireArgs) (*AcquireResult, error) { return Acquire(ctx, s, in) },
-		temporalutil.Timeout{StartToClose: 10 * time.Second, ScheduleToClose: time.Minute},
-		temporalutil.WithActivityRetryPolicy(nil))
 }

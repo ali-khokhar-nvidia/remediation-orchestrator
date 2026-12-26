@@ -8,18 +8,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/testsuite"
-	"go.temporal.io/sdk/workflow"
 )
 
 // mockSendMessage replaces sendMessage's call to Temporal logger for testing.
@@ -229,7 +222,7 @@ func TestSendMessage_Webhook_RejectsThreading(t *testing.T) {
 	}
 
 	// Try to send with thread_ts - should fail
-	_, err := sm.sendMessageFunc(nil, "Test message", "test-channel", "1234567890.123456", false, false)
+	_, err := sm.sendMessageFunc(nil, "Test message", "test-channel", "1234567890.123456", false)
 
 	if err == nil {
 		t.Error("Expected error when using thread_ts with webhook URL, got nil")
@@ -347,147 +340,5 @@ func TestSendMessage_API_DirectChannelID(t *testing.T) {
 
 	if result.ThreadTS != "1234567890.123456" {
 		t.Errorf("Expected thread_ts '1234567890.123456', got '%s'", result.ThreadTS)
-	}
-}
-
-func TestSendMessage_UseThreadForWorkflow(t *testing.T) {
-	testSuite := &testsuite.WorkflowTestSuite{}
-	env := testSuite.NewTestWorkflowEnvironment()
-
-	type requestLog struct {
-		Channel      string
-		SentThreadTS string
-	}
-	var requests []requestLog
-	channelThreads := make(map[string]string)
-
-	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var payload map[string]interface{}
-		json.NewDecoder(r.Body).Decode(&payload)
-
-		channel := payload["channel"].(string)
-		sentThreadTS := ""
-		if ts, ok := payload["thread_ts"].(string); ok {
-			sentThreadTS = ts
-		}
-
-		requests = append(requests, requestLog{
-			Channel:      channel,
-			SentThreadTS: sentThreadTS,
-		})
-
-		var returnTS string
-		if existingTS, exists := channelThreads[channel]; exists {
-			returnTS = existingTS
-		} else {
-			now := time.Now()
-			returnTS = fmt.Sprintf("%d.%06d", now.Unix(), now.Nanosecond()/1000)
-			channelThreads[channel] = returnTS
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"ok": true,
-			"ts": returnTS,
-		})
-	}))
-	defer mockServer.Close()
-
-	sa := &slackActivities{
-		botToken: "test-token",
-	}
-
-	mockActivity := func(ctx context.Context, args sendMessageArgs) (*sendMessageResult, error) {
-		return sa.sendMessageAPIWithURL(ctx, args, mockServer.URL)
-	}
-
-	env.RegisterActivityWithOptions(mockActivity, activity.RegisterOptions{Name: "slack/send_message"})
-
-	sm := &Module{
-		botToken: "test-token",
-		channels: map[string]string{
-			"test-channel":  "C12345678",
-			"other-channel": "C99999999",
-		},
-	}
-	sm.sendMessageFn = temporalutil.NewExecuteActivityFunc("slack", "send_message", mockActivity, temporalutil.DefaultFastTimeout, temporalutil.WithQuickPollingRetryPolicy())
-
-	type workflowResult struct {
-		TS1, TS2, TS3, TS4 string
-		TLSHasTestChannel  bool
-		TLSHasOtherChannel bool
-	}
-
-	testWorkflow := func(ctx workflow.Context) (*workflowResult, error) {
-		localStorage := scriptrt.NewThreadLocalStorage("", "")
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, localStorage)
-
-		ts1, err := sm.sendMessageFunc(ctx, "Msg 1", "test-channel", "", false, true)
-		if err != nil {
-			return nil, err
-		}
-		ts2, err := sm.sendMessageFunc(ctx, "Msg 2", "test-channel", "", false, true)
-		if err != nil {
-			return nil, err
-		}
-		ts3, err := sm.sendMessageFunc(ctx, "Msg 3", "test-channel", "", false, true)
-		if err != nil {
-			return nil, err
-		}
-
-		ts4, err := sm.sendMessageFunc(ctx, "Msg 4", "other-channel", "", false, true)
-		if err != nil {
-			return nil, err
-		}
-
-		// Check thread local storage
-		threadKey1 := fmt.Sprintf("slack_thread_%s", "test-channel")
-		threadKey2 := fmt.Sprintf("slack_thread_%s", "other-channel")
-
-		return &workflowResult{
-			TS1:                ts1,
-			TS2:                ts2,
-			TS3:                ts3,
-			TS4:                ts4,
-			TLSHasTestChannel:  localStorage.Get(threadKey1) != nil,
-			TLSHasOtherChannel: localStorage.Get(threadKey2) != nil,
-		}, nil
-	}
-
-	env.ExecuteWorkflow(testWorkflow)
-
-	if !env.IsWorkflowCompleted() {
-		t.Fatal("Workflow did not complete")
-	}
-
-	if err := env.GetWorkflowError(); err != nil {
-		t.Fatalf("Workflow failed: %v", err)
-	}
-
-	var result workflowResult
-	if err := env.GetWorkflowResult(&result); err != nil {
-		t.Fatalf("Failed to get workflow result: %v", err)
-	}
-
-	if result.TS2 != result.TS1 || result.TS3 != result.TS1 {
-		t.Errorf("Expected all messages to same channel to share thread_ts, got: %s, %s, %s", result.TS1, result.TS2, result.TS3)
-	}
-
-	if result.TS4 == result.TS1 {
-		t.Errorf("Expected different channels to have different thread_ts")
-	}
-
-	if !result.TLSHasTestChannel || !result.TLSHasOtherChannel {
-		t.Errorf("Expected 2 channels in thread local storage")
-	}
-
-	if requests[1].SentThreadTS != result.TS1 {
-		t.Errorf("Message 2 should send thread_ts from message 1. Expected %s, got %s",
-			result.TS1, requests[1].SentThreadTS)
-	}
-	if requests[2].SentThreadTS != result.TS1 {
-		t.Errorf("Message 3 should send thread_ts from message 1. Expected %s, got %s",
-			result.TS1, requests[2].SentThreadTS)
 	}
 }

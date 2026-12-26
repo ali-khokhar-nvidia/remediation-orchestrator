@@ -36,6 +36,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -255,14 +256,21 @@ func TestNexusCallPastTheServerLimitFails(t *testing.T) {
 	enableNexusTest(t, env, tenantUUID, "nexus-limit", endpoint, "limit")
 	if err := env.AddScriptWithTenant("nexus_limit.star", `
 def _call(n):
-    return nexus.call("`+endpoint+`", "limit", "pause", args = {"n": n}, maestro = {"use_result": True})
+    return nexus.call("`+endpoint+`", "limit", "pause", args = {"n": n})
 
 def test_limit():
-    for result in patterns.pool("over the limit", range(31), lambda n: patterns.spawn(lambda p, n = n: _call(n))):
-        testing.assert(result.is_err(), True)
-        if "already has 30 Nexus calls in flight" not in result.error:
-            fail("expected the 31st call to be refused, got: " + result.error)
+    """Call once more than the server allows.
+
+    Returns:
+        str: Completion marker following the timer.
+    """
+    refused = None
+    for refused in patterns.pool("over the limit", range(31), lambda n: patterns.spawn(lambda p, n = n: _call(n))):
         break
+    if "already has 30 Nexus calls in flight" not in str(refused):
+        fail("expected the 31st call to be refused, got: " + str(refused))
+    sleep("1ms")
+    return "finished"
 
 register_workflow(test_limit)
 `, tenantUUID); err != nil {
@@ -271,9 +279,11 @@ register_workflow(test_limit)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	if err := env.RunWorkflow("nexus_limit.star", "test_limit", nil, WithTenantUUID(tenantUUID)).Get(ctx, nil); err != nil {
+	run := env.RunWorkflow("nexus_limit.star", "test_limit", nil, WithTenantUUID(tenantUUID))
+	if err := run.Get(ctx, nil); err != nil {
 		t.Fatalf("workflow failed: %v", err)
 	}
+	replayNexusWorkflow(t, ctx, env, run, "test_limit")
 }
 
 func holdUntilReleased(ctx workflow.Context, in map[string]any) (map[string]any, error) {
@@ -905,7 +915,15 @@ func TestNexusRetirementWithAndWithoutNRORestart(t *testing.T) {
 					t.Fatal(err)
 				}
 				script := fmt.Sprintf("retire_%s.star", id)
-				text := fmt.Sprintf("def wait():\n    nexus.call(%q,%q,\"ping\")\n    sleep(\"1h\")\nregister_workflow(wait)\n", endpoint, service)
+				text := fmt.Sprintf(`def wait():
+    nexus.call(%[1]q, %[2]q, "ping")
+    testsync.wait()
+    again = nexus.call(%[1]q, %[2]q, "ping", maestro = {"use_result": True})
+    if again.is_err() and "not available in the current deployment" in again.error:
+        testsync.phase("refused")
+    sleep("1h")
+register_workflow(wait)
+`, endpoint, service)
 				if err := env.AddScriptWithTenant(script, text, tenantID); err != nil {
 					t.Fatal(err)
 				}
@@ -1007,6 +1025,11 @@ func TestNexusRetirementWithAndWithoutNRORestart(t *testing.T) {
 			if err := store.Acquire(ctx, a, selected, nexuslifecycle.Execution{Namespace: env.TemporalService.GetNamespace(), WorkflowID: "new", RunID: "new"}); !errors.Is(err, nexuslifecycle.ErrUnavailable) {
 				t.Fatalf("retired-service admission error=%v; want ErrUnavailable", err)
 			}
+			// A run that called the service before its retirement can't call it again.
+			if err := env.TemporalService.GetClient().SignalWorkflow(ctx, affected.GetID(), affected.GetRunID(), nexusTestSignal, "call again"); err != nil {
+				t.Fatal(err)
+			}
+			waitNexusTestPhase(t, ctx, env, affected, "refused")
 			queue := env.TemporalWorker.TaskQueue()
 			if withRestart {
 				env.TemporalWorker.Stop()
@@ -1096,7 +1119,9 @@ func TestNexusRetirementTerminatesAWorkflowWithRejectedScheduling(t *testing.T) 
 		t.Fatal(err)
 	}
 	w := worker.NewTemporalWorker(env.TemporalService.GetClient(), "rejected-nexus-caller")
-	acquire := nexuslifecycle.Register(w, store)
+	acquire := temporalutil.RegisterActivity(w, "test", "acquire", func(ctx context.Context, in nexuslifecycle.AcquireArgs) (*struct{}, error) {
+		return &struct{}{}, nexuslifecycle.Acquire(ctx, store, in)
+	}, temporalutil.DefaultFastTimeout)
 	w.RegisterWorkflow("rejected-nexus-caller", func(ctx workflow.Context, svc nexuslifecycle.Service) error {
 		if _, err := acquire(ctx, nexuslifecycle.AcquireArgs{Tenant: tenantcontext.ExecutionTenantIdentityFromWorkflowContext(ctx).TenantUUID, Service: svc}).Get(ctx); err != nil {
 			return err

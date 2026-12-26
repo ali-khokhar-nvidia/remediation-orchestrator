@@ -27,9 +27,7 @@ var testScriptID = uuid.MustParse("00000000-0000-0000-0000-0000000000a1")
 // runningWorkflowCtx is parent running script/workflowName the way a script
 // workflow records its run
 func runningWorkflowCtx(parent workflow.Context, script, workflowName string) workflow.Context {
-	tls := scriptrt.NewThreadLocalStorage("", "")
-	tls.SetRunningWorkflow(scriptrt.RunningWorkflow{ScriptID: testScriptID, ScriptName: script, Workflow: workflowName})
-	return scriptrt.WithThreadLocalStorageInContext(parent, tls)
+	return scriptrt.WithRun(parent, scriptrt.Run{ScriptID: testScriptID, ScriptName: script, Workflow: workflowName})
 }
 
 // runPipelineDict loads dict the way run_pipeline does and runs one tick of it

@@ -204,10 +204,10 @@ validates the revision and acceptance token directly without fetching another pl
 
 To let existing workflows finish naturally, keep the service available and
 repeat the plan before applying. Administrators can also accept removal while
-dependent runs remain active. Applying retirement blocks new dependency admission
-and lets each enabled tenant's scheduled reconciliation terminate its recorded
-dependent runs. The CLI's `-wait` option waits for that reconciliation; it does
-not let those runs finish naturally.
+dependent runs remain active. Applying retirement refuses every later call to the
+service, also from a run that called it before, and lets each enabled tenant's
+scheduled reconciliation terminate its recorded dependent runs. The CLI's `-wait`
+option waits for that reconciliation; it does not let those runs finish naturally.
 
 Dependency records describe admitted runs and can include closed executions until
 background reconciliation settles them. They are not an
@@ -221,13 +221,13 @@ and settle records. Re-enabling Nexus includes any remaining unsettled records
 in reconciliation and the wait again. Planning still reports recorded
 dependencies, including records belonging to opted-out tenants.
 
-Once an endpoint/service is removed, subsequent calls that need it can fail through
-the normal Nexus error or timeout paths. This includes historical workflows reset
-after retirement. A reset can replay a completed admission without registering its
-new run ID, so that run may not appear in the plan or retirement count and may not
-receive an explicit retirement termination. Retirement does not intercept resets
-or restore removed services. Replayed completed calls use their recorded results;
-a reset run that never calls the removed service again can still finish.
+Once an endpoint/service is removed, a call that was already on its way can fail
+through the normal Nexus error or timeout paths. Retirement does not intercept resets
+or restore removed services. A workflow reset after retirement replays completed
+lookups without registering its new run ID, so that run is not in the plan or the
+retirement count, and its next call to the service is refused. Replayed completed
+calls use their recorded results; a reset run that never calls the removed service
+again can still finish.
 
 ## Validate and publish
 
@@ -320,13 +320,13 @@ tenant for administrative routing while operating the deployment-wide catalog.
 
 ## Runtime guarantees
 
-Before its first call to each service, a workflow records its exact namespace,
-workflow ID and run ID in PostgreSQL when its admission activity executes.
+Before each call to a service, the lookup activity records the exact namespace,
+workflow ID and run ID of the workflow in PostgreSQL, once for each run.
 Admission and retirement lock the same catalog row. A racing admission either
 registers a dependency that retirement sees, or is refused. Dependencies remain
 associated with the admitted run after an operation finishes, since that run may
-call the service again. A reset that replays completed admission does not execute
-that activity again; the new run is subject to the reset behavior described above.
+call the service again. A reset that replays completed lookups does not execute
+them again; the new run is subject to the reset behavior described above.
 
 Retirements are durable tombstones. Re-enabling a service creates a separate
 deployment service generation; an unfinished old retirement cannot select new

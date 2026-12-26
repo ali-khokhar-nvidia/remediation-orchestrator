@@ -33,7 +33,6 @@ Modules and named families inherit the Experimental project default unless they 
 | `filetransfer` | Experimental |
 | `firebird` | Experimental |
 | `gcp` | Experimental |
-| `globals` | Experimental |
 | `history` | Experimental |
 | `http` | Experimental |
 | `insights` | Deprecated |

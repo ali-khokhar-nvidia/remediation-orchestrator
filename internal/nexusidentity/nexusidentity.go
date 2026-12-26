@@ -11,6 +11,8 @@
 package nexusidentity
 
 import (
+	"fmt"
+	"slices"
 	"time"
 
 	nexusrpc "github.com/nexus-rpc/sdk-go/nexus"
@@ -90,8 +92,9 @@ func Read(h nexusrpc.Header) Caller {
 	}
 }
 
-// Interceptor stamps the caller onto every outgoing Nexus operation and defers
-// cancellation when needed to commit its scheduling command first.
+// Interceptor stamps the caller onto every outgoing Nexus operation, refuses an
+// operation past the server's limit, and defers cancellation when needed to
+// commit its scheduling command first.
 //
 // This has to be an interceptor because workflow.NexusOperationOptions has no
 // header field: the SDK only exposes headers to the interceptor chain. That is
@@ -141,10 +144,25 @@ func (i *inboundInterceptor) ExecuteWorkflow(ctx workflow.Context, input *interc
 	return result, err
 }
 
+// maxOpenOperations is the Temporal server's default limit on Nexus operations
+// in flight per workflow run (component.nexusoperations.limit.operation.concurrency).
+// The server enforces it by rejecting the workflow task rather than the call,
+// and the task then retries forever with the script stuck in nexus.call, so a
+// call over the limit fails here instead. Running more at once is a script
+// that needs to bound its own fan-out, not something to queue behind its back.
+const maxOpenOperations = 30
+
+// Temporal makes one outboundInterceptor for each workflow run.
 type outboundInterceptor struct {
 	interceptor.WorkflowOutboundInterceptorBase
 	pendingCancellations int
+	open                 []workflow.NexusOperationFuture
 }
+
+// refusedOperation is an operation that was never sent.
+type refusedOperation struct{ workflow.Future }
+
+func (r refusedOperation) GetNexusOperationExecution() workflow.Future { return r.Future }
 
 type cancellationStateKey struct{}
 
@@ -154,6 +172,24 @@ type cancellationState struct {
 }
 
 func (i *outboundInterceptor) ExecuteNexusOperation(
+	ctx workflow.Context,
+	input interceptor.ExecuteNexusOperationInput,
+) workflow.NexusOperationFuture {
+	// A canceled operation keeps its slot on the server until it closes. Its
+	// future does too, with NexusOperationCancellationTypeWaitCompleted.
+	i.open = slices.DeleteFunc(i.open, func(op workflow.NexusOperationFuture) bool { return op.IsReady() })
+	if len(i.open) >= maxOpenOperations {
+		future, settable := workflow.NewFuture(ctx)
+		settable.SetError(fmt.Errorf("this run already has %d Nexus calls in flight, the most Temporal allows; "+
+			"bound the fan-out, for example with patterns.pool(..., concurrency = %d)", len(i.open), maxOpenOperations))
+		return refusedOperation{future}
+	}
+	op := i.send(ctx, input)
+	i.open = append(i.open, op)
+	return op
+}
+
+func (i *outboundInterceptor) send(
 	ctx workflow.Context,
 	input interceptor.ExecuteNexusOperationInput,
 ) workflow.NexusOperationFuture {

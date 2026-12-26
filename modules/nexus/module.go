@@ -55,8 +55,7 @@ import (
 // Module calls the services enabled in a tenant configuration.
 type Module struct {
 	dependencies  *moduleDependencies
-	acquire       temporalutil.ExecuteActivityFunc[nexuslifecycle.AcquireArgs, nexuslifecycle.AcquireResult]
-	lookup        temporalutil.ExecuteActivityFunc[nexusdiscovery.LookupRequest, lookupResult]
+	lookup        temporalutil.ExecuteActivityFunc[nexuslifecycle.AcquireArgs, lookupResult]
 	policy        *nexuslifecycle.TenantConfig
 	checkEndpoint temporalutil.ExecuteActivityFunc[checkEndpointArgs, checkEndpointResult]
 }
@@ -147,42 +146,10 @@ type callArgs struct {
 	Summary             string
 }
 
-// maxConcurrentCalls is the Temporal server's default limit on Nexus operations
-// in flight per workflow run (component.nexusoperations.limit.operation.concurrency).
-// The server enforces it by rejecting the workflow task rather than the call,
-// and the task then retries forever with the script stuck in nexus.call, so a
-// call over the limit fails here instead. Running more at once is a script
-// that needs to bound its own fan-out, not something to queue behind its back.
-const maxConcurrentCalls = 30
-
 // Temporal's default service and operation name limits are measured in bytes.
 // Oversized names fail the workflow task rather than the operation, so reject
 // them before scheduling to let the script handle the error.
 const maxNexusNameBytes = 1000
-
-// runState is shared by all Nexus calls and coroutines in one script run via
-// thread-local storage. Replay rebuilds it from the run's recorded results.
-type runState struct {
-	services  map[nexuslifecycle.Service]bool
-	pending   []workflow.Future
-	endpoints map[string]struct{} // seen to exist earlier in this run
-}
-
-const runStateKey = "nexus"
-
-func stateOf(ctx workflow.Context) *runState {
-	tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx)
-	if !ok {
-		// Outside a script run there is no run-wide storage to share.
-		return &runState{endpoints: map[string]struct{}{}}
-	}
-	if st, ok := tls.GetAny(runStateKey).(*runState); ok {
-		return st
-	}
-	st := &runState{endpoints: map[string]struct{}{}}
-	tls.SetAny(runStateKey, st)
-	return st
-}
 
 func (m *Module) call(ctx workflow.Context, in callArgs) (result string, retErr error) {
 	if in.Endpoint == "" {
@@ -232,39 +199,28 @@ func (m *Module) call(ctx workflow.Context, in callArgs) (result string, retErr 
 		recordCall(ctx, metricArgs, metricOperation, retErr, workflow.Now(ctx).Sub(started))
 	}()
 
-	st := stateOf(ctx)
 	svc := nexuslifecycle.Service{Endpoint: in.Endpoint, Name: in.Service}
-	observation, err := m.lookupService(ctx, svc)
+	found, err := m.lookupService(ctx, svc)
 	if err != nil {
 		return "", err
 	}
-	if !observation.Allowed {
+	if !found.Allowed {
 		return "", fmt.Errorf("Nexus service %q is not enabled for this tenant", svc.String())
 	}
 	metricArgs = in
-	if !st.services[svc] {
-		if _, err = m.acquire(ctx, nexuslifecycle.AcquireArgs{Tenant: tenantcontext.ExecutionTenantIdentityFromWorkflowContext(ctx).TenantUUID, Service: svc}).Get(ctx); err != nil {
-			return "", fmt.Errorf("acquire Nexus dependency %q: %w", svc.String(), err)
-		}
-		if st.services == nil {
-			st.services = map[nexuslifecycle.Service]bool{}
-		}
-		st.services[svc] = true
+	if found.Unavailable {
+		return "", fmt.Errorf("acquire Nexus dependency %q: %w", svc.String(), nexuslifecycle.ErrUnavailable)
 	}
-	description, err := m.description(svc, observation.LookupResult)
+	description, err := m.description(svc, found.LookupResult)
 	if err != nil {
 		return "", fmt.Errorf("load Nexus module %s/%s: %w", in.Endpoint, in.Service, err)
 	}
-	metricArgs = in
 	metricOperation = description.OperationLabel(in.Operation)
-	if err = m.ensureEndpoint(ctx, st, in.Endpoint); err != nil {
-		return "", err
+	if found.EndpointMissing {
+		return "", fmt.Errorf("nexus endpoint %q does not exist on this Temporal cluster", in.Endpoint)
 	}
 	if !slices.Contains(description.Methods, in.Operation) {
 		err = fmt.Errorf("operation %q is not exposed by loaded Nexus module %s/%s", in.Operation, in.Endpoint, in.Service)
-		return "", err
-	}
-	if err = checkCapacity(st); err != nil {
 		return "", err
 	}
 
@@ -287,7 +243,6 @@ func (m *Module) call(ctx workflow.Context, in callArgs) (result string, retErr 
 
 	client := workflow.NewNexusClient(in.Endpoint, in.Service)
 	future := client.ExecuteOperation(ctx, in.Operation, in.Args, options)
-	st.pending = append(st.pending, future)
 
 	// The payload is handed back as JSON text for json.decode, which keeps an
 	// integer an int. Decoding into `any` here would turn every number into a
@@ -321,32 +276,15 @@ func (m *Module) call(ctx workflow.Context, in callArgs) (result string, retErr 
 	return string(raw), nil
 }
 
-// lookupService records the configured access decision and discovery observation
-// for each call. Activity dispatch supplies configuration just as for other modules.
-func (m *Module) lookupService(ctx workflow.Context, svc nexuslifecycle.Service) (lookupResult, error) {
-	out, err := m.lookup(ctx, nexusdiscovery.LookupRequest{Endpoint: svc.Endpoint, Service: svc.Name}).Get(ctx)
+// lookupService asks on every call whether the run may call svc, and records the
+// answer in its history. A later retirement or deletion is seen by the next call.
+func (m *Module) lookupService(ctx workflow.Context, svc nexuslifecycle.Service) (*lookupResult, error) {
+	tenantUUID := tenantcontext.ExecutionTenantIdentityFromWorkflowContext(ctx).TenantUUID
+	out, err := m.lookup(ctx, nexuslifecycle.AcquireArgs{Tenant: tenantUUID, Service: svc}).Get(ctx)
 	if err != nil {
-		return lookupResult{}, fmt.Errorf("load Nexus service %q: %w", svc.String(), err)
+		return nil, fmt.Errorf("load Nexus service %q: %w", svc.String(), err)
 	}
-	return *out, nil
-}
-
-// ensureEndpoint rejects an initially missing endpoint before it can fail a
-// workflow task, caching successful lookups for the run. A cached lookup cannot
-// prevent later deletion; retirement reconciliation handles that race.
-func (m *Module) ensureEndpoint(ctx workflow.Context, st *runState, endpoint string) error {
-	if _, ok := st.endpoints[endpoint]; ok {
-		return nil
-	}
-	result, err := m.checkEndpoint(ctx, checkEndpointArgs{Endpoint: endpoint}).Get(ctx)
-	if err != nil {
-		return fmt.Errorf("check nexus endpoint %q: %w", endpoint, err)
-	}
-	if result.Missing {
-		return fmt.Errorf("nexus endpoint %q does not exist on this Temporal cluster", endpoint)
-	}
-	st.endpoints[endpoint] = struct{}{}
-	return nil
+	return out, nil
 }
 
 var checkEndpointTimeout = temporalutil.Timeout{

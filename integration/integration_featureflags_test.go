@@ -250,7 +250,7 @@ register_workflow(coordinator)
 
 // Verifies that Starlark builtins are ambiently gated by feature flags, i.e.
 // calls to a builtin named X will block via workflow.Await while
-// disable_X == true in ambient TLS, and proceed when it flips to false.
+// disable_X == true in the ambient flags, and proceed when it flips to false.
 func TestAmbientFeatureFlagGating_BlocksUntilDisableCleared(t *testing.T) {
 	t.Parallel()
 
@@ -953,7 +953,7 @@ register_workflow(run)
 
 	// Use WithMockDB so the store starts empty — without it, pgxstore always
 	// has maintenance_mode pre-seeded by migration 176, which would appear in
-	// ambient TLS and make the "no flags" assertion fail.
+	// the ambient flags and make the "no flags" assertion fail.
 	env := NewTestEnvironment(t,
 		WithMockDB(),
 		WithScript("ambient_state_no_flags.star", script),
@@ -1126,7 +1126,7 @@ register_workflow(coordinator)
 		t.Fatalf("coordinator failed: %v", err)
 	}
 
-	// Lock must have held: target's TLS still has test_flag=False.
+	// Lock must have held: the target's ambient flags still have test_flag=False.
 	assertAmbientFeatureFlagRemains(t, ctx, env.TemporalService.GetClient(), workflowID, runID, "test_flag", false, 2*time.Second)
 
 	if err := env.Store.SetFeatureFlag(ctx, "block_flag", false); err != nil {
@@ -1170,7 +1170,7 @@ register_workflow(run)
 	wr := env.RunWorkflow("setflag_unlocks.star", "run", nil)
 	workflowID, runID := wr.GetID(), wr.GetRunID()
 
-	// After set_local(true) then set_flag(false), TLS should have my_flag=false.
+	// After set_local(true) then set_flag(false), the ambient flags should have my_flag=false.
 	flagValue := waitForAmbientFeatureFlag(t, ctx, env.TemporalService.GetClient(), workflowID, runID, "my_flag", false)
 	if flagValue {
 		t.Error("expected my_flag=false: set_flag should have overwritten the local override")
@@ -1235,7 +1235,7 @@ register_workflow(run)
 	wr := env.RunWorkflow("restore_override.star", "run", nil)
 	workflowID, runID := wr.GetID(), wr.GetRunID()
 
-	// Before restore: local override should be visible in TLS.
+	// Before restore: local override should be visible in the ambient flags.
 	beforeValue := waitForAmbientFeatureFlag(t, ctx, env.TemporalService.GetClient(), workflowID, runID, "my_flag", true)
 	if !beforeValue {
 		t.Error("expected my_flag=true before restore (local override)")
@@ -1249,7 +1249,7 @@ register_workflow(run)
 		t.Fatalf("signal block1: %v", err)
 	}
 
-	// After restore: TLS should reflect the store value (false).
+	// After restore: the ambient flags should reflect the store value (false).
 	afterValue := waitForAmbientFeatureFlag(t, ctx, env.TemporalService.GetClient(), workflowID, runID, "my_flag", false)
 	if afterValue {
 		t.Error("expected my_flag=false after restore (store value)")
@@ -1276,7 +1276,7 @@ register_workflow(run)
 	}
 }
 
-// TestRestoreWorkflowFlags_FlagAbsentFromStore verifies that a flag present in TLS
+// TestRestoreWorkflowFlags_FlagAbsentFromStore verifies that a flag present in the ambient flags
 // but absent from the store is set to false after restore.
 func TestRestoreWorkflowFlags_FlagAbsentFromStore(t *testing.T) {
 	t.Parallel()
@@ -1309,7 +1309,7 @@ register_workflow(run)
 }
 
 // TestRestoreWorkflowFlags_IgnoresStoreFlagsNotInAmbient verifies that
-// restore_workflow_flags does not inject store-only flags into ambient TLS.
+// restore_workflow_flags does not inject store-only flags into the ambient flags.
 func TestRestoreWorkflowFlags_IgnoresStoreFlagsNotInAmbient(t *testing.T) {
 	t.Parallel()
 
@@ -1350,7 +1350,7 @@ register_workflow(run)
 	})
 
 	// Add store_only_flag to the store after workflow initialization so it is
-	// NOT part of the workflow's ambient TLS.
+	// NOT part of the workflow's ambient flags.
 	if err := env.Store.SetFeatureFlag(ctx, "store_only_flag", true); err != nil {
 		t.Fatalf("add store_only_flag: %v", err)
 	}
@@ -1363,7 +1363,7 @@ register_workflow(run)
 		t.Fatalf("signal block: %v", err)
 	}
 
-	// store_only_flag must not have been injected into ambient TLS.
+	// store_only_flag must not have been injected into the ambient flags.
 	allFlags := waitForAllAmbientFeatureFlags(t, ctx, env.TemporalService.GetClient(), workflowID, runID, "restore finished without store-only flag", func(flags map[string]bool) bool {
 		_, hasStoreOnly := flags["store_only_flag"]
 		myFlag, hasMyFlag := flags["my_flag"]
@@ -1533,14 +1533,14 @@ register_workflow(receiver_poll_stale)
 	t.Run("force_signal_broadcasts_no_op", func(t *testing.T) {
 		// Verify force_signal=True broadcasts the batch signal even when the
 		// store write is a no-op. Mechanism: seed store=true and start the
-		// receiver (TLS snapshots true). Then mutate the store to false
-		// directly, bypassing any signal, so the receiver's TLS goes stale
-		// (store=false, TLS=true). The originator's set_flag(false,
+		// receiver (its ambient flags hold true). Then mutate the store to false
+		// directly, bypassing any signal, so the receiver's ambient flags go stale
+		// (store=false, ambient=true). The originator's set_flag(false,
 		// force_signal=True) is a no-op at the store, but force_signal must
 		// still broadcast; the receiver's signal handler applies false to
-		// TLS, poll_until_flag_disabled returns, the workflow exits. If
+		// its ambient flags, poll_until_flag_disabled returns, the workflow exits. If
 		// force_signal regresses, no batch is dispatched, the receiver's
-		// TLS stays stale, and the wr.Get deadline trips with a clear error.
+		// ambient flags stay stale, and the wr.Get deadline trips with a clear error.
 		if _, _, err := env.Store.SetFeatureFlagWithUser(ctx, "stale_test_flag", true, "seed-user"); err != nil {
 			t.Fatalf("seed stale_test_flag=true: %v", err)
 		}
@@ -1552,7 +1552,7 @@ register_workflow(receiver_poll_stale)
 		waitForAmbientFeatureFlag(t, ctx, env.TemporalService.GetClient(), receiverWR.GetID(), receiverWR.GetRunID(), "stale_test_flag", true)
 
 		// Direct store mutation — bypasses the feature-flag-update signal,
-		// so the receiver's TLS view remains stale at this point.
+		// so the receiver's ambient flags remain stale at this point.
 		direct, _, err := env.Store.SetFeatureFlagWithUser(ctx, "stale_test_flag", false, "direct-write-user")
 		if err != nil {
 			t.Fatalf("direct store flip to false: %v", err)
@@ -1580,12 +1580,12 @@ register_workflow(receiver_poll_stale)
 		}
 
 		// Receiver-side: the broadcast must reach the receiver and update
-		// its stale TLS to false; poll_until_flag_disabled then returns and
+		// its stale ambient flags to false; poll_until_flag_disabled then returns and
 		// the workflow exits. If force_signal regressed, the receiver hangs.
 		receiverCtx, cancelReceiver := context.WithTimeout(ctx, 15*time.Second)
 		defer cancelReceiver()
 		if err = receiverWR.Get(receiverCtx, nil); err != nil {
-			t.Errorf("receiver did not observe the force-signaled TLS update within deadline — force_signal=True may have regressed: %v", err)
+			t.Errorf("receiver did not observe the force-signaled update of its ambient flags within deadline — force_signal=True may have regressed: %v", err)
 		}
 	})
 }

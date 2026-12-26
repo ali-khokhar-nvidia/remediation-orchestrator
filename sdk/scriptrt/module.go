@@ -10,7 +10,8 @@ import (
 
 // Module gives scripts a set of functions and constants. The runtime calls
 // Bindings once, when it loads the module, so the result cannot depend on a script. A
-// function lists what it needs, as MakeStarFn describes.
+// function lists what it needs, as MakeStarFn describes, and keeps nothing for a script
+// or a run.
 type Module interface {
 	Doc() string
 	Bindings() StarDict

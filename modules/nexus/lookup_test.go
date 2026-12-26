@@ -25,8 +25,8 @@ func TestLookupCanRecoverWithinRunWithoutCachingFailures(t *testing.T) {
 
 			svc := nexuslifecycle.Service{Endpoint: testEndpoint, Name: testService}
 			calls := 0
-			env.RegisterActivityWithOptions(func(_ context.Context, in nexusdiscovery.LookupRequest) (*lookupResult, error) {
-				if in.Endpoint != svc.Endpoint || in.Service != svc.Name {
+			env.RegisterActivityWithOptions(func(_ context.Context, in nexuslifecycle.AcquireArgs) (*lookupResult, error) {
+				if in.Service != svc {
 					return nil, fmt.Errorf("wrong lookup: %+v", in)
 				}
 				calls++
@@ -42,7 +42,7 @@ func TestLookupCanRecoverWithinRunWithoutCachingFailures(t *testing.T) {
 				allowed, err := m.lookupService(ctx, svc)
 				if first == "activity failure" {
 					if err == nil {
-						return fmt.Errorf("failed lookup was cached: allowed=%t error=%v", allowed.Allowed, err)
+						return fmt.Errorf("the failed lookup allowed the call: %+v", allowed)
 					}
 				} else {
 					if err != nil || !allowed.Allowed {

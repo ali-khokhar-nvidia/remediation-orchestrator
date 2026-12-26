@@ -41,7 +41,7 @@ func newExecutionResultParent(t *testing.T) func(workflow.Context) (string, erro
 	mod := &Module{config: ModuleConfig{WorkflowTimeout: time.Second}, logger: logger, tenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle), agentWorkflowName: executionChildFixtureName}
 	mod.runtime = scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule(ModuleName, mod)))
 	return func(ctx workflow.Context) (string, error) {
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
+		ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 		repl := scriptrt.NewREPLSession(mod.runtime, nil)
 		value, _, err := repl.Execute(ctx, `agent.execute("test outcome", choices={"DONE": "Done"}, tools=[], tool_params={}).choice`)
 		if err != nil {

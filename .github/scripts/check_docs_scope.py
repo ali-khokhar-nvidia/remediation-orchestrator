@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 TEXT_SUFFIXES = {".json", ".md", ".mdx", ".yaml", ".yml", ".js", ".jsx", ".ts", ".tsx"}
-CORE_MODULES = {"json", "math", "time"}
+CORE_MODULES = {"globals", "json", "math", "time"}
 CORE_TYPES = {"file", "result", "workflow"}
 
 

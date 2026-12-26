@@ -33,8 +33,8 @@ func TestGenerateIncludesExpectedSections(t *testing.T) {
 	if len(ref.Language.Functions) == 0 {
 		t.Fatal("expected language functions")
 	}
-	if len(ref.CoreModules) != 3 {
-		t.Fatalf("CoreModules length = %d, want 3", len(ref.CoreModules))
+	if len(ref.CoreModules) != 4 {
+		t.Fatalf("CoreModules length = %d, want 4", len(ref.CoreModules))
 	}
 	if ref.MaestroGlobals.Name != "" {
 		t.Fatalf("MaestroGlobals.Name = %q, want empty builtin module name", ref.MaestroGlobals.Name)

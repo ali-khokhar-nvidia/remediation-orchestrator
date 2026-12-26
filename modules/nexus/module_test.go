@@ -30,7 +30,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/internal/nexusidentity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexusdiscovery"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexuslifecycle"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
@@ -55,25 +54,20 @@ func TestCallFailsWhenEndpointCannotBeValidated(t *testing.T) {
 			operator := &endpointOperatorStub{err: status.Error(code, "endpoint lookup refused")}
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
-			registerAdmission(env)
-			env.RegisterActivityWithOptions(func(ctx context.Context, in checkEndpointArgs) (*checkEndpointResult, error) {
-				return lookupEndpoint(ctx, operator, in)
-			}, activity.RegisterOptions{Name: "nexus/check_endpoint"})
+			registerLookup(env, func(ctx context.Context, in nexuslifecycle.AcquireArgs) (*lookupResult, error) {
+				_, err := lookupEndpoint(ctx, operator, checkEndpointArgs{Endpoint: in.Service.Endpoint})
+				return nil, err
+			})
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				tls := scriptrt.NewThreadLocalStorage("", "")
-				ctx = scriptrt.WithThreadLocalStorageInContext(ctx, tls)
 				ctx = tenantcontext.WithTenantUUID(ctx, testTenantUUID)
 				for range 2 {
 					_, err := testModule.call(ctx, validArgs())
-					if err == nil || !strings.Contains(err.Error(), "check nexus endpoint") || !strings.Contains(err.Error(), code.String()) {
+					if err == nil || !strings.Contains(err.Error(), "cannot validate Nexus endpoint") || !strings.Contains(err.Error(), code.String()) {
 						return fmt.Errorf("call error = %v, want endpoint validation failure with %s", err, code)
 					}
 					appErr, ok := errors.AsType[*temporal.ApplicationError](err)
 					if !ok || !appErr.NonRetryable() {
 						return fmt.Errorf("call error = %v, want a non-retryable endpoint validation failure", err)
-					}
-					if len(stateOf(ctx).endpoints) != 0 {
-						return fmt.Errorf("failed endpoint validation was cached")
 					}
 				}
 				return nil
@@ -96,11 +90,9 @@ const (
 	testTenantUUID = "6f1b9a1e-0000-4000-8000-000000000001"
 )
 
-// testModule dispatches the endpoint check by name, so a test decides what the
-// cluster says with registerEndpointCheck instead of running a server.
+// testModule dispatches the lookup by name, so a test decides with registerLookup
+// what it finds instead of running a server.
 var testModule = &Module{
-	acquire: temporalutil.NewExecuteActivityFunc[nexuslifecycle.AcquireArgs, nexuslifecycle.AcquireResult]("nexus", "acquire", nil,
-		temporalutil.Timeout{StartToClose: 10 * time.Second, ScheduleToClose: time.Minute}, temporalutil.WithActivityRetryPolicy(nil)),
 	lookup:        temporalutil.NewExecuteActivityFunc("nexus", "lookup", defaultLookup, temporalutil.DefaultFastTimeout),
 	checkEndpoint: temporalutil.NewExecuteActivityFunc("nexus", "check_endpoint", checkEndpoint, checkEndpointTimeout),
 }
@@ -115,34 +107,18 @@ func callWorkflow(ctx workflow.Context, in callArgs, tenantUUID string) (string,
 	return testModule.call(ctx, in)
 }
 
-func defaultLookup(_ context.Context, in nexusdiscovery.LookupRequest) (*lookupResult, error) {
+func defaultLookup(_ context.Context, in nexuslifecycle.AcquireArgs) (*lookupResult, error) {
 	methods := []string{testOperation, "failed_method"}
-	allowed := in.Endpoint == testEndpoint && in.Service == testService
-	if in.Endpoint == testEndpoint && in.Service == strings.Repeat("s", 1000) {
+	allowed := in.Service == nexuslifecycle.Service{Endpoint: testEndpoint, Name: testService}
+	if in.Service.Endpoint == testEndpoint && in.Service.Name == strings.Repeat("s", 1000) {
 		allowed = true
 		methods = []string{strings.Repeat("o", 1000)}
 	}
-	return &lookupResult{Allowed: allowed, LookupResult: nexusdiscovery.LookupResult{Ready: true, Description: nexusdiscovery.Description{ProtocolVersion: 1, Service: in.Service, Methods: methods}}}, nil
+	return &lookupResult{Allowed: allowed, LookupResult: nexusdiscovery.LookupResult{Ready: true, Description: nexusdiscovery.Description{ProtocolVersion: 1, Service: in.Service.Name, Methods: methods}}}, nil
 }
 
-func registerLookup(env *testsuite.TestWorkflowEnvironment, fn func(context.Context, nexusdiscovery.LookupRequest) (*lookupResult, error)) {
+func registerLookup(env *testsuite.TestWorkflowEnvironment, fn func(context.Context, nexuslifecycle.AcquireArgs) (*lookupResult, error)) {
 	env.RegisterActivityWithOptions(fn, activity.RegisterOptions{Name: "nexus/lookup"})
-}
-
-func registerAdmission(env *testsuite.TestWorkflowEnvironment) {
-	registerLookup(env, defaultLookup)
-	env.RegisterActivityWithOptions(func(context.Context, nexuslifecycle.AcquireArgs) (struct{}, error) {
-		return struct{}{}, nil
-	}, activity.RegisterOptions{Name: "nexus/acquire"})
-}
-
-func registerEndpointCheck(env *testsuite.TestWorkflowEnvironment, missing bool) {
-	env.RegisterActivityWithOptions(
-		func(context.Context, checkEndpointArgs) (*checkEndpointResult, error) {
-			return &checkEndpointResult{Missing: missing}, nil
-		},
-		activity.RegisterOptions{Name: "nexus/check_endpoint"},
-	)
 }
 
 func validArgs() callArgs {
@@ -165,8 +141,7 @@ func newEnv(t *testing.T) *testsuite.TestWorkflowEnvironment {
 		Interceptors: []interceptor.WorkerInterceptor{nexusidentity.NewInterceptor()},
 	})
 	env.RegisterWorkflow(callWorkflow)
-	registerAdmission(env)
-	registerEndpointCheck(env, false)
+	registerLookup(env, defaultLookup)
 	return env
 }
 

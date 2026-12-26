@@ -155,6 +155,9 @@ navigation:
             slug: "modules"
             path: ./pages/reference/starlark/modules/overview.mdx
             contents:
+              - page: "globals"
+                slug: "globals"
+                path: ./pages/reference/starlark/modules/globals.mdx
               - page: "json"
                 slug: "json"
                 path: ./pages/reference/starlark/modules/json.mdx
@@ -185,9 +188,6 @@ navigation:
               - page: "featureflags"
                 slug: "featureflags"
                 path: ./pages/reference/starlark/modules/featureflags.mdx
-              - page: "globals"
-                slug: "globals"
-                path: ./pages/reference/starlark/modules/globals.mdx
               - page: "history"
                 slug: "history"
                 path: ./pages/reference/starlark/modules/history.mdx

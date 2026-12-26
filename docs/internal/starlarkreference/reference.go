@@ -101,7 +101,7 @@ func Generate(specDocs SpecDocs, moduleConfigTOML ...string) (*Reference, error)
 			docs[i].AutoLoaded = f.AutoLoaded
 		}
 		switch docs[i].Name {
-		case "json", "math", "time":
+		case "globals", "json", "math", "time":
 			coreModules = append(coreModules, docs[i])
 		case "":
 			maestroGlobals = &docs[i]

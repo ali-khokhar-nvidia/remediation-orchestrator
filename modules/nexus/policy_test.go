@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexusdiscovery"
 	"go.temporal.io/sdk/activity"
 
 	"go.temporal.io/sdk/workflow"
@@ -22,8 +21,8 @@ func TestTenantAllowlistRejectsUnavailableServicesBeforeExternalWork(t *testing.
 	for _, cfg := range []ModuleConfig{{}, {Services: []nexuslifecycle.Service{{Endpoint: testEndpoint, Name: "another"}}}} {
 		env := newEnv(t)
 		m := *testModule
-		registerLookup(env, func(_ context.Context, in nexusdiscovery.LookupRequest) (*lookupResult, error) {
-			return &lookupResult{Allowed: cfg.Allows(nexuslifecycle.Service{Endpoint: in.Endpoint, Name: in.Service})}, nil
+		registerLookup(env, func(_ context.Context, in nexuslifecycle.AcquireArgs) (*lookupResult, error) {
+			return &lookupResult{Allowed: cfg.Allows(in.Service)}, nil
 		})
 		env.ExecuteWorkflow(func(ctx workflow.Context) error {
 			ctx = tenantcontext.WithTenantUUID(ctx, testTenantUUID)
@@ -42,7 +41,7 @@ func TestTenantAllowlistRejectsUnavailableServicesBeforeExternalWork(t *testing.
 func TestAllowlistDecisionUsesEveryActivityResult(t *testing.T) {
 	env := newEnv(t)
 	calls := 0
-	env.RegisterActivityWithOptions(func(context.Context, nexusdiscovery.LookupRequest) (*lookupResult, error) {
+	env.RegisterActivityWithOptions(func(context.Context, nexuslifecycle.AcquireArgs) (*lookupResult, error) {
 		calls++
 		return &lookupResult{Allowed: calls%2 == 1}, nil
 	}, activity.RegisterOptions{Name: "nexus/lookup"})

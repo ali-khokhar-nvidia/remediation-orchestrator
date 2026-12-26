@@ -25,9 +25,13 @@ import (
 // ModuleConfig is decoded by the ordinary module configuration parser.
 type ModuleConfig = nexuslifecycle.TenantConfig
 
+// lookupResult says whether a run may call a service. Each field counts only if
+// those above it let the call through.
 type lookupResult struct {
-	Allowed bool
+	Allowed     bool // by the tenant's configuration
+	Unavailable bool // not deployed, or retired
 	nexusdiscovery.LookupResult
+	EndpointMissing bool // the Temporal cluster has no such endpoint
 }
 
 type moduleDependencies struct{ infra modules.Infra }
@@ -39,22 +43,39 @@ func init() {
 		if !infra.MetadataOnly && infra.Pool != nil {
 			m.dependencies = &moduleDependencies{infra: infra}
 		}
-		m.lookup = temporalutil.RegisterActivity(w, "nexus", "lookup", func(ctx context.Context, in nexusdiscovery.LookupRequest) (*lookupResult, error) {
-			out := &lookupResult{Allowed: m.policy.Allows(nexuslifecycle.Service{Endpoint: in.Endpoint, Name: in.Service})}
+		store := nexuslifecycle.Store{Pool: infra.Pool}
+		m.lookup = temporalutil.RegisterActivity(w, "nexus", "lookup", func(ctx context.Context, in nexuslifecycle.AcquireArgs) (*lookupResult, error) {
+			out := &lookupResult{Allowed: m.policy.Allows(in.Service)}
 			if !out.Allowed {
 				return out, nil
 			}
-			observed, err := queryDiscovery(ctx, activity.GetClient(ctx), discoveryQuery{Service: nexuslifecycle.Service{Endpoint: in.Endpoint, Name: in.Service}})
+			// Record the run before it can send anything, so that retirement finds it.
+			err := nexuslifecycle.Acquire(ctx, store, in)
+			if errors.Is(err, nexuslifecycle.ErrUnavailable) {
+				out.Unavailable = true
+				return out, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			observed, err := queryDiscovery(ctx, activity.GetClient(ctx), discoveryQuery{Service: in.Service})
 			var missing *serviceerror.NotFound
 			if err != nil && !errors.As(err, &missing) {
 				return nil, err
 			}
 			out.LookupResult = observed.Result
+			if !out.Ready {
+				return out, nil
+			}
+			endpoint, err := checkEndpoint(ctx, checkEndpointArgs{Endpoint: in.Service.Endpoint})
+			if err != nil {
+				return nil, err
+			}
+			out.EndpointMissing = endpoint.Missing
 			return out, nil
-		}, temporalutil.Timeout{StartToClose: 5 * time.Second, ScheduleToClose: 10 * time.Second})
+		}, temporalutil.Timeout{StartToClose: 10 * time.Second, ScheduleToClose: time.Minute})
 		w.RegisterWorkflow(DiscoveryWorkflowID, m.discoveryWorkflow)
 		m.registerMaintenance(w, infra.Pool)
-		m.acquire = nexuslifecycle.Register(w, nexuslifecycle.Store{Pool: infra.Pool})
 		return m, nil
 	})
 	modules.RegisterModuleDescriptor("nexus", modules.ModuleRegistration{

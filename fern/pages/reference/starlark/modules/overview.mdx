@@ -11,6 +11,7 @@ Modules available to Remediation Orchestrator workflow scripts.
 
 ## Core Modules
 
+- [globals](./globals.mdx): Globals module allows setting and getting global variables within a workflow context. This is useful for storing state that is shared across multiple functions in a workflow which includes the failure & cancel handlers.
 - [json](./json.mdx): JSON encoding and decoding functions.
 - [math](./math.mdx): Mathematical functions and constants.
 - [time](./time.mdx): Time-related functions and constants.
@@ -24,7 +25,6 @@ Modules available to Remediation Orchestrator workflow scripts.
 - [command](./command.mdx): This module provides utilities for executing remote commands.
 - [domains](./domains.mdx): Domain-level operations for managing groups of nodes that share infrastructure (e.g., NVSwitch domains).
 - [featureflags](./featureflags.mdx): This module provides functionality for managing feature flags.
-- [globals](./globals.mdx): Globals module allows setting and getting global variables within a workflow context. This is useful for storing state that is shared across multiple functions in a workflow which includes the failure & cancel handlers.
 - [history](./history.mdx): This module is used to record node history.
 - [http](./http.mdx): http performs HTTP requests from the Remediation Orchestrator worker. Header `{secret:NAME}` placeholders resolve inside the activity. GET and POST accept explicit secret names for a URL base, GET query fields, and POST JSON body fields. Ordinary URL, query, and body text stays literal; poll_json supports header placeholders. Set `auth` to a configured OAuth2 client-credentials profile to attach a bearer token minted inside the activity.
 - [insights](./insights.mdx): The insights module runs on a schedule to produce insights from the Slurm and History data.

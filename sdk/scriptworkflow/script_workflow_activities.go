@@ -248,7 +248,7 @@ type (
 	recordFeatureFlagSignalResult struct{}
 )
 
-// recordFeatureFlagSignal records a metric when a feature flag signal is applied to TLS.
+// recordFeatureFlagSignal records a metric when a feature flag signal changes a flag of the run.
 func (swa *scriptWorkflowActivities) recordFeatureFlagSignal(ctx context.Context, args recordFeatureFlagSignalArgs) (*recordFeatureFlagSignalResult, error) {
 	if swa.featureFlagSignalCounter == nil {
 		// Counter not initialized, skip recording

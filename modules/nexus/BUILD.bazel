@@ -76,7 +76,6 @@ go_test(
         "//sdk/nexusdiscovery",
         "//sdk/nexuslifecycle",
         "//sdk/router",
-        "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/tenant",
         "//sdk/tenantcontext",

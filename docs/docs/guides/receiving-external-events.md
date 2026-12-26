@@ -303,7 +303,7 @@ def failure_handler(node_id, signal_name, event_id, error = None, errors = None,
     )
     if errors:
         message = "%s errors=%s" % (message, " | ".join(errors))
-    slack.send_message(message, channel = MONITOR_FAILURE_SLACK_CHANNEL, use_thread_for_workflow = True)
+    slack.send_message(message, channel = MONITOR_FAILURE_SLACK_CHANNEL)
 
 wf = register_workflow(
     drain_from_monitor,

@@ -13,3 +13,13 @@ var moduleInterceptorFactories []func() interceptor.WorkerInterceptor
 func RegisterModuleInterceptor(factory func() interceptor.WorkerInterceptor) {
 	moduleInterceptorFactories = append(moduleInterceptorFactories, factory)
 }
+
+// ModuleInterceptors makes the interceptors that the modules registered. Whatever replays
+// a workflow needs them too, because they can send commands of their own or hold one back.
+func ModuleInterceptors() []interceptor.WorkerInterceptor {
+	interceptors := make([]interceptor.WorkerInterceptor, len(moduleInterceptorFactories))
+	for i, factory := range moduleInterceptorFactories {
+		interceptors[i] = factory()
+	}
+	return interceptors
+}

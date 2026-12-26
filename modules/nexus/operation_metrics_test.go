@@ -16,7 +16,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexusdiscovery"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
 
@@ -26,8 +25,7 @@ func TestOperationMetricsUseDiscoveredRegisteredMethods(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	suite.SetMetricsHandler(countingHandler{mu: &sync.Mutex{}, tags: map[string]string{}, calls: &calls})
 	env := suite.NewTestWorkflowEnvironment()
-	registerAdmission(env)
-	registerEndpointCheck(env, false)
+	registerLookup(env, defaultLookup)
 	loads := 0
 	env.SetOnNexusOperationStartedListener(func(_ string, operation string, _ converter.EncodedValue) {
 		if operation == nexusdiscovery.Operation {
@@ -49,7 +47,6 @@ func TestOperationMetricsUseDiscoveredRegisteredMethods(t *testing.T) {
 	}
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		ctx = tenantcontext.WithTenantUUID(ctx, tenant)
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
 		for _, name := range names {
 			args := validArgs()
 			args.Operation = name

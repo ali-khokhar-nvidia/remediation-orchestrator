@@ -97,7 +97,7 @@ func WritePages(outDir string, ref *Reference) error {
 	for i, module := range ref.CoreModules {
 		if err := addGeneratedPage(pages, fmt.Sprintf("modules/%s.mdx", pageName(module.Name)), generatedPage{
 			content:    modulePage(module, i+2, false),
-			sourcePath: coreBuiltinDocsSourcePath,
+			sourcePath: moduleSourcePath(module, coreBuiltinDocsSourcePath),
 		}); err != nil {
 			return err
 		}
@@ -105,7 +105,7 @@ func WritePages(outDir string, ref *Reference) error {
 	for i, module := range ref.MaestroModules {
 		if err := addGeneratedPage(pages, fmt.Sprintf("modules/%s.mdx", pageName(module.Name)), generatedPage{
 			content:    modulePage(module, len(ref.CoreModules)+i+2, true, ref.Catalog...),
-			sourcePath: moduleSourcePath(module),
+			sourcePath: moduleSourcePath(module, referenceGeneratorSourcePath),
 		}); err != nil {
 			return err
 		}
@@ -167,7 +167,7 @@ func allMaestroTypes(ref *Reference) []scriptrt.StarTypeDoc {
 	return types
 }
 
-func moduleSourcePath(module scriptrt.StarModuleDoc) string {
+func moduleSourcePath(module scriptrt.StarModuleDoc, fallback string) string {
 	for _, fn := range module.Functions {
 		if fn.Location != nil {
 			return fn.Location.File
@@ -183,7 +183,7 @@ func moduleSourcePath(module scriptrt.StarModuleDoc) string {
 			return typ.Location.File
 		}
 	}
-	return referenceGeneratorSourcePath
+	return fallback
 }
 
 func (page generatedPage) withEditURL() (string, error) {

@@ -116,12 +116,6 @@
         "setup": "- Provide worker ADC through an attached identity or `GOOGLE_APPLICATION_CREDENTIALS`.\n- Enable:\n\n```toml\n[modules.gcp]\nproject = \"your-project-id\"\nzone = \"us-central1-a\"\n```"
     },
     {
-        "name": "globals",
-        "prerequisites": "- None.",
-        "guidance": "Shares values across functions within the current workflow context.",
-        "setup": "- Loads automatically; no configuration required."
-    },
-    {
         "name": "history",
         "prerequisites": "- None.",
         "guidance": "Records and queries node events and breakfix timelines supplied by workflows and integrations.",

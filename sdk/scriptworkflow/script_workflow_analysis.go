@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalcodec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalstorage"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
+	sdkworker "github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
@@ -750,9 +752,9 @@ func replayFromHistoryEventsIntoLog(
 		EnableLoggingInReplay:    cfg.enableLoggingInReplay,
 		DisableDeadlockDetection: true,
 		ContextPropagators:       replayContextPropagators(),
-		Interceptors: []interceptor.WorkerInterceptor{
+		Interceptors: append([]interceptor.WorkerInterceptor{
 			NewAnalysisInterceptor(analysisLog),
-		},
+		}, sdkworker.ModuleInterceptors()...),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to create workflow replayer: %w", err)
@@ -989,7 +991,7 @@ func replayFromHistory(ctx context.Context, logger log.Logger, rt *scriptrt.Runt
 		EnableLoggingInReplay:    cfg.enableLoggingInReplay,
 		DisableDeadlockDetection: true,
 		ContextPropagators:       replayContextPropagators(),
-		Interceptors:             append([]interceptor.WorkerInterceptor{wi}, cfg.interceptors...),
+		Interceptors:             slices.Concat([]interceptor.WorkerInterceptor{wi}, cfg.interceptors, sdkworker.ModuleInterceptors()),
 	})
 	if err != nil {
 		return "", fmt.Errorf("failed to create workflow replayer: %w", err)

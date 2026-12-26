@@ -5,22 +5,10 @@ package nexus
 
 import (
 	"fmt"
-	"slices"
-
-	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexusdiscovery"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexuslifecycle"
 )
-
-func checkCapacity(st *runState) error {
-	st.pending = slices.DeleteFunc(st.pending, func(f workflow.Future) bool { return f.IsReady() })
-	if len(st.pending) >= maxConcurrentCalls {
-		return fmt.Errorf("this run already has %d Nexus calls in flight, the most Temporal allows; "+
-			"bound the fan-out, for example with patterns.pool(..., concurrency = %d)", len(st.pending), maxConcurrentCalls)
-	}
-	return nil
-}
 
 func (m *Module) description(svc nexuslifecycle.Service, result nexusdiscovery.LookupResult) (nexusdiscovery.Description, error) {
 	if result.Exhausted {

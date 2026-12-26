@@ -14,12 +14,13 @@ func TestRunOf(t *testing.T) {
 	t.Parallel()
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		if got := RunOf(ctx); got != (Run{}) {
-			t.Errorf("outside a run: %+v, want no run", got)
-		}
-		ctx = WithThreadLocalStorageInContext(ctx, &ThreadLocalStorage{ClusterID: "c"})
-		if got := RunOf(ctx).ClusterID; got != "c" {
-			t.Errorf("cluster ID of the run: %q, want c", got)
+		run, other := WithRun(ctx, Run{ClusterID: "c"}), WithRun(ctx, Run{ClusterID: "other"})
+		child, cancel := workflow.WithCancel(run)
+		defer cancel()
+		for want, ctx := range map[string]workflow.Context{"": ctx, "c": child, "other": other} {
+			if got := RunOf(ctx); got != (Run{ClusterID: want}) {
+				t.Errorf("run = %+v, want cluster %q", got, want)
+			}
 		}
 		return nil
 	})

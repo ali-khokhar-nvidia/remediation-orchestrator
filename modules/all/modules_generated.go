@@ -27,7 +27,6 @@ import (
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/filetransfer"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/firebird"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/gcp"
-	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/globals"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/history"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/http"
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/insights"

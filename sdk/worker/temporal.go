@@ -24,9 +24,7 @@ func NewTemporalWorker(client client.Client, taskQueue string, options ...Tempor
 	for _, o := range options {
 		o(&workerOptions)
 	}
-	for _, factory := range moduleInterceptorFactories {
-		workerOptions.Interceptors = append(workerOptions.Interceptors, factory())
-	}
+	workerOptions.Interceptors = append(workerOptions.Interceptors, ModuleInterceptors()...)
 
 	w := worker.New(client, taskQueue, workerOptions)
 	return &TemporalWorker{

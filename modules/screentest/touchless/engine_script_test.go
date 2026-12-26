@@ -157,7 +157,7 @@ func TestTickPrimitivesRefuseAnUnresolvableRunningWorkflow(t *testing.T) {
 	}{
 		"no running workflow": {
 			run: func(ctx workflow.Context) workflow.Context {
-				return scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
+				return scriptrt.WithRun(ctx, scriptrt.Run{})
 			},
 			want: pipeline.ErrNoRunningWorkflow.Error(),
 		},

@@ -78,7 +78,7 @@ func TestWebhookDestinationsMustBeConfigured(t *testing.T) {
 					env := suite.NewTestWorkflowEnvironment()
 					env.RegisterActivityWithOptions(w.Activities["slack/send_message"], activity.RegisterOptions{Name: "slack/send_message"})
 					env.ExecuteWorkflow(func(ctx workflow.Context) error {
-						_, sendErr := module.sendMessageFunc(ctx, "test message", tc.channel, "", false, false)
+						_, sendErr := module.sendMessageFunc(ctx, "test message", tc.channel, "", false)
 						return sendErr
 					})
 					err = env.GetWorkflowError()

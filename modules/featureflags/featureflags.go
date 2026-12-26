@@ -345,7 +345,7 @@ func (fm *Module) SetFlag(ctx workflow.Context, flagName string, enabled bool, f
 			return err
 		}
 
-		// Local TLS update + unlock run unconditionally to preserve
+		// The run's own update + unlock happen unconditionally to preserve
 		// set_flag's documented role as the canonical lock-release
 		// mechanism (see set_and_lock_workflow_flag doc string).
 		exclude := []string{}

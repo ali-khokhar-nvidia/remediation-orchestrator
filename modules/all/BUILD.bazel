@@ -29,7 +29,6 @@ go_library(
         "//modules/filetransfer",
         "//modules/firebird",
         "//modules/gcp",
-        "//modules/globals",
         "//modules/history",
         "//modules/http",
         "//modules/insights",

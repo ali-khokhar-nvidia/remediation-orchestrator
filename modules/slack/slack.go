@@ -16,7 +16,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.temporal.io/sdk/activity"
@@ -280,17 +279,16 @@ func (sm *Module) Bindings() scriptrt.StarDict {
 				{Name: "channel", Doc: "The channel to send the message to.", Optional: true, Default: ""},
 				{Name: "thread_ts", Doc: "The thread timestamp to reply to (for threaded messages).", Optional: true, Default: ""},
 				{Name: "broadcast", Doc: "Whether to broadcast threaded replies to the channel (only applies when thread_ts is set).", Optional: true, Default: true},
-				{Name: "use_thread_for_workflow", Doc: "Automatically manage threading per workflow and channel. When true, messages to the same channel in the same workflow will be threaded together.", Optional: true, Default: false},
 			},
 			[]scriptrt.Return{
-				{Name: "thread_ts", Doc: "The thread timestamp of the sent message (use this to reply in a thread)."},
+				{Name: "message_ts", Doc: "The timestamp of the sent message. Pass it as thread_ts to reply in a thread, and keep it for further replies, because a reply has its own timestamp."},
 			},
 			sm.sendMessageFunc,
 		),
 	}
 }
 
-func (sm *Module) sendMessageFunc(ctx workflow.Context, message string, channel string, threadTS string, broadcast bool, useThreadForWorkflow bool) (string, error) {
+func (sm *Module) sendMessageFunc(ctx workflow.Context, message string, channel string, threadTS string, broadcast bool) (string, error) {
 	if strings.TrimSpace(message) == "" {
 		return "", errors.New("message cannot be empty. Please provide a non-empty message to send to Slack")
 	}
@@ -318,18 +316,6 @@ func (sm *Module) sendMessageFunc(ctx workflow.Context, message string, channel 
 		}
 	}
 
-	// Handle automatic workflow-based threading using thread local storage
-	if useThreadForWorkflow && threadTS == "" {
-		if localStorage, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-			threadKey := fmt.Sprintf("slack_thread_%s", channel)
-			if existingThreadTS := localStorage.Get(threadKey); existingThreadTS != nil {
-				if ts, ok := existingThreadTS.(starlark.String); ok {
-					threadTS = string(ts)
-				}
-			}
-		}
-	}
-
 	// Detect if this is a webhook URL (legacy) or channel ID (Slack API)
 	isWebhook := isWebhookURL(channelConfig)
 
@@ -349,13 +335,6 @@ func (sm *Module) sendMessageFunc(ctx workflow.Context, message string, channel 
 	result, err := sm.sendMessageFn(ctx, args).Get(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to send message: %w", err)
-	}
-
-	if useThreadForWorkflow && result.ThreadTS != "" {
-		if localStorage, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-			threadKey := fmt.Sprintf("slack_thread_%s", channel)
-			localStorage.Set(threadKey, starlark.String(result.ThreadTS))
-		}
 	}
 
 	return result.ThreadTS, nil

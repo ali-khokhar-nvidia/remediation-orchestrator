@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	nexusrpc "github.com/nexus-rpc/sdk-go/nexus"
-	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/worker"
@@ -19,7 +18,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexusdiscovery"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nexuslifecycle"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 )
@@ -55,13 +53,11 @@ func TestCallUsesOneExecutionTenantAcrossBoundaries(t *testing.T) {
 			env.SetWorkerOptions(worker.Options{
 				Interceptors: []interceptor.WorkerInterceptor{nexusidentity.NewInterceptor()},
 			})
-			registerEndpointCheck(env, false)
-			registerLookup(env, defaultLookup)
 			var admitted nexuslifecycle.AcquireArgs
-			env.RegisterActivityWithOptions(func(_ context.Context, in nexuslifecycle.AcquireArgs) (struct{}, error) {
+			registerLookup(env, func(ctx context.Context, in nexuslifecycle.AcquireArgs) (*lookupResult, error) {
 				admitted = in
-				return struct{}{}, nil
-			}, activity.RegisterOptions{Name: "nexus/acquire"})
+				return defaultLookup(ctx, in)
+			})
 			var caller nexusidentity.Caller
 			op := nexusrpc.NewSyncOperation(testOperation, func(_ context.Context, _ map[string]any, options nexusrpc.StartOperationOptions) (map[string]any, error) {
 				caller = nexusidentity.Read(options.Header)
@@ -77,7 +73,6 @@ func TestCallUsesOneExecutionTenantAcrossBoundaries(t *testing.T) {
 				ctx = tenantcontext.WithTenantID(ctx, test.propagated.TenantID)
 				ctx = tenant.WithWorkflowTenantInfo(ctx, tenant.WorkflowTenantInfo{TenantID: test.workflowTenantID})
 				ctx = identity.WithIdentityInWorkflow(ctx, identity.ForWorkflow("caller").WithTenant(test.actor))
-				ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
 				return module.call(ctx, validArgs())
 			})
 			if err := env.GetWorkflowError(); err != nil {

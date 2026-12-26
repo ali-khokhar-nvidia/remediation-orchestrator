@@ -494,6 +494,7 @@ class Scope(unittest.TestCase):
             ),
             ("reviewed catalog row", "pages/reference/starlark/catalog.mdx", "| `http` | Experimental |", False),
             ("core module", "pages/reference/starlark/modules/json.mdx", "# JSON", False),
+            ("core module of ScriptRT", "pages/reference/starlark/modules/globals.mdx", "# globals", False),
             ("core type", "pages/reference/starlark/types/result.mdx", "# Result", False),
         ]:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:

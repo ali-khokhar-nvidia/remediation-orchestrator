@@ -21,5 +21,12 @@ go_test(
     name = "nexusidentity_test",
     srcs = ["nexusidentity_test.go"],
     embed = [":nexusidentity"],
-    deps = ["@com_github_nexus_rpc_sdk_go//nexus"],
+    deps = [
+        "@com_github_nexus_rpc_sdk_go//nexus",
+        "@com_github_stretchr_testify//mock",
+        "@io_temporal_go_sdk//interceptor",
+        "@io_temporal_go_sdk//testsuite",
+        "@io_temporal_go_sdk//worker",
+        "@io_temporal_go_sdk//workflow",
+    ],
 )
