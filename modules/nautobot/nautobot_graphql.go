@@ -16,7 +16,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
-	starjson "github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/lib/json"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
@@ -53,7 +53,7 @@ func (m *Module) GraphQL(ctx workflow.Context, query string, variables map[strin
 		return nil, fmt.Errorf("failed to query Nautobot GraphQL: %w", err)
 	}
 
-	value, err := starlark.Call(&starlark.Thread{Name: "nautobot.graphql"}, starjson.Module.Members["decode"], starlark.Tuple{starlark.String(result.Data)}, nil)
+	value, err := scriptrt.DecodeJSON(string(result.Data))
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode Nautobot GraphQL data: %w", err)
 	}
