@@ -411,5 +411,5 @@ func isSpecificNamedType(t types.Type, pkgPath, typeName string) bool {
 // isStarDictFunc checks if f is a method that returns a module's functions.
 // Keeping this simple for now.
 func isStarDictFunc(f *ast.FuncDecl, pass *analysis.Pass) (b bool) {
-	return f.Name.Name == "ToStarDict" || f.Name.Name == "Bindings"
+	return f.Name.Name == "Bindings"
 }

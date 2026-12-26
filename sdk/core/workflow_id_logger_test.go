@@ -28,7 +28,7 @@ import (
 // that registered the workflow, so they lead to the workflow they are about.
 func TestIDFunctionLogsUnderRegisteringScript(t *testing.T) {
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Workflows and logs.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Workflows and logs.", func() scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"register_workflow": scriptrt.MakeStarFn("Register a workflow.", []scriptrt.Param{
 					{Name: "fn", Doc: "Workflow function."}, {Name: "id_fn", Doc: "Workflow ID function."},

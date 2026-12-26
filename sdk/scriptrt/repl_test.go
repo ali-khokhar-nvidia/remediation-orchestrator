@@ -20,9 +20,7 @@ func setupREPLTest(t *testing.T) *REPLSession {
 		t.Fatal(err)
 	}
 	repl := NewREPLSession(rt, nil)
-	if err := repl.initialize(); err != nil {
-		t.Fatalf("failed to initialize REPL session: %v", err)
-	}
+	repl.initialize()
 	return repl
 }
 

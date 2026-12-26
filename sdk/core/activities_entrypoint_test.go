@@ -6,7 +6,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -25,9 +24,9 @@ import (
 func TestPersistEntrypointsSynchronizesWorkflowCatalog(t *testing.T) {
 	ctx := t.Context()
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
-	rt := scriptrt.NewRuntime(slogt.New(t))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), testScheduleRegistrar(workflowRegistration()))
 
-	persist := func(contents string, entrypointTypes ...scriptrt.EntrypointType) {
+	persist := func(contents string) {
 		t.Helper()
 		script, err := st.AddNewScript(ctx, "script.star", contents, store.DefaultUser)
 		if err != nil {
@@ -37,31 +36,12 @@ func TestPersistEntrypointsSynchronizesWorkflowCatalog(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(entrypointTypes) > 0 {
-			value, err := session.GetGlobal("workflow")
-			if err != nil {
-				t.Fatal(err)
-			}
-			fn, ok := value.(*starlark.Function)
-			if !ok {
-				t.Fatalf("workflow global has type %T, want *starlark.Function", value)
-			}
-			workflow, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 5, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, entrypointType := range entrypointTypes {
-				if err := RegisterEntrypoint(session, workflow, string(entrypointType), entrypointType, nil, nil); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
 		if err := PersistEntrypoints(ctx, st, session); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	persist("def workflow():\n    pass\n", scriptrt.EntrypointTypeHTTP, scriptrt.EntrypointTypeSchedule)
+	persist("def workflow():\n    pass\ntestmod.register(workflow)\n") // over HTTP and with a schedule
 	workflows, err := st.GetWorkflows(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +50,7 @@ func TestPersistEntrypointsSynchronizesWorkflowCatalog(t *testing.T) {
 		t.Fatalf("workflows = %+v, want one deduplicated workflow", workflows)
 	}
 
-	persist("def workflow():\n    return None\n", scriptrt.EntrypointTypeHTTP)
+	persist("def workflow():\n    return None\nregister_workflow(workflow)\n") // only over HTTP
 	workflows, err = st.GetWorkflows(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -280,7 +260,7 @@ func TestEntrypointExistsSupportsRecordedEntrypointPayloads(t *testing.T) {
 const getEntrypointsFromStoreActivityName = "core/get_entrypoints_from_store"
 
 // testScheduleRegistrar is a minimal inline module exposing a "register"
-// builtin that calls RegisterWorkflow+RegisterEntrypoint, so a script's own
+// builtin that declares a workflow and its trigger, so a script's own
 // top-level Starlark code can self-register a schedule entrypoint the same
 // way production modules do. This is required for
 // loadEntrypointsWithDeps to resolve an entrypoint on a freshly reloaded
@@ -289,7 +269,7 @@ const getEntrypointsFromStoreActivityName = "core/get_entrypoints_from_store"
 func testScheduleRegistrar(extra ...scriptrt.ModuleOptions) *scriptrt.Modules {
 	return scriptrt.NewModules(append(extra, scriptrt.WithModule("testmod", scriptrt.ModuleFunc(
 		"Test-only helper for registering a schedule entrypoint.",
-		func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+		func() scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"register": scriptrt.MakeStarFn(
 					"Register the given function as a schedule entrypoint under its own name.",
@@ -297,12 +277,12 @@ func testScheduleRegistrar(extra ...scriptrt.ModuleOptions) *scriptrt.Modules {
 						{Name: "fn", Doc: "The Starlark function to register."},
 					},
 					[]scriptrt.Return{},
-					func(_ *starlark.Thread, fn *starlark.Function) error {
-						wf, err := s.RegisterWorkflow(fn, nil, nil, nil, nil, 5, nil)
+					func(d *scriptrt.Declarer, fn *starlark.Function) error {
+						wf, err := d.Workflow(fn, nil, nil, nil, nil, 5)
 						if err != nil {
 							return err
 						}
-						return RegisterEntrypoint(s, wf, fn.Name(), scriptrt.EntrypointTypeSchedule, nil, nil)
+						return d.Trigger(wf, fn.Name(), scriptrt.EntrypointTypeSchedule, nil, nil)
 					},
 				),
 			}

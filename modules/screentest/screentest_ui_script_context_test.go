@@ -5,7 +5,6 @@ package screentest
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -42,9 +41,7 @@ func TestHandleScreenTestFormPreservesScriptContext(t *testing.T) {
 	registrationModule := &Module{config: &ModuleConfig{}}
 	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(registrationModule.Doc(), func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-			return registrationModule.Bindings()
-		}, registrationModule.StarTypes()...)),
+		scriptrt.WithModule("screentest", registrationModule),
 	))
 	pool := dbtest.NewMaestroTestDB(t)
 	db, cleanup, err := pgxstore.NewPGXStore(t.Context(), pool.Config().ConnString(), runtime, logger)

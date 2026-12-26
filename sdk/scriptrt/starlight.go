@@ -1081,19 +1081,6 @@ func fromTuple(v starlark.Tuple) ([]interface{}, error) {
 	return ret, nil
 }
 
-// MakeTuple is adapted from starlight/convert.MakeTuple.
-func MakeTuple(rt *Runtime, v []interface{}) (starlark.Tuple, error) {
-	tuple := make(starlark.Tuple, len(v))
-	for i, val := range v {
-		item, err := toStarValue(rt, reflect.ValueOf(val))
-		if err != nil {
-			return nil, err
-		}
-		tuple[i] = item
-	}
-	return tuple, nil
-}
-
 // convertReflectValue is adapted from starlight/convert.convertReflectValue.
 func convertReflectValue(val reflect.Value, argT reflect.Type) (reflect.Value, error) {
 	if !val.IsValid() {

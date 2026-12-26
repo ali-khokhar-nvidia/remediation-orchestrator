@@ -41,10 +41,8 @@ func IsREPLPrintCaptureEnabled(t *starlark.Thread) bool {
 	return enabled && t.Print != nil
 }
 
-// REPLSession is a scriptrt session that is used for REPL environments
-// mostly the same as Session, but you cannot access a session from a REPL session
-// this means you cannot call things like temporal.schedule or register entrypoints
-// from a REPL.
+// REPLSession runs the commands of a REPL and keeps their variables. Commands can't
+// declare a workflow or a trigger, because only a script that loads can.
 type REPLSession struct {
 	rt     *Runtime
 	logger *slog.Logger
@@ -72,18 +70,9 @@ func NewREPLSession(rt *Runtime, scriptSource ScriptSource, tms ...ThreadModifie
 }
 
 // initialize sets up the REPL environment with builtins and modules
-func (s *REPLSession) initialize() error {
-	// Set up builtins and modules
-	builtIns, err := s.constructBuiltIns()
-	if err != nil {
-		return fmt.Errorf("error loading builtins: %w", err)
-	}
-
-	// Initialize globals with builtins
-	s.globals = builtIns
+func (s *REPLSession) initialize() {
+	s.globals = s.constructBuiltIns()
 	s.initialized = true
-
-	return nil
 }
 
 type REPLOptions struct {
@@ -122,9 +111,7 @@ func (s *REPLSession) Define(source string, reo ...REPLExecuteOption) error {
 
 func (s *REPLSession) execute(code string, reo ...REPLExecuteOption) (starlark.Value, string, error) {
 	if !s.initialized {
-		if err := s.initialize(); err != nil {
-			return nil, "", fmt.Errorf("failed to initialize REPL session: %w", err)
-		}
+		s.initialize()
 	}
 
 	// Process REPL execute options
@@ -223,24 +210,18 @@ func preprocessREPLInput(code string) string {
 }
 
 // constructBuiltIns creates the builtins dictionary for the REPL session
-func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
+func (s *REPLSession) constructBuiltIns() starlark.StringDict {
 	builtIns := make(starlark.StringDict)
 
 	// noop param builtin for repl sessions to work with agent
 	builtIns["param"] = MakeParamBuiltin()
 
 	for _, module := range s.rt.builtinModules {
-		values, err := module.starValues(s.rt, &Session{rt: s.rt}, s.logger)
-		if err != nil {
-			return nil, err
-		}
-		maps.Copy(builtIns, values)
+		maps.Copy(builtIns, module.values)
 	}
 
 	for name, module := range wfutil.Iterate(s.rt.namedModules) {
-		if err := s.buildNamedModule(name, module, builtIns); err != nil {
-			return nil, err
-		}
+		builtIns[name] = starlarkstruct.FromStringDict(starlarkstruct.Default, module.values)
 	}
 
 	builtIns["struct"] = starlark.NewBuiltin("struct", starlarkstruct.Make)
@@ -256,16 +237,7 @@ func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
 	// Add help() builtin for documentation
 	builtIns["help"] = MakeHelpBuiltin(s.rt)
 
-	return builtIns, nil
-}
-
-func (s *REPLSession) buildNamedModule(name string, module *loadedModule, builtIns starlark.StringDict) error {
-	values, err := module.starValues(s.rt, &Session{rt: s.rt}, s.logger)
-	if err != nil {
-		return err
-	}
-	builtIns[name] = starlarkstruct.FromStringDict(starlarkstruct.Default, values)
-	return nil
+	return builtIns
 }
 
 // getThread creates a new thread for REPL execution
@@ -290,10 +262,8 @@ func (s *REPLSession) getThread() *starlark.Thread {
 }
 
 // Reset clears the session state, keeping only the builtin modules
-func (s *REPLSession) Reset() error {
-	s.initialized = false
-	s.globals = make(starlark.StringDict)
-	return s.initialize()
+func (s *REPLSession) Reset() {
+	s.initialize()
 }
 
 // GetGlobalNames returns a list of all global names defined in the session
@@ -309,9 +279,7 @@ func (s *REPLSession) GetGlobalNames() []string {
 // Only the builtins carry members; use GetModuleCompletions for the rest.
 func (s *REPLSession) GetCompletions() (string, error) {
 	if !s.initialized {
-		if err := s.initialize(); err != nil {
-			return "", fmt.Errorf("failed to initialize REPL session: %w", err)
-		}
+		s.initialize()
 	}
 
 	docs, err := JSONDocIndexGenerator()(s.rt, s.rt.StarModules())
@@ -329,9 +297,7 @@ const moduleCompletionsPageBytes = 1_000_000
 // format, starting at the item index cursor.
 func (s *REPLSession) GetModuleCompletions(moduleName string, cursor int) (string, error) {
 	if !s.initialized {
-		if err := s.initialize(); err != nil {
-			return "", fmt.Errorf("failed to initialize REPL session: %w", err)
-		}
+		s.initialize()
 	}
 
 	doc, err := JSONModuleDocPageGenerator(moduleName, cursor, moduleCompletionsPageBytes)(s.rt, s.rt.StarModules())
@@ -344,17 +310,12 @@ func (s *REPLSession) GetModuleCompletions(moduleName string, cursor int) (strin
 // GetSessionVariables returns the current session's user-defined variables as JSON.
 func (s *REPLSession) GetSessionVariables() (string, error) {
 	if !s.initialized {
-		if err := s.initialize(); err != nil {
-			return "", fmt.Errorf("failed to initialize REPL session: %w", err)
-		}
+		s.initialize()
 	}
 
 	variables := make(map[string]interface{})
 
-	initialBuiltins, err := s.constructBuiltIns()
-	if err != nil {
-		return "", fmt.Errorf("failed to get initial builtins: %w", err)
-	}
+	initialBuiltins := s.constructBuiltIns()
 
 	// Find variables that are in current globals but not in initial builtins
 	for name, value := range s.globals {

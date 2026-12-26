@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -67,13 +66,7 @@ func runResetStarlark(t *testing.T, starBody string) resetBindingRun {
 
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
-			m.Doc(),
-			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.Bindings()
-			},
-			m.StarTypes()...,
-		)),
+		scriptrt.WithModule("screentest", m),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: starBody})

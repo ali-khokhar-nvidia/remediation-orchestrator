@@ -451,16 +451,11 @@ func scriptTests(t *testing.T, runTest storeTestRunner) {
 		}
 
 		// 2. Create multiple workflows for the test script
-		circuitBreaker := &scriptrt.CircuitBreaker{
-			Threshold: threshold,
-			Interval:  interval,
-			AutoReset: true,
-		}
 		err = s.UpsertWorkflow(ctx, scriptName, workflowName1, &maxConcurrency)
 		if err != nil {
 			t.Fatalf("failed to upsert workflow1: %v", err)
 		}
-		err = s.UpdateCircuitBreakerConfig(ctx, scriptName, workflowName1, &circuitBreaker.Threshold, &circuitBreaker.Interval, circuitBreaker.AutoReset)
+		err = s.UpdateCircuitBreakerConfig(ctx, scriptName, workflowName1, &threshold, &interval, true)
 		if err != nil {
 			t.Fatalf("failed to update circuit breaker config for workflow1: %v", err)
 		}
@@ -469,7 +464,7 @@ func scriptTests(t *testing.T, runTest storeTestRunner) {
 		if err != nil {
 			t.Fatalf("failed to upsert workflow2: %v", err)
 		}
-		err = s.UpdateCircuitBreakerConfig(ctx, scriptName, workflowName2, &circuitBreaker.Threshold, &circuitBreaker.Interval, circuitBreaker.AutoReset)
+		err = s.UpdateCircuitBreakerConfig(ctx, scriptName, workflowName2, &threshold, &interval, true)
 		if err != nil {
 			t.Fatalf("failed to update circuit breaker config for workflow2: %v", err)
 		}
@@ -870,16 +865,11 @@ func circuitBreakerTests(t *testing.T, runTest storeTestRunner) {
 		}
 
 		// 1. Set up workflow with circuit breaker config
-		circuitBreaker := &scriptrt.CircuitBreaker{
-			Threshold: threshold,
-			Interval:  interval,
-			AutoReset: autoReset,
-		}
 		err = s.UpsertWorkflow(ctx, scriptName, workflowName, &maxConcurrency)
 		if err != nil {
 			t.Fatalf("failed to upsert workflow: %v", err)
 		}
-		err = s.UpdateCircuitBreakerConfig(ctx, scriptName, workflowName, &circuitBreaker.Threshold, &circuitBreaker.Interval, circuitBreaker.AutoReset)
+		err = s.UpdateCircuitBreakerConfig(ctx, scriptName, workflowName, &threshold, &interval, autoReset)
 		if err != nil {
 			t.Fatalf("failed to update circuit breaker config: %v", err)
 		}
@@ -1221,16 +1211,11 @@ func testWorkflowManagement(t *testing.T, s store.Store) {
 	}
 
 	// Test UpsertWorkflow with circuit breaker
-	circuitBreaker := &scriptrt.CircuitBreaker{
-		Threshold: threshold,
-		Interval:  interval,
-		AutoReset: autoReset,
-	}
 	err = s.UpsertWorkflow(ctx, scriptName, workflowName, &maxConcurrency)
 	if err != nil {
 		t.Fatalf("failed to upsert workflow: %v", err)
 	}
-	err = s.UpdateCircuitBreakerConfig(ctx, scriptName, workflowName, &circuitBreaker.Threshold, &circuitBreaker.Interval, circuitBreaker.AutoReset)
+	err = s.UpdateCircuitBreakerConfig(ctx, scriptName, workflowName, &threshold, &interval, autoReset)
 	if err != nil {
 		t.Fatalf("failed to update circuit breaker config: %v", err)
 	}

@@ -34,10 +34,10 @@ func (d *Declarer) Workflow(fn, idFn, onErrorFn, onCancelFn, queryFn *starlark.F
 	if d.closed() {
 		return nil, errDeclarerClosed
 	}
-	if err := d.call.session.ValidateWorkflowDocstring(fn); err != nil {
+	if err := d.call.session.validateWorkflowDocstring(fn); err != nil {
 		return nil, fmt.Errorf("invalid docstring for workflow function %s: %w", fn.Name(), err)
 	}
-	wf, err := d.call.session.RegisterWorkflow(fn, idFn, onErrorFn, onCancelFn, queryFn, maxConcurrency, nil)
+	wf, err := d.call.session.registerWorkflow(fn, idFn, onErrorFn, onCancelFn, queryFn, maxConcurrency)
 	if err != nil {
 		return nil, fmt.Errorf("failed to register workflow: %w", err)
 	}
@@ -59,7 +59,7 @@ func (d *Declarer) Trigger(wf *Workflow, name string, et EntrypointType, args, o
 	if own, err := d.call.session.GetWorkflow(wf.Name); err != nil || own != wf {
 		return fmt.Errorf("workflow %s was registered by %s, not by %s", wf.Name, wf.Script, d.call.session.script.Name)
 	}
-	e, err := d.call.session.RegisterEntrypoint(wf, name, et, args, opts)
+	e, err := d.call.session.registerEntrypoint(wf, name, et, args, opts)
 	if err != nil {
 		return fmt.Errorf("couldn't register entrypoint %s: %w", name, err)
 	}

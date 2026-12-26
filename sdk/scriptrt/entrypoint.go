@@ -6,7 +6,6 @@ package scriptrt
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
@@ -27,7 +26,6 @@ type Workflow struct {
 	OnCancelFn *starlark.Function
 
 	MaxConcurrency int
-	CircuitBreaker *CircuitBreaker
 
 	rt *Runtime
 }
@@ -65,13 +63,6 @@ func (w *Workflow) ExecuteIDFnInActivity(ctx context.Context, args *Args) (*Exec
 	return callFn(logger, activity.GetMetricsHandler(ctx), w.rt, w.IDFn, args, func(t *starlark.Thread) {
 		setScriptLogger(t, logger, w.Script)
 	})
-}
-
-// CircuitBreaker is only configuration for a circuit breaker.
-type CircuitBreaker struct {
-	Threshold int           `json:"threshold"`
-	Interval  time.Duration `json:"interval"`
-	AutoReset bool          `json:"auto_reset"`
 }
 
 type EntrypointType string

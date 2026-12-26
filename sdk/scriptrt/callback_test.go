@@ -6,7 +6,6 @@ package scriptrt
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"runtime"
 	"strings"
 	"sync"
@@ -20,29 +19,11 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-// Reuse exactly one built-in across files, even while modules are built per session.
-type sharedBinding struct {
-	StarFn
-	value starlark.Value
-}
-
-func (b sharedBinding) ToStarValue(*Runtime, string) (starlark.Value, error) {
-	return b.value, nil
-}
-
 func callbackRuntime(t *testing.T, save StarFn) *Runtime {
 	t.Helper()
-	rt := NewRuntime(slogt.New(t))
-	value, err := save.ToStarValue(rt, "save")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Save a callback.", func(*Session, *slog.Logger) StarDict {
-		return StarDict{"save": sharedBinding{save, value}}
-	})))); err != nil {
-		t.Fatal(err)
-	}
-	return rt
+	return NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Save a callback.", func() StarDict {
+		return StarDict{"save": save}
+	}))))
 }
 
 func TestCallbackRegisteringFile(t *testing.T) {
@@ -134,7 +115,7 @@ save(check, other=check)
 
 func TestCallbackRejectsNilFunction(t *testing.T) {
 	calls := 0
-	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Callbacks.", func(*Session, *slog.Logger) StarDict {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Callbacks.", func() StarDict {
 		return StarDict{
 			"source": MakeStarFn("Return a nil function.", nil, []Return{{Name: "fn", Doc: "Filter."}}, func() (*starlark.Function, error) {
 				return nil, nil
@@ -177,7 +158,7 @@ func TestCallbackCloneDuringLoadCompletion(t *testing.T) {
 		}()
 		return nil
 	})
-	if err = rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Callbacks.", func(*Session, *slog.Logger) StarDict {
+	if err = rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Callbacks.", func() StarDict {
 		return StarDict{"launch": launch}
 	})))); err != nil {
 		t.Fatal(err)

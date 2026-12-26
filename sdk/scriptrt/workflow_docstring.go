@@ -10,9 +10,9 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 )
 
-// ValidateWorkflowDocstring checks that a registered workflow describes its inputs
+// validateWorkflowDocstring checks that a registered workflow describes its inputs
 // and any explicit return value before the script can be activated.
-func (s *Session) ValidateWorkflowDocstring(fn *starlark.Function) error {
+func (s *Session) validateWorkflowDocstring(fn *starlark.Function) error {
 	args, err := NewArgTypes(s.Runtime(), fn)
 	if err != nil {
 		return err

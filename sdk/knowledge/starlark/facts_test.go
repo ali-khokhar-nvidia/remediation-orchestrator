@@ -4,7 +4,6 @@
 package knowledgestar
 
 import (
-	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -73,7 +72,7 @@ func TestFactCatalogStarlark(t *testing.T) {
 		selected := false
 		rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("inventory", scriptrt.ModuleFunc(
 			"Provider selector test.",
-			func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+			func() scriptrt.StarDict {
 				return scriptrt.StarDict{
 					"facts": scriptrt.MakeStarValue("Published selectors.", catalog),
 					"select_fact": scriptrt.MakeStarFn("Select a provider fact.", []scriptrt.Param{{Name: "fact", Doc: "Selected selector."}}, nil,
@@ -100,7 +99,6 @@ def check():
         fail("unexpected fact identity")
     if fact.properties != {"state": ["ready", "available"]}:
         fail("fixed property values were lost")
-    fact.properties["state"][0] = "script mutation"
     inventory.select_fact(fact)
     if inventory.facts.all_nodes.properties != {}:
         fail("system-only selector gained implicit property filters")
@@ -112,6 +110,13 @@ check()
 		}
 		if !selected {
 			t.Fatalf("graph selector was not preserved (metadata=%v)", metadata)
+		}
+
+		_, err = rt.LoadScript(&scriptrt.Script{Name: "change_fact.star", Contents: `
+inventory.facts.node_health.properties["state"][0] = "changed"
+`}, options...)
+		if err == nil || !strings.Contains(err.Error(), "frozen list") {
+			t.Errorf("a script changed a published fact (metadata=%v): %v", metadata, err)
 		}
 	}
 }

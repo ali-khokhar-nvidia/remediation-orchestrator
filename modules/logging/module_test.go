@@ -157,7 +157,7 @@ func TestSavedCallbackLogsWhereItRuns(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var loadOutput, runOutput bytes.Buffer
 			var saved *scriptrt.Callback
-			callbacks := scriptrt.ModuleFunc("Save a callback.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+			callbacks := scriptrt.ModuleFunc("Save a callback.", func() scriptrt.StarDict {
 				return scriptrt.StarDict{"save": scriptrt.MakeStarFn("Save a callback.", []scriptrt.Param{{Name: "fn", Doc: "Function."}}, nil,
 					func(fn *scriptrt.Callback) error {
 						saved = fn

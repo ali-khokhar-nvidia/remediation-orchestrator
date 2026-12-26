@@ -8,7 +8,6 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -89,7 +88,7 @@ func scriptWorkflow(t *testing.T, script string) func(workflow.Context) (any, er
 		})
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithModule("patterns", New()),
-		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Steps.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Steps.", func() scriptrt.StarDict {
 			return scriptrt.StarDict{"step": step, "pause": pause, "both": both, "wait": wait, "handle": handle}
 		})),
 	))
