@@ -520,6 +520,7 @@ func TestREPLWorkflow_PrintInCurrentCommand(t *testing.T) {
 	env.RegisterDelayedCallback(func() {
 		signalMessage(env, "def report():\n    print(42)\n", args.UserID)
 		signalMessage(env, "report()", args.UserID)
+		signalMessage(env, "report()\nfail(\"broken\")", args.UserID)
 		signalMessage(env, cmdExit, args.UserID)
 	}, time.Second)
 	env.ExecuteWorkflow(replWorkflowName, args)
@@ -535,15 +536,19 @@ func TestREPLWorkflow_PrintInCurrentCommand(t *testing.T) {
 	if err := result.Get(&messages); err != nil {
 		t.Fatal(err)
 	}
+	got := map[string]ChatMessage{}
 	for _, msg := range messages {
-		if msg.Kind == MessageKindExecutionOutput && msg.Code == "report()" {
-			if msg.ExecutionStatus != ExecutionStatusExecuted || msg.Content != "42" {
-				t.Errorf("report() returned %q with status %s", msg.Content, msg.ExecutionStatus)
-			}
-			return
+		if msg.Kind == MessageKindExecutionOutput {
+			got[msg.Code] = msg
 		}
 	}
-	t.Fatalf("missing output for report() in %v", messages)
+	if msg := got["report()"]; msg.ExecutionStatus != ExecutionStatusExecuted || msg.Content != "42" {
+		t.Errorf("report() returned %q with status %s", msg.Content, msg.ExecutionStatus)
+	}
+	// A command that fails shows what it printed before.
+	if msg := got["report()\nfail(\"broken\")"]; msg.ExecutionStatus != ExecutionStatusFailed || !strings.HasPrefix(msg.Content, "42\nError executing code: ") {
+		t.Errorf("the failed command returned %q with status %s", msg.Content, msg.ExecutionStatus)
+	}
 }
 
 // activityCallTracker tracks calls to session tracking activities.

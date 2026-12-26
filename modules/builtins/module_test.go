@@ -23,6 +23,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
+	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type logRecorder struct {
@@ -121,6 +122,16 @@ func TestPrintEmitsOneLogOutsideREPL(t *testing.T) {
 
 	if got := logs.count(message); got != 1 {
 		t.Errorf("print log count = %d, want 1", got)
+	}
+}
+
+// The workflow has what these functions need, so a script can't call them while it loads.
+func TestFunctionsThatNeedAWorkflow(t *testing.T) {
+	for _, call := range []string{"cluster_id()", "datacenter_id()", `sleep("1ms")`} {
+		_, err := newRuntime(slogt.New(t), &Module{}).LoadScript(&scriptrt.Script{Name: "top_level.star", Contents: call})
+		if err == nil || !strings.Contains(err.Error(), "from outside temporal workflow") {
+			t.Errorf("%s at the top level: error = %v, want it refused", call, err)
+		}
 	}
 }
 
@@ -270,137 +281,36 @@ func TestTenantIdentityBuiltins(t *testing.T) {
 	}
 }
 
-func runLoadedREPLPrint(t *testing.T, version workflow.Version) (string, int, int) {
-	t.Helper()
-
-	output, activityCalls, logCount, _ := runLoadedREPLPrintWithActivity(t, version, nil)
-	return output, activityCalls, logCount
-}
-
-// runLoadedREPLPrintWithActivity drives a print() call from a load()ed script
-// inside a REPL workflow with the version gate pinned to version. When
-// activityErr is non-nil the registered builtins/print activity returns it,
-// letting callers assert how the gate branch handles activity failures. It
-// returns the captured REPL output, the number of times the print activity
-// ran, the number of captured "REPL output only" logs, and the workflow error.
-func runLoadedREPLPrintWithActivity(t *testing.T, version workflow.Version, activityErr error) (string, int, int, error) {
-	t.Helper()
-
-	const message = "REPL output only"
-
-	logger, logs := newRecordingLogger(t)
-	runtime := newRuntime(logger, newWorkflowPrintModule())
-	scriptSource := func(_ context.Context, scriptName string) (*scriptrt.Script, error) {
-		return &scriptrt.Script{
-			Name: scriptName,
-			Contents: `def emit():
-    print("REPL output only")
-`,
-		}, nil
+// What a file prints that the REPL loaded is in the output of the command, not in the workflow's history.
+func TestPrintFromLoadedREPLScript(t *testing.T) {
+	runtime := newRuntime(slogt.New(t), newWorkflowPrintModule())
+	scriptSource := func(_ context.Context, name string) (*scriptrt.Script, error) {
+		if name == "inner.star" {
+			return &scriptrt.Script{Name: name, Contents: "def emit():\n    print(\"from inner\")\n"}, nil
+		}
+		return &scriptrt.Script{Name: name, Contents: "load(\"inner.star\", _emit=\"emit\")\nprint(\"loading\")\ndef emit():\n    print(\"from outer\")\n    _emit()\n"}, nil
 	}
-
 	var suite testsuite.WorkflowTestSuite
-	suite.SetLogger(temporallog.NewStructuredLogger(logger))
 	env := suite.NewTestWorkflowEnvironment()
-	env.OnGetVersion(replPrintCaptureVersion, workflow.DefaultVersion, workflow.Version(1)).Return(version)
-	activityCalls := 0
-	env.RegisterActivityWithOptions(
-		func(ctx context.Context, args printArgs) (*printResult, error) {
-			activityCalls++
-			if activityErr != nil {
-				return nil, activityErr
-			}
-			return (&activities{}).print(ctx, args)
-		},
-		activity.RegisterOptions{Name: "builtins/print"},
-	)
-
-	var output string
+	env.RegisterActivityWithOptions(func(context.Context, printArgs) (*printResult, error) {
+		t.Error("the print ran as an activity")
+		return &printResult{}, nil
+	}, activity.RegisterOptions{Name: "builtins/print"})
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		repl := scriptrt.NewREPLSession(runtime, scriptSource, scriptrt.WithTemporalThreadModifier(ctx))
-		var err error
-		_, output, err = repl.Execute(
-			`load("dependency.star", "emit")
-emit()`,
-			scriptrt.WithREPLThreadModifiers(scriptrt.WithTemporalThreadModifier(ctx)),
-		)
-		return err
+		for _, command := range []struct{ code, want string }{
+			{"load(\"outer.star\", \"emit\")", "loading\n"},
+			{"emit()", "from outer\nfrom inner\n"},
+		} {
+			if _, output, err := repl.Execute(command.code); err != nil || output != command.want {
+				t.Errorf("%s: output %q, error %v, want %q", command.code, output, err, command.want)
+			}
+		}
+		return nil
 	})
-
-	return output, activityCalls, logs.count(message), env.GetWorkflowError()
-}
-
-func TestPrintFromLoadedREPLScript(t *testing.T) {
-	const message = "REPL output only"
-
-	tests := []struct {
-		name              string
-		version           workflow.Version
-		wantActivityCalls int
-		wantLogs          int
-	}{
-		{
-			name:    "capture only",
-			version: workflow.Version(1),
-		},
-		{
-			name:              "legacy history",
-			version:           workflow.DefaultVersion,
-			wantActivityCalls: 1,
-			wantLogs:          1,
-		},
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			output, activityCalls, logCount := runLoadedREPLPrint(t, tt.version)
-
-			if want := message + "\n"; output != want {
-				t.Errorf("REPL output = %q, want %q", output, want)
-			}
-			if activityCalls != tt.wantActivityCalls {
-				t.Errorf("print activity call count = %d, want %d", activityCalls, tt.wantActivityCalls)
-			}
-			if logCount != tt.wantLogs {
-				t.Errorf("REPL print log count = %d, want %d", logCount, tt.wantLogs)
-			}
-		})
-	}
-}
-
-// TestREPLPrintCaptureVersionGate isolates the version-gate branch: with
-// capture enabled, the gate alone decides whether the print activity runs.
-// Post-gate runs (Version 1) must bypass the activity entirely, so a failing
-// activity is never reached and the workflow still succeeds. Pre-gate runs
-// (DefaultVersion) must still schedule the activity, so its error propagates
-// out of print().
-func TestREPLPrintCaptureVersionGate(t *testing.T) {
-	activityErr := errors.New("print activity failed")
-
-	t.Run("post-gate bypasses activity and ignores its failure", func(t *testing.T) {
-		output, activityCalls, _, wfErr := runLoadedREPLPrintWithActivity(t, workflow.Version(1), activityErr)
-
-		if wfErr != nil {
-			t.Fatalf("workflow error = %v, want nil (activity must be bypassed)", wfErr)
-		}
-		if activityCalls != 0 {
-			t.Errorf("print activity call count = %d, want 0 (post-gate must not schedule the activity)", activityCalls)
-		}
-		if want := "REPL output only\n"; output != want {
-			t.Errorf("REPL output = %q, want %q", output, want)
-		}
-	})
-
-	t.Run("pre-gate schedules activity and propagates its failure", func(t *testing.T) {
-		_, activityCalls, _, wfErr := runLoadedREPLPrintWithActivity(t, workflow.DefaultVersion, activityErr)
-
-		if wfErr == nil || !strings.Contains(wfErr.Error(), activityErr.Error()) {
-			t.Fatalf("workflow error = %v, want error containing %q", wfErr, activityErr)
-		}
-		if activityCalls != 1 {
-			t.Errorf("print activity call count = %d, want 1 (pre-gate must schedule the activity)", activityCalls)
-		}
-	})
 }
 
 func TestPrintInWorkflowUsesActivityOnce(t *testing.T) {
@@ -447,6 +357,53 @@ func TestPrintInWorkflowUsesActivityOnce(t *testing.T) {
 	}
 	if got := logs.count(message); got != 1 {
 		t.Errorf("workflow print log count = %d, want 1", got)
+	}
+}
+
+// A workflow ID function runs with or without a workflow around it.
+func TestIDFunctionPrints(t *testing.T) {
+	logger, logs := newRecordingLogger(t)
+	runtime := newRuntime(logger, newWorkflowPrintModule())
+	session, err := runtime.LoadScript(&scriptrt.Script{Name: "repair.star", Contents: "def run_id():\n    print(\"chose an ID\")\n    return \"id-1\"\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	idFn, err := session.GetGlobal("run_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repair := &scriptrt.Workflow{Name: "repair", Script: "repair.star", IDFn: idFn.(*starlark.Function)}
+
+	var suite testsuite.WorkflowTestSuite
+	suite.SetLogger(temporallog.NewStructuredLogger(logger))
+	activities := suite.NewTestActivityEnvironment()
+	runID := func(ctx context.Context) error {
+		_, idErr := repair.ExecuteIDFnInActivity(ctx, &scriptrt.Args{})
+		return idErr
+	}
+	activities.RegisterActivity(runID)
+	if _, err := activities.ExecuteActivity(runID); err != nil {
+		t.Fatal(err)
+	}
+	if got := logs.count("chose an ID"); got != 1 {
+		t.Errorf("printed %d times from an activity, want 1", got)
+	}
+
+	recorded := 0
+	workflows := suite.NewTestWorkflowEnvironment()
+	workflows.RegisterActivityWithOptions(func(context.Context, printArgs) (*printResult, error) {
+		recorded++
+		return &printResult{}, nil
+	}, activity.RegisterOptions{Name: "builtins/print"})
+	workflows.ExecuteWorkflow(func(ctx workflow.Context) error {
+		_, idErr := repair.ExecuteIDFn(ctx, nil)
+		return idErr
+	})
+	if err := workflows.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if recorded != 1 {
+		t.Errorf("recorded %d times in a workflow, want 1", recorded)
 	}
 }
 

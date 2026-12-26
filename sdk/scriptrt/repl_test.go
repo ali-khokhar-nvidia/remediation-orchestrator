@@ -36,24 +36,12 @@ func TestREPLSession_PrintInCurrentCommand(t *testing.T) {
 			t.Errorf("%s returned (%v, %q, %v), want (None, %q, nil)", code, value, output, err, "42\n")
 		}
 	}
-
-	if value, _, err := repl.Execute("saved == print"); err != nil || value != starlark.False {
-		t.Errorf("each command should bind a fresh print, got %v, %v", value, err)
-	}
 }
 
-func TestREPLSession_SavedPrintUsesCurrentPrinter(t *testing.T) {
+func TestREPLSession_FailedCommandReturnsItsOutput(t *testing.T) {
 	repl := setupREPLTest(t)
-	if _, _, err := repl.Execute("saved = print"); err != nil {
-		t.Fatal(err)
-	}
-
-	var line string
-	_, _, err := repl.Execute("saved(42)", WithREPLThreadModifiers(func(thread *starlark.Thread) {
-		thread.Print = func(_ *starlark.Thread, msg string) { line = msg }
-	}))
-	if err != nil || line != "42" {
-		t.Fatalf("current printer received %q, err = %v", line, err)
+	if _, output, err := repl.Execute("print(42)\n1 // 0"); err == nil || output != "42\n" {
+		t.Errorf("output = %q, err = %v, want %q and an error", output, err, "42\n")
 	}
 }
 

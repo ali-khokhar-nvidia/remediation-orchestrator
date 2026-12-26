@@ -469,7 +469,7 @@ func executeCode(
 		}
 		if err != nil {
 			setter.Set(&ExecutionResult{
-				Output:  fmt.Sprintf("Error executing code: %s", err),
+				Output:  fmt.Sprintf("%sError executing code: %s", output, err),
 				IsError: true,
 				Events:  events,
 			}, nil)
