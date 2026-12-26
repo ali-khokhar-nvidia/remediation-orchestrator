@@ -70,7 +70,7 @@ func (c *constructor) MarshalJSON() ([]byte, error) {
 }
 
 func (c *constructor) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.Value, error) {
-	return starlark.NewBuiltin(name, func(_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+	return scriptrt.MakeArgsFn(rt, name, func(args starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
 		s := c.catalog.Schemas[c.name]
 		required := c.catalog.required(s)
 		names := c.parameterNames()
@@ -85,7 +85,7 @@ func (c *constructor) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.V
 			unpack = append(unpack, param, &values[i])
 		}
 		if err := starlark.UnpackArgs(name, args, kwargs, unpack...); err != nil {
-			return starlark.None, err
+			return nil, err
 		}
 
 		data := map[string]any{}
@@ -105,7 +105,7 @@ func (c *constructor) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.V
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 
-		return scriptrt.MakeStarValue(c.Doc(), c.catalog.Wrap(c.name, data)).ToStarValue(rt, "")
+		return c.catalog.Wrap(c.name, data), nil
 	}), nil
 }
 
