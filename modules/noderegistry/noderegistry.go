@@ -28,7 +28,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // SyncStatus represents the freshness of a node's identifiers
@@ -389,13 +388,8 @@ func (n *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "nodes", Doc: "Iterator over the list of datacenter node objects."},
 			},
-			func(t *starlark.Thread, l *slog.Logger, datacenterNodeID, clusterID, hostname, syncStatusStr string, exactDatacenterNodeIDs, exactClusterIDs, exactHostnames, exactTags, exactCategories []string) (*scriptrt.ListIterator[*DatacenterNode], error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("cannot call list_nodes from outside temporal workflow")
-				}
-
-				// Record before the thread fallback below overwrites these, so the
+			func(ctx workflow.Context, l *slog.Logger, datacenterNodeID, clusterID, hostname, syncStatusStr string, exactDatacenterNodeIDs, exactClusterIDs, exactHostnames, exactTags, exactCategories []string) (*scriptrt.ListIterator[*DatacenterNode], error) {
+				// Record before the fallback below overwrites these, so the
 				// gate measures what callers actually pass.
 				n.recordListNodesClusterIDFilterUsage(clusterID, exactClusterIDs)
 
@@ -407,9 +401,9 @@ func (n *Module) Bindings() scriptrt.StarDict {
 					}
 				}
 
-				// If user doesn't provide a cluster ID, try to use the cluster ID from the thread
+				// If user doesn't provide a cluster ID, try to use the one that the workflow runs for
 				if clusterID == "" {
-					clusterID = scriptrt.ClusterID(t)
+					clusterID = scriptrt.RunOf(ctx).ClusterID
 				}
 				var seq iter.Seq[*DatacenterNode] = func(yield func(*DatacenterNode) bool) {
 					pageSize := starlarkListNodesPageSize
