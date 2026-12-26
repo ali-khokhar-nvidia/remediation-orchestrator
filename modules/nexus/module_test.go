@@ -60,8 +60,7 @@ func TestCallFailsWhenEndpointCannotBeValidated(t *testing.T) {
 				return lookupEndpoint(ctx, operator, in)
 			}, activity.RegisterOptions{Name: "nexus/check_endpoint"})
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				tls := scriptrt.NewThreadLocalStorage("", "")
-				ctx = scriptrt.WithThreadLocalStorageInContext(ctx, tls)
+				ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 				ctx = tenantcontext.WithTenantUUID(ctx, testTenantUUID)
 				for range 2 {
 					_, err := testModule.call(ctx, validArgs())

@@ -413,9 +413,7 @@ func (env *Environment) RegisterExecuteFunctionWorkflow(clusterID, datacenterID 
 			return nil, fmt.Errorf("%s in script %s is not a Starlark function", funcName, script.Name)
 		}
 
-		// Create thread local storage and store in context
-		tls := scriptrt.NewThreadLocalStorage(clusterID, datacenterID)
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, tls)
+		ctx = scriptrt.WithRun(ctx, scriptrt.Run{ClusterID: clusterID, DatacenterID: datacenterID})
 
 		// Get initial flags from the store and initialize ambient feature flags
 		ffRes, ffErr := env.getAllFeatureFlagsFn(ctx, getAllFeatureFlagsFromStoreArgs{}).Get(ctx)

@@ -16,7 +16,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
@@ -2446,26 +2445,6 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 			t.Fatalf("expected multiple-Deprecated error, got: %v", err)
 		}
 	})
-}
-
-// a storage no script workflow recorded into reports no running workflow,
-// so a caller can tell the REPL or an agent from a script run
-func TestThreadLocalStorageRunningWorkflow(t *testing.T) {
-	t.Parallel()
-	tls := NewThreadLocalStorage("", "")
-	if _, ok := tls.RunningWorkflow(); ok {
-		t.Fatal("fresh storage reports a running workflow")
-	}
-	want := RunningWorkflow{ScriptID: uuid.New(), ScriptName: "pipeline.star", Workflow: "pipeline_main"}
-	tls.SetRunningWorkflow(want)
-	if got, ok := tls.RunningWorkflow(); !ok || got != want {
-		t.Errorf("RunningWorkflow() = (%+v, %v), want %+v", got, ok, want)
-	}
-	// a run started before its script version was known names no version
-	tls.SetRunningWorkflow(RunningWorkflow{ScriptName: "pipeline.star", Workflow: "pipeline_main"})
-	if _, ok := tls.RunningWorkflow(); ok {
-		t.Error("storage without a script id reports a running workflow")
-	}
 }
 
 // endsContext ends the context of a call while ScriptRT converts the call's arguments.

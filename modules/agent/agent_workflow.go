@@ -65,8 +65,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 		parentRunID = &info.ParentWorkflowExecution.RunID
 	}
 
-	tls := scriptrt.NewThreadLocalStorage("", "")
-	ctx = scriptrt.WithThreadLocalStorageInContext(ctx, tls)
+	ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 	ctx = scriptrt.WithFunctionHooks(ctx, mod.functionHooks...)
 
 	// Build tools map

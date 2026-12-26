@@ -310,7 +310,7 @@ func TestScriptFunctionBelongsToOneWorkflowRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "function answer can only be called in the workflow run that passed it"
+	const want = "function answer can only be called in the run that passed it"
 	run := func(id string, fn func(workflow.Context) error) {
 		t.Helper()
 		env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
@@ -321,11 +321,14 @@ func TestScriptFunctionBelongsToOneWorkflowRun(t *testing.T) {
 		}
 	}
 	run("first", func(ctx workflow.Context) error {
-		if _, err := session.Execute(ctx, main, &Args{}); err != nil {
+		if _, err := session.Execute(WithRun(ctx, Run{ClusterID: "c"}), main, &Args{}); err != nil {
 			return err
 		}
 		if got, err := kept(keptCtx); err != nil || fmt.Sprint(got) != "42" {
 			t.Errorf("in its own run: got %v, %v", got, err)
+		}
+		if _, err := kept(WithRun(keptCtx, RunOf(keptCtx))); err == nil || err.Error() != want {
+			t.Errorf("with a run that the module made up: got %v, want %q", err, want)
 		}
 		if _, err := kept(nil); err == nil || err.Error() != want { //nolint:staticcheck // A module's mistake must not panic.
 			t.Errorf("without a context: got %v, want %q", err, want)

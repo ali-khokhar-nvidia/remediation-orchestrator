@@ -77,7 +77,7 @@ func TestCallUsesOneExecutionTenantAcrossBoundaries(t *testing.T) {
 				ctx = tenantcontext.WithTenantID(ctx, test.propagated.TenantID)
 				ctx = tenant.WithWorkflowTenantInfo(ctx, tenant.WorkflowTenantInfo{TenantID: test.workflowTenantID})
 				ctx = identity.WithIdentityInWorkflow(ctx, identity.ForWorkflow("caller").WithTenant(test.actor))
-				ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
+				ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 				return module.call(ctx, validArgs())
 			})
 			if err := env.GetWorkflowError(); err != nil {

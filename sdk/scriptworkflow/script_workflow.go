@@ -558,12 +558,13 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 				)
 			}
 
-			// Create thread local storage and store in context
-			tls := scriptrt.NewThreadLocalStorage(args.ClusterID, args.DatacenterID)
-			// args.ScriptName is empty when the run is started by script ID, so
-			// the name comes from the resolved script
-			tls.SetRunningWorkflow(scriptrt.RunningWorkflow{ScriptID: script.ID, ScriptName: script.Name, Workflow: args.FunctionName})
-			ctx = scriptrt.WithThreadLocalStorageInContext(ctx, tls)
+			ctx = scriptrt.WithRun(ctx, scriptrt.Run{
+				ClusterID:    args.ClusterID,
+				DatacenterID: args.DatacenterID,
+				// args.ScriptName is empty when the run is started by script ID, so
+				// the name comes from the resolved script
+				ScriptID: script.ID, ScriptName: script.Name, Workflow: args.FunctionName,
+			})
 
 			// Hooks can be nil. ScriptRT skips those.
 			functionHooks, returnHooks := []scriptrt.FunctionHook{wr.hook}, []scriptrt.FunctionReturnHook{wr.postCallHook}

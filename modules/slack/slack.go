@@ -16,13 +16,19 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
+
+// workflowThreads is the Slack thread that a workflow run continues, by channel.
+type workflowThreads map[string]string
+
+func threadsOf(ctx workflow.Context) (workflowThreads, error) {
+	return scriptrt.RunState(ctx, func() workflowThreads { return workflowThreads{} })
+}
 
 // ModuleConfig holds the configuration for the Slack module.
 // Supports both webhook URLs (legacy) and Slack API with bot token.
@@ -318,16 +324,10 @@ func (sm *Module) sendMessageFunc(ctx workflow.Context, message string, channel 
 		}
 	}
 
-	// Handle automatic workflow-based threading using thread local storage
+	// Continue the Slack thread of this workflow run
 	if useThreadForWorkflow && threadTS == "" {
-		if localStorage, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-			threadKey := fmt.Sprintf("slack_thread_%s", channel)
-			if existingThreadTS := localStorage.Get(threadKey); existingThreadTS != nil {
-				if ts, ok := existingThreadTS.(starlark.String); ok {
-					threadTS = string(ts)
-				}
-			}
-		}
+		threads, _ := threadsOf(ctx)
+		threadTS = threads[channel]
 	}
 
 	// Detect if this is a webhook URL (legacy) or channel ID (Slack API)
@@ -352,9 +352,9 @@ func (sm *Module) sendMessageFunc(ctx workflow.Context, message string, channel 
 	}
 
 	if useThreadForWorkflow && result.ThreadTS != "" {
-		if localStorage, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-			threadKey := fmt.Sprintf("slack_thread_%s", channel)
-			localStorage.Set(threadKey, starlark.String(result.ThreadTS))
+		// Outside a script run there is no thread to continue
+		if threads, err := threadsOf(ctx); err == nil {
+			threads[channel] = result.ThreadTS
 		}
 	}
 

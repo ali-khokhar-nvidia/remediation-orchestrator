@@ -160,27 +160,23 @@ const maxConcurrentCalls = 30
 // them before scheduling to let the script handle the error.
 const maxNexusNameBytes = 1000
 
-// runState is shared by all Nexus calls and coroutines in one script run via
-// thread-local storage. Replay rebuilds it from the run's recorded results.
+// runState is shared by all Nexus calls and coroutines in one script run.
+// Replay rebuilds it from the run's recorded results.
 type runState struct {
 	services  map[nexuslifecycle.Service]bool
 	pending   []workflow.Future
 	endpoints map[string]struct{} // seen to exist earlier in this run
 }
 
-const runStateKey = "nexus"
+func newRunState() *runState {
+	return &runState{endpoints: map[string]struct{}{}}
+}
 
 func stateOf(ctx workflow.Context) *runState {
-	tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx)
-	if !ok {
-		// Outside a script run there is no run-wide storage to share.
-		return &runState{endpoints: map[string]struct{}{}}
+	st, err := scriptrt.RunState(ctx, newRunState)
+	if err != nil { // outside a script run there is nothing to share
+		return newRunState()
 	}
-	if st, ok := tls.GetAny(runStateKey).(*runState); ok {
-		return st
-	}
-	st := &runState{endpoints: map[string]struct{}{}}
-	tls.SetAny(runStateKey, st)
 	return st
 }
 

@@ -233,7 +233,7 @@ def main():
 		return &activityLastEventOutputArgs{}, nil
 	}, activity.RegisterOptions{Name: "history/last_event"})
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, &scriptrt.ThreadLocalStorage{ClusterID: "run-cluster"})
+		ctx = scriptrt.WithRun(ctx, scriptrt.Run{ClusterID: "run-cluster"})
 		_, err := session.Execute(ctx, main, &scriptrt.Args{})
 		return err
 	})

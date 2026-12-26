@@ -415,13 +415,12 @@ func TestSendMessage_UseThreadForWorkflow(t *testing.T) {
 
 	type workflowResult struct {
 		TS1, TS2, TS3, TS4 string
-		TLSHasTestChannel  bool
-		TLSHasOtherChannel bool
+		HasTestChannel     bool
+		HasOtherChannel    bool
 	}
 
 	testWorkflow := func(ctx workflow.Context) (*workflowResult, error) {
-		localStorage := scriptrt.NewThreadLocalStorage("", "")
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, localStorage)
+		ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 
 		ts1, err := sm.sendMessageFunc(ctx, "Msg 1", "test-channel", "", false, true)
 		if err != nil {
@@ -441,17 +440,15 @@ func TestSendMessage_UseThreadForWorkflow(t *testing.T) {
 			return nil, err
 		}
 
-		// Check thread local storage
-		threadKey1 := fmt.Sprintf("slack_thread_%s", "test-channel")
-		threadKey2 := fmt.Sprintf("slack_thread_%s", "other-channel")
+		threads, _ := threadsOf(ctx)
 
 		return &workflowResult{
-			TS1:                ts1,
-			TS2:                ts2,
-			TS3:                ts3,
-			TS4:                ts4,
-			TLSHasTestChannel:  localStorage.Get(threadKey1) != nil,
-			TLSHasOtherChannel: localStorage.Get(threadKey2) != nil,
+			TS1:             ts1,
+			TS2:             ts2,
+			TS3:             ts3,
+			TS4:             ts4,
+			HasTestChannel:  threads["test-channel"] != "",
+			HasOtherChannel: threads["other-channel"] != "",
 		}, nil
 	}
 
@@ -478,8 +475,8 @@ func TestSendMessage_UseThreadForWorkflow(t *testing.T) {
 		t.Errorf("Expected different channels to have different thread_ts")
 	}
 
-	if !result.TLSHasTestChannel || !result.TLSHasOtherChannel {
-		t.Errorf("Expected 2 channels in thread local storage")
+	if !result.HasTestChannel || !result.HasOtherChannel {
+		t.Errorf("Expected 2 channels to be kept for the run")
 	}
 
 	if requests[1].SentThreadTS != result.TS1 {

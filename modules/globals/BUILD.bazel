@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@rules_go//go:def.bzl", "go_library")
+load("//rules/go:defs.bzl", "go_test")
 
 go_library(
     name = "globals",
@@ -17,5 +18,18 @@ go_library(
         "//sdk/scriptrt",
         "//sdk/worker",
         "//third_party/starlark-go/starlark",
+        "@io_temporal_go_sdk//workflow",
+    ],
+)
+
+go_test(
+    name = "globals_test",
+    srcs = ["globals_test.go"],
+    embed = [":globals"],
+    deps = [
+        "//sdk/scriptrt",
+        "//third_party/starlark-go/starlark",
+        "@io_temporal_go_sdk//testsuite",
+        "@io_temporal_go_sdk//workflow",
     ],
 )

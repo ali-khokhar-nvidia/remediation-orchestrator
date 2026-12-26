@@ -46,7 +46,7 @@ func sourceRuntime(t *testing.T) (*scriptrt.Runtime, *callbackKeeper) {
 func scriptParent(t *testing.T, contents string) func(workflow.Context) (string, error) {
 	rt, _ := sourceRuntime(t)
 	return func(ctx workflow.Context) (string, error) {
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
+		ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 		s, err := rt.LoadScript(&scriptrt.Script{Name: "main.star", Contents: contents}, scriptrt.WithWorkflowContext(ctx),
 			scriptrt.WithDependencyScripts(map[string]*scriptrt.Script{"helper.star": {Name: "helper.star", Contents: probeHelper}}))
 		if err != nil {
@@ -90,7 +90,7 @@ func helperSource(context.Context, string) (*scriptrt.Script, error) {
 func replParent(t *testing.T, source scriptrt.ScriptSource, commands ...string) func(workflow.Context) (string, error) {
 	rt, _ := sourceRuntime(t)
 	return func(ctx workflow.Context) (string, error) {
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
+		ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 		session := scriptrt.NewREPLSession(rt, source)
 		var value starlark.Value
 		for _, command := range commands {

@@ -49,7 +49,7 @@ func TestOperationMetricsUseDiscoveredRegisteredMethods(t *testing.T) {
 	}
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		ctx = tenantcontext.WithTenantUUID(ctx, tenant)
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
+		ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 		for _, name := range names {
 			args := validArgs()
 			args.Operation = name

@@ -18,7 +18,7 @@ import (
 //
 // ctx is the context that the module's function got, one derived from it, or that of a coroutine it
 // started. Every module function that the script's function calls gets it, with its values.
-// A Function works only in the workflow run that passed it. Use *Callback for one that runs later.
+// A Function works only in the run that passed it. Use *Callback for one that runs later.
 type Function func(ctx workflow.Context, args ...any) (starlark.Value, error)
 
 // FuncOrValue is an argument for which a script can pass a function or a plain value. It
@@ -86,8 +86,8 @@ func newFunction(rt *Runtime, thread *starlark.Thread, fn starlark.Callable) Fun
 	passed := *executionOf(thread)
 	passed.logger.passedIn = callingFile(thread)
 	return func(ctx workflow.Context, args ...any) (starlark.Value, error) {
-		if passed.ctx == nil || ctx == nil || workflow.GetInfo(passed.ctx).WorkflowExecution != workflow.GetInfo(ctx).WorkflowExecution {
-			return nil, fmt.Errorf("function %s can only be called in the workflow run that passed it", fn.Name())
+		if passed.ctx == nil || ctx == nil || !sameRun(passed.ctx, ctx) {
+			return nil, fmt.Errorf("function %s can only be called in the run that passed it", fn.Name())
 		}
 		starArgs := make(starlark.Tuple, len(args))
 		for i, arg := range args {

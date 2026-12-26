@@ -45,8 +45,6 @@ type FunctionReturnHook func(
 	err error, // The error returned by the function (nil if success)
 )
 
-var localStorageInWorkflowCtxKey = "workflow-context-local-storage"
-
 const (
 	MetricStarlarkFunctionCallsTotal   = "starlark_function_calls_total"
 	MetricStarlarkFunctionCallsFailed  = "starlark_function_calls_failed"
@@ -62,17 +60,6 @@ var fileOptions = &syntax.FileOptions{
 func TemporalWorkflowContextFromThread(t *starlark.Thread) (workflow.Context, bool) {
 	ctx := executionOf(t).ctx
 	return ctx, ctx != nil
-}
-
-// GetThreadLocalStorageFromContext retrieves ThreadLocalStorage from a workflow.Context
-func GetThreadLocalStorageFromContext(ctx workflow.Context) (*ThreadLocalStorage, bool) {
-	localStorage, ok := ctx.Value(localStorageInWorkflowCtxKey).(*ThreadLocalStorage)
-	return localStorage, ok
-}
-
-// WithThreadLocalStorageInContext stores ThreadLocalStorage in workflow.Context
-func WithThreadLocalStorageInContext(ctx workflow.Context, localStorage *ThreadLocalStorage) workflow.Context {
-	return workflow.WithValue(ctx, localStorageInWorkflowCtxKey, localStorage)
 }
 
 type Runtime struct {
@@ -999,127 +986,6 @@ func (eh *ExecuteHandle) Value() interface{} {
 		panic(fmt.Errorf("failed to convert starlark value to go value: %w", err))
 	}
 	return goValue
-}
-
-type ThreadLocalStorage struct {
-	ClusterID    string
-	DatacenterID string
-
-	// the script version and workflow function this run executes; zero
-	// outside a script workflow, such as in the REPL or an agent
-	running RunningWorkflow
-
-	vals                map[string]starlark.Value
-	globals             starlark.StringDict
-	featureFlags        map[string]bool
-	workflowLockedFlags map[string]struct{} // flags locked to this workflow; batch signals skip locked flags
-	anyVals             map[string]any      // arbitrary Go values for module-specific data
-}
-
-func (t *ThreadLocalStorage) Get(key string) starlark.Value {
-	return t.vals[key]
-}
-
-func (t *ThreadLocalStorage) Set(key string, val starlark.Value) {
-	t.vals[key] = val
-}
-
-func (t *ThreadLocalStorage) GetGlobal(key string) starlark.Value {
-	return t.globals[key]
-}
-
-func (t *ThreadLocalStorage) SetGlobal(key string, val starlark.Value) starlark.Value {
-	t.globals[key] = val
-	return val
-}
-
-func (t *ThreadLocalStorage) UnsetGlobal(key string) {
-	delete(t.globals, key)
-}
-
-func (t *ThreadLocalStorage) GetFlag(key string) bool {
-	return t.featureFlags[key]
-}
-
-func (t *ThreadLocalStorage) GetFlags() map[string]bool {
-	out := make(map[string]bool, len(t.featureFlags))
-	for _, k := range workflow.DeterministicKeys(t.featureFlags) {
-		out[k] = t.featureFlags[k]
-	}
-	return out
-}
-
-func (t *ThreadLocalStorage) SetFlag(key string, val bool) {
-	t.featureFlags[key] = val
-}
-
-// LockFlagForWorkflow locks a flag so that incoming batch signals cannot overwrite its value.
-func (t *ThreadLocalStorage) LockFlagForWorkflow(key string) {
-	t.workflowLockedFlags[key] = struct{}{}
-}
-
-// UnlockFlagForWorkflow unlocks a flag so that incoming batch signals can update its value again.
-func (t *ThreadLocalStorage) UnlockFlagForWorkflow(key string) {
-	delete(t.workflowLockedFlags, key)
-}
-
-// UnlockAllFlagsForWorkflow unlocks all flags so that incoming batch signals can update them again.
-func (t *ThreadLocalStorage) UnlockAllFlagsForWorkflow() {
-	t.workflowLockedFlags = make(map[string]struct{})
-}
-
-// IsFlagLockedForWorkflow reports whether a flag is locked for this workflow.
-func (t *ThreadLocalStorage) IsFlagLockedForWorkflow(key string) bool {
-	_, ok := t.workflowLockedFlags[key]
-	return ok
-}
-
-func (t *ThreadLocalStorage) GetAny(key string) any {
-	return t.anyVals[key]
-}
-
-func (t *ThreadLocalStorage) SetAny(key string, val any) {
-	t.anyVals[key] = val
-}
-
-// RunningWorkflow is the script version and workflow function a script
-// workflow run executes
-type RunningWorkflow struct {
-	ScriptID   uuid.UUID
-	ScriptName string
-	Workflow   string
-}
-
-// SetRunningWorkflow records the script version and workflow function this run executes
-func (t *ThreadLocalStorage) SetRunningWorkflow(running RunningWorkflow) {
-	t.running = running
-}
-
-// RunningWorkflow reports the script version and workflow function this run
-// executes, and whether a script workflow recorded all of them
-func (t *ThreadLocalStorage) RunningWorkflow() (RunningWorkflow, bool) {
-	return t.running, t.running.ScriptID != uuid.Nil && t.running.ScriptName != "" && t.running.Workflow != ""
-}
-
-func NewThreadLocalStorage(clusterID, datacenterID string) *ThreadLocalStorage {
-	return &ThreadLocalStorage{
-		ClusterID:           clusterID,
-		DatacenterID:        datacenterID,
-		vals:                make(map[string]starlark.Value),
-		globals:             make(starlark.StringDict),
-		featureFlags:        make(map[string]bool),
-		workflowLockedFlags: make(map[string]struct{}),
-		anyVals:             make(map[string]any),
-	}
-}
-
-func GetThreadLocalStorage(t *starlark.Thread) (*ThreadLocalStorage, bool) {
-	ctx, ok := TemporalWorkflowContextFromThread(t)
-	if !ok {
-		return nil, false
-	}
-
-	return GetThreadLocalStorageFromContext(ctx)
 }
 
 // MakeParamBuiltin creates a stub param() builtin for parsing compatibility.

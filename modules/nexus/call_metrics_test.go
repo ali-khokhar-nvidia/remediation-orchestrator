@@ -120,7 +120,7 @@ func TestCallCounterIncludesFailuresBeforeDispatch(t *testing.T) {
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
 				ctx = tenantcontext.WithTenantUUID(ctx, testTenantUUID)
 				ctx = tenantcontext.WithTenantID(ctx, testTenantID)
-				ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
+				ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 				if tc.name == "capacity" {
 					for range maxConcurrentCalls {
 						future, _ := workflow.NewFuture(ctx)

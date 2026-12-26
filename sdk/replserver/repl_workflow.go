@@ -134,8 +134,8 @@ func GetREPLWorkflow(rr *REPLRunner) func(ctx workflow.Context, args REPLWorkflo
 		// Initialize the chat data model with user ID
 		replChat := NewChat(args.UserID)
 
-		// Add thread local storage to the workflow context to support global variables
-		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage(args.ClusterID, args.DatacenterID))
+		// All commands of a REPL session are one run, so they share what modules keep for it
+		ctx = scriptrt.WithRun(ctx, scriptrt.Run{ClusterID: args.ClusterID, DatacenterID: args.DatacenterID})
 		ctx = scriptrt.WithFunctionHooks(ctx, scriptworkflow.CreateAmbientFeatureFlagHook())
 
 		if err := scriptworkflow.SetupAmbientFeatureFlags(ctx, args.InitialFeatureFlags); err != nil {

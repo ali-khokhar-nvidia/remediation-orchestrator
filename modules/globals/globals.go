@@ -4,7 +4,7 @@
 package globals
 
 import (
-	"fmt"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
@@ -56,33 +56,35 @@ func (m *globalsModule) Bindings() scriptrt.StarDict {
 	}
 }
 
-func getGlobal(thread *starlark.Thread, key string) (starlark.Value, error) {
-	localStorage, ok := scriptrt.GetThreadLocalStorage(thread)
-	if !ok {
-		return starlark.None, fmt.Errorf("no thread local storage found in workflow context")
-	}
+// runGlobals are the global variables of one run.
+type runGlobals map[string]starlark.Value
 
-	val := localStorage.GetGlobal(key)
-	if val == nil {
-		return starlark.String(""), nil
-	}
-
-	return val, nil
+func globalsOf(ctx workflow.Context) (runGlobals, error) {
+	return scriptrt.RunState(ctx, func() runGlobals { return runGlobals{} })
 }
 
-func setGlobal(thread *starlark.Thread, key string, value starlark.Value) (starlark.Value, error) {
-	localStorage, ok := scriptrt.GetThreadLocalStorage(thread)
-	if !ok {
-		return starlark.None, fmt.Errorf("no thread local storage found in workflow context")
+func getGlobal(ctx workflow.Context, key string) (starlark.Value, error) {
+	values, err := globalsOf(ctx)
+	if err != nil {
+		return starlark.None, err
 	}
-	return localStorage.SetGlobal(key, value), nil
+	if value, ok := values[key]; ok {
+		return value, nil
+	}
+	return starlark.String(""), nil
 }
 
-func unsetGlobal(thread *starlark.Thread, key string) error {
-	localStorage, ok := scriptrt.GetThreadLocalStorage(thread)
-	if !ok {
-		return fmt.Errorf("no thread local storage found in workflow context")
+func setGlobal(ctx workflow.Context, key string, value starlark.Value) (starlark.Value, error) {
+	values, err := globalsOf(ctx)
+	if err != nil {
+		return starlark.None, err
 	}
-	localStorage.UnsetGlobal(key)
-	return nil
+	values[key] = value
+	return value, nil
+}
+
+func unsetGlobal(ctx workflow.Context, key string) error {
+	values, err := globalsOf(ctx)
+	delete(values, key)
+	return err
 }

@@ -5,8 +5,8 @@ package scriptworkflow
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -97,14 +97,27 @@ type (
 	}
 )
 
-// initializeFeatureFlags populates the thread-local storage with provided feature flags.
+// ambientFlags are the feature flags of one run, and the names that batch signals may not change.
+type ambientFlags struct {
+	enabled map[string]bool
+	locked  map[string]struct{}
+}
+
+// ambientFlagsFor returns the flags of the run that ctx belongs to. A run starts without any.
+func ambientFlagsFor(ctx workflow.Context) (*ambientFlags, error) {
+	return scriptrt.RunState(ctx, func() *ambientFlags {
+		return &ambientFlags{enabled: make(map[string]bool), locked: make(map[string]struct{})}
+	})
+}
+
+// initializeFeatureFlags gives the run its first feature flags.
 func initializeFeatureFlags(ctx workflow.Context, flags map[string]bool, afterFlagChange ...FeatureFlagSignalCallback) error {
-	tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx)
-	if !ok {
-		return errors.New("cannot initialize feature flags without thread local storage in context")
+	ambient, err := ambientFlagsFor(ctx)
+	if err != nil {
+		return fmt.Errorf("cannot initialize feature flags: %w", err)
 	}
 	for flagName, flagValue := range wfutil.Iterate(flags) {
-		tls.SetFlag(flagName, flagValue)
+		ambient.enabled[flagName] = flagValue
 		v := workflow.GetVersion(ctx, "ambient-feature-flag-metrics", workflow.DefaultVersion, 2)
 		if v != workflow.DefaultVersion {
 			for _, callback := range afterFlagChange {
@@ -116,22 +129,19 @@ func initializeFeatureFlags(ctx workflow.Context, flags map[string]bool, afterFl
 }
 
 func startFeatureFlagListener(ctx workflow.Context, afterFlagChange ...FeatureFlagSignalCallback) error {
-	if _, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); !ok {
-		return errors.New("cannot start feature flag listener without thread local storage in context")
+	ambient, err := ambientFlagsFor(ctx)
+	if err != nil {
+		return fmt.Errorf("cannot start feature flag listener: %w", err)
 	}
 
 	workflow.Go(ctx, func(ctx workflow.Context) {
-		_ = listenForFeatureFlagUpdates(ctx, afterFlagChange...)
+		listenForFeatureFlagUpdates(ctx, ambient, afterFlagChange...)
 	})
 
 	return nil
 }
 
-func listenForFeatureFlagUpdates(ctx workflow.Context, afterFlagChange ...FeatureFlagSignalCallback) error {
-	tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx)
-	if !ok {
-		return errors.New("cannot listen for feature flag updates without thread local storage in context")
-	}
+func listenForFeatureFlagUpdates(ctx workflow.Context, ambient *ambientFlags, afterFlagChange ...FeatureFlagSignalCallback) {
 	signalChan := workflow.GetSignalChannel(ctx, FeatureFlagUpdateSignalName)
 	selector := workflow.NewSelector(ctx)
 
@@ -150,14 +160,14 @@ func listenForFeatureFlagUpdates(ctx workflow.Context, afterFlagChange ...Featur
 			return
 		}
 
-		if tls.IsFlagLockedForWorkflow(update.FlagName) {
+		if _, locked := ambient.locked[update.FlagName]; locked {
 			workflow.GetLogger(ctx).Info("Ignoring feature flag signal: flag is locked by workflow",
 				"flagName", update.FlagName,
 				"enabled", update.Enabled)
 			return
 		}
 
-		tls.SetFlag(update.FlagName, update.Enabled)
+		ambient.enabled[update.FlagName] = update.Enabled
 
 		workflow.GetLogger(ctx).Info("Updated feature flag via signal",
 			"flagName", update.FlagName,
@@ -172,9 +182,9 @@ func listenForFeatureFlagUpdates(ctx workflow.Context, afterFlagChange ...Featur
 	}
 }
 
-// SetupAmbientFeatureFlags initializes the ambient feature flags in TLS and starts
+// SetupAmbientFeatureFlags initializes the ambient feature flags of the run and starts
 // a listener for subsequent updates. If afterFlagChange callbacks are specified,
-// they are invoked after each flag is initialized and after each signal is applied to TLS.
+// they are invoked after each flag is initialized and after each signal is applied.
 func SetupAmbientFeatureFlags(ctx workflow.Context, flags map[string]bool, afterFlagChange ...FeatureFlagSignalCallback) error {
 	v := workflow.GetVersion(ctx, "ambient-feature-flags", workflow.DefaultVersion, 3)
 	if v != workflow.DefaultVersion {
@@ -188,11 +198,10 @@ func SetupAmbientFeatureFlags(ctx workflow.Context, flags map[string]bool, after
 	return nil
 }
 
-// HasAmbientFeatureFlags reports whether the current workflow has ambient
-// feature flags initialized
+// HasAmbientFeatureFlags reports whether ctx belongs to a run, which can have ambient feature flags
 func HasAmbientFeatureFlags(ctx workflow.Context) bool {
-	_, ok := scriptrt.GetThreadLocalStorageFromContext(ctx)
-	return ok
+	_, err := ambientFlagsFor(ctx)
+	return err == nil
 }
 
 // resolveTemporalNamespace resolves the namespace using a fallback chain:
@@ -293,58 +302,62 @@ func StartBatchAmbientFeatureFlagSignal(ctx context.Context, temporalClient clie
 	return &StartBatchSignalResult{JobID: jobID}, nil
 }
 
-// GetAmbientFeatureFlag retrieves a feature flag value from thread local storage.
+// GetAmbientFeatureFlag returns the run's value of a feature flag, false when it has none.
 func GetAmbientFeatureFlag(ctx workflow.Context, flagName string) (bool, error) {
-	tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx)
-	if !ok {
-		return false, errors.New("cannot get feature flags without thread local storage")
+	flags, err := ambientFlagsFor(ctx)
+	if err != nil {
+		return false, fmt.Errorf("cannot get feature flags: %w", err)
 	}
-	return tls.GetFlag(flagName), nil
+	return flags.enabled[flagName], nil
 }
 
-// GetAllAmbientFeatureFlags retrieves all feature flags from thread local storage.
+// GetAllAmbientFeatureFlags returns a copy of the run's feature flags.
 func GetAllAmbientFeatureFlags(ctx workflow.Context) map[string]bool {
-	tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx)
-	if !ok {
+	flags, err := ambientFlagsFor(ctx)
+	if err != nil {
 		return nil
 	}
-	return tls.GetFlags()
+	return maps.Clone(flags.enabled)
 }
 
-// SetAmbientFeatureFlag updates a feature flag value in thread local storage.
+// SetAmbientFeatureFlag changes the run's value of a feature flag.
 func SetAmbientFeatureFlag(ctx workflow.Context, flagName string, enabled bool) error {
-	if tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-		tls.SetFlag(flagName, enabled)
-		return nil
+	flags, err := ambientFlagsFor(ctx)
+	if err != nil {
+		return fmt.Errorf("cannot set feature flags: %w", err)
 	}
-	return errors.New("cannot set feature flags without thread local storage")
+	flags.enabled[flagName] = enabled
+	return nil
 }
 
 // LockAmbientFeatureFlag locks a flag in the calling workflow, preventing batch signals from overwriting it.
 func LockAmbientFeatureFlag(ctx workflow.Context, flagName string) error {
-	if tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-		tls.LockFlagForWorkflow(flagName)
-		return nil
+	flags, err := ambientFlagsFor(ctx)
+	if err != nil {
+		return fmt.Errorf("cannot lock feature flag: %w", err)
 	}
-	return errors.New("cannot lock feature flag without thread local storage")
+	flags.locked[flagName] = struct{}{}
+	return nil
 }
 
 // UnlockAmbientFeatureFlag unlocks a flag in the calling workflow, allowing batch signals to update it again.
 func UnlockAmbientFeatureFlag(ctx workflow.Context, flagName string) error {
-	if tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-		tls.UnlockFlagForWorkflow(flagName)
-		return nil
+	flags, err := ambientFlagsFor(ctx)
+	if err != nil {
+		return fmt.Errorf("cannot unlock feature flag: %w", err)
 	}
-	return errors.New("cannot unlock feature flag without thread local storage")
+	delete(flags.locked, flagName)
+	return nil
 }
 
 // UnlockAllAmbientFeatureFlags unlocks all flags in the calling workflow, allowing batch signals to update them again.
 func UnlockAllAmbientFeatureFlags(ctx workflow.Context) error {
-	if tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
-		tls.UnlockAllFlagsForWorkflow()
-		return nil
+	flags, err := ambientFlagsFor(ctx)
+	if err != nil {
+		return fmt.Errorf("cannot unlock feature flags: %w", err)
 	}
-	return errors.New("cannot unlock feature flags without thread local storage")
+	clear(flags.locked)
+	return nil
 }
 
 // SignalAmbientFeatureFlagInWorkflow sends a feature flag update signal to a specific workflow.
@@ -411,7 +424,7 @@ func CreateAmbientFeatureFlagHook() scriptrt.FunctionHook {
 
 // RegisterAmbientFeatureFlagQueries registers standard queries related to ambient feature flags
 // on the provided workflow context. These include:
-// - "has_ambient_flags": returns whether ambient flags have been initialized
+// - "has_ambient_flags": returns whether the workflow has a run, which can have ambient flags
 // - "ambient_flag": returns the value of a specific ambient flag by name
 // Callers can use this to expose a consistent query surface across workflows that
 // enable ambient feature flags.
