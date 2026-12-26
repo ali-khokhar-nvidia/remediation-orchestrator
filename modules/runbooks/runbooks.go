@@ -21,7 +21,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	report "github.com/dsx-ai-factory/remediation-orchestrator/sdk/testreport"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type ModuleConfig struct {
@@ -407,7 +406,6 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "cluster_config", Doc: "The cluster configuration."},
 			},
 			func(
-				thread *starlark.Thread,
 				clusterID string,
 				artifactoryUser string,
 				newArtifactoryUser string,
@@ -569,7 +567,6 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "image_config", Doc: "The image configuration."},
 			},
 			func(
-				thread *starlark.Thread,
 				host string,
 				org string,
 				team string,
@@ -610,7 +607,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "test_output", Doc: "The created test output."},
 			},
-			func(thread *starlark.Thread, resultType string, resultJSON string) (*TestOutput, error) {
+			func(resultType string, resultJSON string) (*TestOutput, error) {
 				return &TestOutput{
 					ResultType: TestOutputType(resultType),
 					Result:     json.RawMessage(resultJSON),
