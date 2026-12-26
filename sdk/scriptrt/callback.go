@@ -34,14 +34,16 @@ func (c *Callback) Name() string {
 func (c *Callback) Execute(ctx workflow.Context, args map[string]any) (*ExecuteHandle, error) {
 	logger := workflow.GetLogger(ctx)
 	base := WithTemporalThreadModifier(ctx)
-	return executeFn(logger, workflow.GetMetricsHandler(ctx), c.owner.rt, c.fn, args, func(t *starlark.Thread) {
+	return executeFn(starlark.Call, logger, workflow.GetMetricsHandler(ctx), c.owner.rt, c.fn, args, func(t *starlark.Thread) {
 		base(t)
 		setScriptLogger(t, logger, c.owner.name)
 	})
 }
 
-// ExecuteInActivity calls the function on a fresh activity thread.
-func (c *Callback) ExecuteInActivity(ctx context.Context, args map[string]any, modifiers ...ThreadModifier) (*ExecuteHandle, error) {
-	own := func(t *starlark.Thread) { setScriptLogger(t, activity.GetLogger(ctx), c.owner.name) }
-	return ExecuteFnInActivity(ctx, c.owner.rt, c.fn, args, append([]ThreadModifier{own}, modifiers...)...)
+// ExecuteInActivity calls the function on a fresh activity thread. The call stops when ctx ends.
+func (c *Callback) ExecuteInActivity(ctx context.Context, args map[string]any) (*ExecuteHandle, error) {
+	logger := activity.GetLogger(ctx)
+	return executeFn(callUntilDone(ctx), logger, activity.GetMetricsHandler(ctx), c.owner.rt, c.fn, args, func(t *starlark.Thread) {
+		setScriptLogger(t, logger, c.owner.name)
+	})
 }

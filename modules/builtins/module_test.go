@@ -378,7 +378,7 @@ func TestIDFunctionPrints(t *testing.T) {
 	suite.SetLogger(temporallog.NewStructuredLogger(logger))
 	activities := suite.NewTestActivityEnvironment()
 	runID := func(ctx context.Context) error {
-		_, idErr := repair.ExecuteIDFnInActivity(ctx, &scriptrt.Args{})
+		_, idErr := repair.ExecuteIDFnOutsideWorkflow(ctx, &scriptrt.Args{})
 		return idErr
 	}
 	activities.RegisterActivity(runID)

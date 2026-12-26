@@ -466,10 +466,6 @@ func (m *Maestro) prepareLoadedWorkflowExecution(ctx context.Context, req Workfl
 	if authoritativeWorkflowID && strings.TrimSpace(req.WorkflowID) == "" {
 		return nil, fmt.Errorf("authoritative workflow ID must not be empty")
 	}
-	// The workflow ID function runs with the activity logger and metrics.
-	if !activity.IsActivity(ctx) {
-		return nil, errors.New("loaded workflow definition needs an activity context")
-	}
 	// The definition was loaded in the tenant's active config, so a pinned
 	// config would silently compile against a different config.
 	if !req.ConfigRef.IsZero() {
@@ -494,7 +490,7 @@ func (m *Maestro) prepareLoadedWorkflowExecution(ctx context.Context, req Workfl
 
 	wfID := req.WorkflowID
 	if req.Workflow.IDFn != nil && !authoritativeWorkflowID {
-		retVal, err := req.Workflow.ExecuteIDFnInActivity(ctx, args)
+		retVal, err := req.Workflow.ExecuteIDFnOutsideWorkflow(ctx, args)
 		if err != nil {
 			return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", req.WorkflowName, err)
 		}
@@ -633,7 +629,7 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 		// TODO[ian, nico]: unify this handling and create temp workflows for all cases
 		switch c := ctx.(type) {
 		case context.Context:
-			retVal, err := session.Execute(wf.IDFn, args)
+			retVal, err := wf.ExecuteIDFnOutsideWorkflow(c, args)
 			if err != nil {
 				return nil, fmt.Errorf("failed to execute ID function for workflow %s: %w", workflowName, err)
 			}

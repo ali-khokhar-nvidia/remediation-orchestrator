@@ -17,8 +17,6 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/telemetry"
@@ -69,8 +67,8 @@ type Maestro struct {
 	cancelWorkflowsFn                   temporalutil.ExecuteActivityFunc[cancelWorkflowsArgs, cancelWorkflowsResult]
 }
 
-// NewMinimal returns a *Maestro suitable for invoking ExecuteWorkflow and
-// ExecuteFn from a context that carries a Temporal client.
+// NewMinimal returns a *Maestro suitable for invoking ExecuteWorkflow
+// from a context that carries a Temporal client.
 // Activity-registered closures (executeWorkflowFn, etc.) are unset, which is
 // fine because those are only used by the workflow-context paths
 // (ExecuteWorkflowFromWorkflow, ExecuteChildWorkflow).
@@ -512,22 +510,6 @@ func CreateOrUpdateWorkflowSchedule(ctx context.Context, tc client.Client, tenan
 			},
 		},
 	})
-}
-
-// ExecuteFn calls fn from an activity in the calling tenant's runtime.
-func (m *Maestro) ExecuteFn(ctx context.Context, fn *starlark.Function, argsMap map[string]any) (*scriptrt.ExecuteHandle, error) {
-	return m.ExecuteFnWithThreadModifiers(ctx, fn, argsMap)
-}
-
-// ExecuteFnWithThreadModifiers is ExecuteFn with threadModifiers applied to
-// the call's thread, so a caller can opt into behaviour such as cancellation
-func (m *Maestro) ExecuteFnWithThreadModifiers(ctx context.Context, fn *starlark.Function, argsMap map[string]any, threadModifiers ...scriptrt.ThreadModifier) (*scriptrt.ExecuteHandle, error) {
-	tenantUUID := tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID).String()
-	rt, err := m.runtimeForTenant(ctx, tenantUUID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve runtime for tenant %q: %w", tenantUUID, err)
-	}
-	return scriptrt.ExecuteFnInActivity(ctx, rt, fn, argsMap, threadModifiers...)
 }
 
 const (

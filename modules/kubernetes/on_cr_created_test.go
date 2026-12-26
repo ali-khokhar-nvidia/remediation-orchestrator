@@ -249,14 +249,18 @@ func TestOnCRCreatedDispatchAndBinding(t *testing.T) {
 		{name: "existing workflow", duplicate: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rt, _, entry := crCallbackScript(t, "nvsentinel.nvidia.com", "v1alpha1", "validationrequests", tc.identity)
+			rt, session, entry := crCallbackScript(t, "nvsentinel.nvidia.com", "v1alpha1", "validationrequests", tc.identity)
 			opts, err := scriptrt.GetEntrypointOpt[onCRCreatedOpts](entry, "opts")
 			if err != nil {
 				t.Fatal(err)
 			}
 			var requests []core.WorkflowExecutionRequest
 			a := &Activities{store: &recordingEntrypointStore{entrypoints: []*scriptrt.Entrypoint{entry}}, executeWorkflow: func(ctx context.Context, req core.WorkflowExecutionRequest) (client.WorkflowRun, error) {
-				if _, callErr := scriptrt.ExecuteFnInActivity(ctx, rt, req.Workflow.MainFn, req.Args); callErr != nil {
+				args, argsErr := scriptrt.NewArgsFromMap(rt, req.Workflow.MainFn, req.Args)
+				if argsErr != nil {
+					return nil, argsErr
+				}
+				if _, callErr := session.Execute(req.Workflow.MainFn, args); callErr != nil {
 					return nil, callErr
 				}
 				requests = append(requests, req)
