@@ -40,18 +40,18 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 )
 
 func TestWaitForNodeStateTimeoutCallback(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		retry     bool
+		retry     starlark.Value
 		wantCalls int32
 		wantErr   string
 	}{
-		{name: "true retries", retry: true, wantCalls: 2},
-		{name: "false stops", retry: false, wantCalls: 1, wantErr: `timeout waiting for node "node-1" to reach a desired state`},
+		{name: "true retries", retry: starlark.True, wantCalls: 2},
+		{name: "false stops", retry: starlark.False, wantCalls: 1, wantErr: `timeout waiting for node "node-1" to reach a desired state`},
+		{name: "another value fails", retry: starlark.String("yes"), wantCalls: 1, wantErr: "retry function must return bool, got starlark.String"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			testSuite := &testsuite.WorkflowTestSuite{}
@@ -76,24 +76,17 @@ func TestWaitForNodeStateTimeoutCallback(t *testing.T) {
 				),
 			}
 
-			thread := &starlark.Thread{Name: "wait_for_node_state timeout test"}
-			globals, err := starlark.ExecFileOptions(&syntax.FileOptions{}, thread, "test.star", fmt.Sprintf(`
-def retry(node_id):
-    return node_id == "node-1" and %s
-`, map[bool]string{true: "True", false: "False"}[tc.retry]), nil)
-			if err != nil {
-				t.Fatalf("failed to create retry function: %v", err)
+			retry := func(_ workflow.Context, args ...any) (starlark.Value, error) {
+				if len(args) != 1 || args[0] != "node-1" {
+					t.Errorf("retry function got %v, want node-1", args)
+				}
+				return tc.retry, nil
 			}
-			retryTimeoutFn, ok := globals["retry"].(*starlark.Function)
-			if !ok {
-				t.Fatalf("retry has type %T, want *starlark.Function", globals["retry"])
-			}
-
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				return sm.waitForNodeState(ctx, "node-1", []string{"IDLE"}, []string{"NOT_RESPONDING"}, "30m", retryTimeoutFn, thread)
+				return sm.waitForNodeState(ctx, "node-1", []string{"IDLE"}, []string{"NOT_RESPONDING"}, "30m", retry)
 			})
 
-			err = env.GetWorkflowError()
+			err := env.GetWorkflowError()
 			if tc.wantErr == "" && err != nil {
 				t.Fatalf("workflow returned error: %v", err)
 			}

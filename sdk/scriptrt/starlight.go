@@ -1312,7 +1312,7 @@ func toStarType(rt *Runtime, t string) (string, error) {
 		switch split[0] {
 		case "starlark":
 			switch split[1] {
-			case "Function", "Callable", "Int", "Float", "Bool", "String", "Bytes", "IterableMapping", "Iterable":
+			case "Function", "Int", "Float", "Bool", "String", "Bytes", "IterableMapping", "Iterable":
 				return strings.ToLower(split[1]), nil
 			case "Dict":
 				return "dict[any:any]", nil

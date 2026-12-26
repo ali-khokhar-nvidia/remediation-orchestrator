@@ -7,7 +7,6 @@ import (
 	"regexp"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // DrainReasonTagMap represents the parsed drain reason tags as a map where keys are tag names
@@ -113,7 +112,7 @@ func (p *ParsedDrainReason) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "present", Doc: "True if the tag is present, false otherwise"},
 			},
-			func(thread *starlark.Thread, tag string) (bool, error) {
+			func(tag string) (bool, error) {
 				return p.HasTag(tag), nil
 			},
 		),
@@ -125,7 +124,7 @@ func (p *ParsedDrainReason) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "present", Doc: "True if any of the tags are present, false otherwise"},
 			},
-			func(thread *starlark.Thread, tags []string) (bool, error) {
+			func(tags []string) (bool, error) {
 				return p.HasAnyTag(tags...), nil
 			},
 		),
@@ -137,7 +136,7 @@ func (p *ParsedDrainReason) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "present", Doc: "True if all of the tags are present, false otherwise"},
 			},
-			func(thread *starlark.Thread, tags []string) (bool, error) {
+			func(tags []string) (bool, error) {
 				return p.HasAllTags(tags...), nil
 			},
 		),
@@ -147,7 +146,7 @@ func (p *ParsedDrainReason) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "tags", Doc: "List of all tag names"},
 			},
-			func(thread *starlark.Thread) ([]string, error) {
+			func() ([]string, error) {
 				return p.GetTags(), nil
 			},
 		),
@@ -159,7 +158,7 @@ func (p *ParsedDrainReason) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "valid", Doc: "True if all present tags are in the allowed list, false otherwise"},
 			},
-			func(thread *starlark.Thread, allowedTags []string) (bool, error) {
+			func(allowedTags []string) (bool, error) {
 				return p.HasOnlyTagsFrom(allowedTags), nil
 			},
 		),

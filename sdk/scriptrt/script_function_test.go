@@ -260,7 +260,7 @@ func (m takesFunction) Bindings() StarDict {
 	return StarDict{"take": MakeStarFn("Take a function.", []Param{{Name: "fn", Doc: "The function.", Optional: m.defaults != nil, Default: m.defaults}}, nil, m.fn)}
 }
 
-// A script function has one Go type, so any other function type stops startup.
+// ScriptRT hands a script's function over as a Go function of this one type.
 func TestScriptFunctionParamTypes(t *testing.T) {
 	for name, tt := range map[string]struct {
 		fn   any
@@ -270,6 +270,7 @@ func TestScriptFunctionParamTypes(t *testing.T) {
 		"function or value":   {fn: func(workflow.Context, FuncOrValue) error { return nil }},
 		"dict":                {fn: func(workflow.Context, Dict) error { return nil }},
 		"other function type": {func(func(workflow.Context) error) error { return nil }, "unknown"},
+		"Starlark callable":   {func(workflow.Context, starlark.Callable) error { return nil }, "unknown"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := NewRuntime(slogt.New(t)).LoadModules(NewModules(WithModule("m", takesFunction{fn: tt.fn})))
