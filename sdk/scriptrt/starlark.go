@@ -136,6 +136,20 @@ func AllowDuringValidation() StarFnOption {
 	}
 }
 
+// AllowOutsideWorkflow lets a function that lists workflow.Context also run where there is
+// none, such as in an activity. The function gets a nil context there and has to check for it.
+//
+// A script never has a workflow.Context while it loads, even when it loads inside a workflow.
+// What the function reads then is not recorded, and a replay reads it again. The configuration
+// of the default tenant can be a newer one by then. That of any other tenant is recorded.
+//
+// To run while a script is only validated, the function needs AllowDuringValidation too.
+func AllowOutsideWorkflow() StarFnOption {
+	return func(fn *starFn) {
+		fn.inputs.workflowOptional = true
+	}
+}
+
 func (s *starFn) SourceLocation() SourceLocation {
 	pc := s.gofn.Pointer()
 	fn := runtime.FuncForPC(pc)
@@ -162,10 +176,12 @@ func (s *starFn) Doc() string {
 // supplied by the script. Only the latter have Starlark names and defaults.
 type starFnInputs struct {
 	workflow bool
-	thread   bool
-	declarer bool
-	logger   bool
-	explicit []reflect.Type
+	// workflowOptional hands over a nil context instead of refusing the call.
+	workflowOptional bool
+	thread           bool
+	declarer         bool
+	logger           bool
+	explicit         []reflect.Type
 }
 
 func parseStarFnInputs(fn reflect.Type) starFnInputs {
@@ -197,6 +213,10 @@ func parseStarFnInputs(fn reflect.Type) starFnInputs {
 func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 	if s.gofn.IsNil() || s.gofn.Type().IsVariadic() {
 		return nil, fmt.Errorf("expected a non-nil, non-variadic Go function")
+	}
+
+	if s.inputs.workflowOptional && (!s.inputs.workflow || s.inputs.declarer) {
+		return nil, fmt.Errorf("AllowOutsideWorkflow is for a function that lists workflow.Context and no *Declarer")
 	}
 
 	nDeprecated := 0
@@ -249,8 +269,8 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 		if t == reflect.TypeFor[*starlark.Thread]() || t == reflect.TypeFor[workflow.Context]() {
 			return nil, fmt.Errorf("implicit parameter %s must precede script arguments", t)
 		}
-		if canHoldFunction(t) && (!s.inputs.workflow || s.inputs.declarer) {
-			return nil, fmt.Errorf("param %s: a %s only works in a workflow, so the function must list workflow.Context and no *Declarer. Use *Callback for a function that runs later", param.Name, t)
+		if canHoldFunction(t) && (!s.inputs.workflow || s.inputs.workflowOptional || s.inputs.declarer) {
+			return nil, fmt.Errorf("param %s: a %s only works in a workflow, so the function must list workflow.Context and no *Declarer, without AllowOutsideWorkflow. Use *Callback for a function that runs later", param.Name, t)
 		}
 		if param.Optional {
 			seenOptional = true
@@ -384,6 +404,7 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //
 //   - A pure function needs only its script arguments and may take no arguments.
 //   - A function that works in a workflow requests workflow.Context as its first parameter.
+//     With AllowOutsideWorkflow it also works without one, such as while a script loads.
 //   - Some older functions request *starlark.Thread instead, or as the second parameter. Do not
 //     copy them.
 //   - A function that declares a workflow or a trigger requests *Declarer before its script
@@ -395,7 +416,8 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - Document the script arguments in order, omitting the implicit parameters.
 //   - Optional parameters must come after required parameters.
 //   - Use Function for a script's function that is called right away. Use FuncOrValue or Dict
-//     when a script can pass functions and plain values. All three need workflow.Context.
+//     when a script can pass functions and plain values. All three need workflow.Context, and
+//     none works with AllowOutsideWorkflow.
 //   - Use *Callback for functions registered during file evaluation and invoked later.
 //   - An optional Function or *Callback defaults to nil and accepts None.
 //   - Optional parameters must provide default values except for functions, FuncOrValue and starlark.Callable.

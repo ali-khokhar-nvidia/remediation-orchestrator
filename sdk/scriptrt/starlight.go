@@ -687,10 +687,11 @@ func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, 
 	}
 	if inputs.workflow {
 		ctx, ok := TemporalWorkflowContextFromThread(thread)
-		if !ok {
+		if !ok && !inputs.workflowOptional {
 			return nil, nil, fmt.Errorf("cannot call %s from outside temporal workflow", name)
 		}
-		args = slices.Insert(args, 0, reflect.ValueOf(ctx))
+		// Through a pointer, because reflect.ValueOf(nil) has no type.
+		args = slices.Insert(args, 0, reflect.ValueOf(&ctx).Elem())
 	}
 	return args, declarer, nil
 }
