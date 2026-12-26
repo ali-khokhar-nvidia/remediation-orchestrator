@@ -51,6 +51,9 @@ func NewRecycler(cfg Config) *Recycler {
 // calling process group, so that whatever stops the group stops the server too.
 // The caller owns Close and must close database clients first.
 func (r *Recycler) Start(ctx context.Context) (*Instance, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	data, err := r.take()
 	if err != nil {
 		return nil, fmt.Errorf("copy PostgreSQL template: %w", err)

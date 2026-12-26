@@ -4,6 +4,8 @@
 package postgres
 
 import (
+	"context"
+	"errors"
 	"io/fs"
 	"maps"
 	"os"
@@ -87,6 +89,41 @@ func TestDataDirectoryRestoreKeepsUnchangedFiles(t *testing.T) {
 	}
 	if !os.SameFile(before, after) {
 		t.Error("restoring one file also replaced a file that did not change")
+	}
+}
+
+func TestCloseRetriesFailedRelease(t *testing.T) {
+	failure := errors.New("disk full")
+	calls := 0
+	instance := &Instance{release: func() error {
+		if calls++; calls == 1 {
+			return failure
+		}
+		return nil
+	}}
+	for i, want := range []error{failure, nil, nil} {
+		if err := instance.Close(); !errors.Is(err, want) {
+			t.Errorf("Close %d returned %v, want %v", i+1, err, want)
+		}
+	}
+	if calls != 2 {
+		t.Errorf("released %d times, want 2", calls)
+	}
+}
+
+func TestRecyclerStartStopsBeforeCopyingWhenCanceled(t *testing.T) {
+	directory := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	recycler := NewRecycler(Config{TemplatePath: t.TempDir(), TempDir: directory})
+	if _, err := recycler.Start(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("Start returned %v, want context.Canceled", err)
+	}
+	if recycler.idle != nil {
+		t.Error("Start kept a directory")
+	}
+	if entries, err := os.ReadDir(directory); err != nil || len(entries) != 0 {
+		t.Errorf("Start left %v (%v), want an empty directory", entries, err)
 	}
 }
 

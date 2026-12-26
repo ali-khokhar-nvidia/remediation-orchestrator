@@ -160,7 +160,7 @@ func (instance *Instance) Stop() (string, error) {
 	return filepath.Join(instance.directory, "data"), nil
 }
 
-// Close preserves data if shutdown fails, allowing the owner to retry safely.
+// Close preserves data if shutdown or release fails, allowing the owner to retry safely.
 func (instance *Instance) Close() error {
 	instance.mu.Lock()
 	defer instance.mu.Unlock()
@@ -173,9 +173,11 @@ func (instance *Instance) Close() error {
 		instance.stopped = true
 	}
 	if instance.release != nil {
-		release := instance.release
+		if err := instance.release(); err != nil {
+			return err
+		}
 		instance.release = func() error { return nil }
-		return release()
+		return nil
 	}
 	if err := os.RemoveAll(instance.directory); err != nil {
 		return fmt.Errorf("remove PostgreSQL directory: %w", err)
