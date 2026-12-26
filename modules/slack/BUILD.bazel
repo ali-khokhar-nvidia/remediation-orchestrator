@@ -57,7 +57,6 @@ go_test(
         "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/worker/workertest",
-        "//third_party/starlark-go/starlark",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_temporal_go_sdk//activity",
         "@io_temporal_go_sdk//temporal",

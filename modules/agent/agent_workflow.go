@@ -67,6 +67,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 
 	tls := scriptrt.NewThreadLocalStorage("", "")
 	ctx = scriptrt.WithThreadLocalStorageInContext(ctx, tls)
+	ctx = scriptrt.WithFunctionHooks(ctx, mod.functionHooks...)
 
 	// Build tools map
 	toolsMap := make(map[string]*RegisteredTool)
@@ -76,7 +77,6 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 
 	// Initialize REPL
 	unwrappedParams := unwrapDurableValues(args)
-	threadModifiers := []scriptrt.ThreadModifier{scriptrt.WithTemporalThreadModifier(ctx), scriptrt.WithFunctionHooks(mod.functionHooks...)}
 	if workflow.GetVersion(ctx, agentAmbientFeatureFlagsVersionKey, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		initialFeatureFlags := args.InitialFeatureFlags
 		if initialFeatureFlags == nil {
@@ -101,9 +101,9 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 			mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", desc, 1, workflowStartTime, recordedAgentUsage("", 0, 0))
 			return &AgentWorkflowResults{Choice: "ERROR", Description: desc, TotalErrors: 1}
 		}
-		threadModifiers = append(threadModifiers, scriptrt.WithFunctionHooks(scriptworkflow.CreateAmbientFeatureFlagHook()))
+		ctx = scriptrt.WithFunctionHooks(ctx, scriptworkflow.CreateAmbientFeatureFlagHook())
 	}
-	repl := scriptrt.NewREPLSession(mod.runtime, nil, threadModifiers...)
+	repl := scriptrt.NewREPLSession(mod.runtime, nil)
 	execOpts := []scriptrt.REPLExecuteOption{
 		scriptrt.WithExtraBuiltin("choose", choose),
 		scriptrt.WithExtraBuiltin("param", paramFn(unwrappedParams)),
@@ -139,7 +139,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 	}
 
 	// Preload tools
-	if err := mod.preloadTools(repl, args.Tools, execOpts...); err != nil {
+	if err := mod.preloadTools(ctx, repl, args.Tools, execOpts...); err != nil {
 		mod.recordChoiceMade(ctx, "ERROR", 0)
 		mod.recordCompletion(ctx, enableIndexing, wfID, runID, "ERROR", fmt.Sprintf("Failed to preload tools: %v", err), 1, workflowStartTime, recordedAgentUsage("", 0, 0))
 		return &AgentWorkflowResults{Choice: "ERROR", Description: fmt.Sprintf("Failed to preload tools: %v", err), TotalErrors: 1, AgentLabel: agentLabel}
@@ -337,9 +337,9 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 		var execErr error
 
 		if validateResult.IsExpression {
-			val, output, execErr = repl.Execute(validateResult.Expression, execOpts...)
+			val, output, execErr = repl.Execute(ctx, validateResult.Expression, execOpts...)
 		} else {
-			val, output, execErr = repl.Execute(result.StarlarkCode, execOpts...)
+			val, output, execErr = repl.Execute(ctx, result.StarlarkCode, execOpts...)
 		}
 		execDuration := int(workflow.Now(ctx).Sub(execStart).Milliseconds())
 
@@ -514,10 +514,10 @@ func extractToolNames(tools []RegisteredTool) []string {
 	return names
 }
 
-func (mod *Module) preloadTools(repl *scriptrt.REPLSession, tools []RegisteredTool, execOpts ...scriptrt.REPLExecuteOption) error {
+func (mod *Module) preloadTools(ctx workflow.Context, repl *scriptrt.REPLSession, tools []RegisteredTool, execOpts ...scriptrt.REPLExecuteOption) error {
 	for _, tool := range tools {
 		if tool.ToolType == ToolTypeFunction {
-			if err := repl.Define(tool.Source, execOpts...); err != nil {
+			if err := repl.Define(ctx, tool.Source, execOpts...); err != nil {
 				return fmt.Errorf("failed to load tool %s: %w", tool.Name, err)
 			}
 		}

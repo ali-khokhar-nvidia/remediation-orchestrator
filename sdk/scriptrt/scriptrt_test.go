@@ -369,7 +369,7 @@ def main():
 			t.Fatal("expected no error, got none")
 		}
 
-		_, err = ses.Execute(ses.globals["main"], &Args{}, WithTemporalThreadModifier(ctx))
+		_, err = ses.Execute(ctx, ses.globals["main"], &Args{})
 		if err != nil {
 			t.Fatalf("expected no error, got %s", err.Error())
 		}
@@ -424,7 +424,7 @@ def main():
 		if err != nil {
 			return err
 		}
-		_, err = ses.Execute(ses.globals["main"], &Args{}, WithTemporalThreadModifier(ctx))
+		_, err = ses.Execute(ctx, ses.globals["main"], &Args{})
 		return err
 	})
 
@@ -497,7 +497,7 @@ register(greet)`
 	}
 
 	args := &Args{}
-	if _, err := s.Execute(recordedF, args); err != nil {
+	if _, err := s.Execute(nil, recordedF, args); err != nil {
 		t.Errorf("Expected no error, got: %v", err)
 	}
 
@@ -633,7 +633,7 @@ register(test_things)
 		t.Fatal(err)
 	}
 
-	_, err = s.Execute(recordedF, &Args{})
+	_, err = s.Execute(nil, recordedF, &Args{})
 	if err != nil {
 		t.Fatalf("failed to execute test_things() starlark function: %v", err)
 	}
@@ -918,10 +918,10 @@ scriptrt.print_string_enum(scriptrt.SOME_STRING_ENUM)
 	}
 }
 
-// TestRuntime_ThreadLocalHook tests setting the hook via a ThreadModifier
+// TestRuntime_ThreadLocalHook tests setting the hook for one call
 func TestRuntime_ThreadLocalHook(t *testing.T) {
 	var hookLog bytes.Buffer
-	hook := func(funcName string, thread *starlark.Thread, args starlark.Tuple, kwargs []starlark.Tuple, position string) error {
+	hook := func(_ workflow.Context, funcName string, args starlark.Tuple, kwargs []starlark.Tuple, position string) error {
 		fmt.Fprintf(&hookLog, "Hook called for: %s, Args: %s\n", funcName, args.String())
 		return nil
 	}
@@ -973,8 +973,8 @@ hooktest3.register(main)
 		t.Fatal("Main function was not registered")
 	}
 
-	// Execute WITHOUT the hook modifier first
-	_, err = s.Execute(recordedF, &Args{})
+	// Execute without the hook first
+	_, err = s.Execute(nil, recordedF, &Args{})
 	if err != nil {
 		t.Fatalf("Execute failed: %v", err)
 	}
@@ -985,10 +985,14 @@ hooktest3.register(main)
 		t.Fatalf("Hook log should be empty after first execution, got: %s", hookLog.String())
 	}
 
-	// Execute WITH the hook modifier
+	// Execute with the hook
 	called = false
-	_, err = s.Execute(recordedF, &Args{}, WithFunctionHooks(hook)) // Pass the modifier
-	if err != nil {
+	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		_, err := s.Execute(WithFunctionHooks(ctx, hook), recordedF, &Args{})
+		return err
+	})
+	if err := env.GetWorkflowError(); err != nil {
 		t.Fatalf("Execute with hook failed: %v", err)
 	}
 	if !called {
@@ -1087,7 +1091,7 @@ def main():
 		if err != nil {
 			t.Fatalf("expected no error, got %v", err)
 		}
-		_, err = ses.Execute(ses.globals["main"], &Args{}, WithTemporalThreadModifier(ctx))
+		_, err = ses.Execute(ctx, ses.globals["main"], &Args{})
 		if err == nil {
 			t.Fatal("unexpected success")
 		}
@@ -1273,7 +1277,7 @@ def test_function(required_arg, optional_arg=None):
 			return fmt.Errorf("couldn't create fn args from map: %w", err)
 		}
 		// Execute the main function
-		handle, err := ses.Execute(mainFn, fnArgs, WithTemporalThreadModifier(ctx))
+		handle, err := ses.Execute(ctx, mainFn, fnArgs)
 		if err != nil {
 			return fmt.Errorf("failed to execute main function: %w", err)
 		}
@@ -1397,7 +1401,7 @@ def main():
 		}
 
 		// Execute the main function
-		handle, err := ses.Execute(mainFn, &Args{}, WithTemporalThreadModifier(ctx))
+		handle, err := ses.Execute(ctx, mainFn, &Args{})
 		if err != nil {
 			return fmt.Errorf("failed to execute main function: %w", err)
 		}

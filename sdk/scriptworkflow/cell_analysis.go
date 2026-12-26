@@ -37,9 +37,9 @@ type CellAnalysisHooks struct {
 func NewCellAnalysisHooks() *CellAnalysisHooks {
 	h := &CellAnalysisHooks{}
 
-	h.PreCallHook = func(fnName string, thread *starlark.Thread, args starlark.Tuple, kwargs []starlark.Tuple, position string) error {
+	h.PreCallHook = func(ctx workflow.Context, fnName string, _ starlark.Tuple, _ []starlark.Tuple, position string) error {
 		h.events = append(h.events, CellEvent{
-			TemporalTimestamp: temporalTimestamp(thread),
+			TemporalTimestamp: temporalTimestamp(ctx),
 			EventType:         EventTypeFunctionCall,
 			FunctionName:      fnName,
 			Position:          position,
@@ -47,7 +47,7 @@ func NewCellAnalysisHooks() *CellAnalysisHooks {
 		return nil
 	}
 
-	h.PostCallHook = func(fnName string, thread *starlark.Thread, _ starlark.Value, funcErr error) {
+	h.PostCallHook = func(ctx workflow.Context, fnName string, _ starlark.Value, funcErr error) {
 		eventType := EventTypeFunctionReturn
 		errMsg := ""
 		if funcErr != nil {
@@ -55,7 +55,7 @@ func NewCellAnalysisHooks() *CellAnalysisHooks {
 			errMsg = funcErr.Error()
 		}
 		h.events = append(h.events, CellEvent{
-			TemporalTimestamp: temporalTimestamp(thread),
+			TemporalTimestamp: temporalTimestamp(ctx),
 			EventType:         eventType,
 			FunctionName:      fnName,
 			ErrorMessage:      errMsg,
@@ -69,13 +69,10 @@ func (h *CellAnalysisHooks) Events() []CellEvent {
 	return h.events
 }
 
-// temporalTimestamp returns workflow.Now() from the Starlark thread's Temporal context.
-// Zero when no workflow context is available (e.g. in tests).
-func temporalTimestamp(thread *starlark.Thread) time.Time {
-	if thread != nil {
-		if wctx, ok := scriptrt.TemporalWorkflowContextFromThread(thread); ok {
-			return workflow.Now(wctx)
-		}
+// temporalTimestamp returns workflow.Now(), or zero when no workflow context is available (e.g. in tests).
+func temporalTimestamp(ctx workflow.Context) time.Time {
+	if ctx == nil {
+		return time.Time{}
 	}
-	return time.Time{}
+	return workflow.Now(ctx)
 }

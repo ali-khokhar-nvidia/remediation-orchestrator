@@ -376,7 +376,7 @@ def main():
 			env := suite.NewTestWorkflowEnvironment()
 			env.RegisterActivityWithOptions(m.activities.graphql, activity.RegisterOptions{Name: "nautobot/graphql"})
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				_, executeErr := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+				_, executeErr := session.Execute(ctx, main, &scriptrt.Args{})
 				return executeErr
 			})
 			err = env.GetWorkflowError()

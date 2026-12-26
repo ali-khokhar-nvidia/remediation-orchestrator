@@ -152,7 +152,7 @@ func executeRackBinding(t *testing.T, env *testsuite.TestWorkflowEnvironment, m 
 		if err != nil {
 			return fmt.Errorf("get main: %w", err)
 		}
-		handle, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		handle, err := session.Execute(ctx, main, &scriptrt.Args{})
 		if err != nil {
 			return fmt.Errorf("execute rack binding: %w", err)
 		}

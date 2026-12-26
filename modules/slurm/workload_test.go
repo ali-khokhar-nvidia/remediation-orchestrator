@@ -450,7 +450,7 @@ func (f *inspectionFixture) runStarlark(t *testing.T, contents string) {
 		if err != nil {
 			return nil, err
 		}
-		result, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(tenantcontext.WithTenantUUID(ctx, tenant.DefaultTenantUUID.String())))
+		result, err := session.Execute(tenantcontext.WithTenantUUID(ctx, tenant.DefaultTenantUUID.String()), main, &scriptrt.Args{})
 		if err != nil {
 			return nil, err
 		}

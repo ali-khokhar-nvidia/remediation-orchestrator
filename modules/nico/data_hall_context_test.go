@@ -124,19 +124,19 @@ hasattr(halls[0], "client_secret") == False or fail("credentials exposed")
 			}
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-				if _, _, err := repl.Execute(check); err != nil {
+				repl := scriptrt.NewREPLSession(rt, nil)
+				if _, _, err := repl.Execute(ctx, check); err != nil {
 					return err
 				}
 				for _, field := range []string{"name", "rest_enabled", "grpc_enabled", "preferred_api"} {
-					if _, _, err := repl.Execute("halls[0]." + field + " = None"); err == nil {
+					if _, _, err := repl.Execute(ctx, "halls[0]."+field+" = None"); err == nil {
 						return fmt.Errorf("context field %s is mutable", field)
 					}
 				}
-				if _, _, err := repl.Execute("halls.append(None)"); err != nil {
+				if _, _, err := repl.Execute(ctx, "halls.append(None)"); err != nil {
 					return err
 				}
-				_, _, err := repl.Execute(check)
+				_, _, err := repl.Execute(ctx, check)
 				return err
 			})
 			if err := env.GetWorkflowError(); err != nil {
@@ -186,8 +186,8 @@ func TestDataHallContextsReplayAfterConfigurationChanges(t *testing.T) {
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	replayer := worker.NewWorkflowReplayer()
 	replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
-		repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-		_, _, err := repl.Execute(`
+		repl := scriptrt.NewREPLSession(rt, nil)
+		_, _, err := repl.Execute(ctx, `
 halls = nico.get_data_hall_contexts()
 len(halls) == 1 or fail("lost original hall")
 halls[0].name == "original" or fail("name changed")
@@ -242,7 +242,7 @@ func runDataHallContextScript(t *testing.T, mod *Module, env *testsuite.TestWork
 		if err != nil {
 			return err
 		}
-		_, err = session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err = session.Execute(ctx, main, &scriptrt.Args{})
 		return err
 	})
 	return env.GetWorkflowError()

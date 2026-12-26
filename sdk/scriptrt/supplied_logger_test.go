@@ -73,7 +73,7 @@ func TestLoadSuppliesScriptLogger(t *testing.T) {
 
 func TestREPLSuppliesItsLogger(t *testing.T) {
 	rt, output := loggingRuntime(t)
-	if _, _, err := NewREPLSession(rt, nil).Execute(`note("typed")`); err != nil {
+	if _, _, err := NewREPLSession(rt, nil).Execute(nil, `note("typed")`); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(output.String(), "msg=typed session=repl") {
@@ -91,7 +91,7 @@ func TestREPLInWorkflowLogsToTheWorkflow(t *testing.T) {
 		source := func(context.Context, string) (*Script, error) {
 			return &Script{Name: "shared.star", Contents: "note(\"loading\")\nready = True\n"}, nil
 		}
-		_, _, err := NewREPLSession(rt, source, WithTemporalThreadModifier(ctx)).Execute("load(\"shared.star\", \"ready\")\nnote(\"typed\")")
+		_, _, err := NewREPLSession(rt, source).Execute(ctx, "load(\"shared.star\", \"ready\")\nnote(\"typed\")")
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {

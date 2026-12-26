@@ -71,6 +71,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 	// Execute the script in an isolated session so it can't mutate the importer session state.
 	loadedSession := &Session{
 		rt:                 s.rt,
+		logger:             executionOf(thread).logger,
 		script:             loadedScript,
 		entrypoints:        make(map[string]*Entrypoint),
 		workflows:          make(map[string]*Workflow),
@@ -80,14 +81,6 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 		depScriptLoader:    sl,
 		print:              s.print,
 	}
-
-	if loadedSession.InWorkflow() {
-		loadedSession.logger = s.logger.With("loaded_script", scriptName)
-	} else {
-		loadedSession.logger = s.rt.logger.With("loaded_script", scriptName)
-	}
-
-	loadedSession.importer, _ = thread.Local(loggerKey).(scriptLogger)
 
 	if err := loadedSession.executeGlobal(); err != nil {
 		return nil, err

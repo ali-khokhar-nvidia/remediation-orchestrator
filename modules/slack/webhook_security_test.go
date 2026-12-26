@@ -25,7 +25,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestWebhookDestinationsMustBeConfigured(t *testing.T) {
@@ -79,9 +78,7 @@ func TestWebhookDestinationsMustBeConfigured(t *testing.T) {
 					env := suite.NewTestWorkflowEnvironment()
 					env.RegisterActivityWithOptions(w.Activities["slack/send_message"], activity.RegisterOptions{Name: "slack/send_message"})
 					env.ExecuteWorkflow(func(ctx workflow.Context) error {
-						thread := &starlark.Thread{}
-						thread.SetLocal("temporal-context", ctx)
-						_, sendErr := module.sendMessageFunc(thread, "test message", tc.channel, "", false, false)
+						_, sendErr := module.sendMessageFunc(ctx, "test message", tc.channel, "", false, false)
 						return sendErr
 					})
 					err = env.GetWorkflowError()

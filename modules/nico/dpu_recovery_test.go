@@ -551,17 +551,17 @@ func TestDpuRecoveryStarlarkEvidenceCompletesOnlyOnSuccess(t *testing.T) {
 			env.RegisterWorkflowWithOptions(m.dpuRecoveryObserver, workflow.RegisterOptions{Name: dpuRecoveryObserverName})
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", m), scriptrt.WithModule("claim", claims)))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-				_, _, err := repl.Execute(`
+				repl := scriptrt.NewREPLSession(rt, nil)
+				_, _, err := repl.Execute(ctx, `
 def main():
     policy = nico.dpu_recovery_policy("approved-contract", ["Ready"], ["Ready"], "dpu-health", ["network-ready"], "10s", "1s", "2s", "3s", dpu_down_states=["Down"])
-    action = "` + tt.action + `"
+    action = "`+tt.action+`"
     receipt = None
     versions = {}
     if action == "firmware":
         receipt = nico.dpu_reprovision_set("dh1", "host-1", "dpu-1", site_id="site-1", incident_key="incident-1")
         versions = {"nic": "approved-version"}
-    recovery = nico.wait_for_dpu_recovery("dh1", "site-1", "host-1", ["dpu-1"], "incident-1", action, policy, firmware_request=receipt, expected_versions=versions` + attachedIDs + `)
+    recovery = nico.wait_for_dpu_recovery("dh1", "site-1", "host-1", ["dpu-1"], "incident-1", action, policy, firmware_request=receipt, expected_versions=versions`+attachedIDs+`)
     if not recovery.recovered:
         fail(recovery.reason)
     return claim.complete_dpu_recovery(recovery)

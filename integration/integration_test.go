@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1774,6 +1775,15 @@ register_workflow(main_workflow, on_cancel=cancel_handler)
 
 		if result != "globals validation passed in cancel handler" {
 			t.Errorf("expected reason 'globals validation passed in cancel handler', got: %v", result)
+		}
+
+		// The test environment records calls with a function hook.
+		hooked := false
+		for _, call := range env.Calls() {
+			hooked = hooked || call.WorkflowID == workflowRun.GetID() && slices.Contains(call.Args, any("cancel_node_id"))
+		}
+		if !hooked {
+			t.Error("on_cancel ran without the function hooks")
 		}
 	})
 }

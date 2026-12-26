@@ -175,7 +175,6 @@ go_test(
         "//sdk/worker",
         "//sdk/worker/workertest",
         "//sdk/workflowexec",
-        "//third_party/starlark-go/starlark",
         "@com_github_google_uuid//:uuid",
         "@com_github_jackc_pgx_v5//:pgx",
         "@com_github_neilotoole_slogt//:slogt",

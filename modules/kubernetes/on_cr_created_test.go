@@ -260,7 +260,7 @@ func TestOnCRCreatedDispatchAndBinding(t *testing.T) {
 				if argsErr != nil {
 					return nil, argsErr
 				}
-				if _, callErr := session.Execute(req.Workflow.MainFn, args); callErr != nil {
+				if _, callErr := session.Execute(nil, req.Workflow.MainFn, args); callErr != nil {
 					return nil, callErr
 				}
 				requests = append(requests, req)

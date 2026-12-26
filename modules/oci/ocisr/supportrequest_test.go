@@ -56,7 +56,7 @@ def main():
 
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, runErr := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, runErr := session.Execute(ctx, main, &scriptrt.Args{})
 		return runErr
 	})
 	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "incident key is missing") {

@@ -17,7 +17,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
@@ -423,23 +422,21 @@ func TestSendMessage_UseThreadForWorkflow(t *testing.T) {
 	testWorkflow := func(ctx workflow.Context) (*workflowResult, error) {
 		localStorage := scriptrt.NewThreadLocalStorage("", "")
 		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, localStorage)
-		thread := &starlark.Thread{}
-		thread.SetLocal("temporal-context", ctx)
 
-		ts1, err := sm.sendMessageFunc(thread, "Msg 1", "test-channel", "", false, true)
+		ts1, err := sm.sendMessageFunc(ctx, "Msg 1", "test-channel", "", false, true)
 		if err != nil {
 			return nil, err
 		}
-		ts2, err := sm.sendMessageFunc(thread, "Msg 2", "test-channel", "", false, true)
+		ts2, err := sm.sendMessageFunc(ctx, "Msg 2", "test-channel", "", false, true)
 		if err != nil {
 			return nil, err
 		}
-		ts3, err := sm.sendMessageFunc(thread, "Msg 3", "test-channel", "", false, true)
+		ts3, err := sm.sendMessageFunc(ctx, "Msg 3", "test-channel", "", false, true)
 		if err != nil {
 			return nil, err
 		}
 
-		ts4, err := sm.sendMessageFunc(thread, "Msg 4", "other-channel", "", false, true)
+		ts4, err := sm.sendMessageFunc(ctx, "Msg 4", "other-channel", "", false, true)
 		if err != nil {
 			return nil, err
 		}

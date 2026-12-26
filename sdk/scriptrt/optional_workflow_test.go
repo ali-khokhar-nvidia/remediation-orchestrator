@@ -59,7 +59,7 @@ def main():
 		if loadErr != nil {
 			return "", loadErr
 		}
-		handle, callErr := s.Execute(s.globals["main"], &Args{}, WithTemporalThreadModifier(ctx))
+		handle, callErr := s.Execute(ctx, s.globals["main"], &Args{})
 		if callErr != nil {
 			return "", callErr
 		}

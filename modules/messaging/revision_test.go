@@ -72,7 +72,7 @@ def copy_comment(rev):
 	if err != nil {
 		t.Fatal(err)
 	}
-	handle, err := session.Execute(copyComment, args)
+	handle, err := session.Execute(nil, copyComment, args)
 	if err != nil {
 		t.Fatal(err)
 	}

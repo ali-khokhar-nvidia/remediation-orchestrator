@@ -72,7 +72,7 @@ func TestRESTRejectsInvalidArgumentsBeforeScheduling(t *testing.T) {
 			attempts := 0
 			env.SetOnActivityStartedListener(func(_ *activity.Info, _ context.Context, _ converter.EncodedValues) { attempts++ })
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				_, _, err := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx)).Execute(tc.script)
+				_, _, err := scriptrt.NewREPLSession(rt, nil).Execute(ctx, tc.script)
 				return err
 			})
 			if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -119,7 +119,7 @@ func TestRESTWorkflowBodySecretsAndNoAutomaticRetries(t *testing.T) {
 		}
 	})
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, _, err := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx)).Execute(`nico.rest.update_machine(request=nico.rest.UpdateMachineRequest(machineId="machine-1", body=nico.rest.MachineUpdateRequest(maintenanceMessage="{secret:TEST_CREDENTIAL}")))`)
+		_, _, err := scriptrt.NewREPLSession(rt, nil).Execute(ctx, `nico.rest.update_machine(request=nico.rest.UpdateMachineRequest(machineId="machine-1", body=nico.rest.MachineUpdateRequest(maintenanceMessage="{secret:TEST_CREDENTIAL}")))`)
 		return err
 	})
 	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "HTTP 503") {

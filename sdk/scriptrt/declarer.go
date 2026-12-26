@@ -65,12 +65,3 @@ func (d *Declarer) Entrypoint(wf *Workflow, name string, et EntrypointType, args
 func (d *Declarer) finish() { d.call.session = nil }
 
 func (d *Declarer) closed() bool { return d.call == nil || d.call.session == nil }
-
-// loadingSession returns the session of the script that is loading on thread, or
-// nil if none is.
-func loadingSession(thread *starlark.Thread) *Session {
-	if s, ok := thread.Local(loadingSessionKey).(*Session); ok && s.loading {
-		return s
-	}
-	return nil
-}

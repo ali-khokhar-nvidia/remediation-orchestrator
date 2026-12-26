@@ -257,7 +257,7 @@ func TestTenantIdentityBuiltins(t *testing.T) {
 				if tt.tenantUUID != "" {
 					ctx = tenantcontext.WithTenantUUID(ctx, tt.tenantUUID)
 				}
-				result, executeErr := session.Execute(mainFn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+				result, executeErr := session.Execute(ctx, mainFn, &scriptrt.Args{})
 				if executeErr != nil {
 					return executeErr
 				}
@@ -297,12 +297,12 @@ func TestPrintFromLoadedREPLScript(t *testing.T) {
 		return &printResult{}, nil
 	}, activity.RegisterOptions{Name: "builtins/print"})
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		repl := scriptrt.NewREPLSession(runtime, scriptSource, scriptrt.WithTemporalThreadModifier(ctx))
+		repl := scriptrt.NewREPLSession(runtime, scriptSource)
 		for _, command := range []struct{ code, want string }{
 			{"load(\"outer.star\", \"emit\")", "loading\n"},
 			{"emit()", "from outer\nfrom inner\n"},
 		} {
-			if _, output, err := repl.Execute(command.code); err != nil || output != command.want {
+			if _, output, err := repl.Execute(ctx, command.code); err != nil || output != command.want {
 				t.Errorf("%s: output %q, error %v, want %q", command.code, output, err, command.want)
 			}
 		}
@@ -345,7 +345,7 @@ func TestPrintInWorkflowUsesActivityOnce(t *testing.T) {
 	}
 
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, err := session.Execute(mainFn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err := session.Execute(ctx, mainFn, &scriptrt.Args{})
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {
@@ -437,7 +437,7 @@ func TestPrintInWorkflowPropagatesActivityError(t *testing.T) {
 	}
 
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, err := session.Execute(mainFn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err := session.Execute(ctx, mainFn, &scriptrt.Args{})
 		return err
 	})
 

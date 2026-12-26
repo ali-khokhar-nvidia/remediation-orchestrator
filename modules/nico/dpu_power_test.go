@@ -270,8 +270,8 @@ func TestDpuPowerBindingDoesNotRetryAmbiguousDispatch(t *testing.T) {
 	}, activity.RegisterOptions{Name: "nico/dpu_power"})
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-		_, _, err := repl.Execute(`nico.dpu_power("dh1", "host-1", "dpu-1", site_id="` + dpuTestSiteID + `", incident_key="incident-1", expected_instance_id="instance-1", expected_tenant_id="tenant-1", acknowledge_attached_instance=True)`)
+		repl := scriptrt.NewREPLSession(rt, nil)
+		_, _, err := repl.Execute(ctx, `nico.dpu_power("dh1", "host-1", "dpu-1", site_id="`+dpuTestSiteID+`", incident_key="incident-1", expected_instance_id="instance-1", expected_tenant_id="tenant-1", acknowledge_attached_instance=True)`)
 		return err
 	})
 	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "response lost after dispatch") {

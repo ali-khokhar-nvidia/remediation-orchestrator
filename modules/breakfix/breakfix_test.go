@@ -225,7 +225,7 @@ breakfix.on_fact("repair_candidate", wf, "inventory", inventory.facts.asset_heal
 				if err != nil {
 					return err
 				}
-				_, err = s.Execute(fn, input.FunctionArgs, scriptrt.WithTemporalThreadModifier(wctx))
+				_, err = s.Execute(wctx, fn, input.FunctionArgs)
 				return err
 			}, &restored)
 			if err := env.GetWorkflowError(); err != nil {
@@ -465,7 +465,7 @@ register_workflow(repair_asset)
 				if err != nil {
 					return err
 				}
-				_, err = s.Execute(fn, input.FunctionArgs, scriptrt.WithTemporalThreadModifier(wctx))
+				_, err = s.Execute(wctx, fn, input.FunctionArgs)
 				return err
 			}, &restored)
 			if err := env.GetWorkflowError(); err != nil {

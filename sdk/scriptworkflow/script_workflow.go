@@ -250,11 +250,7 @@ func (wr *WorkflowRunner) ResolveRuntime(ctx workflow.Context, ref tenant.Config
 
 // CreateFunctionCallMetricHook returns a FunctionHook that increments a counter per call.
 func CreateFunctionCallMetricHook() scriptrt.FunctionHook {
-	return func(functionName string, thread *starlark.Thread, args starlark.Tuple, kwargs []starlark.Tuple, position string) error {
-		ctx, ok := scriptrt.TemporalWorkflowContextFromThread(thread)
-		if !ok {
-			return nil
-		}
+	return func(ctx workflow.Context, functionName string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
 		mh := workflow.GetMetricsHandler(ctx)
 		fnMetrics := mh.WithTags(map[string]string{"function": functionName})
 		fnMetrics.Counter(scriptrt.MetricStarlarkFunctionCallsTotal).Inc(1)
@@ -265,17 +261,13 @@ func CreateFunctionCallMetricHook() scriptrt.FunctionHook {
 // CreateFunctionErrorMetricHook returns a FunctionReturnHook that increments a counter when an error occurs.
 // This includes errors that are returned to the starlark scripts wrapped in Result objects when the caller sets use_result=True.
 func CreateFunctionErrorMetricHook() scriptrt.FunctionReturnHook {
-	return func(functionName string, thread *starlark.Thread, result starlark.Value, callErr error) {
+	return func(ctx workflow.Context, functionName string, result starlark.Value, callErr error) {
 		useResult := "false"
 		if callErr == nil {
 			if wrappedResult, ok := result.(*scriptrt.Result); !ok || !wrappedResult.IsErr() {
 				return
 			}
 			useResult = "true"
-		}
-		ctx, ok := scriptrt.TemporalWorkflowContextFromThread(thread)
-		if !ok {
-			return
 		}
 		mh := workflow.GetMetricsHandler(ctx)
 		// Include use_result as a dimension, so we can track errors that directly led to scripts failures,
@@ -337,7 +329,6 @@ func executeOnCancelHandler(
 	s *scriptrt.Session,
 	fn *scriptrt.Workflow,
 	args *core.ScriptWorkflowArgs,
-	tm []scriptrt.ThreadModifier,
 ) error {
 	logger := s.Logger()
 	logger.Info("executing on_cancel handler")
@@ -345,11 +336,7 @@ func executeOnCancelHandler(
 	// Create disconnected context since workflow is canceled
 	disconnectedCtx, _ := workflow.NewDisconnectedContext(ctx)
 
-	// Override thread modifiers to use disconnected context
-	cancelTm := append([]scriptrt.ThreadModifier{}, tm...)
-	cancelTm = append(cancelTm, scriptrt.WithTemporalThreadModifier(disconnectedCtx))
-
-	onCancelRes, onCancelErr := s.Execute(fn.OnCancelFn, args.FunctionArgs, cancelTm...)
+	onCancelRes, onCancelErr := s.Execute(disconnectedCtx, fn.OnCancelFn, args.FunctionArgs)
 	if onCancelErr != nil {
 		logger.Error("on_cancel handler failed", "error", onCancelErr)
 		return onCancelErr
@@ -578,18 +565,8 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 			tls.SetRunningWorkflow(scriptrt.RunningWorkflow{ScriptID: script.ID, ScriptName: script.Name, Workflow: args.FunctionName})
 			ctx = scriptrt.WithThreadLocalStorageInContext(ctx, tls)
 
-			// Set up thread modifiers
-			tm := []scriptrt.ThreadModifier{
-				scriptrt.WithTemporalThreadModifier(ctx),
-			}
-			if wr.hook != nil {
-				tm = append(tm, scriptrt.WithFunctionHooks(wr.hook))
-			}
-			if wr.postCallHook != nil {
-				tm = append(tm, scriptrt.WithFunctionReturnHooks(wr.postCallHook))
-			}
-
-			var functionHooks []scriptrt.FunctionHook
+			// Hooks can be nil. ScriptRT skips those.
+			functionHooks, returnHooks := []scriptrt.FunctionHook{wr.hook}, []scriptrt.FunctionReturnHook{wr.postCallHook}
 			if args.BoundHistory {
 				functionHooks = append(functionHooks, incidentHistoryGuard)
 			}
@@ -629,16 +606,14 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 				}
 			}
 
-			if len(functionHooks) > 0 {
-				tm = append(tm, scriptrt.WithFunctionHooks(functionHooks...))
-			}
 			// A rejecting before-hook must not leave a span without a matching return.
 			if wr.traceFunctions {
 				traceCall, traceReturn := functionTracingHooks(ctx)
-				tm = append(tm, scriptrt.WithFunctionHooks(traceCall), scriptrt.WithFunctionReturnHooks(traceReturn))
+				functionHooks, returnHooks = append(functionHooks, traceCall), append(returnHooks, traceReturn)
 			}
 			// Always install error metric handler
-			tm = append(tm, scriptrt.WithFunctionReturnHooks(CreateFunctionErrorMetricHook()))
+			returnHooks = append(returnHooks, CreateFunctionErrorMetricHook())
+			hookedCtx := scriptrt.WithFunctionReturnHooks(scriptrt.WithFunctionHooks(ctx, functionHooks...), returnHooks...)
 
 			// Set up query handler if available
 			if fn.QueryFn != nil {
@@ -651,7 +626,7 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 			}
 
 			// Execute the main workflow function
-			res, err := s.Execute(fn.MainFn, args.FunctionArgs, tm...)
+			res, err := s.Execute(hookedCtx, fn.MainFn, args.FunctionArgs)
 			// Recovery/submission ambiguity must not re-enter action handlers.
 			if escalation := temporalutil.IncidentEscalation(ctx); escalation != nil {
 				return escalation
@@ -679,7 +654,7 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 			logger.Error("workflow function failed", "error", err)
 
 			if fn.OnCancelFn != nil && errors.Is(ctx.Err(), workflow.ErrCanceled) {
-				onCancelErr := executeOnCancelHandler(ctx, s, fn, args, tm)
+				onCancelErr := executeOnCancelHandler(hookedCtx, s, fn, args)
 				if onCancelErr != nil {
 					err = errors.Join(err, onCancelErr)
 				}
@@ -758,7 +733,7 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 						}
 					}
 
-					onFailureRes, onErrorErr = s.Execute(fn.OnErrorFn, errorArgs, tm...)
+					onFailureRes, onErrorErr = s.Execute(hookedCtx, fn.OnErrorFn, errorArgs)
 					if onErrorErr == nil {
 						break
 					}
@@ -766,7 +741,7 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 					// Check if this is a cancellation event disguised as an error
 					if fn.OnCancelFn != nil && errors.Is(ctx.Err(), workflow.ErrCanceled) {
 						logger.Info("workflow cancelled during on_failure retry, calling on_cancel handler")
-						onCancelErr := executeOnCancelHandler(ctx, s, fn, args, tm)
+						onCancelErr := executeOnCancelHandler(hookedCtx, s, fn, args)
 						if onCancelErr != nil {
 							return errors.Join(err, onCancelErr)
 						}
@@ -901,8 +876,8 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 func queryHandler(ctx workflow.Context, s *scriptrt.Session, fn *starlark.Function, args *core.ScriptWorkflowArgs) (any, error) {
 	// Note: Query handlers cannot execute activities or start child workflows.
 	// Hooks likely don't make sense or aren't easily applicable here as query handlers
-	// run in a different context. We'll execute without the hook modifier.
-	res, err := s.Execute(fn, args.FunctionArgs, scriptrt.WithTemporalThreadModifier(ctx))
+	// run in a different context. We execute without hooks.
+	res, err := s.Execute(ctx, fn, args.FunctionArgs)
 	if err != nil {
 		// It's often better not to error here, but return the error state as part of the query result.
 		// However, we'll stick to the original behavior for now.

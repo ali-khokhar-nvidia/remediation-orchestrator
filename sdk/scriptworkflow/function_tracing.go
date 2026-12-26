@@ -27,12 +27,13 @@ func functionTracingHooks(ctx workflow.Context) (scriptrt.FunctionHook, scriptrt
 		return nil, nil
 	}
 	tracer := root.TracerProvider().Tracer("maestro-script-functions")
-	stacks := map[*starlark.Thread][]trace.Span{}
-	before := func(name string, thread *starlark.Thread, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
+	// Functions that run side by side are in different coroutines, and each of those has its own context
+	stacks := map[workflow.Context][]trace.Span{}
+	before := func(ctx workflow.Context, name string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
 		var span trace.Span
 		if !workflow.IsReplaying(ctx) {
 			parent := root
-			stack := stacks[thread]
+			stack := stacks[ctx]
 			if len(stack) > 0 && stack[len(stack)-1] != nil {
 				parent = stack[len(stack)-1]
 			}
@@ -43,19 +44,19 @@ func functionTracingHooks(ctx workflow.Context) (scriptrt.FunctionHook, scriptrt
 		}
 		// Keep replay entries so a function spanning the replay/live boundary cannot
 		// accidentally finish another function's span.
-		stacks[thread] = append(stacks[thread], span)
+		stacks[ctx] = append(stacks[ctx], span)
 		return nil
 	}
-	after := func(_ string, thread *starlark.Thread, _ starlark.Value, err error) {
-		stack := stacks[thread]
+	after := func(ctx workflow.Context, _ string, _ starlark.Value, err error) {
+		stack := stacks[ctx]
 		if len(stack) == 0 {
 			return
 		}
 		span := stack[len(stack)-1]
 		if len(stack) == 1 {
-			delete(stacks, thread)
+			delete(stacks, ctx)
 		} else {
-			stacks[thread] = stack[:len(stack)-1]
+			stacks[ctx] = stack[:len(stack)-1]
 		}
 		if span != nil {
 			if err != nil {

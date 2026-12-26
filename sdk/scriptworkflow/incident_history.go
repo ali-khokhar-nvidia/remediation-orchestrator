@@ -4,19 +4,18 @@
 package scriptworkflow
 
 import (
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"go.temporal.io/sdk/workflow"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func incidentHistoryGuard(_ string, thread *starlark.Thread, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
-	if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(thread); ok {
-		if err := temporalutil.IncidentEscalation(ctx); err != nil {
-			return err
-		}
-		if temporalutil.HistoryBudgetReached(ctx) {
-			return temporalutil.HistoryBudgetError()
-		}
+func incidentHistoryGuard(ctx workflow.Context, _ string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
+	if err := temporalutil.IncidentEscalation(ctx); err != nil {
+		return err
+	}
+	if temporalutil.HistoryBudgetReached(ctx) {
+		return temporalutil.HistoryBudgetError()
 	}
 	return nil
 }

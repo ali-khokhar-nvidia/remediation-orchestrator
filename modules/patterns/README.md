@@ -48,7 +48,7 @@ future = patterns.spawn(lambda p: wi.read(fields=["summary"]))
 result = patterns.wait("read issue", future)
 ```
 
-Each spawn gets a cloned Starlark thread with its own `workflow.Context`, so activities use the coroutine's cancellable context. When a competing case wins in select/wait, the coroutine is cancelled.
+Each spawned function runs with its own `workflow.Context`, so activities use the coroutine's cancellable context. When a competing case wins in select/wait, the coroutine is cancelled.
 
 Works with named functions:
 

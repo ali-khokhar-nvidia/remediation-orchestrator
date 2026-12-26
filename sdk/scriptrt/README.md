@@ -83,7 +83,8 @@ def greet(name, age):
         return
     }
 
-    if _, err := s.Execute(fn, args); err != nil {
+    // The first argument is the workflow context. There is none outside a workflow.
+    if _, err := s.Execute(nil, fn, args); err != nil {
         logger.Error("failed to execute function", "error", err)
         return
     }

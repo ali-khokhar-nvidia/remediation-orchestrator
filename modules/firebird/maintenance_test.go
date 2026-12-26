@@ -471,7 +471,7 @@ def register_during_workflow():
 	}
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, executeErr := session.Execute(fn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, executeErr := session.Execute(ctx, fn, &scriptrt.Args{})
 		return executeErr
 	})
 	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "firebird.on_maintenance_event can only be called while a script loads") {

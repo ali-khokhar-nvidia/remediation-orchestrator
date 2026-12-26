@@ -5,6 +5,7 @@ package screentestfact
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
@@ -35,7 +36,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 )
 
 // Completion-wait events keep these fixtures independent of workflow scheduling order.
@@ -288,24 +288,10 @@ func TestScreenTestAdmissionBindings(t *testing.T) {
 				}
 			}
 			logger := slogt.New(t)
-			rt := scriptrt.NewRuntime(logger)
-			bindings := m.Bindings()
-			globals := starlark.StringDict{}
-			for _, name := range []string{"accept", "skip", "start_screen_test", "get_request"} {
-				binding, err := bindings[name].ToStarValue(rt, ModuleName+"."+name)
-				if err != nil {
-					t.Fatal(err)
-				}
-				globals[name] = binding
-			}
-			callbacks, err := starlark.ExecFileOptions(&syntax.FileOptions{}, &starlark.Thread{}, "callback.star",
-				"def callback(fact, settings):\n"+tc.body+"\n", globals)
-			if err != nil {
-				t.Fatal(err)
-			}
-			fact, err := scriptrt.MakeStarValue("", map[string]any{
+			rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithBuiltin(m)))
+			fact, err := json.Marshal(map[string]any{
 				"source": source, "name": name, "system_key": key, "observed_at": observedAt.Format(time.RFC3339Nano),
-			}).ToStarValue(rt, "fact")
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -318,7 +304,7 @@ func TestScreenTestAdmissionBindings(t *testing.T) {
 			if tc.prefix != "" {
 				launchSettings["custom_workflow_id_prefix"] = tc.prefix
 			}
-			settings, err := scriptrt.MakeStarValue("", launchSettings).ToStarValue(rt, "settings")
+			settings, err := json.Marshal(launchSettings)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -394,12 +380,14 @@ func TestScreenTestAdmissionBindings(t *testing.T) {
 				tenantID = "test-tenant"
 			}
 			env.ExecuteWorkflow(func(ctx workflow.Context) (string, error) {
-				thread := &starlark.Thread{}
 				ctx = tenantcontext.WithTenantID(tenantcontext.WithTenantUUID(ctx, workflowTenant), tenantID)
 				ctx = identity.WithIdentityInWorkflow(ctx, tc.actor)
 				callbackCtx, cancel := workflow.WithCancel(ctx)
-				thread.SetLocal("temporal-context", callbackCtx)
-				value, callErr := starlark.Call(thread, callbacks["callback"], starlark.Tuple{fact, settings}, nil)
+				repl := scriptrt.NewREPLSession(rt, nil)
+				if _, _, defineErr := repl.Execute(callbackCtx, "def callback(fact, settings):\n"+tc.body+"\n"); defineErr != nil {
+					return "", defineErr
+				}
+				value, _, callErr := repl.Execute(callbackCtx, fmt.Sprintf("callback(json.decode(%q), json.decode(%q))", fact, settings))
 				// Script cleanup cancels the callback context after the binding returns.
 				cancel()
 				if callErr != nil {

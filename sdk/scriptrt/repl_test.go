@@ -26,12 +26,12 @@ func setupREPLTest(t *testing.T) *REPLSession {
 
 func TestREPLSession_PrintInCurrentCommand(t *testing.T) {
 	repl := setupREPLTest(t)
-	if _, _, err := repl.Execute("saved = print\ndef report():\n    print(42)\n"); err != nil {
+	if _, _, err := repl.Execute(nil, "saved = print\ndef report():\n    print(42)\n"); err != nil {
 		t.Fatal(err)
 	}
 
 	for _, code := range []string{"print(42)", "saved(42)", "report()"} {
-		value, output, err := repl.Execute(code)
+		value, output, err := repl.Execute(nil, code)
 		if err != nil || value != starlark.None || output != "42\n" {
 			t.Errorf("%s returned (%v, %q, %v), want (None, %q, nil)", code, value, output, err, "42\n")
 		}
@@ -40,7 +40,7 @@ func TestREPLSession_PrintInCurrentCommand(t *testing.T) {
 
 func TestREPLSession_FailedCommandReturnsItsOutput(t *testing.T) {
 	repl := setupREPLTest(t)
-	if _, output, err := repl.Execute("print(42)\n1 // 0"); err == nil || output != "42\n" {
+	if _, output, err := repl.Execute(nil, "print(42)\n1 // 0"); err == nil || output != "42\n" {
 		t.Errorf("output = %q, err = %v, want %q and an error", output, err, "42\n")
 	}
 }
@@ -108,7 +108,7 @@ print(x + y)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repl := setupREPLTest(t)
-			gotResult, gotOutput, err := repl.Execute(tt.code)
+			gotResult, gotOutput, err := repl.Execute(nil, tt.code)
 
 			if tt.expectedErr != "" {
 				if err == nil {
@@ -144,14 +144,14 @@ print(x + y)
 // Only a command can ask for help with a question mark at its end.
 func TestREPLSession_Define(t *testing.T) {
 	session := setupREPLTest(t)
-	if err := session.Define("def probe():\n    return 'helper'  # current?\n"); err != nil {
+	if err := session.Define(nil, "def probe():\n    return 'helper'  # current?\n"); err != nil {
 		t.Fatal(err)
 	}
-	if _, output, err := session.Execute("probe()"); err != nil || output != "helper" {
+	if _, output, err := session.Execute(nil, "probe()"); err != nil || output != "helper" {
 		t.Errorf("output = %s, err = %v", output, err)
 	}
 	// An agent run can hold a command that was refused, so that has to stay.
-	if _, _, err := session.Execute("probe()  # current?"); err == nil {
+	if _, _, err := session.Execute(nil, "probe()  # current?"); err == nil {
 		t.Error("the command ran")
 	}
 }
@@ -309,12 +309,12 @@ func TestREPLSession_GetSessionVariables_WithUserVariables(t *testing.T) {
 	repl := setupREPLTest(t)
 
 	// Execute some code to create user variables
-	_, _, err := repl.Execute("foo = 'bar'")
+	_, _, err := repl.Execute(nil, "foo = 'bar'")
 	if err != nil {
 		t.Fatalf("Failed to execute code: %v", err)
 	}
 
-	_, _, err = repl.Execute("num = 42")
+	_, _, err = repl.Execute(nil, "num = 42")
 	if err != nil {
 		t.Fatalf("Failed to execute code: %v", err)
 	}
@@ -343,7 +343,7 @@ func TestREPLSession_GetSessionVariables_FilterBuiltins(t *testing.T) {
 	repl := setupREPLTest(t)
 
 	// Execute code that uses built-ins but doesn't create new ones
-	_, _, err := repl.Execute("print('hello')")
+	_, _, err := repl.Execute(nil, "print('hello')")
 	if err != nil {
 		t.Fatalf("Failed to execute code: %v", err)
 	}

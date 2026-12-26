@@ -167,8 +167,8 @@ func TestPowerREPLUsesRegisteredActivity(t *testing.T) {
 			env.RegisterActivityWithOptions(power, activity.RegisterOptions{Name: "nico/power"})
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-				value, _, err := repl.Execute(`nico.power("dh1", "machine-1", "On").success`)
+				repl := scriptrt.NewREPLSession(rt, nil)
+				value, _, err := repl.Execute(ctx, `nico.power("dh1", "machine-1", "On").success`)
 				if tt.status == http.StatusForbidden {
 					if err == nil || !strings.Contains(err.Error(), "status 403") {
 						return fmt.Errorf("power error = %v, want REST status 403", err)
@@ -178,7 +178,7 @@ func TestPowerREPLUsesRegisteredActivity(t *testing.T) {
 				} else if value.String() != "True" {
 					return fmt.Errorf("power success = %s, want True", value)
 				}
-				value, _, err = repl.Execute("1 + 1")
+				value, _, err = repl.Execute(ctx, "1 + 1")
 				if err != nil {
 					return fmt.Errorf("subsequent REPL expression: %w", err)
 				}

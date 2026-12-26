@@ -11,9 +11,7 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestIncidentHistoryGuardStopsBeforeExternalCall(t *testing.T) {
@@ -21,9 +19,7 @@ func TestIncidentHistoryGuardStopsBeforeExternalCall(t *testing.T) {
 	env.SetCurrentHistorySize(temporalutil.HistoryByteBudget)
 	called := false
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		thread := &starlark.Thread{Name: "incident"}
-		scriptrt.WithTemporalThreadModifier(ctx)(thread)
-		if err := incidentHistoryGuard("nico.dpu_power", thread, nil, nil, ""); err != nil {
+		if err := incidentHistoryGuard(ctx, "nico.dpu_power", nil, nil, ""); err != nil {
 			return err
 		}
 		called = true
@@ -40,9 +36,7 @@ func TestIncidentEscalationPreventsFailureHandlerResubmission(t *testing.T) {
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		ctx = temporalutil.WithIncidentSafety(ctx)
 		temporalutil.EscalateIncident(ctx, errors.New("accepted action response lost"))
-		thread := &starlark.Thread{Name: "incident-failure-handler"}
-		scriptrt.WithTemporalThreadModifier(ctx)(thread)
-		if err := incidentHistoryGuard("nico.dpu_reprovision_set", thread, nil, nil, ""); err != nil {
+		if err := incidentHistoryGuard(ctx, "nico.dpu_reprovision_set", nil, nil, ""); err != nil {
 			return err
 		}
 		resubmitted = true

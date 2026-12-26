@@ -122,14 +122,14 @@ func TestDpuPendingReprovisionRestartStarlarkRevalidatesBeforeMutation(t *testin
 			}
 			runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				repl := scriptrt.NewREPLSession(runtime, nil, scriptrt.WithTemporalThreadModifier(ctx))
+				repl := scriptrt.NewREPLSession(runtime, nil)
 				if tt.enabled {
-					value, _, err := repl.Execute(`nico.validate_dpu_target("dh1", "host-1", "dpu-1", site_id="` + dpuTestSiteID + `").success`)
+					value, _, err := repl.Execute(ctx, `nico.validate_dpu_target("dh1", "host-1", "dpu-1", site_id="`+dpuTestSiteID+`").success`)
 					if err != nil || value.String() != "True" {
 						return fmt.Errorf("initial target validation = %v, error = %v", value, err)
 					}
 				}
-				value, _, err := repl.Execute(`nico.dpu_reprovision_restart("dh1", "host-1", "dpu-1", site_id="` + dpuTestSiteID + `").success`)
+				value, _, err := repl.Execute(ctx, `nico.dpu_reprovision_restart("dh1", "host-1", "dpu-1", site_id="`+dpuTestSiteID+`").success`)
 				if tt.wantError != "" {
 					if err == nil || !strings.Contains(err.Error(), tt.wantError) {
 						return fmt.Errorf("restart error = %v, want %q", err, tt.wantError)
