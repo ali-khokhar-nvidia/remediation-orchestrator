@@ -390,7 +390,7 @@ func (s *testSelectionEventSource) Attrs() scriptrt.StarDict {
 		"value": scriptrt.MakeStarFn("the value received from the signal", nil, []scriptrt.Return{
 			{Doc: "the value", Name: "value"},
 		},
-			func(t *starlark.Thread) (string, error) {
+			func() (string, error) {
 				return s.value, nil
 			}),
 	}

@@ -28,7 +28,7 @@ func TestDiagnosticStarlarkBindings(t *testing.T) {
 		config:           &ModuleConfig{ClusterNames: []string{"test"}},
 		preparePodLogsFn: temporalutil.NewExecuteActivityFunc[readPodLogsArgs, scriptrt.File](ModuleName, "prepare_pod_logs", nil, temporalutil.DefaultFastTimeout),
 	}
-	runtime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     for name in ["get_pod", "list_pod_resources", "list_daemonsets", "list_events"]:
         if hasattr(kubernetes, name):
             fail("obsolete full-resource dict API remains: " + name)
@@ -41,7 +41,7 @@ func TestDiagnosticStarlarkBindings(t *testing.T) {
         fail("log contract")
     kubernetes.get_pod_logs(handle, "worker")
 `)
-	env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, runtime, session) })
+	env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, session) })
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}

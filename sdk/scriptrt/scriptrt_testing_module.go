@@ -5,7 +5,6 @@ package scriptrt
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,8 +18,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // TestingModuleConfig is the configuration for the testing module
@@ -149,7 +146,7 @@ func NewTestingModule() Module {
 						{Name: "val2", Doc: "The second value to compare."},
 					},
 					[]Return{},
-					func(_ *starlark.Thread, val1 any, val2 any) error {
+					func(val1 any, val2 any) error {
 						if !reflect.DeepEqual(val1, val2) {
 							return fmt.Errorf("assertion failed: expected (%T)%v, got (%T)%v", val1, val1, val2, val2)
 						}
@@ -162,17 +159,8 @@ func NewTestingModule() Module {
 					[]Return{
 						{Name: "recorder", Doc: "The value recorder."},
 					},
-					func(_ *starlark.Thread) (*valueRecorder, error) {
+					func() (*valueRecorder, error) {
 						return &valueRecorder{values: map[string]struct{}{}}, nil
-					},
-				),
-				"cancel": MakeStarFn(
-					"Cancels execution of Starlark code.",
-					[]Param{},
-					[]Return{},
-					func(t *starlark.Thread) error {
-						t.Cancel("canceled")
-						return nil
 					},
 				),
 				"inc_count": MakeStarFn(
@@ -181,7 +169,7 @@ func NewTestingModule() Module {
 						{Name: "key", Doc: "The key to increment."},
 					},
 					[]Return{},
-					func(_ *starlark.Thread, key string) error {
+					func(key string) error {
 						val, _ := countMap.LoadOrStore(key, 0)
 						countMap.Store(key, val.(int)+1)
 						return nil
@@ -195,7 +183,7 @@ func NewTestingModule() Module {
 					[]Return{
 						{Name: "count", Doc: "The count for the given key."},
 					},
-					func(_ *starlark.Thread, key string) (int, error) {
+					func(key string) (int, error) {
 						value, ok := countMap.Load(key)
 						if ok {
 							if intValue, ok := value.(int); ok {
@@ -305,7 +293,7 @@ func NewTestingModuleWithConfig(w worker.Worker, config *TestingModuleConfig) Mo
 					[]Return{
 						{Name: "file", Doc: "The created file."},
 					},
-					func(_ *starlark.Thread, path string, content string) (*File, error) {
+					func(path string, content string) (*File, error) {
 						// Store the file content in the memory file source
 						memoryFileSource.mu.Lock()
 						memoryFileSource.files[path] = []byte(content)
@@ -335,13 +323,7 @@ func NewTestingModuleWithConfig(w worker.Worker, config *TestingModuleConfig) Mo
 					[]Return{
 						{Name: "file", Doc: "The read file."},
 					},
-					func(t *starlark.Thread, source, path string) (*File, error) {
-						// Get workflow context from thread
-						ctx, ok := TemporalWorkflowContextFromThread(t)
-						if !ok {
-							return nil, errors.New("not in a workflow")
-						}
-
+					func(ctx workflow.Context, source, path string) (*File, error) {
 						activityOptions := workflow.ActivityOptions{
 							StartToCloseTimeout: 5 * time.Second,
 							RetryPolicy: &temporal.RetryPolicy{
@@ -364,13 +346,7 @@ func NewTestingModuleWithConfig(w worker.Worker, config *TestingModuleConfig) Mo
 					[]Return{
 						{Name: "content", Doc: "The content of the file."},
 					},
-					func(t *starlark.Thread, f *File) (string, error) {
-						// Get workflow context from thread
-						ctx, ok := TemporalWorkflowContextFromThread(t)
-						if !ok {
-							return "", errors.New("not in a workflow")
-						}
-
+					func(ctx workflow.Context, f *File) (string, error) {
 						activityOptions := workflow.ActivityOptions{
 							StartToCloseTimeout: 5 * time.Second,
 							RetryPolicy: &temporal.RetryPolicy{
@@ -395,13 +371,7 @@ func NewTestingModuleWithConfig(w worker.Worker, config *TestingModuleConfig) Mo
 					[]Return{
 						{Name: "file", Doc: "The created File object."},
 					},
-					func(t *starlark.Thread, name, pattern string, size int) (*File, error) {
-						// Get workflow context from thread
-						ctx, ok := TemporalWorkflowContextFromThread(t)
-						if !ok {
-							return nil, errors.New("not in a workflow")
-						}
-
+					func(ctx workflow.Context, name, pattern string, size int) (*File, error) {
 						activityOptions := workflow.ActivityOptions{
 							StartToCloseTimeout: 10 * time.Second,
 							RetryPolicy: &temporal.RetryPolicy{
@@ -439,7 +409,7 @@ func (vr *valueRecorder) Attrs() StarDict {
 				{Name: "value", Doc: "The value to record."},
 			},
 			[]Return{},
-			func(t *starlark.Thread, s string) error {
+			func(s string) error {
 				if _, ok := vr.values[s]; ok {
 					return fmt.Errorf("value has already been recorded: %q", s)
 				}

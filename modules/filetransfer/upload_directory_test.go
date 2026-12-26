@@ -19,7 +19,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/objectstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type fakeWritePresignedPostCreator struct {
@@ -442,11 +441,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return fmt.Errorf("main has type %T, want *starlark.Function", mainValue)
-		}
-		handle, executeErr := scriptrt.ExecuteFn(ctx, runtime, mainFn, nil)
+		handle, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		if executeErr != nil {
 			return executeErr
 		}

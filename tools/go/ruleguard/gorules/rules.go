@@ -142,3 +142,37 @@ func httpresponseNilLogger(m dsl.Matcher) {
 		Where(m.File().PkgPath.Matches(`remediation-orchestrator/modules/`)).
 		Report(`httpresponse requires a non-nil logger`)
 }
+
+// scriptrtOnly keeps starlark.Thread and scriptrt.Session out of modules, also in repositories that
+// build on this one. Both belong to ScriptRT: a module function lists what it needs, and ScriptRT
+// supplies it. It also keeps a REPL session, which runs any code, inside agent.
+// It flags the types, and what code does with such a value, also when Go infers its type. It cannot
+// see a value that a module only passes on, throws away or holds as an interface.
+// Exceptions are encoded in the Where clause:
+//   - *_test.go: a test runs scripts itself
+//   - a REPL session in agent, which runs the code that the agent writes
+func scriptrtOnly(m dsl.Matcher) {
+	m.Import(`github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt`)
+	m.Import(`github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark`)
+	m.Match(`$x.$_`).
+		Where(
+			m.File().PkgPath.Matches(`/modules/`) &&
+				!m.File().Name.Matches(`_test\.go$`) &&
+				(m["$$"].Type.Is(`starlark.Thread`) || m["x"].Type.Is(`*starlark.Thread`) || m["x"].Type.Is(`starlark.Thread`)),
+		).
+		Report(`only ScriptRT uses starlark.Thread; list what the function needs, such as workflow.Context`)
+	m.Match(`$x.$_`).
+		Where(
+			m.File().PkgPath.Matches(`/modules/`) &&
+				!m.File().Name.Matches(`_test\.go$`) &&
+				(m["$$"].Type.Is(`scriptrt.Session`) || m["x"].Type.Is(`*scriptrt.Session`) || m["x"].Type.Is(`scriptrt.Session`)),
+		).
+		Report(`only ScriptRT uses scriptrt.Session; list what the function needs, such as *scriptrt.Declarer`)
+	m.Match(`$_.NewREPLSession`).
+		Where(
+			m.File().PkgPath.Matches(`/modules/`) &&
+				!m.File().Name.Matches(`_test\.go$`) &&
+				!m.File().PkgPath.Matches(`remediation-orchestrator/modules/agent$`),
+		).
+		Report(`only the agent module starts a REPL session; it runs the code that the agent writes`)
+}

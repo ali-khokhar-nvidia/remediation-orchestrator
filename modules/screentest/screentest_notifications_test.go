@@ -29,7 +29,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type fakeSlackDirectSender struct {
@@ -147,11 +146,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 
@@ -238,11 +233,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 

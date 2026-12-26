@@ -198,7 +198,7 @@ func TestProgramCache_UniversalShadowingCreatesDistinctVariant(t *testing.T) {
 		modSrc := "def run():\n    return privmod.val()\n"
 
 		rtWith := NewRuntimeWithModules(logger, NewModules(WithModule("privmod", ModuleFunc("private mod", func() StarDict {
-			return StarDict{"val": MakeStarFn("returns 7", nil, nil, func(_ *starlark.Thread) (int, error) { return 7, nil })}
+			return StarDict{"val": MakeStarFn("returns 7", nil, nil, func() (int, error) { return 7, nil })}
 		}))))
 		rtWith.programCache = cache
 
@@ -594,7 +594,7 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 				src := fmt.Sprintf("def run():\n    return valmod.get() * 10 + %d\n", rev)
 				rt := NewRuntimeWithModules(logger, NewModules(WithModule("valmod", ModuleFunc("fixed value", func() StarDict {
 					return StarDict{
-						"get": MakeStarFn("returns fixed value", nil, nil, func(_ *starlark.Thread) (int, error) {
+						"get": MakeStarFn("returns fixed value", nil, nil, func() (int, error) {
 							return id, nil
 						}),
 					}
@@ -678,7 +678,7 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 
 		makeRT := func(v int) *Runtime {
 			return NewRuntimeWithModules(logger, NewModules(WithModule("vmod", ModuleFunc("value", func() StarDict {
-				return StarDict{"v": MakeStarFn("val", nil, nil, func(_ *starlark.Thread) (int, error) { return v, nil })}
+				return StarDict{"v": MakeStarFn("val", nil, nil, func() (int, error) { return v, nil })}
 			}))))
 		}
 

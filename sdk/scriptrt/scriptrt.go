@@ -57,11 +57,6 @@ var fileOptions = &syntax.FileOptions{
 	Recursion: true,
 }
 
-func TemporalWorkflowContextFromThread(t *starlark.Thread) (workflow.Context, bool) {
-	ctx := executionOf(t).ctx
-	return ctx, ctx != nil
-}
-
 type Runtime struct {
 	logger *slog.Logger
 
@@ -144,6 +139,16 @@ func (rt *Runtime) LoadModules(modules *Modules) error {
 	rt.loading = true
 	// Functions name the types they take, so all types come first.
 	rt.registerStarTypes(modules)
+	// Check the functions of every type now. Without this, a mistake in one, such as listing the thread, shows
+	// only when a script gets the value. A function that a value takes from a field is still nil here, but its Go
+	// type is known.
+	for name, starType := range wfutil.Iterate(rt.starTypes) {
+		for attr, fn := range wfutil.Iterate(starType.Attrs().Functions()) {
+			if _, err := fn.Params(rt); err != nil {
+				return fmt.Errorf("failed to load %s.%s: %w", name, attr, err)
+			}
+		}
+	}
 
 	builtins := make([]*loadedModule, 0, len(modules.builtinModules))
 	for _, module := range modules.builtinModules {
@@ -821,11 +826,6 @@ func (s *Session) Script() *Script {
 	return s.script
 }
 
-func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any) (*ExecuteHandle, error) {
-	return executeFn(starlark.Call, workflow.GetMetricsHandler(wctx), rt, fn, argsMap,
-		execution{ctx: wctx, logger: newScriptLogger(workflow.GetLogger(wctx), fn.Position().Filename())})
-}
-
 func executeFn(call starlarkCall, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, argsMap map[string]any, e execution) (*ExecuteHandle, error) {
 	fnArgs, err := NewArgsFromMap(rt, fn, argsMap)
 	if err != nil {
@@ -880,7 +880,7 @@ func callFn(call starlarkCall, mh client.MetricsHandler, rt *Runtime, fn *starla
 	if recovered.AsError() != nil {
 		// Record failures for panics during Starlark function execution
 		fnMetrics.Counter(MetricStarlarkFunctionCallsFailed).Inc(1)
-		return nil, fmt.Errorf("panic in scriptrt ExecuteFn: %w", recovered.AsError())
+		return nil, fmt.Errorf("panic in function %q: %w", fn.Name(), recovered.AsError())
 	}
 
 	if err != nil {

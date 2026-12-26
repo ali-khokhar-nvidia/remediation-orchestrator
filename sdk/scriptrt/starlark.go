@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 
@@ -178,7 +179,6 @@ type starFnInputs struct {
 	workflow bool
 	// workflowOptional hands over a nil context instead of refusing the call.
 	workflowOptional bool
-	thread           bool
 	declarer         bool
 	logger           bool
 	explicit         []reflect.Type
@@ -189,10 +189,6 @@ func parseStarFnInputs(fn reflect.Type) starFnInputs {
 	i := 0
 	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[workflow.Context]() {
 		inputs.workflow = true
-		i++
-	}
-	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[*starlark.Thread]() {
-		inputs.thread = true
 		i++
 	}
 	if i < fn.NumIn() && fn.In(i) == reflect.TypeFor[*Declarer]() {
@@ -211,8 +207,11 @@ func parseStarFnInputs(fn reflect.Type) starFnInputs {
 }
 
 func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
-	if s.gofn.IsNil() || s.gofn.Type().IsVariadic() {
-		return nil, fmt.Errorf("expected a non-nil, non-variadic Go function")
+	if s.gofn.Type().IsVariadic() {
+		return nil, fmt.Errorf("expected a non-variadic Go function")
+	}
+	if slices.Contains(s.inputs.explicit, reflect.TypeFor[*starlark.Thread]()) {
+		return nil, fmt.Errorf("only ScriptRT uses *starlark.Thread. List what the function needs, such as workflow.Context")
 	}
 
 	if s.inputs.workflowOptional && (!s.inputs.workflow || s.inputs.declarer) {
@@ -266,7 +265,7 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 
 		t := s.inputs.explicit[goIndex]
 		goIndex++
-		if t == reflect.TypeFor[*starlark.Thread]() || t == reflect.TypeFor[workflow.Context]() {
+		if t == reflect.TypeFor[workflow.Context]() {
 			return nil, fmt.Errorf("implicit parameter %s must precede script arguments", t)
 		}
 		if canHoldFunction(t) && (!s.inputs.workflow || s.inputs.workflowOptional || s.inputs.declarer) {
@@ -378,6 +377,9 @@ func (s *starFn) MarshalJSON() ([]byte, error) {
 }
 
 func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
+	if s.gofn.IsNil() {
+		return nil, fmt.Errorf("the Go function of %s is nil", name)
+	}
 	paramTypes, err := s.Params(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get param types for %s: %w", name, err)
@@ -405,8 +407,6 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //   - A pure function needs only its script arguments and may take no arguments.
 //   - A function that works in a workflow requests workflow.Context as its first parameter.
 //     With AllowOutsideWorkflow it also works without one, such as while a script loads.
-//   - Some older functions request *starlark.Thread instead, or as the second parameter. Do not
-//     copy them.
 //   - A function that declares a workflow or a trigger requests *Declarer before its script
 //     arguments. Scripts can only call it while they load.
 //   - A function that logs requests *slog.Logger as the last parameter before its script

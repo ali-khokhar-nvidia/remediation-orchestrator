@@ -5,7 +5,6 @@ package screentest
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -20,7 +19,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type resetBindingRun struct {
@@ -78,11 +76,7 @@ func runResetStarlark(t *testing.T, starBody string) resetBindingRun {
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 	run.err = env.GetWorkflowError()

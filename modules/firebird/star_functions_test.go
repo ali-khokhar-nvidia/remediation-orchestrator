@@ -20,7 +20,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestCreateMaintenanceEventStarFunctionHasValidParameterOrder(t *testing.T) {
@@ -113,11 +112,7 @@ def invalid_timeout():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return fmt.Errorf("main has type %T, want *starlark.Function", mainValue)
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, runtime, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 	if err := env.GetWorkflowError(); err != nil {
@@ -146,11 +141,7 @@ def invalid_timeout():
 		if getErr != nil {
 			return getErr
 		}
-		invalidFn, ok := invalidValue.(*starlark.Function)
-		if !ok {
-			return fmt.Errorf("invalid_timeout has type %T, want *starlark.Function", invalidValue)
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, runtime, invalidFn, nil)
+		_, executeErr := session.Execute(ctx, invalidValue, &scriptrt.Args{})
 		return executeErr
 	})
 	invalidErr := invalidEnv.GetWorkflowError()

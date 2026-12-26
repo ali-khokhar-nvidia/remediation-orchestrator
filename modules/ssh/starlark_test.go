@@ -29,7 +29,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func newStarlarkBindingTestModule(t *testing.T) *Module {
@@ -69,7 +68,7 @@ func newStarlarkBindingTestModuleWithConfig(t *testing.T, config *ModuleConfig) 
 	return module
 }
 
-func loadStarlarkBindingTestScript(t *testing.T, module *Module, contents string) (*scriptrt.Runtime, *scriptrt.Session) {
+func loadStarlarkBindingTestScript(t *testing.T, module *Module, contents string) *scriptrt.Session {
 	t.Helper()
 	modules := scriptrt.NewModules(scriptrt.WithModule("ssh", module))
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
@@ -77,7 +76,7 @@ func loadStarlarkBindingTestScript(t *testing.T, module *Module, contents string
 	if err != nil {
 		t.Fatalf("LoadScript() error = %v", err)
 	}
-	return runtime, session
+	return session
 }
 
 func registerStarlarkBindingNodeLookup(environment *testsuite.TestWorkflowEnvironment) {
@@ -127,24 +126,20 @@ func registerStarlarkBindingLoopbackNodeLookup(environment *testsuite.TestWorkfl
 	)
 }
 
-func executeStarlarkBindingTestScript(environment *testsuite.TestWorkflowEnvironment, runtime *scriptrt.Runtime, session *scriptrt.Session) {
+func executeStarlarkBindingTestScript(environment *testsuite.TestWorkflowEnvironment, session *scriptrt.Session) {
 	environment.ExecuteWorkflow(func(ctx workflow.Context) error {
 		mainValue, getErr := session.GetGlobal("main")
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return fmt.Errorf("main has type %T, want *starlark.Function", mainValue)
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, runtime, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 }
 
 func TestExecuteStarlarkBindingPreservesProvidedHostForNodeIdentity(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     ssh.execute(
         "198.51.100.10",
@@ -164,7 +159,7 @@ def main():
 		},
 		activity.RegisterOptions{Name: "ssh/execute"},
 	)
-	executeStarlarkBindingTestScript(environment, runtime, session)
+	executeStarlarkBindingTestScript(environment, session)
 	if err := environment.GetWorkflowError(); err != nil {
 		t.Fatalf("ssh.execute() error = %v", err)
 	}
@@ -189,7 +184,7 @@ def main():
 
 func TestExecuteStarlarkBindingResolvesTransportWhenHostIsNodeIdentity(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     return ssh.execute("node-serial", "true", node_id = "node-serial")
 `)
@@ -204,7 +199,7 @@ def main():
 		},
 		activity.RegisterOptions{Name: "ssh/execute"},
 	)
-	executeStarlarkBindingTestScript(environment, runtime, session)
+	executeStarlarkBindingTestScript(environment, session)
 	if err := environment.GetWorkflowError(); err != nil {
 		t.Fatalf("ssh.execute() error = %v", err)
 	}
@@ -228,7 +223,7 @@ func TestExecuteStarlarkBindingRejectsInvalidActivityPolicy(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			module := newStarlarkBindingTestModule(t)
-			runtime, session := loadStarlarkBindingTestScript(t, module, fmt.Sprintf(`
+			session := loadStarlarkBindingTestScript(t, module, fmt.Sprintf(`
 def main():
     return ssh.execute("legacy.example", "true", %s)
 `, test.arguments))
@@ -240,7 +235,7 @@ def main():
 				},
 				activity.RegisterOptions{Name: "ssh/execute"},
 			)
-			executeStarlarkBindingTestScript(environment, runtime, session)
+			executeStarlarkBindingTestScript(environment, session)
 			if err := environment.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), test.wantError) {
 				t.Fatalf("ssh.execute() error = %v, want substring %q", err, test.wantError)
 			}
@@ -252,7 +247,7 @@ def main():
 // do not reach Temporal history or still allow a bounded call to retry.
 func TestExecuteStarlarkBindingSchedulesActivityPoliciesInHistory(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     bounded = ssh.execute(
         "bounded.example",
@@ -296,11 +291,7 @@ def main():
 		if err != nil {
 			return err
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return fmt.Errorf("main has type %T, want *starlark.Function", mainValue)
-		}
-		_, err = scriptrt.ExecuteFn(ctx, runtime, mainFn, nil)
+		_, err = session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return err
 	})
 	stop, err := temporalWorker.Start()
@@ -372,7 +363,7 @@ def main():
 
 func TestBashStarlarkBindingPreservesProvidedHostForNodeIdentity(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     ssh.bash(
         "198.51.100.10",
@@ -398,7 +389,7 @@ def main():
 		},
 		activity.RegisterOptions{Name: "ssh/bash"},
 	)
-	executeStarlarkBindingTestScript(environment, runtime, session)
+	executeStarlarkBindingTestScript(environment, session)
 	if err := environment.GetWorkflowError(); err != nil {
 		t.Fatalf("ssh.bash() error = %v", err)
 	}
@@ -426,7 +417,7 @@ def main():
 
 func TestBashStarlarkBindingResolvesTransportWhenHostIsNodeIdentity(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     return ssh.bash("node-serial", "true", node_id = "node-serial")
 `)
@@ -441,7 +432,7 @@ def main():
 		},
 		activity.RegisterOptions{Name: "ssh/bash"},
 	)
-	executeStarlarkBindingTestScript(environment, runtime, session)
+	executeStarlarkBindingTestScript(environment, session)
 	if err := environment.GetWorkflowError(); err != nil {
 		t.Fatalf("ssh.bash() error = %v", err)
 	}
@@ -452,7 +443,7 @@ def main():
 
 func TestBashStarlarkBindingDefaultCancellationVersionPreservesLegacyInput(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     return ssh.bash("legacy.example", "true")
 `)
@@ -467,7 +458,7 @@ def main():
 		},
 		activity.RegisterOptions{Name: "ssh/bash"},
 	)
-	executeStarlarkBindingTestScript(environment, runtime, session)
+	executeStarlarkBindingTestScript(environment, session)
 	if err := environment.GetWorkflowError(); err != nil {
 		t.Fatalf("ssh.bash() error = %v", err)
 	}
@@ -478,7 +469,7 @@ def main():
 
 func TestExecuteStarlarkBindingPreservesLogicalNodeForLoopbackTransport(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     return ssh.execute(
         "node-serial",
@@ -498,7 +489,7 @@ def main():
 		},
 		activity.RegisterOptions{Name: "ssh/execute"},
 	)
-	executeStarlarkBindingTestScript(environment, runtime, session)
+	executeStarlarkBindingTestScript(environment, session)
 	if err := environment.GetWorkflowError(); err != nil {
 		t.Fatalf("ssh.execute() error = %v", err)
 	}
@@ -515,7 +506,7 @@ def main():
 
 func TestBashStarlarkBindingPreservesLogicalNodeForLoopbackTransport(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     return ssh.bash(
         "node-serial",
@@ -535,7 +526,7 @@ def main():
 		},
 		activity.RegisterOptions{Name: "ssh/bash"},
 	)
-	executeStarlarkBindingTestScript(environment, runtime, session)
+	executeStarlarkBindingTestScript(environment, session)
 	if err := environment.GetWorkflowError(); err != nil {
 		t.Fatalf("ssh.bash() error = %v", err)
 	}
@@ -569,7 +560,7 @@ func TestBashStarlarkBindingKeepsHostOnExplicitConnectionStrategy(t *testing.T) 
 				AllowInsecureHostKey: true,
 				UseTeleport:          boolPointer(test.configured),
 			})
-			runtime, session := loadStarlarkBindingTestScript(t, module, fmt.Sprintf(`
+			session := loadStarlarkBindingTestScript(t, module, fmt.Sprintf(`
 def main():
     return ssh.bash("node-serial", "true", connection_strategy = %q, node_id = "node-serial")
 `, test.strategy))
@@ -584,7 +575,7 @@ def main():
 				},
 				activity.RegisterOptions{Name: "ssh/bash"},
 			)
-			executeStarlarkBindingTestScript(environment, runtime, session)
+			executeStarlarkBindingTestScript(environment, session)
 			if err := environment.GetWorkflowError(); err != nil {
 				t.Fatalf("ssh.bash() error = %v", err)
 			}
@@ -616,7 +607,7 @@ func TestWriteFileStarlarkBindingAppliesTeleportPolicy(t *testing.T) {
 				AllowInsecureHostKey: true,
 				UseTeleport:          test.configured,
 			})
-			runtime, session := loadStarlarkBindingTestScript(t, module, `
+			session := loadStarlarkBindingTestScript(t, module, `
 def main():
     return ssh.write_file("host.example", "/tmp/out", None)
 `)
@@ -630,7 +621,7 @@ def main():
 				},
 				activity.RegisterOptions{Name: "ssh/write_file"},
 			)
-			executeStarlarkBindingTestScript(environment, runtime, session)
+			executeStarlarkBindingTestScript(environment, session)
 			if err := environment.GetWorkflowError(); err != nil {
 				t.Fatalf("ssh.write_file() error = %v", err)
 			}
@@ -644,7 +635,7 @@ def main():
 func TestStarlarkBindingsNameTargetForDialAddress(t *testing.T) {
 	module := newStarlarkBindingTestModule(t)
 	module.dialAddress = "127.0.0.1:2222"
-	runtime, session := loadStarlarkBindingTestScript(t, module, `
+	session := loadStarlarkBindingTestScript(t, module, `
 def main():
     ssh.bash("node1", "true")
     ssh.bash("node-serial", "true", node_id = "node-serial")
@@ -670,7 +661,7 @@ def main():
 		},
 		activity.RegisterOptions{Name: "ssh/execute"},
 	)
-	executeStarlarkBindingTestScript(environment, runtime, session)
+	executeStarlarkBindingTestScript(environment, session)
 	if err := environment.GetWorkflowError(); err != nil {
 		t.Fatalf("script error = %v", err)
 	}

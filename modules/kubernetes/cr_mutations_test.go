@@ -92,7 +92,7 @@ func TestSetCRConditionUpdatesJobStatusAtomically(t *testing.T) {
 	module := &Module{
 		setCRStatusConditionFn: temporalutil.NewExecuteActivityFunc[setCRStatusConditionArgs, setCRStatusConditionResult](ModuleName, "set_cr_status_condition", nil, temporalutil.DefaultFastTimeout),
 	}
-	runtime, session := nodeMutationScript(t, module, fmt.Sprintf(`
+	session := nodeMutationScript(t, module, fmt.Sprintf(`
     kubernetes.set_cr_condition(
         "alpha", "validation", kubernetes.gvr("batch", "v1", "jobs"),
         "Complete", "True", "WorkloadCompleted", "Workload completed",
@@ -101,7 +101,7 @@ func TestSetCRConditionUpdatesJobStatusAtomically(t *testing.T) {
         status_fields={"startTime": %q, "completionTime": %q, "succeeded": 1},
     )
 `, startTime, completeTime))
-	env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, runtime, session) })
+	env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, session) })
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +374,7 @@ func TestCRMutationBindingsCarryUID(t *testing.T) {
 				uidArg = fmt.Sprintf(", expected_uid=%q", expectedUID)
 				versionArg = `, expected_resource_version="7"`
 			}
-			runtime, session := nodeMutationScript(t, module, strings.NewReplacer("UID_ARG", uidArg, "VERSION_ARG", versionArg).Replace(`
+			session := nodeMutationScript(t, module, strings.NewReplacer("UID_ARG", uidArg, "VERSION_ARG", versionArg).Replace(`
     gvr = kubernetes.external_remediation_gvr
     kubernetes.mark_cr_complete("alpha", "request", gvrUID_ARG)
     kubernetes.update_cr_status("alpha", "request", gvr, "phase", "Done"UID_ARG)
@@ -382,7 +382,7 @@ func TestCRMutationBindingsCarryUID(t *testing.T) {
     kubernetes.update_cr_metadata("alpha", "request", gvr, add_finalizers=["keep.example/finalizer"], remove_finalizers=[], labels={"keep": "value"}, annotations={"keep": "note"}UID_ARG)
     kubernetes.delete_maintenance_request("alpha", "request"UID_ARG VERSION_ARG)
 `))
-			env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, runtime, session) })
+			env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, session) })
 			if err := env.GetWorkflowError(); err != nil {
 				t.Fatal(err)
 			}

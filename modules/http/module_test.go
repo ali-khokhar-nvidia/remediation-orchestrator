@@ -1072,7 +1072,7 @@ assert(policy.non_retryable_error_types == ["http.PermanentError"])
 					"Fail the script unless the condition holds.",
 					[]scriptrt.Param{{Name: "condition", Doc: "The condition to check."}},
 					[]scriptrt.Return{},
-					func(_ *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}
@@ -1151,7 +1151,7 @@ assert(not "super-secret-body" in message)
 					"Return a Response with the given status and a secret body.",
 					[]scriptrt.Param{{Name: "status", Doc: "HTTP status code."}},
 					[]scriptrt.Return{{Name: "response", Doc: "The canned response."}},
-					func(_ *starlark.Thread, status int) (*Response, error) {
+					func(status int) (*Response, error) {
 						return &Response{StatusCode: status, Body: `{"detail":"super-secret-body"}`}, nil
 					},
 				),
@@ -1163,7 +1163,7 @@ assert(not "super-secret-body" in message)
 					"Fail the script unless the condition holds.",
 					[]scriptrt.Param{{Name: "condition", Doc: "The condition to check."}},
 					[]scriptrt.Return{},
-					func(_ *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}

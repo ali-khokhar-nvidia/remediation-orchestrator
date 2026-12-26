@@ -105,7 +105,7 @@ func TestNativeCRDiscoveryDispatchesStarlarkCallbacks(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rt, _, entry := loadCRCallbackScript(t, tc.script)
+			rt, session, entry := loadCRCallbackScript(t, tc.script)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if r.Method == http.MethodGet && r.URL.Path == "/api/v1/nodes" {
@@ -168,7 +168,20 @@ func TestNativeCRDiscoveryDispatchesStarlarkCallbacks(t *testing.T) {
 			req := requests[0]
 			workflowEnv := suite.NewTestWorkflowEnvironment()
 			workflowEnv.ExecuteWorkflow(func(ctx workflow.Context) (string, error) {
-				handle, callErr := scriptrt.ExecuteFn(ctx, rt, req.Workflow.MainFn, req.Args)
+				args, argsErr := scriptrt.NewArgsFromMap(rt, req.Workflow.MainFn, req.Args)
+				if argsErr != nil {
+					return "", argsErr
+				}
+				// A workflow gets its arguments as JSON.
+				encoded, argsErr := json.Marshal(args)
+				if argsErr != nil {
+					return "", argsErr
+				}
+				var decoded *scriptrt.Args
+				if argsErr = json.Unmarshal(encoded, &decoded); argsErr != nil {
+					return "", argsErr
+				}
+				handle, callErr := session.Execute(ctx, req.Workflow.MainFn, decoded)
 				if callErr != nil {
 					return "", callErr
 				}
@@ -350,12 +363,12 @@ func TestCRStarlarkBindingsPreserveLegacyActivityArgs(t *testing.T) {
 			if identity {
 				extra = `, namespace="team-a", expected_uid="request-uid"`
 			}
-			rt, session := nodeMutationScript(t, module, fmt.Sprintf(`
+			session := nodeMutationScript(t, module, fmt.Sprintf(`
     gvr = kubernetes.gvr("nvsentinel.nvidia.com", "v1alpha1", "drainrequests")
     kubernetes.get_cr("test", "request", gvr%s)
     kubernetes.set_cr_condition("test", "request", gvr, "DrainComplete", "True", "Complete", "completed"%s)
 `, extra, extra))
-			env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, rt, session) })
+			env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, session) })
 			if err := env.GetWorkflowError(); err != nil {
 				t.Fatal(err)
 			}
@@ -383,7 +396,7 @@ func TestCRStarlarkBindingsPreserveLegacyActivityArgs(t *testing.T) {
 
 func TestCRBindingsReplayLegacyHistory(t *testing.T) {
 	module := &Module{getCRFn: temporalutil.NewExecuteActivityFunc[getCRArgs, getCRResult](ModuleName, "get_cr", nil, temporalutil.DefaultFastTimeout), setCRStatusConditionFn: temporalutil.NewExecuteActivityFunc[setCRStatusConditionArgs, setCRStatusConditionResult](ModuleName, "set_cr_status_condition", nil, temporalutil.DefaultFastTimeout)}
-	rt, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     gvr = kubernetes.gvr("example.com", "v1", "requests")
     kubernetes.get_cr("test", "request", gvr)
     kubernetes.set_cr_condition("test", "request", gvr, "Complete", "True", "Complete", "completed")
@@ -425,7 +438,7 @@ func TestCRBindingsReplayLegacyHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	replayer := worker.NewWorkflowReplayer()
-	replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, rt, session) }, workflow.RegisterOptions{Name: "legacy-cr"})
+	replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, session) }, workflow.RegisterOptions{Name: "legacy-cr"})
 	if err := replayer.ReplayWorkflowHistory(temporallog.NewStructuredLogger(slogt.New(t)), &history); err != nil {
 		t.Fatal(err)
 	}

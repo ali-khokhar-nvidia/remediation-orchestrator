@@ -126,8 +126,9 @@ func waitInScript(t *testing.T, request *LegacyRequest, script string, builtins 
 	functions := scriptrt.StarDict{"ticket": scriptrt.MakeStarFn("The request.", nil, []scriptrt.Return{{Name: "request"}},
 		func() (*LegacyRequest, error) { return request, nil })}
 	maps.Copy(functions, builtins)
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(scriptrt.ModuleFunc(
-		"Test functions.", func() scriptrt.StarDict { return functions }, (&Module{}).StarTypes()...))))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+		scriptrt.WithModule("messaging", messaging.New()), // jira's values take its types
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Test functions.", func() scriptrt.StarDict { return functions }, (&Module{}).StarTypes()...))))
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "wait.star", Contents: script})
 	if err != nil {
 		t.Fatal(err)

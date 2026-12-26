@@ -1064,7 +1064,7 @@ func (m *callableTestModule) Bindings() scriptrt.StarDict {
 			"A simple Go function to be used as a callback.",
 			[]scriptrt.Param{},
 			[]scriptrt.Return{{Name: "result", Doc: "A fixed string."}},
-			func(thread *starlark.Thread) (starlark.Value, error) {
+			func() (starlark.Value, error) {
 				return starlark.String("go callback says hi"), nil
 			},
 		),
@@ -1132,7 +1132,7 @@ func TestMaestroKwargResultType(t *testing.T) {
 							{Name: "b", Doc: "Denominator"},
 						},
 						[]scriptrt.Return{{Name: "result", Doc: "The division result"}},
-						func(thread *starlark.Thread, a, b float64) (float64, error) {
+						func(a, b float64) (float64, error) {
 							if b == 0 {
 								return 0, fmt.Errorf("division by zero")
 							}
@@ -1145,7 +1145,7 @@ func TestMaestroKwargResultType(t *testing.T) {
 							{Name: "json_str", Doc: "JSON string to parse"},
 						},
 						[]scriptrt.Return{{Name: "result", Doc: "Parsed JSON as dict"}},
-						func(thread *starlark.Thread, jsonStr string) (map[string]interface{}, error) {
+						func(jsonStr string) (map[string]interface{}, error) {
 							var result map[string]interface{}
 							err := json.Unmarshal([]byte(jsonStr), &result)
 							if err != nil {
@@ -1160,7 +1160,7 @@ func TestMaestroKwargResultType(t *testing.T) {
 							{Name: "user_id", Doc: "User ID to fetch"},
 						},
 						[]scriptrt.Return{{Name: "user", Doc: "User data"}},
-						func(thread *starlark.Thread, userID int) (map[string]interface{}, error) {
+						func(userID int) (map[string]interface{}, error) {
 							// Simulate a user database
 							users := map[int]map[string]interface{}{
 								1: {"id": 1, "name": "Alice", "email": "alice@example.com"},

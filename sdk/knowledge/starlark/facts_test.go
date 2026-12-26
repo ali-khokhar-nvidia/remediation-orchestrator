@@ -76,7 +76,7 @@ func TestFactCatalogStarlark(t *testing.T) {
 				return scriptrt.StarDict{
 					"facts": scriptrt.MakeStarValue("Published selectors.", catalog),
 					"select_fact": scriptrt.MakeStarFn("Select a provider fact.", []scriptrt.Param{{Name: "fact", Doc: "Selected selector."}}, nil,
-						func(_ *starlark.Thread, value starlark.Value) error {
+						func(value starlark.Value) error {
 							name, recovered, selectErr := FactFromStarValue(value)
 							if selectErr != nil {
 								return selectErr

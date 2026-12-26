@@ -260,6 +260,33 @@ func (m takesFunction) Bindings() StarDict {
 	return StarDict{"take": MakeStarFn("Take a function.", []Param{{Name: "fn", Doc: "The function.", Optional: m.defaults != nil, Default: m.defaults}}, nil, m.fn)}
 }
 
+// fieldFunction is a value that takes its function from a field, which is empty in the registered type.
+type fieldFunction[F any] struct{ fn F }
+
+func (v *fieldFunction[F]) Attrs() StarDict {
+	return StarDict{"stop": MakeStarFn("Stop the script.", nil, nil, v.fn)}
+}
+
+// Startup also looks at the functions of the types that a module registers.
+func TestFunctionOfAValueIsChecked(t *testing.T) {
+	for name, tt := range map[string]struct {
+		value any
+		want  string
+	}{
+		"thread":       {&fieldFunction[func(*starlark.Thread) error]{fn: func(*starlark.Thread) error { return nil }}, "only ScriptRT uses *starlark.Thread"},
+		"empty thread": {&fieldFunction[func(*starlark.Thread) error]{}, "only ScriptRT uses *starlark.Thread"},
+		"empty":        {value: &fieldFunction[func(workflow.Context) error]{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			module := ModuleFunc("Has a type.", func() StarDict { return StarDict{} }, MakeStarTypeWithName("A value.", tt.value, "m.Value"))
+			err := NewRuntime(slogt.New(t)).LoadModules(NewModules(WithModule("m", module)))
+			if tt.want == "" && err != nil || tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)) {
+				t.Errorf("LoadModules() = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // ScriptRT hands a script's function over as a Go function of this one type.
 func TestScriptFunctionParamTypes(t *testing.T) {
 	for name, tt := range map[string]struct {

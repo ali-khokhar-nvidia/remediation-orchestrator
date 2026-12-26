@@ -253,8 +253,8 @@ func shouldLogClusterIDTrace(function, state string, isReplay bool) bool {
 // logClusterIDUsage emits a rate-limited trace for allowlisted bindings. It also
 // traces replays, so it uses the runtime's logger: a workflow's logger drops them.
 func (rt *Runtime) logClusterIDUsage(thread *starlark.Thread, function, clusterID string) {
-	wctx, ok := TemporalWorkflowContextFromThread(thread)
-	if !ok || rt == nil || rt.logger == nil || !clusterIDLogFunctions[function] {
+	wctx := executionOf(thread).ctx
+	if wctx == nil || rt == nil || rt.logger == nil || !clusterIDLogFunctions[function] {
 		return
 	}
 	state := "set"
@@ -681,9 +681,6 @@ func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, 
 		}
 		declarer = &Declarer{call: &declaringCall{session: s}}
 		args = slices.Insert(args, 0, reflect.ValueOf(declarer))
-	}
-	if inputs.thread {
-		args = slices.Insert(args, 0, reflect.ValueOf(thread))
 	}
 	if inputs.workflow {
 		if e.ctx == nil && !inputs.workflowOptional {

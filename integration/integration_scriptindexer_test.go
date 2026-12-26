@@ -24,7 +24,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestScriptIndexerBasicFlow(t *testing.T) {
@@ -1055,7 +1054,7 @@ func (m *receiverTestModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "object", Doc: "Test object"},
 			},
-			func(t *starlark.Thread, name string) (*TestObject, error) {
+			func(name string) (*TestObject, error) {
 				return &TestObject{Name: name}, nil
 			},
 		),
@@ -1088,12 +1087,12 @@ func (o *TestObject) Attrs() scriptrt.StarDict {
 }
 
 // ProcessData processes data for the TestObject.
-func (o *TestObject) ProcessData(t *starlark.Thread, input string) error {
+func (o *TestObject) ProcessData(input string) error {
 	return nil
 }
 
 // GetInfo returns information about the TestObject.
-func (o *TestObject) GetInfo(t *starlark.Thread) error {
+func (o *TestObject) GetInfo() error {
 	return nil
 }
 
@@ -1640,7 +1639,7 @@ func (m *testStatsModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "Success result"},
 			},
-			func(t *starlark.Thread, input string) (string, error) {
+			func(input string) (string, error) {
 				return "success: " + input, nil
 			},
 		),
@@ -1652,7 +1651,7 @@ func (m *testStatsModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "Result or error"},
 			},
-			func(t *starlark.Thread, input string) (string, error) {
+			func(input string) (string, error) {
 				if strings.HasPrefix(input, "trigger_error") {
 					return "", fmt.Errorf("triggered error: %s", input)
 				}
@@ -1687,7 +1686,7 @@ func (m *resultTestModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "Operation result"},
 			},
-			func(t *starlark.Thread, data string) (string, error) {
+			func(data string) (string, error) {
 				return "processed: " + data, nil
 			},
 		),
@@ -1699,7 +1698,7 @@ func (m *resultTestModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "Operation result"},
 			},
-			func(t *starlark.Thread, data string) (string, error) {
+			func(data string) (string, error) {
 				return "", fmt.Errorf("operation failed with data: %s", data)
 			},
 		),

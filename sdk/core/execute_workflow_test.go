@@ -1105,7 +1105,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 		return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 			scriptrt.WithModule("tenantmod", scriptrt.ModuleFunc("draft config module", func() scriptrt.StarDict {
 				return scriptrt.StarDict{
-					"ping": scriptrt.MakeStarFn("ping", []scriptrt.Param{}, []scriptrt.Return{}, func(_ *starlark.Thread) error {
+					"ping": scriptrt.MakeStarFn("ping", []scriptrt.Param{}, []scriptrt.Return{}, func() error {
 						*pingCalled = true
 						return nil
 					}),

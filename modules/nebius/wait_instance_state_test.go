@@ -125,7 +125,7 @@ func TestWaitForMaintenanceEvent(t *testing.T) {
 				sigstoreCreatePollerFn: signalstore.CreatePollerSignalFunc(temporalutil.NewExecuteActivityFunc[signalstore.CreatePollerSignalArgs, signalstore.CreateSignalResult]("test", "create", nil, temporalutil.DefaultFastTimeout)),
 				sigstoreRemovePollerFn: signalstore.RemovePollerSignalFunc(temporalutil.NewExecuteActivityFunc[signalstore.RemoveSignalArgs, signalstore.RemoveSignalResult]("test", "remove", nil, temporalutil.DefaultFastTimeout)),
 			}
-			runtime, main := maintenanceWaitScript(t, m, test.call)
+			session, main := maintenanceWaitScript(t, m, test.call)
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			var creates []signalstore.CreatePollerSignalArgs
 			var removes []signalstore.RemoveSignalArgs
@@ -148,7 +148,7 @@ func TestWaitForMaintenanceEvent(t *testing.T) {
 			}
 			start := env.Now()
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				_, err := scriptrt.ExecuteFn(ctx, runtime, main, nil)
+				_, err := session.Execute(ctx, main, &scriptrt.Args{})
 				return err
 			})
 			err := env.GetWorkflowError()
@@ -197,7 +197,7 @@ func TestWaitForMaintenanceEventOutsideWorkflow(t *testing.T) {
 	}
 }
 
-func maintenanceWaitScript(t *testing.T, m *module, call string) (*scriptrt.Runtime, *starlark.Function) {
+func maintenanceWaitScript(t *testing.T, m *module, call string) (*scriptrt.Session, starlark.Value) {
 	t.Helper()
 	modules := scriptrt.NewModules(scriptrt.WithModule("nebius", scriptrt.ModuleFunc(m.Doc(),
 		func() scriptrt.StarDict {
@@ -208,13 +208,9 @@ func maintenanceWaitScript(t *testing.T, m *module, call string) (*scriptrt.Runt
 	if err != nil {
 		t.Fatalf("LoadScript() failed: %v", err)
 	}
-	value, err := session.GetGlobal("main")
+	main, err := session.GetGlobal("main")
 	if err != nil {
 		t.Fatalf("GetGlobal() failed: %v", err)
 	}
-	main, ok := value.(*starlark.Function)
-	if !ok {
-		t.Fatalf("main has type %T, want Starlark function", value)
-	}
-	return runtime, main
+	return session, main
 }

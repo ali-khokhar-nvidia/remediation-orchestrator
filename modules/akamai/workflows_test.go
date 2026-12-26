@@ -23,7 +23,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func workflowModule(env *testsuite.TestWorkflowEnvironment, fn func(context.Context, request) (*result, error)) *module {
@@ -411,7 +410,7 @@ def invalid():
 				if err != nil {
 					return "", err
 				}
-				v, err := scriptrt.ExecuteFn(ctx, rt, f.(*starlark.Function), nil)
+				v, err := session.Execute(ctx, f, &scriptrt.Args{})
 				if err != nil {
 					return "", err
 				}

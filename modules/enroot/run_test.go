@@ -19,7 +19,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/filetransfer"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type recordingCommandExecutor struct {
@@ -436,11 +435,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return fmt.Errorf("main has type %T, want *starlark.Function", mainValue)
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, runtime, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 	if err := environment.GetWorkflowError(); err != nil {
@@ -478,11 +473,7 @@ func executeEnrootStarlark(t *testing.T, module *Module, contents string) error 
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return fmt.Errorf("main has type %T, want *starlark.Function", mainValue)
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, runtime, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 	return environment.GetWorkflowError()

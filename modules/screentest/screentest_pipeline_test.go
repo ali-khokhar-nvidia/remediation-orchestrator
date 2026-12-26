@@ -188,11 +188,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 
@@ -430,11 +426,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 
@@ -739,11 +731,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 
@@ -936,15 +924,15 @@ def _apply_transition_batch(transition_args, state_args, hostnames):
 		if getErr != nil {
 			return getErr
 		}
-		applyTransitionBatchFn, ok := applyTransitionBatch.(*starlark.Function)
-		if !ok {
-			return errors.New("_apply_transition_batch is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, applyTransitionBatchFn, map[string]any{
+		args, argsErr := scriptrt.NewArgsFromMap(rt, applyTransitionBatch.(*starlark.Function), map[string]any{
 			"transition_args": "transition",
 			"state_args":      "state",
-			"hostnames":       []string{"gpu-rack-B001-T01", "gpu-rack-b007-T01", "template10", "gpu-rack-B001-T01"},
+			"hostnames":       []any{"gpu-rack-B001-T01", "gpu-rack-b007-T01", "template10", "gpu-rack-B001-T01"},
 		})
+		if argsErr != nil {
+			return argsErr
+		}
+		_, executeErr := session.Execute(ctx, applyTransitionBatch, args)
 		return executeErr
 	})
 
@@ -1609,11 +1597,7 @@ def main():
 				if getErr != nil {
 					return getErr
 				}
-				mainFn, ok := mainValue.(*starlark.Function)
-				if !ok {
-					return errors.New("main is not a Starlark function")
-				}
-				_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+				_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 				return executeErr
 			})
 

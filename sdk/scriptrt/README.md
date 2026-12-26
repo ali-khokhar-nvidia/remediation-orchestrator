@@ -21,13 +21,6 @@ Using `workflow.Go` from the Temporal SDK, the package ensures concurrency safet
 
 ArgTypes and `scriptrt.Args` are essential components of the `scriptrt` package, allowing for the definition, validation, and passing of arguments to Starlark functions from Go.
 
-### Load vs Exec Threads
-
-The `scriptrt` package uses two types of threads: the load thread and the exec thread.
-
-*   The load thread is responsible for loading the script and constructing the Starlark environment. This is used to differentiate between an out-of-band execution (i.e. executing activities outside of a temporal workflow) and execution within a workflow context.
-*   The exec thread is used to execute specific functions within the script within a temporal workflow.
-
 ## Usage
 
 To use the `scriptrt` package, you'll need to create a `Runtime` instance and generate a `Session` to load a Starlark script.

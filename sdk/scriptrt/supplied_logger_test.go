@@ -6,7 +6,6 @@ package scriptrt
 import (
 	"bytes"
 	"context"
-	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -34,10 +33,7 @@ func (loggingModule) Bindings() StarDict {
 			return nil
 		}, AllowDuringValidation()),
 		"note_in_workflow": MakeStarFn("Log a message from a workflow.", params, nil,
-			func(ctx workflow.Context, thread *starlark.Thread, l *slog.Logger, message string) error {
-				if fromThread, ok := TemporalWorkflowContextFromThread(thread); !ok || fromThread != ctx {
-					return errors.New("the thread belongs to another workflow")
-				}
+			func(_ workflow.Context, l *slog.Logger, message string) error {
 				l.Info(message)
 				return nil
 			}),
@@ -109,7 +105,7 @@ func TestREPLInWorkflowLogsToTheWorkflow(t *testing.T) {
 	}
 }
 
-func TestLoggerComesAfterContextAndThread(t *testing.T) {
+func TestLoggerComesAfterContext(t *testing.T) {
 	rt, _ := loggingRuntime(t)
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
@@ -122,7 +118,7 @@ func TestLoggerComesAfterContextAndThread(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = ExecuteFn(ctx, rt, run.(*starlark.Function), nil)
+		_, err = (&Callback{fn: run.(*starlark.Function), owner: callbackOwner{rt: rt, name: "repair.star"}}).Execute(ctx, nil)
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {
@@ -167,7 +163,7 @@ func TestSuppliedLoggerNamesHelper(t *testing.T) {
 	suite.SetLogger(log.NewStructuredLogger(slog.New(slog.NewTextHandler(&ran, nil))))
 	env := suite.NewTestWorkflowEnvironment()
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, err := ExecuteFn(ctx, rt, run.(*starlark.Function), nil)
+		_, err := (&Callback{fn: run.(*starlark.Function), owner: callbackOwner{rt: rt, name: "repair.star"}}).Execute(ctx, nil)
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {
@@ -233,7 +229,7 @@ func TestSuppliedLoggerNamesHelperThatPassedAFunction(t *testing.T) {
 	suite.SetLogger(log.NewStructuredLogger(slog.New(slog.NewTextHandler(&logs, nil))))
 	env := suite.NewTestWorkflowEnvironment()
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, err := ExecuteFn(ctx, rt, session.globals["main"].(*starlark.Function), nil)
+		_, err := (&Callback{fn: session.globals["main"].(*starlark.Function), owner: callbackOwner{rt: rt, name: "repair.star"}}).Execute(ctx, nil)
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {

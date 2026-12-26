@@ -29,7 +29,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func activitiesWithNodeClient(clientset kubernetes.Interface) *Activities {
@@ -510,7 +509,7 @@ func TestWrapNodeMutationError(t *testing.T) {
 	}
 }
 
-func nodeMutationScript(t *testing.T, module *Module, body string) (*scriptrt.Runtime, *scriptrt.Session) {
+func nodeMutationScript(t *testing.T, module *Module, body string) *scriptrt.Session {
 	t.Helper()
 
 	runtime := scriptrt.NewRuntimeWithModules(
@@ -530,19 +529,15 @@ def main():
 	if err != nil {
 		t.Fatalf("load node mutation script: %v", err)
 	}
-	return runtime, session
+	return session
 }
 
-func executeNodeMutationScript(ctx workflow.Context, runtime *scriptrt.Runtime, session *scriptrt.Session) error {
+func executeNodeMutationScript(ctx workflow.Context, session *scriptrt.Session) error {
 	mainValue, err := session.GetGlobal("main")
 	if err != nil {
 		return err
 	}
-	mainFn, ok := mainValue.(*starlark.Function)
-	if !ok {
-		return fmt.Errorf("main is %T, want *starlark.Function", mainValue)
-	}
-	_, err = scriptrt.ExecuteFn(ctx, runtime, mainFn, nil)
+	_, err = session.Execute(ctx, mainValue, &scriptrt.Args{})
 	return err
 }
 
@@ -601,7 +596,7 @@ func TestNodeMutationStarlarkBindings(t *testing.T) {
 			ModuleName, "remove_node_label", nil, temporalutil.DefaultFastTimeout,
 		),
 	}
-	runtime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     kubernetes.set_node_status_condition("cluster-a", "worker-1", "PhaseState", "True", reason="production-powerreset", message="reboot requested")
     kubernetes.remove_node_status_condition("cluster-a", "worker-1", "PendingPhaseState")
     kubernetes.set_node_label("cluster-a", "worker-1", "node.example.com/pending-state", "production-powerreset")
@@ -610,7 +605,7 @@ func TestNodeMutationStarlarkBindings(t *testing.T) {
 `)
 
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		return executeNodeMutationScript(ctx, runtime, session)
+		return executeNodeMutationScript(ctx, session)
 	})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatalf("node mutation workflow error = %v", err)
@@ -653,12 +648,12 @@ func TestSetNodeStatusConditionBindingRejectsInvalidStatus(t *testing.T) {
 
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
-	runtime, session := nodeMutationScript(t, &Module{}, `
+	session := nodeMutationScript(t, &Module{}, `
     kubernetes.set_node_status_condition("cluster-a", "worker-1", "PhaseState", "true")
 `)
 
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		return executeNodeMutationScript(ctx, runtime, session)
+		return executeNodeMutationScript(ctx, session)
 	})
 	if err := env.GetWorkflowError(); err == nil {
 		t.Fatal("workflow error = nil, want invalid status error")

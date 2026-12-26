@@ -88,7 +88,6 @@ go_test(
     deps = [
         "//sdk/auth/authz",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
         "@com_github_neilotoole_slogt//:slogt",
     ],
 )

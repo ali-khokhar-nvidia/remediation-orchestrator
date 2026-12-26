@@ -192,12 +192,12 @@ func TestAnnotationWriteGuardReturnsVisibleStarlarkError(t *testing.T) {
 	module := &Module{
 		updateCRMetadataFn: temporalutil.NewExecuteActivityFunc[updateCRMetadataArgs, updateCRMetadataResult](ModuleName, "update_cr_metadata", nil, temporalutil.DefaultFastTimeout),
 	}
-	runtime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     result = kubernetes.update_cr_metadata("alpha", "worker-1", kubernetes.gvr("", "v1", "nodes"), annotations={"example.com/retired-check": "unhealthy"}, maestro={"use_result": True})
     if not result.error or "KubernetesAnnotationWriteDenied" not in str(result.error):
         fail("annotation denial must remain visible to error-handling callers")
 `)
-	env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, runtime, session) })
+	env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, session) })
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}
