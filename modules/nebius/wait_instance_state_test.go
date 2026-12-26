@@ -193,7 +193,7 @@ func TestWaitForMaintenanceEventOutsideWorkflow(t *testing.T) {
 		t.Fatalf("ToStarValue() failed: %v", err)
 	}
 	_, err = starlark.Call(&starlark.Thread{}, fn, starlark.Tuple{starlark.String("instance-1")}, nil)
-	if err == nil || !strings.Contains(err.Error(), "outside of a Temporal workflow") {
+	if err == nil || !strings.Contains(err.Error(), "from outside temporal workflow") {
 		t.Fatalf("error = %v, want workflow context error", err)
 	}
 }
