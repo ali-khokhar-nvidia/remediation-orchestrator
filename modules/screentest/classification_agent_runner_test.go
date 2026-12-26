@@ -20,6 +20,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/results"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 )
@@ -96,6 +97,10 @@ func (s *stubScreentestWorkflowOps) GetEntrypoint(workflow.Context, scriptrt.Ent
 
 func (s *stubScreentestWorkflowOps) GetEntrypointsByScriptID(workflow.Context, uuid.UUID, scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error) {
 	return nil, errors.New("GetEntrypointsByScriptID not used in this test")
+}
+
+func (s *stubScreentestWorkflowOps) LoadEntrypoint(context.Context, *store.Entrypoint) (*scriptrt.Entrypoint, error) {
+	return nil, errors.New("LoadEntrypoint not used in this test")
 }
 
 // stubAgentClassificationActivities captures activity inputs and returns canned results.

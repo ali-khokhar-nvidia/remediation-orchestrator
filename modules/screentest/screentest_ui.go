@@ -1577,19 +1577,11 @@ func (m *Module) getRegisteredEntrypoint(ctx context.Context, args *EntrypointIn
 		return nil, fmt.Errorf("failed to get entrypoints: %w", err)
 	}
 
-	storeSource := func(_ context.Context, name string) (*scriptrt.Script, error) {
-		return m.mainStore.GetLatestVersionOfScript(ctx, name)
-	}
-
 	discoveredEps := make([][2]string, 0, len(entrypoints))
 	for _, e := range entrypoints {
 		discoveredEps = append(discoveredEps, [2]string{e.Script.Name, e.Name})
 		if (args.scriptID == nil && e.Script.Name == args.scriptName && e.Name == args.entrypointName) || (args.scriptID != nil && e.Name == args.entrypointName) {
-			ep, err := m.Runtime.LoadScript(e.Script, scriptrt.WithScriptSource(storeSource))
-			if err != nil {
-				return nil, fmt.Errorf("failed to load script %q: %w", e.Script.Name, err)
-			}
-			return ep.GetEntrypoint(e.Type, e.Name)
+			return m.wfOps.LoadEntrypoint(ctx, e)
 		}
 	}
 	return nil, fmt.Errorf("entrypoint %s not found. discovered entrypoints: %v", args.entrypointName, discoveredEps)

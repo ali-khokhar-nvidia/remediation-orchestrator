@@ -11,6 +11,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 )
 
 // WorkflowOps is a convenience implementation of WorkflowOperations using function fields.
@@ -24,6 +25,7 @@ type WorkflowOps struct {
 	GetEntrypointFn        func(workflow.Context, scriptrt.EntrypointType, string, string) (*scriptrt.Entrypoint, error)
 
 	GetEntrypointsByScriptIDFn func(workflow.Context, uuid.UUID, scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error)
+	LoadEntrypointFn           func(context.Context, *store.Entrypoint) (*scriptrt.Entrypoint, error)
 }
 
 func (o WorkflowOps) GetLatestScript(ctx workflow.Context, name string) (*scriptrt.Script, error) {
@@ -56,4 +58,8 @@ func (o WorkflowOps) GetEntrypoint(ctx workflow.Context, et scriptrt.EntrypointT
 
 func (o WorkflowOps) GetEntrypointsByScriptID(ctx workflow.Context, id uuid.UUID, et scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error) {
 	return o.GetEntrypointsByScriptIDFn(ctx, id, et)
+}
+
+func (o WorkflowOps) LoadEntrypoint(ctx context.Context, e *store.Entrypoint) (*scriptrt.Entrypoint, error) {
+	return o.LoadEntrypointFn(ctx, e)
 }

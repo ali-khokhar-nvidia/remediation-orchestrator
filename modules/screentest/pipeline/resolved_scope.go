@@ -49,20 +49,16 @@ func (r ResolvedScope) ScriptID() uuid.UUID {
 // run-selection tag is its catalog entry's one tag; any other pipeline's is
 // name, the spec's name
 func ResolveRunningScope(ctx workflow.Context, name string) (ResolvedScope, error) {
-	tls, ok := scriptrt.GetThreadLocalStorageFromContext(ctx)
-	if !ok {
+	run := scriptrt.RunOf(ctx)
+	if run.ScriptID == uuid.Nil || run.ScriptName == "" || run.Workflow == "" {
 		return ResolvedScope{}, ErrNoRunningWorkflow
 	}
-	running, ok := tls.RunningWorkflow()
-	if !ok {
-		return ResolvedScope{}, ErrNoRunningWorkflow
-	}
-	scope := PipelineScope{ScriptName: running.ScriptName, EntrypointName: running.Workflow}
+	scope := PipelineScope{ScriptName: run.ScriptName, EntrypointName: run.Workflow}
 	tag, err := runSelectionTag(scope, name)
 	if err != nil {
 		return ResolvedScope{}, fmt.Errorf("pipeline scope: %w", err)
 	}
-	return ResolvedScope{scope: scope, scriptID: running.ScriptID, tag: tag}, nil
+	return ResolvedScope{scope: scope, scriptID: run.ScriptID, tag: tag}, nil
 }
 
 // runSelectionTag keeps a cataloged pipeline on its catalog entry's tag,

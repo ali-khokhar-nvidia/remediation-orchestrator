@@ -26,14 +26,15 @@ import (
 
 type screenTestCancelDependencyStore struct {
 	store.Store
-	cancel context.CancelFunc
+	cancelOn uuid.UUID
+	cancel   context.CancelFunc
 }
 
-func (s *screenTestCancelDependencyStore) GetLatestVersionOfScript(ctx context.Context, name string) (*scriptrt.Script, error) {
-	if name == "repair.star" {
+func (s *screenTestCancelDependencyStore) GetScript(ctx context.Context, id uuid.UUID) (*scriptrt.Script, error) {
+	if id == s.cancelOn {
 		s.cancel()
 	}
-	return s.Store.GetLatestVersionOfScript(ctx, name)
+	return s.Store.GetScript(ctx, id)
 }
 
 func TestHandleScreenTestFormPreservesScriptContext(t *testing.T) {
@@ -90,6 +91,8 @@ func TestHandleScreenTestFormPreservesScriptContext(t *testing.T) {
 	if err := core.PersistEntrypoints(ctx, db, session); err != nil {
 		t.Fatal(err)
 	}
+	// screen.star keeps the version of its helper that it was stored with.
+	addScript(repair.Name, "renamed = True\n")
 
 	for _, conflictTenant := range []uuid.UUID{tenant.DefaultTenantUUID, otherTenant} {
 		conflictCtx := tenantcontext.WithTenantUUIDInContext(t.Context(), conflictTenant.String())
@@ -106,13 +109,14 @@ func TestHandleScreenTestFormPreservesScriptContext(t *testing.T) {
 				defer cancel()
 				var mainStore store.Store = db
 				if cancelDependency {
-					mainStore = &screenTestCancelDependencyStore{Store: db, cancel: cancel}
+					mainStore = &screenTestCancelDependencyStore{Store: db, cancelOn: repair.ID, cancel: cancel}
 				}
 				retries := 1
 				module := &Module{
-					logger:  logger,
-					config:  &ModuleConfig{MaxParallelTests: 10, RetryAttempts: &retries},
-					Runtime: runtime, mainStore: mainStore,
+					logger:    logger,
+					config:    &ModuleConfig{MaxParallelTests: 10, RetryAttempts: &retries},
+					mainStore: mainStore,
+					wfOps:     WorkflowOps{LoadEntrypointFn: core.NewWorkflowMinimal(mainStore, runtime, nil, nil).LoadEntrypoint},
 				}
 				request := httptest.NewRequest(http.MethodGet, "/screen-test/new", nil).WithContext(requestCtx)
 				response := httptest.NewRecorder()

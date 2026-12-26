@@ -53,7 +53,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflownames"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -812,13 +811,14 @@ type ScreentestWorkflowOperations interface {
 	GetEntrypoint(workflow.Context, scriptrt.EntrypointType, string, string) (*scriptrt.Entrypoint, error)
 
 	GetEntrypointsByScriptID(workflow.Context, uuid.UUID, scriptrt.EntrypointType) ([]*scriptrt.Entrypoint, error)
+	// LoadEntrypoint is for code outside a workflow, such as the launch page and activities
+	LoadEntrypoint(context.Context, *store.Entrypoint) (*scriptrt.Entrypoint, error)
 }
 
 // Module is the screentest module for multi-rack screen testing
 type Module struct {
 	config                   *ModuleConfig
 	logger                   *slog.Logger
-	Runtime                  *scriptrt.Runtime
 	Worker                   worker.Worker
 	topologyProvider         TopologyProvider
 	slurmProvider            SlurmProvider
@@ -1379,7 +1379,6 @@ func resolveMaestroURL(hostname string) string {
 func NewModule(
 	config *ModuleConfig,
 	w worker.Worker,
-	rt *scriptrt.Runtime,
 	logger *slog.Logger,
 	topologyProvider TopologyProvider,
 	slurmProvider SlurmProvider,
@@ -1458,7 +1457,6 @@ func NewModule(
 	hm := &Module{
 		config:                      config,
 		logger:                      logger,
-		Runtime:                     rt,
 		Worker:                      w,
 		topologyProvider:            topologyProvider,
 		slurmProvider:               slurmProvider,
@@ -2192,9 +2190,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "validator", Doc: "The validator instance"},
 			},
-			func(t *starlark.Thread, scriptName, workflowName string) (*Validator, error) {
-				return m.getScreenTest(t, scriptName, workflowName)
-			},
+			m.ResolveScreenTest,
 		),
 		"start_screen_test": scriptrt.MakeStarFn(
 			"Start a screen test workflow with the given options",
@@ -2215,16 +2211,10 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "workflow_id", Doc: "The workflow ID"},
 				{Name: "run_id", Doc: "The run ID"},
 			},
-			func(t *starlark.Thread, scriptName, workflowName string, nodeSelection *NodeSelectionConfig,
+			func(ctx workflow.Context, scriptName, workflowName string, nodeSelection *NodeSelectionConfig,
 				maxParallelTests int, fixedPhaseConfigs []interface{}, sieveConfig *SieveConfig,
 				launchArgs map[string]any, tags []string, customWorkflowIDPrefix, nodeLockMode string, runAsync bool,
 			) (string, string, error) {
-				// Get temporal workflow context
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return "", "", fmt.Errorf("unable to get temporal workflow context")
-				}
-
 				result, err := m.fetchCandidateNodesFn(ctx, fetchCandidateNodesArgs{Options: ScreenTestOptions{NodeSelection: nodeSelection}}).Get(ctx)
 				if err != nil {
 					return "", "", fmt.Errorf("failed to fetch nodes: %w", err)
@@ -2264,7 +2254,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 					return "", "", err
 				}
 
-				return m.startScreenTest(t, scriptName, workflowName, nodeSelection, maxParallelTests, typedPhaseConfigs, sieveConfig, launchArgs, tags, customWorkflowIDPrefix, nodeLockMode, runAsync)
+				return m.startScreenTest(ctx, scriptName, workflowName, nodeSelection, maxParallelTests, typedPhaseConfigs, sieveConfig, launchArgs, tags, screenTestWorkflowNaming{Prefix: customWorkflowIDPrefix}, nodeLockMode, runAsync)
 			},
 		),
 		"get_status_by_run_id": scriptrt.MakeStarFn(
@@ -2275,11 +2265,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "statuses", Doc: "The map of status details by hostname for this run"},
 			},
-			func(t *starlark.Thread, runID string) (map[string]*ScreenTestStatus, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("unable to get temporal workflow context")
-				}
+			func(ctx workflow.Context, runID string) (map[string]*ScreenTestStatus, error) {
 				if runID == "" {
 					return nil, fmt.Errorf("run_id is required")
 				}
@@ -2295,11 +2281,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "Failure details keyed by datacenter node ID plus run-level summary"},
 			},
-			func(t *starlark.Thread, runID, datacenterNodeID string) (*GetFailureMessageResult, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("unable to get temporal workflow context")
-				}
+			func(ctx workflow.Context, runID, datacenterNodeID string) (*GetFailureMessageResult, error) {
 				if runID == "" {
 					return nil, fmt.Errorf("run_id is required")
 				}
@@ -2925,11 +2907,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "List of dicts, each with datacenter_node_id and history_id"},
 			},
-			func(t *starlark.Thread, hostnames []string, healthStr, reason string, waitForNodeRegistryUpdate bool) ([]map[string]any, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("mark_node_state must be called from within a Temporal workflow")
-				}
+			func(ctx workflow.Context, hostnames []string, healthStr, reason string, waitForNodeRegistryUpdate bool) ([]map[string]any, error) {
 				if len(hostnames) == 0 {
 					return []map[string]any{}, nil
 				}
@@ -2977,11 +2955,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "statuses", Doc: "A list of screentest.GetScreenTestProcessStatusEntry objects"},
 			},
-			func(t *starlark.Thread, hostnames []string, waitForNodeRegistryUpdate bool) ([]*GetScreenTestProcessStatusEntry, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("unable to get temporal workflow context")
-				}
+			func(ctx workflow.Context, hostnames []string, waitForNodeRegistryUpdate bool) ([]*GetScreenTestProcessStatusEntry, error) {
 				if waitForNodeRegistryUpdate {
 					if waitErr := m.nodeRegistryProvider.WaitForNodeRegistryUpdate(ctx); waitErr != nil {
 						return nil, fmt.Errorf("wait for node registry update: %w", waitErr)
@@ -3168,12 +3142,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "wait_for_noderegistry_update", Doc: "If true, wait for the node registry to be updated before marking nodes processed.", Optional: true, Default: true},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, statuses []*GetScreenTestProcessStatusEntry, waitForNodeRegistryUpdate bool) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("mark_node_processed must be called from within a temporal workflow")
-				}
-
+			func(ctx workflow.Context, statuses []*GetScreenTestProcessStatusEntry, waitForNodeRegistryUpdate bool) error {
 				entries := make([]MarkNodeProcessedEntry, 0, len(statuses))
 				for _, e := range statuses {
 					if e == nil || e.DatacenterNodeID == "" {
@@ -3273,10 +3242,9 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "config", Doc: "The NodeSelectionConfig instance"},
 			},
-			// A workflow.Context first parameter would make the binder reject
-			// calls outside a live workflow (REPL, top-level script load);
-			// this constructor does no I/O, so it keeps the thread form.
-			func(_ *starlark.Thread, slurmReservation string, nodeStates []string, explicitNodes []string, hostnameRegex string, regexGroupIndex int, targetGroups []string, categories []string, dataHall string) (*NodeSelectionConfig, error) {
+			// Listing a workflow.Context would refuse calls at the top level of
+			// a script. This constructor does no I/O, so it lists none.
+			func(slurmReservation string, nodeStates []string, explicitNodes []string, hostnameRegex string, regexGroupIndex int, targetGroups []string, categories []string, dataHall string) (*NodeSelectionConfig, error) {
 				cfg := &NodeSelectionConfig{
 					SlurmReservation: slurmReservation,
 					NodeStates:       nodeStates,
@@ -3307,7 +3275,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "config", Doc: "The SieveConfig instance"},
 			},
-			func(t *starlark.Thread, sieveEnabled bool, minimumGroupSize int, maxNodeAttempts int) (*SieveConfig, error) {
+			func(sieveEnabled bool, minimumGroupSize int, maxNodeAttempts int) (*SieveConfig, error) {
 				return &SieveConfig{
 					SieveEnabled:     sieveEnabled,
 					MinimumGroupSize: minimumGroupSize,
@@ -3325,7 +3293,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "config", Doc: "The FixedPhaseConfig instance"},
 			},
-			func(t *starlark.Thread, name string, phaseType string, phaseSettings map[string]any) (*FixedPhaseConfig, error) {
+			func(name string, phaseType string, phaseSettings map[string]any) (*FixedPhaseConfig, error) {
 				return &FixedPhaseConfig{
 					PhaseName:     name,
 					PhaseType:     phaseType,
@@ -3420,13 +3388,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "Parse result with summary_id, is_overall_passed, failed_hostnames, failed_tests, and test counts"},
 			},
-			func(t *starlark.Thread, resultFile *scriptrt.File) (*results.ParseAndStoreResultsResult, error) {
-				// Extract workflow context from thread
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("unable to get temporal workflow context")
-				}
-
+			func(ctx workflow.Context, resultFile *scriptrt.File) (*results.ParseAndStoreResultsResult, error) {
 				// Extract run_id from workflow info
 				workflowInfo := workflow.GetInfo(ctx)
 				runID := workflowInfo.WorkflowExecution.RunID
@@ -3447,11 +3409,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "Parse result with summary_id, is_overall_passed, failed_hostnames, failed_tests, and test counts"},
 			},
-			func(t *starlark.Thread, runID string) (*results.ParseAndStoreResultsResult, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("unable to get temporal workflow context")
-				}
+			func(ctx workflow.Context, runID string) (*results.ParseAndStoreResultsResult, error) {
 				logger := workflow.GetLogger(ctx)
 
 				if m.objectstoreModule == nil {
@@ -3504,12 +3462,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "node_lock_statuses", Doc: "A map of node hostnames to screentest.ScreenTestNodeLockStatus objects"},
 			},
-			func(t *starlark.Thread, nodes []string) (map[string]*ScreenTestNodeLockStatus, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("unable to get temporal workflow context")
-				}
-
+			func(ctx workflow.Context, nodes []string) (map[string]*ScreenTestNodeLockStatus, error) {
 				return m.getNodeLockStatus(ctx, nodes)
 			},
 		),
@@ -3626,16 +3579,7 @@ func (m *Module) screenTest(d *scriptrt.Declarer, validationWorkflow, onNodePass
 	)
 }
 
-// getScreenTest fetches the validator for the given script and workflow
-func (m *Module) getScreenTest(t *starlark.Thread, scriptName, workflowName string) (*Validator, error) {
-	ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-	if !ok {
-		return nil, fmt.Errorf("unable to get temporal workflow context")
-	}
-	return m.ResolveScreenTest(ctx, scriptName, workflowName)
-}
-
-// ResolveScreenTest is getScreenTest's workflow-context core. A caller
+// ResolveScreenTest fetches the validator for the given script and workflow. A caller
 // launching one test many times resolves it once and reuses the validator
 func (m *Module) ResolveScreenTest(ctx workflow.Context, scriptName, workflowName string) (*Validator, error) {
 	entrypointName := createEntrypointName(workflowName)
@@ -3830,30 +3774,16 @@ func scopeStartedScreenTestWorkflowID(ctx workflow.Context, executor *workflowex
 	return resolvedWorkflowID, resolvedWorkflowID != workflowID, nil
 }
 
-// startScreenTest starts a screen test workflow from Starlark with exactly
-// the configuration the caller states; LaunchScreenTest is the gated path
-// that resolves a registered test's own configuration
-func (m *Module) startScreenTest(t *starlark.Thread, scriptName, workflowName string, nodeSelection *NodeSelectionConfig,
-	maxParallelTests int, fixedPhaseConfigs []FixedPhaseConfig, sieveConfig *SieveConfig, launchArgs map[string]any,
-	tags []string, customWorkflowIDPrefix, nodeLockMode string, runAsync bool,
-) (string, string, error) {
-	ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-	if !ok {
-		return "", "", fmt.Errorf("unable to get temporal workflow context")
-	}
-	return m.startScreenTestInWorkflow(ctx, scriptName, workflowName, nodeSelection, maxParallelTests,
-		fixedPhaseConfigs, sieveConfig, launchArgs, tags, screenTestWorkflowNaming{Prefix: customWorkflowIDPrefix}, nodeLockMode, runAsync)
-}
-
 type screenTestWorkflowNaming struct {
 	Prefix       string
 	PipelineName string
 	PhaseName    string
 }
 
-// startScreenTestInWorkflow is startScreenTest's workflow-context core, shared
-// by the Starlark binding and Go callers
-func (m *Module) startScreenTestInWorkflow(ctx workflow.Context, scriptName, workflowName string, nodeSelection *NodeSelectionConfig,
+// startScreenTest starts a screen test workflow with exactly the configuration
+// the caller states; LaunchScreenTest is the gated path that resolves a
+// registered test's own configuration
+func (m *Module) startScreenTest(ctx workflow.Context, scriptName, workflowName string, nodeSelection *NodeSelectionConfig,
 	maxParallelTests int, fixedPhaseConfigs []FixedPhaseConfig, sieveConfig *SieveConfig, launchArgs map[string]any,
 	tags []string, naming screenTestWorkflowNaming, nodeLockMode string, runAsync bool,
 ) (string, string, error) {
@@ -4950,12 +4880,7 @@ func (v *Validator) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "hostnames", Doc: "The list of hostnames that the screen test can be launched on"},
 			},
-			func(t *starlark.Thread, hostnames []string) ([]string, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("cannot call close from outside temporal workflow")
-				}
-
+			func(ctx workflow.Context, hostnames []string) ([]string, error) {
 				result, err := v.executeCanLaunchFn(ctx, executeScreenTestCanLaunchFnArgs{
 					ScriptName:   v.scriptName,
 					WorkflowName: v.workflowName,
@@ -5480,7 +5405,7 @@ func (m *Module) LaunchScreenTest(ctx workflow.Context, args LaunchScreenTestArg
 	for _, phaseConfig := range validator.phaseConfigs {
 		phaseConfigs = append(phaseConfigs, *phaseConfig)
 	}
-	workflowID, _, err = m.startScreenTestInWorkflow(ctx, scriptName, workflowName,
+	workflowID, _, err = m.startScreenTest(ctx, scriptName, workflowName,
 		&NodeSelectionConfig{ExplicitNodes: launchable}, args.MaxParallelTests, phaseConfigs,
 		args.SieveConfig, mergedLaunchArgs, args.Tags,
 		screenTestWorkflowNaming{Prefix: args.CustomWorkflowIDPrefix, PipelineName: args.WorkflowIDPipelineName, PhaseName: args.PhaseName}, string(validator.nodeLockMode), args.RunAsync)
