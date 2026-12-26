@@ -12,8 +12,6 @@ import (
 
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -168,71 +166,67 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "recidivist_status", Doc: "The recidivist status."},
 			},
-			func(t *starlark.Thread, logger *slog.Logger, hostname, stableIDField, clusterID, triageClass, timeWindow string, repeatFailures, sameClassFailures int, stableID string) (*RecidivistStatus, error) {
+			func(ctx workflow.Context, logger *slog.Logger, hostname, stableIDField, clusterID, triageClass, timeWindow string, repeatFailures, sameClassFailures int, stableID string) (*RecidivistStatus, error) {
 				if hostname == "" {
 					return nil, fmt.Errorf("hostname is required")
 				}
 				if clusterID == "" {
-					clusterID = scriptrt.ClusterID(t)
+					clusterID = scriptrt.RunOf(ctx).ClusterID
 				}
 
-				if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					mc, err := m.cfg.GetModuleConfig(ctx)
-					if err != nil {
-						return nil, fmt.Errorf("failed to get module config: %w", err)
-					}
-
-					// Use provided stable ID field or fall back to module default
-					if stableIDField == "" {
-						stableIDField = mc.StableIDField
-					}
-
-					// Explicit stable IDs may not exist in Node Registry, so resolve the datacenter node ID only when the caller omitted the value.
-					datacenterNodeID := ""
-					if stableIDField != "" && stableID == "" {
-						node, nodeErr := m.noderegistryModule.GetNodeByHostname(ctx, clusterID, hostname)
-						if nodeErr != nil {
-							logger.Warn("failed to get datacenter node ID", "hostname", hostname, "error", nodeErr)
-						}
-						if node != nil {
-							datacenterNodeID = node.DatacenterNodeID
-						}
-					}
-
-					if timeWindow == "" {
-						timeWindow = mc.TimeWindow
-					}
-
-					// Get time window duration and convert to hours for backward compatibility
-					timeWindowDuration, timeErr := time.ParseDuration(timeWindow)
-					if timeErr != nil {
-						return nil, fmt.Errorf("failed to parse time window %s: %w", timeWindow, timeErr)
-					}
-
-					if repeatFailures < 0 {
-						repeatFailures = mc.RepeatFailures
-					}
-
-					if sameClassFailures < 0 {
-						sameClassFailures = mc.SameClassFailureThreshold
-					}
-
-					return m.activities.isRecidivist(ctx, isRecidivistInputArgs{
-						ClusterID:               clusterID,
-						Hostname:                hostname,
-						DatacenterNodeID:        datacenterNodeID,
-						StableIDField:           stableIDField,
-						StableID:                stableID,
-						WindowDuration:          timeWindowDuration,
-						RepeatCount:             repeatFailures,
-						ExcludedClasses:         mc.ExcludedClasses,
-						SameClassCountThreshold: sameClassFailures,
-						CurrentTriageClass:      triageClass,
-						Now:                     workflow.Now(ctx),
-					}).Get(ctx)
-				} else {
-					return nil, fmt.Errorf("is_recidivist must be called from a Temporal workflow")
+				mc, err := m.cfg.GetModuleConfig(ctx)
+				if err != nil {
+					return nil, fmt.Errorf("failed to get module config: %w", err)
 				}
+
+				// Use provided stable ID field or fall back to module default
+				if stableIDField == "" {
+					stableIDField = mc.StableIDField
+				}
+
+				// Explicit stable IDs may not exist in Node Registry, so resolve the datacenter node ID only when the caller omitted the value.
+				datacenterNodeID := ""
+				if stableIDField != "" && stableID == "" {
+					node, nodeErr := m.noderegistryModule.GetNodeByHostname(ctx, clusterID, hostname)
+					if nodeErr != nil {
+						logger.Warn("failed to get datacenter node ID", "hostname", hostname, "error", nodeErr)
+					}
+					if node != nil {
+						datacenterNodeID = node.DatacenterNodeID
+					}
+				}
+
+				if timeWindow == "" {
+					timeWindow = mc.TimeWindow
+				}
+
+				// Get time window duration and convert to hours for backward compatibility
+				timeWindowDuration, timeErr := time.ParseDuration(timeWindow)
+				if timeErr != nil {
+					return nil, fmt.Errorf("failed to parse time window %s: %w", timeWindow, timeErr)
+				}
+
+				if repeatFailures < 0 {
+					repeatFailures = mc.RepeatFailures
+				}
+
+				if sameClassFailures < 0 {
+					sameClassFailures = mc.SameClassFailureThreshold
+				}
+
+				return m.activities.isRecidivist(ctx, isRecidivistInputArgs{
+					ClusterID:               clusterID,
+					Hostname:                hostname,
+					DatacenterNodeID:        datacenterNodeID,
+					StableIDField:           stableIDField,
+					StableID:                stableID,
+					WindowDuration:          timeWindowDuration,
+					RepeatCount:             repeatFailures,
+					ExcludedClasses:         mc.ExcludedClasses,
+					SameClassCountThreshold: sameClassFailures,
+					CurrentTriageClass:      triageClass,
+					Now:                     workflow.Now(ctx),
+				}).Get(ctx)
 			},
 		),
 		"is_domain_recidivist": scriptrt.MakeStarFn(
@@ -248,46 +242,42 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "domain_recidivist_status", Doc: "The domain recidivist status including affected nodes and failure counts."},
 			},
-			func(t *starlark.Thread, hostname string, threshold, uniqueNodes int, filterClass, timeWindow, clusterID string) (*DomainRecidivistStatus, error) {
+			func(ctx workflow.Context, hostname string, threshold, uniqueNodes int, filterClass, timeWindow, clusterID string) (*DomainRecidivistStatus, error) {
 				if hostname == "" {
 					return nil, fmt.Errorf("hostname is required")
 				}
 				if clusterID == "" {
-					clusterID = scriptrt.ClusterID(t)
+					clusterID = scriptrt.RunOf(ctx).ClusterID
 				}
 
-				if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					mc, err := m.cfg.GetModuleConfig(ctx)
-					if err != nil {
-						return nil, fmt.Errorf("failed to get module config: %w", err)
-					}
-
-					if timeWindow == "" {
-						timeWindow = mc.TimeWindow
-					}
-
-					timeWindowDuration, timeErr := time.ParseDuration(timeWindow)
-					if timeErr != nil {
-						return nil, fmt.Errorf("failed to parse time window %s: %w", timeWindow, timeErr)
-					}
-
-					if threshold <= 0 {
-						return nil, fmt.Errorf("threshold must be a positive integer, got %d", threshold)
-					}
-
-					return m.activities.isDomainRecidivist(ctx, isDomainRecidivistInputArgs{
-						ClusterID:            clusterID,
-						Hostname:             hostname,
-						FilterClass:          filterClass,
-						Threshold:            threshold,
-						UniqueNodesThreshold: uniqueNodes,
-						WindowDuration:       timeWindowDuration,
-						ExcludedClasses:      mc.ExcludedClasses,
-						Now:                  workflow.Now(ctx),
-					}).Get(ctx)
-				} else {
-					return nil, fmt.Errorf("is_domain_recidivist must be called from a Temporal workflow")
+				mc, err := m.cfg.GetModuleConfig(ctx)
+				if err != nil {
+					return nil, fmt.Errorf("failed to get module config: %w", err)
 				}
+
+				if timeWindow == "" {
+					timeWindow = mc.TimeWindow
+				}
+
+				timeWindowDuration, timeErr := time.ParseDuration(timeWindow)
+				if timeErr != nil {
+					return nil, fmt.Errorf("failed to parse time window %s: %w", timeWindow, timeErr)
+				}
+
+				if threshold <= 0 {
+					return nil, fmt.Errorf("threshold must be a positive integer, got %d", threshold)
+				}
+
+				return m.activities.isDomainRecidivist(ctx, isDomainRecidivistInputArgs{
+					ClusterID:            clusterID,
+					Hostname:             hostname,
+					FilterClass:          filterClass,
+					Threshold:            threshold,
+					UniqueNodesThreshold: uniqueNodes,
+					WindowDuration:       timeWindowDuration,
+					ExcludedClasses:      mc.ExcludedClasses,
+					Now:                  workflow.Now(ctx),
+				}).Get(ctx)
 			},
 		),
 	}

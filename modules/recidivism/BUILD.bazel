@@ -24,7 +24,6 @@ go_library(
         "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/worker",
-        "//third_party/starlark-go/starlark",
         "@io_opentelemetry_go_otel//:otel",
         "@io_opentelemetry_go_otel//attribute",
         "@io_opentelemetry_go_otel_metric//:metric",
