@@ -6,7 +6,6 @@ package messaging
 import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -79,7 +78,7 @@ func elementFn(doc string, fn func(...Option) *Revision) scriptrt.StarValue {
 		[]scriptrt.Return{
 			{Name: "revision", Doc: "A revision describing what part and how the message is changed."},
 		},
-		func(t *starlark.Thread, value any, headers map[string]any) (*Revision, error) {
+		func(value any, headers map[string]any) (*Revision, error) {
 			opts := starValueOpts(value)
 			for k, v := range wfutil.Iterate(headers) {
 				opts = append(opts, SetHeader(k, v))
@@ -102,7 +101,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "revision", Doc: "A revision describing what part and how the message is changed."},
 			},
-			func(t *starlark.Thread, name string, value any, headers map[string]any) (*Revision, error) {
+			func(name string, value any, headers map[string]any) (*Revision, error) {
 				opts := starValueOpts(value)
 				for k, v := range wfutil.Iterate(headers) {
 					opts = append(opts, SetHeader(k, v))
@@ -118,7 +117,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "revision", Doc: "A revision describing what part and how the message is changed."},
 			},
-			func(t *starlark.Thread, name string, value any, headers map[string]any) (*Revision, error) {
+			func(name string, value any, headers map[string]any) (*Revision, error) {
 				opts := starValueOpts(value)
 				for k, v := range wfutil.Iterate(headers) {
 					opts = append(opts, SetHeader(k, v))
@@ -141,7 +140,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "revision", Doc: "A revision describing what part and how the message is changed."},
 			},
-			func(t *starlark.Thread, headers, content map[string]any) (*Revision, error) {
+			func(headers, content map[string]any) (*Revision, error) {
 				var opts []Option
 				for k, v := range wfutil.Iterate(headers) {
 					if k == HeaderElement {
