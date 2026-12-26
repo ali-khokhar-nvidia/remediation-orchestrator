@@ -39,7 +39,7 @@ func (em *stringUtilsModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The converted string."},
 			},
-			func(t *starlark.Thread, param string, langCode string) (string, error) {
+			func(param string, langCode string) (string, error) {
 				langTag := parseLanguage(langCode)
 				caser := cases.Title(langTag)
 				titleCased := caser.String(param)
@@ -56,7 +56,7 @@ func (em *stringUtilsModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The converted string."},
 			},
-			func(t *starlark.Thread, param string, langCode string) (string, error) {
+			func(param string, langCode string) (string, error) {
 				langTag := parseLanguage(langCode)
 				caser := cases.Lower(langTag)
 				lowerCased := caser.String(param)
@@ -72,7 +72,7 @@ func (em *stringUtilsModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The encoded string."},
 			},
-			func(t *starlark.Thread, input string) (string, error) {
+			func(input string) (string, error) {
 				return url.PathEscape(input), nil
 			},
 		),
@@ -84,7 +84,7 @@ func (em *stringUtilsModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The encoded string."},
 			},
-			func(t *starlark.Thread, input string) (string, error) {
+			func(input string) (string, error) {
 				return base64.StdEncoding.EncodeToString([]byte(input)), nil
 			},
 		),
@@ -96,7 +96,7 @@ func (em *stringUtilsModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The decoded string."},
 			},
-			func(t *starlark.Thread, input string) (string, error) {
+			func(input string) (string, error) {
 				decoded, err := base64.StdEncoding.DecodeString(input)
 				if err != nil {
 					return "", fmt.Errorf("failed to decode base64: %w", err)
@@ -113,7 +113,7 @@ func (em *stringUtilsModule) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "True if the string matches the pattern, false otherwise."},
 			},
-			func(t *starlark.Thread, pattern string, input string) (bool, error) {
+			func(pattern string, input string) (bool, error) {
 				re, err := regexp.Compile(pattern)
 				if err != nil {
 					return false, fmt.Errorf("failed to compile regex: %w", err)
