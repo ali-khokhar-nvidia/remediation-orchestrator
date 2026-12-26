@@ -48,10 +48,8 @@ func (r *Response) RaiseForStatus() error {
 }
 
 // pathEscape percent-encodes value for safe use as a single URL path segment.
-// The thread parameter exists only to satisfy the scriptrt binding contract;
-// a workflow.Context is deliberately not used so the function stays callable
-// outside Temporal workflows (validation, REPL).
-func pathEscape(_ *starlark.Thread, value string) (string, error) {
+// It lists no workflow.Context, so scripts can also call it outside a workflow.
+func pathEscape(value string) (string, error) {
 	return url.PathEscape(value), nil
 }
 
@@ -65,7 +63,7 @@ func (r *Response) Attrs() scriptrt.StarDict {
 			"Fail unless the status code is 2xx. The error carries only the status code, never the response body or headers. Combine with maestro={\"use_result\": True} to branch instead of failing.",
 			nil,
 			nil,
-			func(_ *starlark.Thread) error { return r.RaiseForStatus() },
+			func() error { return r.RaiseForStatus() },
 		),
 	}
 }
