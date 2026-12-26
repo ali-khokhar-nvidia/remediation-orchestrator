@@ -5,6 +5,7 @@ package postgres
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,7 +13,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func TestCloneTemplate(t *testing.T) {
+func TestCloneableTemplate(t *testing.T) {
 	probe := filepath.Join(t.TempDir(), "probe")
 	if err := os.WriteFile(probe, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -22,24 +23,22 @@ func TestCloneTemplate(t *testing.T) {
 	} else if err != nil {
 		t.Fatal(err)
 	}
-
-	want := map[string]bool{"PostgreSQL": true, "Bazel": false, "sandbox": false}
-	for name, template := range templates(t) {
-		t.Run(name, func(t *testing.T) {
+	for form, template := range templates(t) {
+		t.Run(form, func(t *testing.T) {
 			root := t.TempDir()
-			cloned, err := cloneTemplate(template, filepath.Join(root, "database"))
+			copied, cloned := filepath.Join(root, "copied"), filepath.Join(root, "cloned")
+			if err := copyTemplate(template, copied); err != nil {
+				t.Fatal(err)
+			}
+			cloneable, err := cloneableTemplate(template, root)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if cloned != want[name] {
-				t.Errorf("cloned = %t, want %t", cloned, want[name])
+			if ok, err := clone(cloneable, cloned); err != nil || !ok {
+				t.Fatalf("clone = %t, %v", ok, err)
 			}
-			cloneable, err := CloneableTemplate(template, root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if cloned, err = cloneTemplate(cloneable, filepath.Join(root, "from copy")); err != nil || !cloned {
-				t.Errorf("cloning the prepared template: cloned = %t, error = %v", cloned, err)
+			if got, want := contents(t, cloned), contents(t, copied); !maps.Equal(got, want) {
+				t.Errorf("cloned %v, want %v", got, want)
 			}
 		})
 	}

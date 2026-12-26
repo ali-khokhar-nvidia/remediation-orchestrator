@@ -106,6 +106,8 @@ go_test(
         "//sdk/tenant",
         "//sdk/tenantcontext",
         "//sdk/workflowexec",
+        "//testenv/postgres",
+        "@com_github_jackc_pgx_v5//:pgx",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_opentelemetry_go_otel_sdk//trace",
         "@io_opentelemetry_go_otel_sdk//trace/tracetest",

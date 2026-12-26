@@ -47,11 +47,8 @@ func NewTestEnvironment(t *testing.T, options ...testOption) *TestEnvironment {
 	for _, option := range options {
 		option(&cfg)
 	}
+	cfg.Database = dbtest.NewTestPostgres(t)
 	var err error
-	cfg.PostgreSQL, err = dbtest.PostgresConfig(true)
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg.TemporalServer, err = temporaltest.GetSharedServer(t.Context(), logger)
 	if err != nil {
 		t.Fatal(err)

@@ -18,6 +18,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/testenv/postgres"
 )
 
 func TestServicesPreserveExecutionAcrossApplications(t *testing.T) {
@@ -161,9 +162,9 @@ func TestServicesRejectInvalidConfiguration(t *testing.T) {
 	if _, err := NewServices(t.Context(), slogt.New(t), ServicesConfig{}); err == nil {
 		t.Fatal("unnamed services succeeded")
 	}
-	for _, cfg := range []Config{{MockDB: true}, {FastScheduling: true}, {UseDynamicModuleLoading: true}} {
+	for _, cfg := range []Config{{MockDB: true}, {Database: &postgres.Instance{}}, {FastScheduling: true}, {UseDynamicModuleLoading: true}} {
 		cfg.Services = &Services{}
-		if _, err := New(t.Context(), slogt.New(t), cfg); err == nil || !strings.Contains(err.Error(), "persistent services require static modules and cannot combine mock database or application-owned Temporal settings") {
+		if _, err := New(t.Context(), slogt.New(t), cfg); err == nil || !strings.Contains(err.Error(), "persistent services require static modules and cannot combine another database or application-owned Temporal settings") {
 			t.Fatalf("configuration conflict error = %v", err)
 		}
 	}

@@ -11,31 +11,30 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// CloneableTemplate copies template into directory in the form Start can clone.
-// It is for callers that start many databases from a template Bazel built,
-// which holds links or read-only files. The caller owns directory.
-func CloneableTemplate(template, directory string) (string, error) {
+// cloneableTemplate copies template into directory in the form clone needs.
+// Bazel builds links or read-only files: a clone of links would write to the
+// template, and PostgreSQL would not start on a clone of read-only files.
+func cloneableTemplate(template, directory string) (string, error) {
 	parent, err := os.MkdirTemp(directory, "maestro-postgres-template-")
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(parent, "data")
-	return path, copyFiles(template, path)
+	// Clones keep the modification times that newDataDirectory sets.
+	data, err := newDataDirectory(template, filepath.Join(parent, "data"), copyTemplate)
+	if err != nil {
+		return "", err
+	}
+	return data.path, nil
 }
 
-// cloneTemplate reports whether it created database as a copy-on-write clone.
+// clone reports whether it created destination, a file or a folder, as a
+// copy-on-write clone of source.
 //
 // Endpoint security software inspects each file operation, and copying a
 // template takes thousands. Apple discourages clonefile for folders in favor of
 // copyfile, but copyfile clones file by file and so keeps most of that cost.
-func cloneTemplate(template, database string) (bool, error) {
-	// PostgreSQL's own files have this mode. A clone of links would write to the
-	// template, and a clone of read-only files would not start.
-	version, err := os.Lstat(filepath.Join(template, "PG_VERSION"))
-	if err != nil || version.Mode() != 0o600 {
-		return false, nil //nolint:nilerr // Copying reports what is wrong with the template.
-	}
-	err = unix.Clonefile(template, database, 0)
+func clone(source, destination string) (bool, error) {
+	err := unix.Clonefile(source, destination, 0)
 	if errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EXDEV) {
 		return false, nil
 	}

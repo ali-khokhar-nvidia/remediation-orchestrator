@@ -20,6 +20,38 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/freeport"
 )
 
+// serverParameters suit databases that are discarded after the test.
+var serverParameters = map[string]string{
+	"shared_buffers":       "256MB",
+	"work_mem":             "64MB",
+	"maintenance_work_mem": "128MB",
+
+	// durability off
+	"fsync":              "off",
+	"synchronous_commit": "off",
+	"full_page_writes":   "off",
+
+	// WAL volume reduction: no archiving or replication in tests
+	"wal_level":       "minimal",
+	"max_wal_senders": "0",
+
+	"autovacuum": "off",
+
+	// Statistics (disable for performance)
+	"track_activities":     "off",
+	"track_counts":         "off",
+	"track_io_timing":      "off",
+	"track_wal_io_timing":  "off",
+	"update_process_title": "off",
+
+	// Logging (minimal)
+	"log_checkpoints":    "off",
+	"log_connections":    "off",
+	"log_disconnections": "off",
+	"log_duration":       "off",
+	"log_statement":      "none",
+}
+
 // Config supplies native assets rather than relying on Bazel runfiles.
 // TemplatePath is optional; an empty value creates a fresh, unmigrated database.
 type Config struct {
@@ -33,6 +65,7 @@ type Instance struct {
 	ConnectionURL string
 	directory     string
 	stop          func() error
+	release       func() error // replaces removing directory
 	mu            sync.Mutex
 	stopped       bool
 }
@@ -87,36 +120,7 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 		c = c.Database("postgres")
 		c = c.Username("postgres")
 		c = c.StartTimeout(10 * time.Second)
-		c = c.StartParameters(map[string]string{
-			"shared_buffers":       "256MB",
-			"work_mem":             "64MB",
-			"maintenance_work_mem": "128MB",
-
-			// durability off
-			"fsync":              "off",
-			"synchronous_commit": "off",
-			"full_page_writes":   "off",
-
-			// WAL volume reduction: no archiving or replication in tests
-			"wal_level":       "minimal",
-			"max_wal_senders": "0",
-
-			"autovacuum": "off",
-
-			// Statistics (disable for performance)
-			"track_activities":     "off",
-			"track_counts":         "off",
-			"track_io_timing":      "off",
-			"track_wal_io_timing":  "off",
-			"update_process_title": "off",
-
-			// Logging (minimal)
-			"log_checkpoints":    "off",
-			"log_connections":    "off",
-			"log_disconnections": "off",
-			"log_duration":       "off",
-			"log_statement":      "none",
-		})
+		c = c.StartParameters(serverParameters)
 		pg := embeddedpostgres.NewDatabase(c)
 		instance.stop = func() error {
 			return stopDatabase(pg, cfg.BinariesPath, databasePath)
@@ -168,6 +172,11 @@ func (instance *Instance) Close() error {
 		}
 		instance.stopped = true
 	}
+	if instance.release != nil {
+		release := instance.release
+		instance.release = func() error { return nil }
+		return release()
+	}
 	if err := os.RemoveAll(instance.directory); err != nil {
 		return fmt.Errorf("remove PostgreSQL directory: %w", err)
 	}
@@ -198,13 +207,6 @@ func stopDatabase(pg *embeddedpostgres.EmbeddedPostgres, binariesPath, databaseP
 
 // copyTemplate creates database as a writable copy of template.
 func copyTemplate(template, database string) error {
-	if cloned, err := cloneTemplate(template, database); cloned || err != nil {
-		return err
-	}
-	return copyFiles(template, database)
-}
-
-func copyFiles(template, database string) error {
 	if err := os.MkdirAll(database, 0o700); err != nil {
 		return err
 	}
