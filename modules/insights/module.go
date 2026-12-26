@@ -20,7 +20,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/hostinventory"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -101,7 +100,7 @@ func (mod *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "tags", Doc: "List of allowed tags, or empty list if not configured."},
 			},
-			func(t *starlark.Thread) ([]string, error) {
+			func() ([]string, error) {
 				if mod.cfg == nil {
 					return []string{}, nil
 				}
