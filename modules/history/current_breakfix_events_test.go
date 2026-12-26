@@ -6,6 +6,7 @@ package history
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -201,5 +202,45 @@ def main():
 	}
 	if _, err := session.Execute(main, &scriptrt.Args{}); err == nil {
 		t.Fatal("a call outside a Temporal workflow must fail")
+	}
+}
+
+// Without a cluster ID, last_event asks for the cluster of the run.
+func TestLastEventStarlark(t *testing.T) {
+	mod, err := NewModuleForTest(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("history", mod)))
+	session, err := rt.LoadScript(&scriptrt.Script{Name: "last_event.star", Contents: `
+def main():
+    history.last_event("", "node-001", tags = {"action": "restart"})
+    history.last_event("other-cluster", "node-001")
+    if history.last_event("", "missing-node") != None:
+        fail("expected None")
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	main, err := session.GetGlobal("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+	env.RegisterActivityWithOptions(func(_ context.Context, args activityLastEventInputArgs) (*activityLastEventOutputArgs, error) {
+		asked = append(asked, args.ClusterID+" "+args.Hostname+" "+args.Tags["action"])
+		return &activityLastEventOutputArgs{}, nil
+	}, activity.RegisterOptions{Name: "history/last_event"})
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, &scriptrt.ThreadLocalStorage{ClusterID: "run-cluster"})
+		_, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		return err
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"run-cluster node-001 restart", "other-cluster node-001 ", "run-cluster missing-node "}; !slices.Equal(asked, want) {
+		t.Fatalf("asked for %q, want %q", asked, want)
 	}
 }
