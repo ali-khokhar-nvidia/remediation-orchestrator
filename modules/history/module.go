@@ -15,8 +15,6 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -407,9 +405,9 @@ func (mod *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "The last event for the node, or None if no history exists."},
 			},
-			func(t *starlark.Thread, clusterID string, hostname string, excludeEventTypes []string, includeEventTypes []string, tags map[string]string) (*NodeHistory, error) {
+			func(ctx workflow.Context, clusterID string, hostname string, excludeEventTypes []string, includeEventTypes []string, tags map[string]string) (*NodeHistory, error) {
 				if clusterID == "" {
-					clusterID = scriptrt.ClusterID(t)
+					clusterID = scriptrt.RunOf(ctx).ClusterID
 				}
 				if err := ValidateEventTypes(includeEventTypes); err != nil {
 					return nil, err
@@ -418,21 +416,17 @@ func (mod *Module) Bindings() scriptrt.StarDict {
 					return nil, err
 				}
 
-				if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					lastEvent, err := mod.fn.lastEvent(ctx, activityLastEventInputArgs{
-						ClusterID:         clusterID,
-						Hostname:          hostname,
-						IncludeEventTypes: includeEventTypes,
-						ExcludeEventTypes: excludeEventTypes,
-						Tags:              tags,
-					}).Get(ctx)
-					if err != nil {
-						return nil, err
-					}
-					return lastEvent.LastEvent, nil
-				} else {
-					return nil, fmt.Errorf("last_event must be called from a Temporal workflow")
+				lastEvent, err := mod.fn.lastEvent(ctx, activityLastEventInputArgs{
+					ClusterID:         clusterID,
+					Hostname:          hostname,
+					IncludeEventTypes: includeEventTypes,
+					ExcludeEventTypes: excludeEventTypes,
+					Tags:              tags,
+				}).Get(ctx)
+				if err != nil {
+					return nil, err
 				}
+				return lastEvent.LastEvent, nil
 			},
 		),
 		// See README
