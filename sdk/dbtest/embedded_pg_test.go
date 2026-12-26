@@ -161,6 +161,29 @@ func TestNewMaestroTestDBServerEndsWithTestProcess(t *testing.T) {
 	}
 }
 
+func TestNewMaestroTestDBNoMigrateReusesDirectory(t *testing.T) {
+	var directories [2]string
+	for i := range directories {
+		// The subtest closes its database before the next one starts.
+		t.Run("", func(t *testing.T) {
+			pool := NewMaestroTestDBNoMigrate(t)
+			if err := pool.QueryRow(t.Context(), "SHOW data_directory").Scan(&directories[i]); err != nil {
+				t.Fatal(err)
+			}
+			// This fails if an earlier database's migrations are still there.
+			if err := schema.MigrateTo(t.Context(), slog.New(slog.DiscardHandler), pool.Config().ConnString(), 1); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(t.Context(), "CREATE TABLE leftover (id int)"); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	if directories[0] != directories[1] {
+		t.Errorf("the second database got %s, want the first one's %s", directories[1], directories[0])
+	}
+}
+
 func TestNewMaestroTestDBWithMigrations(t *testing.T) {
 	// Test creating database with fresh migrations
 	pool := NewMaestroTestDBWithMigrations(t)

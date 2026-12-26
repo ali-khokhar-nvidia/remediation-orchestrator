@@ -19,9 +19,24 @@ var postgresPath string
 
 type TestPG = postgres.Instance
 
-// recycler serves every migrated database of the test process.
-var recycler = sync.OnceValues(func() (*postgres.Recycler, error) {
+// migrated serves every migrated database of the test process.
+var migrated = sync.OnceValues(func() (*postgres.Recycler, error) {
 	cfg, err := PostgresConfig(true)
+	return postgres.NewRecycler(cfg), err
+})
+
+// empty serves every unmigrated database of the test process. Its template is a
+// new database, because creating one takes longer than copying it.
+var empty = sync.OnceValues(func() (*postgres.Recycler, error) {
+	cfg, err := PostgresConfig(false)
+	if err != nil {
+		return nil, err
+	}
+	instance, err := postgres.Start(context.Background(), cfg)
+	if err != nil {
+		return nil, err
+	}
+	cfg.TemplatePath, err = instance.Stop()
 	return postgres.NewRecycler(cfg), err
 })
 
@@ -44,12 +59,16 @@ func newTestPostgresInternal(t *testing.T, useCached bool) *TestPG {
 	}
 	start := func(ctx context.Context) (*TestPG, error) { return postgres.Start(ctx, cfg) }
 	// Bazel removes TEST_TMPDIR, so without it nothing would remove the directories.
-	if cfg.TemplatePath != "" && cfg.TempDir != "" {
-		migrated, recyclerErr := recycler()
+	if cfg.TempDir != "" {
+		databases := empty
+		if cfg.TemplatePath != "" {
+			databases = migrated
+		}
+		recycler, recyclerErr := databases()
 		if recyclerErr != nil {
 			t.Fatal(recyclerErr)
 		}
-		start = migrated.Start
+		start = recycler.Start
 	}
 	pg, err := start(t.Context())
 	if err != nil {
