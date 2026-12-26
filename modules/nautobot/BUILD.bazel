@@ -30,7 +30,6 @@ go_library(
         "//sdk/tenantcontext",
         "//sdk/topology",
         "//sdk/worker",
-        "//third_party/starlark-go/lib/json",
         "//third_party/starlark-go/starlark",
         "@com_github_jackc_pgx_v5//:pgx",
         "@com_github_jackc_pgx_v5//pgxpool",
