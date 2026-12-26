@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 
+	"go.temporal.io/sdk/workflow"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 	common "github.com/nebius/gosdk/proto/nebius/common/v1"
@@ -128,12 +130,7 @@ func stopInstanceStarFn(nm *module) scriptrt.StarFn {
 			{Name: "instance_id", Doc: "The ID of the instance to stop."},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, instanceID starlark.String) error {
-			wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-			if !ok {
-				return fmt.Errorf("cannot call `stop_instance` outside of a Temporal workflow")
-			}
-
+		func(wctx workflow.Context, instanceID starlark.String) error {
 			stopArgs := stopInstanceArgs{
 				InstanceID: string(instanceID),
 			}
@@ -155,12 +152,7 @@ func startInstanceStarFn(nm *module) scriptrt.StarFn {
 			{Name: "instance_id", Doc: "The ID of the instance to start."},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, instanceID starlark.String) error {
-			wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-			if !ok {
-				return fmt.Errorf("cannot call `start_instance` outside of a Temporal workflow")
-			}
-
+		func(wctx workflow.Context, instanceID starlark.String) error {
 			startArgs := startInstanceArgs{
 				InstanceID: string(instanceID),
 			}
@@ -182,12 +174,7 @@ func resetInstanceStarFn(nm *module) scriptrt.StarFn {
 			{Name: "instance_id", Doc: "The ID of the instance to reset."},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, instanceID starlark.String) error {
-			wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-			if !ok {
-				return fmt.Errorf("cannot call `reset_instance` outside of a Temporal workflow")
-			}
-
+		func(wctx workflow.Context, instanceID starlark.String) error {
 			stopArgs := stopInstanceArgs{
 				InstanceID: string(instanceID),
 			}
@@ -250,13 +237,7 @@ func listInstancesStarFn(nm *module) scriptrt.StarFn {
 		[]scriptrt.Return{
 			{Name: "instances", Doc: "A list of compute instances."},
 		},
-		func(t *starlark.Thread) ([]*MnInstance, error) {
-			// Get the workflow context from the thread, and error if not found.
-			wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-			if !ok {
-				return nil, fmt.Errorf("cannot call `list_instances` outside of a Temporal workflow")
-			}
-
+		func(wctx workflow.Context) ([]*MnInstance, error) {
 			args := listInstancesArgs{}
 
 			// Call the activity to list instances
@@ -307,13 +288,7 @@ func getInstanceByNameStarFn(nm *module) scriptrt.StarFn {
 		[]scriptrt.Return{
 			{Name: "instance", Doc: "The Nebius instance."},
 		},
-		func(t *starlark.Thread, hostname starlark.String) (*MnInstance, error) {
-			// Get the workflow context from the thread, and error if not found.
-			wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-			if !ok {
-				return nil, fmt.Errorf("cannot call `get_instance_by_name` outside of a Temporal workflow")
-			}
-
+		func(wctx workflow.Context, hostname starlark.String) (*MnInstance, error) {
 			args := getInstanceByNameArgs{
 				Hostname: string(hostname),
 			}
@@ -360,13 +335,7 @@ func getInstanceByIdStarFn(nm *module) scriptrt.StarFn {
 		[]scriptrt.Return{
 			{Name: "instance", Doc: "The Nebius instance."},
 		},
-		func(t *starlark.Thread, id starlark.String) (*MnInstance, error) {
-			// Get the workflow context from the thread, and error if not found.
-			wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-			if !ok {
-				return nil, fmt.Errorf("cannot call `get_instance_by_id` outside of a Temporal workflow")
-			}
-
+		func(wctx workflow.Context, id starlark.String) (*MnInstance, error) {
 			args := getInstanceByIdArgs{
 				Id: string(id),
 			}
@@ -417,12 +386,7 @@ func setInstanceUnhealthyStarFn(nm *module) scriptrt.StarFn {
 			{Name: "description", Doc: "A description of the failure."},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, instanceID, checkID, description starlark.String) error {
-			wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-			if !ok {
-				return fmt.Errorf("cannot call `set_instance_unhealthy` outside of a Temporal workflow")
-			}
-
+		func(wctx workflow.Context, instanceID, checkID, description starlark.String) error {
 			args := setInstanceUnhealthyArgs{
 				InstanceID:  string(instanceID),
 				CheckId:     string(checkID),

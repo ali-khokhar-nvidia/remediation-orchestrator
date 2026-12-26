@@ -9,7 +9,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 	"go.temporal.io/sdk/workflow"
 )
 
@@ -102,12 +101,7 @@ func waitForMaintEvtStarFn(nm *module) scriptrt.StarFn {
 			{Name: "timeout", Doc: "The maximum time to wait for the maintenance event.", Optional: true, Default: "1h"},
 		},
 		[]scriptrt.Return{},
-		func(t *starlark.Thread, instanceID string, invert bool, timeout string) error {
-			wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-			if !ok {
-				return fmt.Errorf("cannot call `wait_for_maintenance_event` outside of a Temporal workflow")
-			}
-
+		func(wctx workflow.Context, instanceID string, invert bool, timeout string) error {
 			dur, err := time.ParseDuration(timeout)
 			if err != nil {
 				return fmt.Errorf("invalid timeout duration: %w", err)
