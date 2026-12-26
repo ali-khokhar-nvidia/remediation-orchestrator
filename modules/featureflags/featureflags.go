@@ -23,7 +23,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -121,11 +120,7 @@ func (fm *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "enabled", Doc: "Whether the feature flag is enabled."},
 			},
-			func(t *starlark.Thread, flagName string) (bool, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return false, errors.New("cannot use feature flags outside of a temporal workflow (for now)")
-				}
+			func(ctx workflow.Context, flagName string) (bool, error) {
 				return fm.IsEnabled(ctx, flagName)
 			},
 		),
@@ -137,12 +132,7 @@ func (fm *Module) Bindings() scriptrt.StarDict {
 				{Name: "force_signal", Doc: "If True, fire the batch signal even when the value did not change. Default False.", Optional: true, Default: false},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, flagName string, enabled bool, forceSignal bool) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return errors.New("cannot use feature flags outside of a temporal workflow (for now)")
-				}
-
+			func(ctx workflow.Context, flagName string, enabled bool, forceSignal bool) error {
 				return fm.SetFlag(ctx, flagName, enabled, forceSignal)
 			},
 		),
@@ -163,11 +153,7 @@ func (fm *Module) Bindings() scriptrt.StarDict {
 				{Name: "enabled", Doc: "Whether the feature flag should be enabled."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, flagName string, enabled bool) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return errors.New("cannot use feature flags outside of a temporal workflow (for now)")
-				}
+			func(ctx workflow.Context, flagName string, enabled bool) error {
 				return fm.SetAndLockWorkflowFlag(ctx, flagName, enabled)
 			},
 		),
@@ -175,11 +161,7 @@ func (fm *Module) Bindings() scriptrt.StarDict {
 			"Restore all feature flags in the calling workflow to their current store values, removing any local overrides and unlocking all flags. Flags not present in the store are set to false. Note: the store is read via a Temporal activity, so on replay the recorded result is used rather than re-reading the store.",
 			[]scriptrt.Param{},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return errors.New("cannot use feature flags outside of a temporal workflow (for now)")
-				}
+			func(ctx workflow.Context) error {
 				return fm.RestoreWorkflowFlags(ctx)
 			},
 		),
@@ -189,11 +171,7 @@ func (fm *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "flags", Doc: "A string representation of feature flag names and their boolean values."},
 			},
-			func(t *starlark.Thread) (string, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return "", errors.New("cannot use feature flags outside of a temporal workflow (for now)")
-				}
+			func(ctx workflow.Context) (string, error) {
 				flags, err := fm.ListFlagsInStore(ctx)
 				if err != nil {
 					return "", err
