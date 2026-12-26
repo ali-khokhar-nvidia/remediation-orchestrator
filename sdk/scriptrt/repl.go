@@ -29,17 +29,8 @@ var replFileOptions = &syntax.FileOptions{
 	LoadBindsGlobally: true,
 }
 
-const (
-	replPrintCaptureLocalKey = "repl-print-capture"
-	// replFilename stands for the code that is typed into the REPL.
-	replFilename = "repl.star"
-)
-
-// IsREPLPrintCaptureEnabled reports whether the thread routes print output to a REPL response.
-func IsREPLPrintCaptureEnabled(t *starlark.Thread) bool {
-	enabled, _ := t.Local(replPrintCaptureLocalKey).(bool)
-	return enabled && t.Print != nil
-}
+// replFilename stands for the code that is typed into the REPL.
+const replFilename = "repl.star"
 
 // REPLSession runs the commands of a REPL and keeps their variables. Commands can't
 // declare a workflow or a trigger, because only a script that loads can.
@@ -48,6 +39,8 @@ type REPLSession struct {
 	logger *slog.Logger
 
 	tms []ThreadModifier
+
+	output strings.Builder // everything that was printed since the last command started
 
 	depScriptLoader *dependencyScriptLoader
 
@@ -97,7 +90,8 @@ func WithExtraBuiltin(name string, fn ArgsFn) REPLExecuteOption {
 	}
 }
 
-// Execute runs a command and returns the last expression's value and the output of the print statements.
+// Execute runs a command and returns the last expression's value and the output of the print statements,
+// also when the command fails.
 // A command that ends with a question mark asks for help.
 func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.Value, string, error) {
 	return s.execute(preprocessREPLInput(code), reo...)
@@ -120,15 +114,8 @@ func (s *REPLSession) execute(code string, reo ...REPLExecuteOption) (starlark.V
 		option(opts)
 	}
 
-	var output strings.Builder
-
+	s.output.Reset()
 	thread := s.getThread()
-	// Local and imported functions print to the command that calls them.
-	thread.Print = func(_ *starlark.Thread, msg string) {
-		output.WriteString(msg)
-		output.WriteString("\n")
-	}
-	thread.SetLocal(replPrintCaptureLocalKey, true)
 
 	for _, tm := range s.tms {
 		tm(thread)
@@ -144,8 +131,6 @@ func (s *REPLSession) execute(code string, reo ...REPLExecuteOption) (starlark.V
 		logger := slog.New(NewWorkflowSlogHandler(workflow.GetLogger(ctx), "session", "repl"))
 		thread.SetLocal(loggerKey, scriptLogger{Logger: logger, script: replFilename})
 	}
-
-	s.globals["print"] = starlark.NewBuiltin("print", replPrint)
 
 	// Add extra builtins from options
 	for name, fn := range wfutil.Iterate(opts.extraBuiltins) {
@@ -163,25 +148,25 @@ func (s *REPLSession) execute(code string, reo ...REPLExecuteOption) (starlark.V
 		// Single expression case:  Evaluate directly.
 		resultVal, err = starlark.EvalExprOptions(replFileOptions, thread, expr, s.globals)
 		if err != nil {
-			return nil, "", fmt.Errorf("error evaluating code: %w", err)
-		}
-
-		if resultVal != starlark.None {
-			output.WriteString(formatStarlarkValue(resultVal, 0))
+			return nil, s.output.String(), fmt.Errorf("error evaluating code: %w", err)
 		}
 	} else {
 		// Multi-statement case: Use ExecREPLChunk.
 		err = starlark.ExecREPLChunk(file, thread, s.globals)
 		if err != nil {
-			return nil, "", fmt.Errorf("error evaluating code: %w", err)
+			return nil, s.output.String(), fmt.Errorf("error evaluating code: %w", err)
 		}
 	}
 
-	if output.Len() == 0 && resultVal == starlark.None {
-		output.WriteString("None")
+	output := s.output.String()
+	switch {
+	case resultVal == nil: // statements have no value
+	case resultVal != starlark.None:
+		output += formatStarlarkValue(resultVal, 0)
+	case output == "":
+		output = "None"
 	}
-
-	return resultVal, output.String(), nil
+	return resultVal, output, nil
 }
 
 func soleExpr(f *syntax.File) syntax.Expr {
@@ -224,6 +209,7 @@ func (s *REPLSession) constructBuiltIns() starlark.StringDict {
 		builtIns[name] = starlarkstruct.FromStringDict(starlarkstruct.Default, module.values)
 	}
 
+	builtIns["print"] = starlark.NewBuiltin("print", s.print)
 	builtIns["struct"] = starlark.NewBuiltin("struct", starlarkstruct.Make)
 	builtIns["json"] = starlarkjson.Module
 	builtIns["math"] = starlarkmath.Module
@@ -253,6 +239,7 @@ func (s *REPLSession) getThread() *starlark.Thread {
 			entrypoints:     make(map[string]*Entrypoint),
 			workflows:       make(map[string]*Workflow),
 			depScriptLoader: loader,
+			print:           starlark.NewBuiltin("print", s.print),
 		}
 		t.Load = func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
 			return loader.Load(stubSession, thread, scriptName)
@@ -348,11 +335,8 @@ func (s *REPLSession) GetSessionVariables() (string, error) {
 	return string(jsonBytes), nil
 }
 
-// A saved print can outlive its defining command. Use the calling thread's printer.
-func replPrint(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-	if thread.Print == nil {
-		return nil, fmt.Errorf("print: no output configured for the current thread")
-	}
+// print writes to the output of the command that runs, also when the call is in a file that the REPL loaded.
+func (s *REPLSession) print(_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 	var sb strings.Builder
 
 	// Process positional arguments
@@ -377,6 +361,6 @@ func replPrint(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple
 		sb.WriteString(formatStarlarkValue(val, 0)) // Use formatStarlarkValue, indent 0
 	}
 
-	thread.Print(thread, sb.String())
+	fmt.Fprintln(&s.output, sb.String())
 	return starlark.None, nil
 }

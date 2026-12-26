@@ -7,7 +7,8 @@ import "go.temporal.io/sdk/workflow"
 
 // Run says what a run of a script is for.
 type Run struct {
-	ClusterID string
+	ClusterID    string
+	DatacenterID string
 }
 
 // RunOf returns the run that ctx belongs to. It is empty outside a run.
@@ -19,5 +20,5 @@ func RunOf(ctx workflow.Context) Run {
 	if !ok {
 		return Run{}
 	}
-	return Run{ClusterID: storage.ClusterID}
+	return Run{ClusterID: storage.ClusterID, DatacenterID: storage.DatacenterID}
 }

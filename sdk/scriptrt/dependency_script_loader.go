@@ -81,6 +81,7 @@ func (sl *dependencyScriptLoader) Load(s *Session, thread *starlark.Thread, scri
 		metadataValidation: s.metadataValidation,
 		wctx:               s.wctx,
 		depScriptLoader:    sl,
+		print:              s.print,
 	}
 
 	if loadedSession.InWorkflow() {

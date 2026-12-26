@@ -15,8 +15,6 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
@@ -24,8 +22,6 @@ import (
 )
 
 type clusterIdGetter func() string
-
-const replPrintCaptureVersion = "builtins-repl-print-capture-only"
 
 type BuiltinModuleConfig struct {
 	ClusterIdGetter clusterIdGetter // a function that returns the configured ClusterID for this deployment
@@ -83,21 +79,13 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "id", Doc: "The cluster ID."},
 			},
-			func(t *starlark.Thread) (string, error) {
-				clusterID := scriptrt.ClusterID(t)
-				if clusterID == "" {
-					wctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-					if !ok {
-						return m.GetClusterID(), nil
-					}
-					encoded := workflow.SideEffect(wctx, func(ctx workflow.Context) any {
-						return m.GetClusterID()
-					})
-					if err := encoded.Get(&clusterID); err != nil {
-						return "", err
-					}
+			func(ctx workflow.Context) (string, error) {
+				clusterID := scriptrt.RunOf(ctx).ClusterID
+				if clusterID != "" {
+					return clusterID, nil
 				}
-				return clusterID, nil
+				err := workflow.SideEffect(ctx, func(workflow.Context) any { return m.GetClusterID() }).Get(&clusterID)
+				return clusterID, err
 			},
 		),
 		"datacenter_id": scriptrt.MakeStarFn(
@@ -106,8 +94,8 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "id", Doc: "The datacenter ID."},
 			},
-			func(t *starlark.Thread) (string, error) {
-				return scriptrt.DatacenterID(t), nil
+			func(ctx workflow.Context) (string, error) {
+				return scriptrt.RunOf(ctx).DatacenterID, nil
 			},
 		),
 		"tenant_id": scriptrt.MakeStarFn(
@@ -144,32 +132,17 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "message", Doc: "The message to print."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, l *slog.Logger, message any) error {
-				str := fmt.Sprintf("%+v", message)
-
-				if scriptrt.IsREPLPrintCaptureEnabled(t) {
-					if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok &&
-						workflow.GetVersion(ctx, replPrintCaptureVersion, workflow.DefaultVersion, 1) == workflow.DefaultVersion {
-						// Preserve activity scheduling in REPL workflow histories created before capture-only routing.
-						if _, err := m.printFn(ctx, printArgs{Message: str}).Get(ctx); err != nil {
-							return err
-						}
-					}
-					t.Print(t, str)
+			func(ctx workflow.Context, l *slog.Logger, message any) error {
+				text := fmt.Sprintf("%+v", message)
+				if ctx == nil {
+					l.Info(text)
 					return nil
 				}
-
-				if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					if _, err := m.printFn(ctx, printArgs{Message: str}).Get(ctx); err != nil {
-						return err
-					}
-				} else {
-					l.Info(str)
-				}
-
-				return nil
+				_, err := m.printFn(ctx, printArgs{Message: text}).Get(ctx)
+				return err
 			},
 			scriptrt.AllowDuringValidation(),
+			scriptrt.AllowOutsideWorkflow(),
 		),
 		"sleep": scriptrt.MakeStarFn(
 			"Sleep for a given duration.",
@@ -177,22 +150,14 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "duration", Doc: "The duration to sleep."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, duration string) error {
+			func(ctx workflow.Context, duration string) error {
 				dur, err := time.ParseDuration(duration)
 				if err != nil {
 					return err
 				}
-
-				if ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t); ok {
-					if err := workflow.Sleep(ctx, dur); err != nil {
-						return fmt.Errorf("builtins.sleep interrupted: %w", err)
-					}
-				} else {
-					// this is only called if we're not in a workflow.
-					//workflowcheck:ignore
-					time.Sleep(dur)
+				if err := workflow.Sleep(ctx, dur); err != nil {
+					return fmt.Errorf("builtins.sleep interrupted: %w", err)
 				}
-
 				return nil
 			},
 		),
@@ -204,7 +169,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "hash", Doc: "The SHA256 hash."},
 			},
-			func(t *starlark.Thread, s string) (string, error) {
+			func(s string) (string, error) {
 				return SHA256(s), nil
 			},
 		),

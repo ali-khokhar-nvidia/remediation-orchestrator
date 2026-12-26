@@ -36,6 +36,7 @@ go_library(
 go_test(
     name = "patterns_test",
     srcs = [
+        "repl_test.go",
         "replay_test.go",
         "select_test.go",
     ],

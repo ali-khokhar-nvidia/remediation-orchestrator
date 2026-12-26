@@ -131,6 +131,8 @@ type Session struct {
 
 	validation         bool
 	metadataValidation bool
+
+	print starlark.Value // the print of the REPL session that loads the file, if one does
 }
 
 func NewRuntime(logger *slog.Logger) *Runtime {
@@ -564,6 +566,10 @@ func (s *Session) constructBuiltIns() starlark.StringDict {
 	// Load core Starlark builtins using deterministic iteration
 	for name, module := range wfutil.Iterate(CoreStarlarkBuiltins()) {
 		builtIns[name] = module
+	}
+
+	if s.print != nil {
+		builtIns["print"] = s.print
 	}
 
 	// Add Result type constructors
@@ -1188,24 +1194,6 @@ func NewThreadLocalStorage(clusterID, datacenterID string) *ThreadLocalStorage {
 		workflowLockedFlags: make(map[string]struct{}),
 		anyVals:             make(map[string]any),
 	}
-}
-
-// ClusterID returns the cluster ID for the current thread
-func ClusterID(t *starlark.Thread) string {
-	vals, ok := GetThreadLocalStorage(t)
-	if !ok || vals.ClusterID == "" {
-		return ""
-	}
-	return vals.ClusterID
-}
-
-// DatacenterID returns the datacenter ID for the current thread
-func DatacenterID(t *starlark.Thread) string {
-	vals, ok := GetThreadLocalStorage(t)
-	if !ok || vals.DatacenterID == "" {
-		return ""
-	}
-	return vals.DatacenterID
 }
 
 func GetThreadLocalStorage(t *starlark.Thread) (*ThreadLocalStorage, bool) {

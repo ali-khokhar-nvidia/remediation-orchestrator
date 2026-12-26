@@ -217,6 +217,14 @@ func TestFunctionInCoroutineRunsUnderTheHooks(t *testing.T) {
 	}
 }
 
+func TestREPLKnowsPrintBeforeACommand(t *testing.T) {
+	repl := NewREPLSession(NewRuntimeWithModules(slogt.New(t), NewModules()), nil)
+	repl.Reset()
+	if names := repl.GetGlobalNames(); !slices.Contains(names, "print") {
+		t.Errorf("names = %q, want print too", names)
+	}
+}
+
 type takesFunction struct {
 	fn       any
 	defaults any
