@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/neilotoole/slogt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	commonpb "go.temporal.io/api/common/v1"
@@ -296,6 +297,46 @@ func TestPerformOnDomain(t *testing.T) {
 			assert.ElementsMatch(t, tc.wantSucceeded, *succeeded)
 		})
 	}
+}
+
+func TestPerformCallsTheFunctionOfTheScript(t *testing.T) {
+	getNodes := func(context.Context, getNodesArgs) (*getNodesResult, error) {
+		return &getNodesResult{Hostnames: []string{"node-1", "node-2", "node-3"}}, nil
+	}
+	m := &Module{
+		clusterID:          func() string { return "test-cluster" },
+		getNodesInDomainFn: temporalutil.RegisterActivity(worker.NewMockWorker(), "domains", "get_nodes", getNodes, temporalutil.DefaultFastTimeout),
+	}
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("domains", m)))
+	session, err := rt.LoadScript(&scriptrt.Script{Name: "repair.star", Contents: `
+def drain(node_id):
+    if node_id == "node-2":
+        fail("broken")
+
+def main():
+    result = domains.perform("node-1", drain, timeout = "1s")
+    return "succeeded: %s, failed: %s" % (result.succeeded, result.failed)
+`})
+	require.NoError(t, err)
+	main, err := session.GetGlobal("main")
+	require.NoError(t, err)
+
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterActivityWithOptions(getNodes, activity.RegisterOptions{Name: "domains/get_nodes"})
+	env.ExecuteWorkflow(func(ctx workflow.Context) (string, error) {
+		handle, executeErr := session.Execute(ctx, main, &scriptrt.Args{})
+		if executeErr != nil {
+			return "", executeErr
+		}
+		var result string
+		getErr := handle.Get(&result)
+		return result, getErr
+	})
+	require.NoError(t, env.GetWorkflowError())
+	var got string
+	require.NoError(t, env.GetWorkflowResult(&got))
+	assert.Equal(t, `succeeded: ["node-3"], failed: ["node-2"]`, got)
 }
 
 func TestCancelWorkflowsVisibilityQueryTenantScope(t *testing.T) {

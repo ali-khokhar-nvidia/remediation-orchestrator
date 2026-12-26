@@ -28,8 +28,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/command"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/history"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/metrics"
@@ -49,6 +47,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	topo "github.com/dsx-ai-factory/remediation-orchestrator/sdk/topology"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
+	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -771,7 +770,7 @@ func (sm *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "name", Doc: "The domain name (e.g., 'nvl72D008')."},
 			},
-			func(t *starlark.Thread, hostname string) (string, error) {
+			func(hostname string) (string, error) {
 				return sm.getDomainForHostname(hostname)
 			},
 		),
@@ -1113,11 +1112,11 @@ func (sm *Module) Bindings() scriptrt.StarDict {
 				{Name: "desired_states", Doc: "List of desired states of the node."},
 				{Name: "undesired_states", Doc: "List of undesired states of the node."},
 				{Name: "timeout", Doc: "Optional Go duration string (e.g., '30s', '1m', '1h').", Optional: true, Default: ""},
-				{Name: "retry_timeout_fn", Doc: "Optional function to call on timeout. It may accept the node ID and must return bool.", Optional: true, Default: nil},
+				{Name: "retry_timeout_fn", Doc: "Optional function to call on timeout. It gets the node ID and must return bool.", Optional: true, Default: nil},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, t *starlark.Thread, nodeID string, desiredStates []string, undesiredStates []string, timeout string, retryTimeoutFn *starlark.Function) error {
-				return meterFunctionResult(ctx, "wait_for_node_state", sm.waitForNodeState(ctx, nodeID, desiredStates, undesiredStates, timeout, retryTimeoutFn, t))
+			func(ctx workflow.Context, nodeID string, desiredStates []string, undesiredStates []string, timeout string, retryTimeoutFn scriptrt.Function) error {
+				return meterFunctionResult(ctx, "wait_for_node_state", sm.waitForNodeState(ctx, nodeID, desiredStates, undesiredStates, timeout, retryTimeoutFn))
 			},
 		),
 		"wait_for_node_has_active_reservations": scriptrt.MakeStarFn(
@@ -1223,13 +1222,7 @@ func (sm *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "parsed_reason", Doc: "A ParsedDrainReason object containing tags and cleaned reason."},
 			},
-			func(thread *starlark.Thread, reason string) (*ParsedDrainReason, error) {
-				parsed := ParseDrainReason(reason)
-				if workflowCtx, inWorkflow := scriptrt.TemporalWorkflowContextFromThread(thread); inWorkflow {
-					return parsed, meterFunctionResult(workflowCtx, "parse_drain_reason", nil)
-				}
-				return parsed, nil
-			},
+			func(reason string) (*ParsedDrainReason, error) { return ParseDrainReason(reason), nil },
 		),
 		"check_availability": scriptrt.MakeStarFn(
 			"Check if Slurm is available by running scontrol ping on a management node. This call respects the Slurm rate limiter and includes retry logic for transient errors.",
@@ -1745,7 +1738,7 @@ func (sm *Module) WaitForNodeState(ctx workflow.Context, nodeID string, desiredS
 	return err
 }
 
-func (sm *Module) waitForNodeState(ctx workflow.Context, nodeID string, desiredStates []string, undesiredStates []string, timeout string, retryTimeoutFn *starlark.Function, thread *starlark.Thread) error {
+func (sm *Module) waitForNodeState(ctx workflow.Context, nodeID string, desiredStates []string, undesiredStates []string, timeout string, retryTimeoutFn scriptrt.Function) error {
 	if timeout == "" {
 		return sm.WaitForNodeState(ctx, nodeID, desiredStates, undesiredStates)
 	}
@@ -1756,9 +1749,6 @@ func (sm *Module) waitForNodeState(ctx workflow.Context, nodeID string, desiredS
 	}
 	if duration <= 0 {
 		return fmt.Errorf("timeout duration must be positive, got %q", timeout)
-	}
-	if retryTimeoutFn != nil && retryTimeoutFn.NumParams() > 1 {
-		return fmt.Errorf("retry function must accept 0 or 1 arguments (the node ID), got %d", retryTimeoutFn.NumParams())
 	}
 
 	// One activity keeps Temporal's polling retries for the whole wait. Continuing
@@ -1788,11 +1778,7 @@ func (sm *Module) waitForNodeState(ctx workflow.Context, nodeID string, desiredS
 			return timeoutErr
 		}
 
-		var args starlark.Tuple
-		if retryTimeoutFn.NumParams() == 1 {
-			args = starlark.Tuple{starlark.String(nodeID)}
-		}
-		result, err := starlark.Call(thread, retryTimeoutFn, args, nil)
+		result, err := retryTimeoutFn(ctx, nodeID)
 		if err != nil {
 			return fmt.Errorf("retry function failed: %w", err)
 		}
@@ -1800,7 +1786,7 @@ func (sm *Module) waitForNodeState(ctx workflow.Context, nodeID string, desiredS
 		if !ok {
 			return fmt.Errorf("retry function must return bool, got %T", result)
 		}
-		if !bool(retry) {
+		if !retry {
 			return timeoutErr
 		}
 	}

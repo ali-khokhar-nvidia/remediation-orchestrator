@@ -56,6 +56,7 @@ go_test(
         "//sdk/worker",
         "//third_party/starlark-go/starlark",
         "@com_github_google_uuid//:uuid",
+        "@com_github_neilotoole_slogt//:slogt",
         "@com_github_stretchr_testify//assert",
         "@com_github_stretchr_testify//require",
         "@io_temporal_go_api//common/v1:common",

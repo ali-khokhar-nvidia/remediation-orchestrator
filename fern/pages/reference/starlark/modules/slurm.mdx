@@ -506,7 +506,7 @@ Wait for a node to reach a desired state.
 <StarlarkParam name="desired_states" type="list[string]">List of desired states of the node.</StarlarkParam>
 <StarlarkParam name="undesired_states" type="list[string]">List of undesired states of the node.</StarlarkParam>
 <StarlarkParam name="timeout" type="string" optional>Optional Go duration string (e.g., '30s', '1m', '1h').</StarlarkParam>
-<StarlarkParam name="retry_timeout_fn" type="function" optional>Optional function to call on timeout. It may accept the node ID and must return bool.</StarlarkParam>
+<StarlarkParam name="retry_timeout_fn" type="function" optional>Optional function to call on timeout. It gets the node ID and must return bool.</StarlarkParam>
 </StarlarkParams>
 
 </StarlarkMember>
