@@ -35,7 +35,6 @@ func (p *RetryPolicy) Attrs() scriptrt.StarDict {
 }
 
 func newRetryPolicy(
-	_ *starlark.Thread,
 	initialInterval time.Duration,
 	backoffCoefficient float64,
 	maximumInterval time.Duration,

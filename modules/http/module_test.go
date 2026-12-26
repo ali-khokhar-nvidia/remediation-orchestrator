@@ -960,7 +960,7 @@ func TestPathEscape(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := pathEscape(nil, tt.value)
+			got, err := pathEscape(tt.value)
 			if err != nil {
 				t.Fatalf("pathEscape(%q) error = %v", tt.value, err)
 			}
@@ -1004,7 +1004,7 @@ func TestModuleHTTPFunctionsAcceptRetryPolicy(t *testing.T) {
 }
 
 func TestNewRetryPolicy(t *testing.T) {
-	policy, err := newRetryPolicy(nil, 2*time.Second, 1.5, 30*time.Second, 4, []string{"http.PermanentError"})
+	policy, err := newRetryPolicy(2*time.Second, 1.5, 30*time.Second, 4, []string{"http.PermanentError"})
 	if err != nil {
 		t.Fatalf("newRetryPolicy() error = %v", err)
 	}
@@ -1032,7 +1032,7 @@ func TestNewRetryPolicy(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := newRetryPolicy(nil, tt.initialInterval, tt.backoffCoefficient, tt.maximumInterval, tt.maximumAttempts, nil)
+			_, err := newRetryPolicy(tt.initialInterval, tt.backoffCoefficient, tt.maximumInterval, tt.maximumAttempts, nil)
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Fatalf("newRetryPolicy() error = %v, want substring %q", err, tt.wantErr)
 			}
