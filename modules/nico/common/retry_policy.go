@@ -58,18 +58,6 @@ func NewRetryPolicy(
 	}, nil
 }
 
-// NewRetryPolicyForStarlark accepts a thread so pure policy construction also
-// works during validation and script initialization, outside a workflow.
-func NewRetryPolicyForStarlark(
-	_ *starlark.Thread,
-	maximumAttempts int64,
-	initialInterval time.Duration,
-	backoffCoefficient float64,
-	maximumInterval time.Duration,
-) (*RetryPolicy, error) {
-	return NewRetryPolicy(maximumAttempts, initialInterval, backoffCoefficient, maximumInterval)
-}
-
 // NewRetryPolicyFromStarlark converts a Starlark retry policy value.
 func NewRetryPolicyFromStarlark(value starlark.Value) (*RetryPolicy, error) {
 	if value == nil {
@@ -163,7 +151,7 @@ func StarlarkRetryPolicyBindings() scriptrt.StarDict {
 				{Name: "maximum_interval", Doc: "Maximum delay between retries.", Optional: true, Default: time.Duration(0)},
 			},
 			[]scriptrt.Return{{Name: "policy", Doc: "Retry policy accepted by every NICo REST and gRPC function."}},
-			NewRetryPolicyForStarlark,
+			NewRetryPolicy,
 			scriptrt.AllowDuringValidation(),
 		),
 	}

@@ -89,6 +89,16 @@ func TestPaginationRequestFieldsAndOmission(t *testing.T) {
 	}
 }
 
+func TestHelpShowsConstructor(t *testing.T) {
+	_, output, err := scriptrt.NewREPLSession(newBindingsRuntime(t), nil).Execute("help(nico.rest.GetAllMachineRequest)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output, "pageNumber") {
+		t.Errorf("help shows %q, want the constructor's parameters", output)
+	}
+}
+
 func TestConstructorsValidateOneOfAlternatives(t *testing.T) {
 	runtime := newBindingsRuntime(t)
 	const requiredFields = `issuer="https://issuer.example.test", defaultAudience="test", tokenTtlSeconds=3600`

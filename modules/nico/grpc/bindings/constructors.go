@@ -71,7 +71,7 @@ func (c *messageConstructor) Returns(rt *scriptrt.Runtime) ([]scriptrt.ArgType, 
 // ToStarValue binds optional fields directly because ordinary Go zero-value
 // defaults cannot distinguish omission from explicitly selecting a oneof field.
 func (c *messageConstructor) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.Value, error) {
-	return starlark.NewBuiltin(name, func(_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+	return scriptrt.MakeArgsFn(rt, name, func(args starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
 		message := c.spec.NewMessage()
 		fields := message.ProtoReflect().Descriptor().Fields()
 		values := make([]starlark.Value, fields.Len())
@@ -81,7 +81,7 @@ func (c *messageConstructor) ToStarValue(rt *scriptrt.Runtime, name string) (sta
 			unpack = append(unpack, string(fields.Get(i).Name())+"?", &values[i])
 		}
 		if err := starlark.UnpackArgs(name, args, kwargs, unpack...); err != nil {
-			return starlark.None, err
+			return nil, err
 		}
 		jsonFields := make(map[string]any, fields.Len())
 		for i, value := range values {
@@ -91,18 +91,18 @@ func (c *messageConstructor) ToStarValue(rt *scriptrt.Runtime, name string) (sta
 			field := fields.Get(i)
 			converted, err := messageFieldJSON(field, value)
 			if err != nil {
-				return starlark.None, fmt.Errorf("%s: field %q: %w", name, field.Name(), err)
+				return nil, fmt.Errorf("%s: field %q: %w", name, field.Name(), err)
 			}
 			jsonFields[string(field.Name())] = converted
 		}
 		encoded, err := json.Marshal(jsonFields)
 		if err != nil {
-			return starlark.None, fmt.Errorf("%s: encode fields: %w", name, err)
+			return nil, fmt.Errorf("%s: encode fields: %w", name, err)
 		}
 		if err := decodeMessageFields(encoded, message); err != nil {
-			return starlark.None, fmt.Errorf("%s: %w", name, err)
+			return nil, fmt.Errorf("%s: %w", name, err)
 		}
-		return scriptrt.MakeStarValue(c.spec.Documentation, c.catalog.Wrap(message)).ToStarValue(rt, "")
+		return c.catalog.Wrap(message), nil
 	}), nil
 }
 
