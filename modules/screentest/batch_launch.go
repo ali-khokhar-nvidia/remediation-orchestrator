@@ -23,10 +23,8 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/pipeline"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/screentest/sharedresultstore"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // A serial launch costs a gate activity, a child start and their history
@@ -310,7 +308,7 @@ func (sta *screentestActivities) launchScreenTests(ctx context.Context, args lau
 			}
 			return &launchableScreenTest{gate: func(ctx context.Context, hostnames []string) ([]string, error) {
 				logger := log.With(activity.GetLogger(ctx), "script_name", scriptName, "entrypoint_name", entrypointName)
-				return sta.runCanLaunchFn(ctx, logger, entrypoint, hostnames, cancelWhenDone(ctx))
+				return sta.runCanLaunchFn(ctx, logger, entrypoint, hostnames)
 			}, options: options}, nil
 		},
 		executor:                m.tenantWorkflowExecutor,
@@ -334,15 +332,6 @@ func sleepContext(ctx context.Context, d time.Duration) error {
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
-	}
-}
-
-// cancelWhenDone stops the thread once ctx ends, so a gate past its deadline
-// stops running instead of running on beside the next request. It never
-// unregisters: gate always ends its context on return, which releases it
-func cancelWhenDone(ctx context.Context) scriptrt.ThreadModifier {
-	return func(thread *starlark.Thread) {
-		context.AfterFunc(ctx, func() { thread.Cancel(ctx.Err().Error()) })
 	}
 }
 
@@ -634,7 +623,7 @@ func withinRequest(requested, accepted []string) error {
 }
 
 // gate runs the test's can_launch under the serial path's deadline. The
-// deadline cancels the starlark thread, but a context-unaware builtin it is
+// deadline stops the script's function, but a context-unaware builtin it is
 // inside runs on, so the answer is not waited for past the deadline
 func (l *screenTestBatchLauncher) gate(ctx context.Context, test *launchableScreenTest, hostnames []string) ([]string, error) {
 	type verdict struct {

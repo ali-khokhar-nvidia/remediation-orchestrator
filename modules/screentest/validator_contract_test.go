@@ -5,6 +5,7 @@ package screentest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -18,7 +19,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func loadValidatorContractEntrypoint(t *testing.T, args string) (*scriptrt.Entrypoint, error) {
@@ -80,10 +80,10 @@ func TestValidatorCanLaunchCallback(t *testing.T) {
 				return fmt.Errorf("gate returned %v, want %v", got, test.want)
 			}
 			if test.args == ", can_launch=gate" {
-				_, callErr = activities.runCanLaunchFn(ctx, log, ep, hosts, func(thread *starlark.Thread) {
-					thread.Cancel("gate deadline")
-				})
-				if callErr == nil || !strings.Contains(callErr.Error(), "gate deadline") {
+				stopped, cancel := context.WithCancel(ctx)
+				cancel()
+				_, callErr = activities.runCanLaunchFn(stopped, log, ep, hosts)
+				if !errors.Is(callErr, context.Canceled) {
 					return fmt.Errorf("expected cancelled gate, got %v", callErr)
 				}
 			}

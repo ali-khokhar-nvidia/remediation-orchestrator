@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
@@ -56,11 +58,18 @@ func (w *Workflow) ExecuteIDFn(ctx workflow.Context, args map[string]any) (*Exec
 	return idFn.Execute(ctx, args)
 }
 
-// ExecuteIDFnInActivity is ExecuteIDFn for an activity. args are already built for
-// the main function, so the ID function gets its argument types.
-func (w *Workflow) ExecuteIDFnInActivity(ctx context.Context, args *Args) (*ExecuteHandle, error) {
-	logger := activity.GetLogger(ctx)
-	return callFn(logger, activity.GetMetricsHandler(ctx), w.rt, w.IDFn, args, func(t *starlark.Thread) {
+// ExecuteIDFnOutsideWorkflow is ExecuteIDFn for a start with a Go context, such as from an
+// activity or a request. args are already built for the main function, so the ID function
+// gets its argument types. The call stops when ctx ends.
+func (w *Workflow) ExecuteIDFnOutsideWorkflow(ctx context.Context, args *Args) (*ExecuteHandle, error) {
+	var logger log.Logger
+	metrics := client.MetricsNopHandler
+	if activity.IsActivity(ctx) {
+		logger, metrics = activity.GetLogger(ctx), activity.GetMetricsHandler(ctx)
+	} else {
+		logger = log.NewStructuredLogger(w.rt.logger)
+	}
+	return callFn(callUntilDone(ctx), logger, metrics, w.rt, w.IDFn, args, func(t *starlark.Thread) {
 		setScriptLogger(t, logger, w.Script)
 	})
 }

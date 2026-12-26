@@ -16,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/sourcegraph/conc/panics"
-	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/temporal"
@@ -850,22 +849,10 @@ func (s *Session) Script() *Script {
 }
 
 func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any) (*ExecuteHandle, error) {
-	return executeFn(workflow.GetLogger(wctx), workflow.GetMetricsHandler(wctx), rt, fn, argsMap, WithTemporalThreadModifier(wctx))
+	return executeFn(starlark.Call, workflow.GetLogger(wctx), workflow.GetMetricsHandler(wctx), rt, fn, argsMap, WithTemporalThreadModifier(wctx))
 }
 
-// ExecuteFnInActivity calls fn from an activity. fn keeps the globals of the
-// session that loaded it, so its script is not loaded again. threadModifiers
-// apply after ScriptRT's own, so a caller can opt into thread behaviour
-// such as cancellation without changing it for every caller
-func ExecuteFnInActivity(ctx context.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifiers ...ThreadModifier) (*ExecuteHandle, error) {
-	return executeFn(activity.GetLogger(ctx), activity.GetMetricsHandler(ctx), rt, fn, argsMap, func(t *starlark.Thread) {
-		for _, modify := range threadModifiers {
-			modify(t)
-		}
-	})
-}
-
-func executeFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifier ThreadModifier) (*ExecuteHandle, error) {
+func executeFn(call starlarkCall, logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifier ThreadModifier) (*ExecuteHandle, error) {
 	fnArgs, err := NewArgsFromMap(rt, fn, argsMap)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create fn args: %w", err)
@@ -879,10 +866,10 @@ func executeFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *sta
 		return nil, fmt.Errorf("failed to unmarshal args: %w", err)
 	}
 
-	return callFn(logger, mh, rt, fn, args, threadModifier)
+	return callFn(call, logger, mh, rt, fn, args, threadModifier)
 }
 
-func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, args *Args, threadModifier ThreadModifier) (*ExecuteHandle, error) {
+func callFn(call starlarkCall, logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, args *Args, threadModifier ThreadModifier) (*ExecuteHandle, error) {
 	fnMetrics := mh.WithTags(map[string]string{"function": fn.Name()})
 
 	var err error
@@ -902,16 +889,17 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 		setScriptLogger(t, logger, fn.Position().Filename())
 		threadModifier(t)
 
-		res, err = starlark.Call(t, fn, starArgs, starKwargs)
+		res, err = call(t, fn, starArgs, starKwargs)
 		if err != nil {
 			// Record failures for this Starlark function call
 			fnMetrics.Counter(MetricStarlarkFunctionCallsFailed).Inc(1)
-			if evalErr, ok := err.(*starlark.EvalError); ok {
+			var evalErr *starlark.EvalError
+			if errors.As(err, &evalErr) {
 				// Access the error message and stack trace
 				errorMessage := evalErr.Error()
 				stackTrace := evalErr.Backtrace()
 
-				logger.Error("error executing function", "error", errorMessage, "stack_trace", stackTrace)
+				t.Local(loggerKey).(scriptLogger).Error("error executing function", "error", errorMessage, "stack_trace", stackTrace)
 				err = fmt.Errorf("runtime: failed to call function %q %q: %w", fn.String(), errorMessage, err)
 			} else {
 				err = fmt.Errorf("runtime: failed to call function %q: %w", fn.String(), err)
@@ -932,6 +920,27 @@ func callFn(logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starla
 	return &ExecuteHandle{
 		res: res,
 	}, nil
+}
+
+// starlarkCall is starlark.Call for a workflow, which Temporal stops itself, and
+// callUntilDone for every other caller.
+type starlarkCall func(t *starlark.Thread, fn starlark.Value, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error)
+
+// callUntilDone does not start fn once ctx has ended, and stops it when ctx ends. A Go
+// function that fn is calling then still finishes. The error wraps that of ctx.
+func callUntilDone(ctx context.Context) starlarkCall {
+	return func(t *starlark.Thread, fn starlark.Value, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		stop := context.AfterFunc(ctx, func() { t.Cancel(ctx.Err().Error()) })
+		defer stop()
+		res, err := starlark.Call(t, fn, args, kwargs)
+		if err != nil && ctx.Err() != nil {
+			return nil, fmt.Errorf("%w: %w", ctx.Err(), err)
+		}
+		return res, err
+	}
 }
 
 // scriptLogger is the logger of the script that a thread runs.

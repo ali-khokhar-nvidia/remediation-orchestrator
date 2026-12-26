@@ -34,8 +34,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 	v3 "github.com/dsx-ai-factory/remediation-orchestrator/validation/schemas/3.0.0"
 )
 
@@ -1589,20 +1587,5 @@ func TestLaunchScreenTestsRefusesAStaggerOverTheTimeoutBound(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// the gate's deadline must stop the starlark thread itself, not only the wait
-// for its answer
-func TestCancelWhenDoneStopsTheThread(t *testing.T) {
-	t.Parallel()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-	thread := &starlark.Thread{}
-	cancelWhenDone(ctx)(thread)
-	const forever = "def gate():\n    for i in range(2147483647):\n        for j in range(2147483647):\n            pass\ngate()\n"
-	_, err := starlark.ExecFileOptions(&syntax.FileOptions{}, thread, "gate.star", forever, nil)
-	if err == nil || !strings.Contains(err.Error(), context.DeadlineExceeded.Error()) {
-		t.Errorf("thread ended with %v, want it cancelled at the deadline", err)
 	}
 }

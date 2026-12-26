@@ -158,7 +158,7 @@ testmod.register(child)
 	}
 }
 
-func TestExecuteFnDoesNotReloadTheScript(t *testing.T) {
+func TestExecuteIDFnOutsideWorkflow(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
 	var suite testsuite.WorkflowTestSuite
 	suite.SetMetricsHandler(opentelemetry.NewMetricsHandler(opentelemetry.MetricsHandlerOptions{
@@ -176,14 +176,12 @@ func TestExecuteFnDoesNotReloadTheScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The nil Store fails the call on any script read.
-	m := &Maestro{Runtime: rt}
 	env.RegisterActivityWithOptions(func(ctx context.Context, name string) (any, error) {
 		fn, globalErr := session.GetGlobal(name)
 		if globalErr != nil {
 			return nil, globalErr
 		}
-		handle, executeErr := m.ExecuteFn(ctx, fn.(*starlark.Function), nil)
+		handle, executeErr := (&scriptrt.Workflow{Script: "callback.star", IDFn: fn.(*starlark.Function)}).ExecuteIDFnOutsideWorkflow(ctx, &scriptrt.Args{})
 		if executeErr != nil {
 			return nil, executeErr
 		}
@@ -393,19 +391,4 @@ testmod.register(callback, callback_id)
 			}
 		})
 	}
-
-	t.Run("entrypoint callback outside an activity", func(t *testing.T) {
-		m := &Maestro{
-			Store: db, Runtime: rt, metrics: NewMetrics(),
-			Client:                 &fakeTemporalClient{describeErr: serviceerror.NewNotFound("not found")},
-			TenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
-		}
-		_, executeErr := m.ExecuteWorkflow(t.Context(), NewEntrypointWorkflowExecutionRequestFromActivity(t.Context(), "task-queue", &FilteredEntrypoint{
-			Entrypoint: entrypoints[0], Args: args,
-		}, false))
-		wantErr := "loaded workflow definition needs an activity context"
-		if executeErr == nil || !strings.Contains(executeErr.Error(), wantErr) {
-			t.Fatalf("ExecuteWorkflow() error = %v, want %q", executeErr, wantErr)
-		}
-	})
 }

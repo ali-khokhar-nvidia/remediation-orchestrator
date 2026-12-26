@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"iter"
 	"reflect"
@@ -2463,26 +2464,81 @@ func TestThreadLocalStorageRunningWorkflow(t *testing.T) {
 	}
 }
 
-// a caller's thread modifiers must reach the thread, since a caller that needs
-// a call cancelled has no other way in
-func TestExecuteFnInActivityAppliesCallerThreadModifiers(t *testing.T) {
+// endsContext ends the context of a call while ScriptRT converts the call's arguments.
+type endsContext struct{ end func() }
+
+func (e endsContext) MarshalJSON() ([]byte, error) {
+	e.end()
+	return []byte("1"), nil
+}
+
+// A script function that an activity calls must not start after the activity's context
+// has ended, and must not run on after it ends.
+func TestActivityCallStopsWhenItsContextEnds(t *testing.T) {
 	t.Parallel()
-	rt := NewRuntimeWithModules(slogt.New(t), NewModules())
-	ses, err := rt.LoadScript(&Script{Name: "test.star", Contents: "def answer():\n    return 1\n"})
-	if err != nil {
-		t.Fatalf("load script: %v", err)
-	}
-	global, err := ses.GetGlobal("answer")
-	if err != nil {
-		t.Fatalf("get answer: %v", err)
-	}
-	fn := global.(*starlark.Function)
-	env := (&testsuite.WorkflowTestSuite{}).NewTestActivityEnvironment()
-	env.RegisterActivityWithOptions(func(ctx context.Context) error {
-		_, err := ExecuteFnInActivity(ctx, rt, fn, nil, func(thread *starlark.Thread) { thread.Cancel("cancelled by the caller") })
-		return err
-	}, activity.RegisterOptions{Name: "execute_fn"})
-	if _, err := env.ExecuteActivity("execute_fn"); err == nil || !strings.Contains(err.Error(), "cancelled by the caller") {
-		t.Errorf("execute = %v, want the caller's modifier to cancel the thread", err)
+	for _, tc := range []struct {
+		name string
+		call func(context.Context, *Runtime, *starlark.Function, map[string]any) (*ExecuteHandle, error)
+	}{
+		{name: "callback", call: func(ctx context.Context, rt *Runtime, fn *starlark.Function, args map[string]any) (*ExecuteHandle, error) {
+			return (&Callback{fn: fn, owner: callbackOwner{rt: rt, name: "test.star"}}).ExecuteInActivity(ctx, args)
+		}},
+		{name: "workflow ID", call: func(ctx context.Context, rt *Runtime, fn *starlark.Function, args map[string]any) (*ExecuteHandle, error) {
+			built, err := NewArgsFromMap(rt, fn, args)
+			if err != nil {
+				return nil, err
+			}
+			return (&Workflow{Script: "test.star", IDFn: fn, rt: rt}).ExecuteIDFnOutsideWorkflow(ctx, built)
+		}},
+	} {
+		for _, moment := range []string{"before the call", "while its arguments are converted", "while it runs"} {
+			tc, moment := tc, moment
+			if tc.name == "workflow ID" && moment == "while its arguments are converted" {
+				continue // its arguments are not converted through JSON
+			}
+			t.Run(tc.name+" "+moment, func(t *testing.T) {
+				t.Parallel()
+				var end context.CancelFunc
+				started := false
+				rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Ends the context.", func() StarDict {
+					return StarDict{"end_context": MakeStarFn("Ends the context.", nil, nil, func(*starlark.Thread) error {
+						started = true
+						end()
+						return nil
+					})}
+				}))))
+				ses, err := rt.LoadScript(&Script{Name: "test.star", Contents: "def count(value):\n    \"\"\"Counts.\n\n    Args:\n        value: any, any value\n    \"\"\"\n    end_context()\n    for i in range(100000000):\n        pass\n    return \"finished\"\n"})
+				if err != nil {
+					t.Fatalf("load script: %v", err)
+				}
+				fn, err := ses.GetGlobal("count")
+				if err != nil {
+					t.Fatalf("get count: %v", err)
+				}
+				env := (&testsuite.WorkflowTestSuite{}).NewTestActivityEnvironment()
+				env.RegisterActivityWithOptions(func(ctx context.Context) error {
+					ctx, end = context.WithCancel(ctx)
+					defer end()
+					args := map[string]any{"value": 1}
+					switch moment {
+					case "before the call":
+						end()
+					case "while its arguments are converted":
+						args["value"] = endsContext{end: end}
+					}
+					handle, err := tc.call(ctx, rt, fn.(*starlark.Function), args)
+					if !errors.Is(err, context.Canceled) {
+						return fmt.Errorf("call returned %v, %w, want context.Canceled", handle, err)
+					}
+					return nil
+				}, activity.RegisterOptions{Name: "call"})
+				if _, err := env.ExecuteActivity("call"); err != nil {
+					t.Error(err)
+				}
+				if want := moment == "while it runs"; started != want {
+					t.Errorf("the function started: %v, want %v", started, want)
+				}
+			})
+		}
 	}
 }

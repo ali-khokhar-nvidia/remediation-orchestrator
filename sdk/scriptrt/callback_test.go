@@ -5,6 +5,7 @@ package scriptrt
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"runtime"
 	"strings"
@@ -327,10 +328,10 @@ func testCallbackExecution(t *testing.T, cb *Callback, value string) {
 	args := map[string]any{"value": value}
 	activity := suite.NewTestActivityEnvironment()
 	run := func(ctx context.Context) error {
-		_, err := cb.ExecuteInActivity(ctx, args, func(thread *starlark.Thread) {
-			thread.Cancel("stop filter")
-		})
-		if err == nil || !strings.Contains(err.Error(), "stop filter") {
+		stopped, cancel := context.WithCancel(ctx)
+		cancel()
+		_, err := cb.ExecuteInActivity(stopped, args)
+		if !errors.Is(err, context.Canceled) {
 			return fmt.Errorf("expected cancellation, got %v", err)
 		}
 		h, err := cb.ExecuteInActivity(ctx, args)

@@ -577,7 +577,7 @@ func (sta *screentestActivities) executeScreenTestCanLaunchFn(ctx context.Contex
 
 // runCanLaunchFn is the can_launch gate over an already-loaded entrypoint, so
 // a batch launch loads each test once and gates every request against it
-func (sta *screentestActivities) runCanLaunchFn(ctx context.Context, logger log.Logger, entrypoint *scriptrt.Entrypoint, hostnames []string, threadModifiers ...scriptrt.ThreadModifier) ([]string, error) {
+func (sta *screentestActivities) runCanLaunchFn(ctx context.Context, logger log.Logger, entrypoint *scriptrt.Entrypoint, hostnames []string) ([]string, error) {
 	logger.Info("extracting can launch fn from entrypoint")
 	canLaunchFn, err := scriptrt.GetOptionalEntrypointOpt[*scriptrt.Callback](entrypoint, ScreenTestCanLaunchOptionsKey)
 	if err != nil {
@@ -592,7 +592,7 @@ func (sta *screentestActivities) runCanLaunchFn(ctx context.Context, logger log.
 
 	handle, err := (*canLaunchFn).ExecuteInActivity(ctx, map[string]any{
 		"hostnames": hostnames,
-	}, threadModifiers...)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute can launch fn: %w", err)
 	}
