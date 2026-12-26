@@ -18,8 +18,6 @@ import (
 
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -654,7 +652,7 @@ func (ac *archiveCreator) Attrs() scriptrt.StarDict {
 	}
 }
 
-func (ac *archiveCreator) addFile(_ *starlark.Thread, file *scriptrt.File, pathInArchive string) error {
+func (ac *archiveCreator) addFile(file *scriptrt.File, pathInArchive string) error {
 	if file == nil {
 		return errors.New("file cannot be nil")
 	}
@@ -671,7 +669,7 @@ func (ac *archiveCreator) addFile(_ *starlark.Thread, file *scriptrt.File, pathI
 	return nil
 }
 
-func (ac *archiveCreator) toFile(_ *starlark.Thread) (*scriptrt.File, error) {
+func (ac *archiveCreator) toFile() (*scriptrt.File, error) {
 	if len(ac.files) == 0 {
 		return nil, errors.New("no files added to archive")
 	}
@@ -718,12 +716,7 @@ func (ar *archiveReader) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "files", Doc: "A list of file names in the archive."},
 			},
-			func(t *starlark.Thread) ([]string, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, errors.New("failed to get workflow context")
-				}
-
+			func(ctx workflow.Context) ([]string, error) {
 				future := ar.listFilesInTarballFn(ctx, *ar.archiveFile)
 				result, err := future.Get(ctx)
 				if err != nil {
@@ -741,12 +734,7 @@ func (ar *archiveReader) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "file", Doc: "The extracted file."},
 			},
-			func(t *starlark.Thread, path string) (*scriptrt.File, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, errors.New("failed to get workflow context")
-				}
-
+			func(ctx workflow.Context, path string) (*scriptrt.File, error) {
 				extractInfo := extractFileInput{
 					ArchiveFile:   ar.archiveFile,
 					PathInArchive: path,
@@ -770,12 +758,7 @@ func (ar *archiveReader) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "files", Doc: "A list of extracted files."},
 			},
-			func(t *starlark.Thread, pattern string) ([]*scriptrt.File, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, errors.New("failed to get workflow context")
-				}
-
+			func(ctx workflow.Context, pattern string) ([]*scriptrt.File, error) {
 				// Get the list of files in the archive using the workflow context
 				future := ar.listFilesInTarballFn(ctx, *ar.archiveFile)
 				result, err := future.Get(ctx)
