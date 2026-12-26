@@ -6,7 +6,6 @@ package screentest
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -27,9 +26,7 @@ func loadValidatorContractEntrypoint(t *testing.T, args string) (*scriptrt.Entry
 	m := &Module{config: &ModuleConfig{}}
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(m.Doc(), func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-			return m.Bindings()
-		}, m.StarTypes()...)),
+		scriptrt.WithModule("screentest", m),
 	))
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "validator.star", Contents: fmt.Sprintf(`
 def validate(node_group, launch_args = None):

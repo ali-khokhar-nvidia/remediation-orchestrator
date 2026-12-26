@@ -6,7 +6,6 @@ package scriptworkflow
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -257,14 +256,14 @@ func (w *testEnvWorker) RegisterActivity(activityName string, act any) {
 
 func newProbeRuntime(t *testing.T, label string, executed *string) *scriptrt.Runtime {
 	t.Helper()
-	mod := scriptrt.ModuleFunc("test probe module", func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+	mod := scriptrt.ModuleFunc("test probe module", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"register": scriptrt.MakeStarFn(
 				"Registers a workflow.",
 				[]scriptrt.Param{{Name: "fn", Doc: "Workflow function."}},
 				nil,
-				func(_ *starlark.Thread, fn *starlark.Function) error {
-					_, err := s.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
+				func(d *scriptrt.Declarer, fn *starlark.Function) error {
+					_, err := d.Workflow(fn, nil, nil, nil, nil, 0)
 					return err
 				},
 			),

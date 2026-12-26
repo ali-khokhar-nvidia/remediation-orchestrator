@@ -260,7 +260,7 @@ func TestScriptFunctionDefault(t *testing.T) {
 
 func TestScriptFunctionBelongsToOneWorkflowRun(t *testing.T) {
 	var kept Function
-	module := ModuleFunc("Keeps a function.", func(*Session, *slog.Logger) StarDict {
+	module := ModuleFunc("Keeps a function.", func() StarDict {
 		return StarDict{"keep": MakeStarFn("Keep a function.", []Param{{Name: "fn", Doc: "The function."}}, nil,
 			func(_ workflow.Context, fn Function) error {
 				kept = fn

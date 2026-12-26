@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -173,14 +172,7 @@ func TestExecuteWorkflowPinnedDependencyPreparation(t *testing.T) {
 			addScript(library.Name, workflowSource("asset"))
 
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-				scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
-					return scriptrt.StarDict{"register_workflow": scriptrt.MakeStarFn("Register a workflow.",
-						[]scriptrt.Param{{Name: "fn", Doc: "Workflow function."}}, nil,
-						func(_ *starlark.Thread, fn *starlark.Function) error {
-							_, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
-							return err
-						})}
-				}))))
+				workflowRegistration()))
 			startReached := errors.New("start reached")
 			tc := &fakeTemporalClient{describeErr: serviceerror.NewNotFound("not started"), executeErr: startReached}
 			ctx := temporalutil.WithTemporalRuntimeContext(t.Context(), temporalutil.TemporalRuntimeContext{Client: tc, TaskQueue: ScriptWorkflowName})
@@ -296,6 +288,23 @@ func TestValidateWorkflowExecutionFailConflictPolicy(t *testing.T) {
 
 // newScriptMaestro returns a minimal Maestro over a store holding script.star,
 // whose workflow function is registered under the name "workflow".
+// workflowRegistration gives scripts a register_workflow that takes only the function.
+func workflowRegistration() scriptrt.ModuleOptions {
+	return scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func() scriptrt.StarDict {
+		return scriptrt.StarDict{
+			"register_workflow": scriptrt.MakeStarFn(
+				"Register a workflow.",
+				[]scriptrt.Param{{Name: "workflow_function", Doc: "The workflow function."}},
+				[]scriptrt.Return{},
+				func(d *scriptrt.Declarer, fn *starlark.Function) error {
+					_, err := d.Workflow(fn, nil, nil, nil, nil, 0)
+					return err
+				},
+			),
+		}
+	}))
+}
+
 func newScriptMaestro(t *testing.T, ctx context.Context) *Maestro {
 	t.Helper()
 	workflowStore := mockstore.NewMockStore(mockstore.MockStoreData{})
@@ -305,21 +314,7 @@ func newScriptMaestro(t *testing.T, ctx context.Context) *Maestro {
 	return NewMinimal(
 		ctx,
 		workflowStore,
-		scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-			scriptrt.WithBuiltin(scriptrt.ModuleFunc("workflow registration", func(session *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
-				return scriptrt.StarDict{
-					"register_workflow": scriptrt.MakeStarFn(
-						"Register a workflow.",
-						[]scriptrt.Param{{Name: "workflow_function", Doc: "The workflow function."}},
-						[]scriptrt.Return{},
-						func(_ *starlark.Thread, fn *starlark.Function) error {
-							_, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
-							return err
-						},
-					),
-				}
-			})),
-		)),
+		scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(workflowRegistration())),
 		worker.NewMockWorker(),
 		workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
 	)
@@ -947,7 +942,7 @@ type cleanupTrackingModule struct {
 
 func (m cleanupTrackingModule) Doc() string { return "cleanup tracker" }
 
-func (m cleanupTrackingModule) ToStarDict(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+func (m cleanupTrackingModule) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{}
 }
 
@@ -1083,7 +1078,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 
 	draftRuntime := func(pingCalled *bool) *scriptrt.Runtime {
 		return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-			scriptrt.WithModule("tenantmod", scriptrt.ModuleFunc("draft config module", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+			scriptrt.WithModule("tenantmod", scriptrt.ModuleFunc("draft config module", func() scriptrt.StarDict {
 				return scriptrt.StarDict{
 					"ping": scriptrt.MakeStarFn("ping", []scriptrt.Param{}, []scriptrt.Return{}, func(_ *starlark.Thread) error {
 						*pingCalled = true

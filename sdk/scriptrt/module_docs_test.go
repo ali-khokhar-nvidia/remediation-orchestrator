@@ -5,7 +5,6 @@ package scriptrt
 
 import (
 	"encoding/json"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,7 +72,7 @@ func TestGenericStarValue_SourceLocation(t *testing.T) {
 
 func TestJSONDocWithLocationGenerator(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
-	modules := NewModules(WithModule("testmod", ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+	modules := NewModules(WithModule("testmod", ModuleFunc("test module", func() StarDict {
 		return StarDict{
 			"do_thing": MakeStarFn("Does a thing.", []Param{}, []Return{}, func(t *starlark.Thread) error {
 				return nil
@@ -134,7 +133,7 @@ func TestJSONDocWithLocationGenerator(t *testing.T) {
 
 func TestJSONDocGenerator_NoLocationField(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
-	modules := NewModules(WithModule("testmod", ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+	modules := NewModules(WithModule("testmod", ModuleFunc("test module", func() StarDict {
 		return StarDict{
 			"do_thing": MakeStarFn("Does a thing.", []Param{}, []Return{}, func(t *starlark.Thread) error {
 				return nil
@@ -178,7 +177,7 @@ func TestJSONDocGenerators_DeprecatedParameterIsOptional(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			rt := NewRuntime(slogt.New(t))
-			modules := NewModules(WithModule("testmod", ModuleFunc("test module", func(s *Session, l *slog.Logger) StarDict {
+			modules := NewModules(WithModule("testmod", ModuleFunc("test module", func() StarDict {
 				return StarDict{
 					"lookup": MakeStarFn("Look up a node.", []Param{
 						{Name: "cluster_id", Doc: "Deprecated; ignored.", Deprecated: true},
@@ -458,7 +457,7 @@ func TestDocGeneratorMultiInstanceTypeNames(t *testing.T) {
 
 	rt := NewRuntime(slogt.New(t))
 	modules := NewModules(
-		WithModule("testmod_a", ModuleFunc("test module a", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("testmod_a", ModuleFunc("test module a", func() StarDict {
 			return StarDict{
 				"get_file": MakeStarFn("Gets a file.", []Param{}, []Return{
 					{Name: "file", Doc: "The file."},
@@ -467,7 +466,7 @@ func TestDocGeneratorMultiInstanceTypeNames(t *testing.T) {
 				}),
 			}
 		}, fileType)),
-		WithModule("testmod_b", ModuleFunc("test module b", func(s *Session, l *slog.Logger) StarDict {
+		WithModule("testmod_b", ModuleFunc("test module b", func() StarDict {
 			return StarDict{
 				"get_file": MakeStarFn("Gets a file.", []Param{}, []Return{
 					{Name: "file", Doc: "The file."},

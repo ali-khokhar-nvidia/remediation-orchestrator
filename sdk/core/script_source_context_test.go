@@ -7,8 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -239,7 +239,7 @@ func TestExecuteFnDoesNotReloadTheScript(t *testing.T) {
 func TestExecuteWorkflowDoesNotReloadTheEntrypointScript(t *testing.T) {
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("testmod", scriptrt.ModuleFunc(
 		"Test-only helper for registering a callback entrypoint with a workflow ID function.",
-		func(s *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+		func() scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"register": scriptrt.MakeStarFn(
 					"Register the given function as a drain callback entrypoint under its own name.",
@@ -248,12 +248,12 @@ func TestExecuteWorkflowDoesNotReloadTheEntrypointScript(t *testing.T) {
 						{Name: "id_fn", Doc: "The Starlark function that returns the workflow ID."},
 					},
 					[]scriptrt.Return{},
-					func(_ *starlark.Thread, fn, idFn *starlark.Function) error {
-						wf, err := s.RegisterWorkflow(fn, idFn, nil, nil, nil, 0, nil)
+					func(d *scriptrt.Declarer, fn, idFn *starlark.Function) error {
+						wf, err := d.Workflow(fn, idFn, nil, nil, nil, 0)
 						if err != nil {
 							return err
 						}
-						return RegisterEntrypoint(s, wf, fn.Name(), scriptrt.EntrypointTypeOnDrainNode, nil, nil)
+						return d.Trigger(wf, fn.Name(), scriptrt.EntrypointTypeOnDrainNode, nil, nil)
 					},
 				),
 			}
@@ -303,6 +303,8 @@ testmod.register(callback, callback_id)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The Declarer adds the HTTP entrypoint of every workflow.
+	entrypoints = slices.DeleteFunc(entrypoints, func(e *scriptrt.Entrypoint) bool { return e.Type() == scriptrt.EntrypointTypeHTTP })
 	if len(entrypoints) != 1 {
 		t.Fatalf("entrypoints = %d, want 1", len(entrypoints))
 	}

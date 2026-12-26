@@ -22,6 +22,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/orchestration"
+	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
@@ -54,7 +55,7 @@ func TestScreenTestRequestPollSchedule(t *testing.T) {
 }
 
 func TestValidateRegistration(t *testing.T) {
-	rt := scriptrt.NewRuntime(slogt.New(t))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(workflows.NewModule(nil))))
 	const factDoc = "Args:\n        fact: dict[string:any], Provider observation."
 	for _, tc := range []struct {
 		name, params, docs string
@@ -69,15 +70,11 @@ func TestValidateRegistration(t *testing.T) {
 		{name: "wrong documented type", params: "fact", docs: "Args:\n        fact: string, Invalid observation."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			session, err := rt.LoadScript(&scriptrt.Script{Name: "callback.star", Contents: fmt.Sprintf("def callback(%s):\n    \"\"\"Process an observation.\n\n    %s\n    \"\"\"\n    pass\n", tc.params, tc.docs)})
+			session, err := rt.LoadScript(&scriptrt.Script{Name: "callback.star", Contents: fmt.Sprintf("def callback(%s):\n    \"\"\"Process an observation.\n\n    %s\n    \"\"\"\n    pass\n\nregister_workflow(callback)\n", tc.params, tc.docs)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			value, err := session.GetGlobal("callback")
-			if err != nil {
-				t.Fatal(err)
-			}
-			wf, err := session.RegisterWorkflow(value.(*starlark.Function), nil, nil, nil, nil, 0, nil)
+			wf, err := session.GetWorkflow("callback")
 			if err != nil {
 				t.Fatal(err)
 			}

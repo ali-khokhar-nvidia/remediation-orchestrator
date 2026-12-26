@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -217,7 +216,7 @@ func TestScriptFunctionTracingBalancesRejectedCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	var armed atomic.Bool
-	guard := scriptrt.ModuleFunc("Rejection control for trace lifecycle testing.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+	guard := scriptrt.ModuleFunc("Rejection control for trace lifecycle testing.", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"arm": scriptrt.MakeStarFn("arm", nil, nil, func(wctx workflow.Context) error {
 				temporalutil.EscalateIncident(wctx, errors.New("injected unsafe outcome"))
@@ -322,7 +321,7 @@ func TestScriptFunctionTracingSuppressesReplayAfterWorkerRestart(t *testing.T) {
 	if tracingErr != nil {
 		t.Fatal(tracingErr)
 	}
-	gate := scriptrt.ModuleFunc("Pause a script at the restart boundary.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+	gate := scriptrt.ModuleFunc("Pause a script at the restart boundary.", func() scriptrt.StarDict {
 		return scriptrt.StarDict{"wait": scriptrt.MakeStarFn("wait", nil, nil, func(wctx workflow.Context) error {
 			if err := workflow.SetQueryHandler(wctx, "tracing-waiting", func() (bool, error) { return true, nil }); err != nil {
 				return err

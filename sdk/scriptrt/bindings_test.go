@@ -5,7 +5,6 @@ package scriptrt
 
 import (
 	"fmt"
-	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -150,35 +149,16 @@ func (*brokenModule) Bindings() StarDict {
 	}
 }
 
-type emptyModule struct{}
-
-func (emptyModule) Doc() string { return "A module without functions." }
-
-type bothModule struct{ countedModule }
-
-func (*bothModule) ToStarDict(*Session, *slog.Logger) StarDict { return StarDict{} }
-
 func TestLoadModulesReportsUnusableModule(t *testing.T) {
-	for name, tc := range map[string]struct {
-		module Module
-		want   []string
-	}{
-		"unknown parameter type": {&brokenModule{}, []string{"example", "check", "unregistered type"}},
-		"no functions method":    {emptyModule{}, []string{"example", "neither Bindings nor ToStarDict"}},
-		"both functions methods": {&bothModule{}, []string{"example", "both Bindings and ToStarDict"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			rt := NewRuntime(slogt.New(t))
-			err := rt.LoadModules(NewModules(WithModule("example", tc.module)))
-			for _, want := range tc.want {
-				if err == nil || !strings.Contains(err.Error(), want) {
-					t.Errorf("LoadModules() = %v, want %q", err, want)
-				}
-			}
-			if rt.ModuleLoaded("example") {
-				t.Error("the module was loaded")
-			}
-		})
+	rt := NewRuntime(slogt.New(t))
+	err := rt.LoadModules(NewModules(WithModule("example", &brokenModule{})))
+	for _, want := range []string{"example", "check", "unregistered type"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("LoadModules() = %v, want %q", err, want)
+		}
+	}
+	if rt.ModuleLoaded("example") {
+		t.Error("the module was loaded")
 	}
 }
 

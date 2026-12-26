@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -852,13 +851,7 @@ func testOnTaintEntrypoint(t *testing.T, scriptName, callbackName, clusterName, 
 		slogt.New(t),
 		scriptrt.NewModules(
 			scriptrt.WithBuiltin(workflows.NewModule(nil)),
-			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-				"kubernetes module",
-				func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-					return kubernetesModule.Bindings()
-				},
-				kubernetesModule.StarTypes()...,
-			)),
+			scriptrt.WithModule(ModuleName, kubernetesModule),
 		),
 	)
 	session, err := rt.LoadScript(&scriptrt.Script{
@@ -903,13 +896,7 @@ func testOnCordonEntrypoint(t *testing.T, scriptName, callbackName, clusterName 
 		slogt.New(t),
 		scriptrt.NewModules(
 			scriptrt.WithBuiltin(workflows.NewModule(nil)),
-			scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-				"kubernetes module",
-				func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-					return kubernetesModule.Bindings()
-				},
-				kubernetesModule.StarTypes()...,
-			)),
+			scriptrt.WithModule(ModuleName, kubernetesModule),
 		),
 	)
 	session, err := rt.LoadScript(&scriptrt.Script{

@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"testing"
@@ -262,7 +261,7 @@ func TestAmbientFeatureFlagGating_BlocksUntilDisableCleared(t *testing.T) {
 	env := NewTestEnvironment(t,
 		WithMockDB(),
 		WithChannelModule(ch, chTimeout),
-		WithModule("example", scriptrt.ModuleFunc("example module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+		WithModule("example", scriptrt.ModuleFunc("example module", func() scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"gatedfn": scriptrt.MakeStarFn(
 					"A function gated by disable flag.",
@@ -394,7 +393,7 @@ func TestAmbientFeatureFlagGating_ModuleLevelDisable(t *testing.T) {
 	env := NewTestEnvironment(t,
 		WithMockDB(),
 		WithChannelModule(ch, chTimeout),
-		WithModule("testmod", scriptrt.ModuleFunc("test module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+		WithModule("testmod", scriptrt.ModuleFunc("test module", func() scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"func_a": scriptrt.MakeStarFn(
 					"Function A in testmod",
@@ -505,7 +504,7 @@ func TestSetFlagOutsideWorkflow_HTTPAPIUpdatesSendsBatchSignal(t *testing.T) {
 		WithMockDB(),
 		WithModuleConfig("featureflags", `use_ambient_featureflags = true`),
 		WithChannelModule(ch, chTimeout),
-		WithModule("gatedmod", scriptrt.ModuleFunc("gated module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+		WithModule("gatedmod", scriptrt.ModuleFunc("gated module", func() scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"do_work": scriptrt.MakeStarFn(
 					"A function gated by disable_gatedmod.do_work flag",

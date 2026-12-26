@@ -27,7 +27,6 @@ type Workflow struct {
 	OnCancelFn *starlark.Function
 
 	MaxConcurrency int
-	CircuitBreaker *CircuitBreaker
 
 	rt *Runtime
 }

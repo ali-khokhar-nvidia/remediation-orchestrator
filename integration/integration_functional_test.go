@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -15,8 +14,6 @@ import (
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/workflow"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 )
@@ -104,7 +101,7 @@ func (s *SomeStruct) Attrs() scriptrt.StarDict {
 }
 
 func testPrint(t *testing.T) testArgs {
-	structsModule := scriptrt.ModuleFunc("some module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	structsModule := scriptrt.ModuleFunc("some module", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"get_struct": scriptrt.MakeStarFn(
 				"Get a struct.",
@@ -112,7 +109,7 @@ func testPrint(t *testing.T) testArgs {
 				[]scriptrt.Return{
 					{Name: "something", Doc: "Some struct."},
 				},
-				func(t *starlark.Thread) (*SomeStruct, error) {
+				func() (*SomeStruct, error) {
 					return &SomeStruct{Name: "test"}, nil
 				}),
 		}
@@ -251,8 +248,8 @@ register_workflow(mainEntrypoint)
 type SignalTestModuleConfig struct{}
 
 type SignalWatcher struct {
-	onUpdateFn func(t *starlark.Thread, fn *starlark.Function) error
-	waitFn     func(t *starlark.Thread) error
+	onUpdateFn func(ctx workflow.Context, fn scriptrt.Function) error
+	waitFn     func(ctx workflow.Context) error
 }
 
 func (s *SignalWatcher) Attrs() scriptrt.StarDict {
@@ -277,7 +274,7 @@ func (s *SignalWatcher) Attrs() scriptrt.StarDict {
 var errDone = errors.New("done")
 
 func signalTestModuleConstructor(t *testing.T) scriptrt.Module {
-	return scriptrt.ModuleFunc("some module", func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+	return scriptrt.ModuleFunc("some module", func() scriptrt.StarDict {
 		return scriptrt.StarDict{
 			"watch_signals": scriptrt.MakeStarFn(
 				"Watch signals.",
@@ -285,15 +282,10 @@ func signalTestModuleConstructor(t *testing.T) scriptrt.Module {
 				[]scriptrt.Return{
 					{Name: "watcher", Doc: "A watcher for signals."},
 				},
-				func(t *starlark.Thread) (*SignalWatcher, error) {
-					ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-					if !ok {
-						return nil, errors.New("cannot call create_issue from outside temporal workflow")
-					}
-
+				func(ctx workflow.Context) (*SignalWatcher, error) {
 					doneCh := workflow.NewChannel(ctx)
 					return &SignalWatcher{
-						onUpdateFn: func(t *starlark.Thread, fn *starlark.Function) error {
+						onUpdateFn: func(ctx workflow.Context, fn scriptrt.Function) error {
 							signalSelectorChan := workflow.GetSignalChannel(ctx, "updates")
 
 							workflow.Go(ctx, func(ctx workflow.Context) {
@@ -301,15 +293,9 @@ func signalTestModuleConstructor(t *testing.T) scriptrt.Module {
 									var signalValue string
 									signalSelectorChan.Receive(ctx, &signalValue)
 
-									l.Info("selected a signal within wait_for_signals", slog.String("signal_value", signalValue))
+									workflow.GetLogger(ctx).Info("selected a signal within wait_for_signals", "signal_value", signalValue)
 
-									args, err := scriptrt.MakeTuple(s.Runtime(), []any{signalValue})
-									if err != nil {
-										doneCh.Send(ctx, err)
-										return
-									}
-
-									res, err := starlark.Call(t, fn, args, nil)
+									res, err := fn(ctx, signalValue)
 									if err != nil {
 										doneCh.Send(ctx, err)
 										return
@@ -324,7 +310,7 @@ func signalTestModuleConstructor(t *testing.T) scriptrt.Module {
 
 							return nil
 						},
-						waitFn: func(t *starlark.Thread) error {
+						waitFn: func(ctx workflow.Context) error {
 							var err error
 							doneCh.Receive(ctx, &err)
 
@@ -936,6 +922,6 @@ func (fn *testSessionCleaner) Doc() string {
 	return "doc"
 }
 
-func (fn *testSessionCleaner) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+func (fn *testSessionCleaner) Bindings() scriptrt.StarDict {
 	return make(scriptrt.StarDict)
 }

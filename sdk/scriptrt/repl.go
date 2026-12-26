@@ -73,14 +73,7 @@ func NewREPLSession(rt *Runtime, scriptSource ScriptSource, tms ...ThreadModifie
 
 // initialize sets up the REPL environment with builtins and modules
 func (s *REPLSession) initialize() error {
-	// Set up builtins and modules
-	builtIns, err := s.constructBuiltIns()
-	if err != nil {
-		return fmt.Errorf("error loading builtins: %w", err)
-	}
-
-	// Initialize globals with builtins
-	s.globals = builtIns
+	s.globals = s.constructBuiltIns()
 	s.initialized = true
 
 	return nil
@@ -223,24 +216,18 @@ func preprocessREPLInput(code string) string {
 }
 
 // constructBuiltIns creates the builtins dictionary for the REPL session
-func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
+func (s *REPLSession) constructBuiltIns() starlark.StringDict {
 	builtIns := make(starlark.StringDict)
 
 	// noop param builtin for repl sessions to work with agent
 	builtIns["param"] = MakeParamBuiltin()
 
 	for _, module := range s.rt.builtinModules {
-		values, err := module.starValues(s.rt, &Session{rt: s.rt}, s.logger)
-		if err != nil {
-			return nil, err
-		}
-		maps.Copy(builtIns, values)
+		maps.Copy(builtIns, module.values)
 	}
 
 	for name, module := range wfutil.Iterate(s.rt.namedModules) {
-		if err := s.buildNamedModule(name, module, builtIns); err != nil {
-			return nil, err
-		}
+		builtIns[name] = starlarkstruct.FromStringDict(starlarkstruct.Default, module.values)
 	}
 
 	builtIns["struct"] = starlark.NewBuiltin("struct", starlarkstruct.Make)
@@ -256,16 +243,7 @@ func (s *REPLSession) constructBuiltIns() (starlark.StringDict, error) {
 	// Add help() builtin for documentation
 	builtIns["help"] = MakeHelpBuiltin(s.rt)
 
-	return builtIns, nil
-}
-
-func (s *REPLSession) buildNamedModule(name string, module *loadedModule, builtIns starlark.StringDict) error {
-	values, err := module.starValues(s.rt, &Session{rt: s.rt}, s.logger)
-	if err != nil {
-		return err
-	}
-	builtIns[name] = starlarkstruct.FromStringDict(starlarkstruct.Default, values)
-	return nil
+	return builtIns
 }
 
 // getThread creates a new thread for REPL execution
@@ -351,10 +329,7 @@ func (s *REPLSession) GetSessionVariables() (string, error) {
 
 	variables := make(map[string]interface{})
 
-	initialBuiltins, err := s.constructBuiltIns()
-	if err != nil {
-		return "", fmt.Errorf("failed to get initial builtins: %w", err)
-	}
+	initialBuiltins := s.constructBuiltIns()
 
 	// Find variables that are in current globals but not in initial builtins
 	for name, value := range s.globals {

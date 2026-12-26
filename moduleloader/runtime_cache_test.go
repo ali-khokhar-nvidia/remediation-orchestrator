@@ -5,7 +5,6 @@ package moduleloader
 
 import (
 	"errors"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -26,7 +25,7 @@ func countingModuleSpec(name string, loads *atomic.Int64) ModuleSpecConstructor 
 				loads.Add(1)
 				return modules.ModuleFeatures{
 					Name: name,
-					Module: scriptrt.ModuleFunc("counting test module", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+					Module: scriptrt.ModuleFunc("counting test module", func() scriptrt.StarDict {
 						return scriptrt.StarDict{}
 					}),
 				}, nil

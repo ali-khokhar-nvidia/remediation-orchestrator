@@ -6,7 +6,6 @@ package tenantmanager
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -250,7 +249,7 @@ type fakeUIModule struct {
 
 func (m *fakeUIModule) Doc() string { return "" }
 
-func (m *fakeUIModule) ToStarDict(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+func (m *fakeUIModule) Bindings() scriptrt.StarDict {
 	return scriptrt.StarDict{}
 }
 

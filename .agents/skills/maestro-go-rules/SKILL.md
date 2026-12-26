@@ -263,13 +263,12 @@ if err != nil {
 - Use snake_case for all Starlark-exposed functions and variables
 - Implement clear type conversions between Go and Starlark
 - Document all exposed functions with examples
-- Give a module a `Bindings() scriptrt.StarDict` method. ScriptRT calls it when a runtime loads the module, not for each script, and a process can build several runtimes. Do not write `ToStarDict`, the old form that some modules still have.
+- Give a module a `Bindings() scriptrt.StarDict` method. ScriptRT calls it when a runtime loads the module, not for each script, and a process can build several runtimes.
 - A function lists what it needs before its script arguments, and ScriptRT supplies it: `workflow.Context` to work in a workflow, `*scriptrt.Declarer` to declare a trigger, `*slog.Logger` to log. It never takes `*scriptrt.Session`, `*scriptrt.Runtime` or `*starlark.Thread`. Some older functions still take the thread. Do not copy them.
 - Take a script's function as `scriptrt.Function` to call it right away, or as `*scriptrt.Callback` to keep it while the script loads and run it later.
 - A module does not keep anything that belongs to one script or one run.
 
 ```go
-// GOOD
 func (m *Module) Bindings() scriptrt.StarDict {
     return scriptrt.StarDict{
         "get_status": scriptrt.MakeStarFn(
@@ -280,13 +279,6 @@ func (m *Module) Bindings() scriptrt.StarDict {
                 return m.getStatusFn(ctx, node).Get(ctx)
             },
         ),
-    }
-}
-
-// BAD - built again for each session, and takes the Starlark thread
-func (m *Module) ToStarDict(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
-    return scriptrt.StarDict{
-        "getStatus": scriptrt.MakeStarFn(..., func(t *starlark.Thread, node string) (string, error) { ... }),
     }
 }
 ```

@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -198,7 +197,7 @@ func TestProgramCache_UniversalShadowingCreatesDistinctVariant(t *testing.T) {
 		cache := newProgramCache(1<<20, 8, nil)
 		modSrc := "def run():\n    return privmod.val()\n"
 
-		rtWith := NewRuntimeWithModules(logger, NewModules(WithModule("privmod", ModuleFunc("private mod", func(_ *Session, _ *slog.Logger) StarDict {
+		rtWith := NewRuntimeWithModules(logger, NewModules(WithModule("privmod", ModuleFunc("private mod", func() StarDict {
 			return StarDict{"val": MakeStarFn("returns 7", nil, nil, func(_ *starlark.Thread) (int, error) { return 7, nil })}
 		}))))
 		rtWith.programCache = cache
@@ -572,60 +571,11 @@ func TestProgramCache_LoadScriptParseSkipErrorsFreezeAndMutation(t *testing.T) {
 		if err != nil || res.res.String() != "1" {
 			t.Fatalf("original f() = %v, %v, want 1", res, err)
 		}
-
-		// Dependency ToStarDict mutating only dep.star's Contents must execute
-		// the mutated text without poisoning ("dep.star", "VAL = 1\n").
-		depMutated := false
-		rtDep := NewRuntimeWithModules(logger, NewModules(WithModule("mut", ModuleFunc("mutates dep script", func(s *Session, _ *slog.Logger) StarDict {
-			if s.GetScript().Name == "dep.star" {
-				depMutated = true
-				s.GetScript().Contents = "VAL = 99\n"
-			}
-			return StarDict{}
-		}))))
-		rtDep.programCache = cache
-		sRoot, err := rtDep.LoadScript(
-			&Script{Name: "root_mut.star", Contents: "load(\"dep.star\", \"VAL\")\nOUT = VAL\n"},
-			WithDependencyScripts(map[string]*Script{
-				"dep.star": {Name: "dep.star", Contents: "VAL = 1\n"},
-			}),
-		)
-		if err != nil {
-			t.Fatalf("root_mut LoadScript error = %v", err)
-		}
-		if !depMutated {
-			t.Fatal("expected dependency ToStarDict callback to run on dep.star")
-		}
-		val, err := sRoot.GetGlobal("OUT")
-		if err != nil || val.String() != "99" {
-			t.Fatalf("OUT = %v, %v, want 99", val, err)
-		}
-		if cache.hasKey("dep.star", "VAL = 1\n") {
-			t.Fatal("cache was poisoned under unmutated dependency key")
-		}
-		if !cache.hasKey("dep.star", "VAL = 99\n") {
-			t.Fatal("expected mutated dependency program to be cached under mutated key")
-		}
-
-		// A clean runtime loading dep.star with VAL = 1 must still observe 1.
-		sClean, err := rt.LoadScript(
-			&Script{Name: "root_clean.star", Contents: "load(\"dep.star\", \"VAL\")\nOUT = VAL\n"},
-			WithDependencyScripts(map[string]*Script{
-				"dep.star": {Name: "dep.star", Contents: "VAL = 1\n"},
-			}),
-		)
-		if err != nil {
-			t.Fatalf("root_clean LoadScript error = %v", err)
-		}
-		val, err = sClean.GetGlobal("OUT")
-		if err != nil || val.String() != "1" {
-			t.Fatalf("clean OUT = %v, %v, want 1", val, err)
-		}
 	})
 }
 
 func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T) {
-	t.Run("concurrent_revisions_and_per_session_module_isolation", func(t *testing.T) {
+	t.Run("concurrent_revisions_and_runtimes", func(t *testing.T) {
 		logger := slogt.New(t)
 		cache := newProgramCache(1<<20, 16, nil)
 
@@ -642,7 +592,7 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 
 				rev := id % 2
 				src := fmt.Sprintf("def run():\n    return valmod.get() * 10 + %d\n", rev)
-				rt := NewRuntimeWithModules(logger, NewModules(WithModule("valmod", ModuleFunc("fixed value", func(_ *Session, _ *slog.Logger) StarDict {
+				rt := NewRuntimeWithModules(logger, NewModules(WithModule("valmod", ModuleFunc("fixed value", func() StarDict {
 					return StarDict{
 						"get": MakeStarFn("returns fixed value", nil, nil, func(_ *starlark.Thread) (int, error) {
 							return id, nil
@@ -727,7 +677,7 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 		scriptSrc := "def compute():\n    return vmod.v() + 1\n"
 
 		makeRT := func(v int) *Runtime {
-			return NewRuntimeWithModules(logger, NewModules(WithModule("vmod", ModuleFunc("value", func(_ *Session, _ *slog.Logger) StarDict {
+			return NewRuntimeWithModules(logger, NewModules(WithModule("vmod", ModuleFunc("value", func() StarDict {
 				return StarDict{"v": MakeStarFn("val", nil, nil, func(_ *starlark.Thread) (int, error) { return v, nil })}
 			}))))
 		}

@@ -279,22 +279,6 @@ type ScriptWorkflowArgs struct {
 
 const ScriptWorkflowName = "script-workflow"
 
-// RegisterEntrypoint registers a workflow entrypoint in memory. Arbitrary entrypoint options can be passed in via opts.
-// Call PersistEntrypoints after script loading to write entrypoints to the database.
-func RegisterEntrypoint(
-	s *scriptrt.Session,
-	wf *scriptrt.Workflow,
-	name string,
-	et scriptrt.EntrypointType,
-	rawArgs map[string]any,
-	opts map[string]any,
-) error {
-	if _, err := s.RegisterEntrypoint(wf, name, et, rawArgs, opts); err != nil {
-		return fmt.Errorf("couldn't register entrypoint %s: %w", name, err)
-	}
-	return nil
-}
-
 // PersistEntrypoints writes all registered entrypoints from a session to the database.
 // Should be called after LoadScript at call sites where proper context is available.
 func PersistEntrypoints(ctx context.Context, st store.Store, session *scriptrt.Session) error {
