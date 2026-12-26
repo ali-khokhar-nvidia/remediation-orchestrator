@@ -402,11 +402,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "key", Doc: "The key of the taint to remove."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, cluster, nodeName string, key string) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("cannot call remove_taint from outside temporal workflow")
-				}
+			func(ctx workflow.Context, cluster, nodeName string, key string) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
@@ -429,11 +425,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "node", Doc: "The name of the node."},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, cluster, nodeName string) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("cannot call uncordon from outside temporal workflow")
-				}
+			func(ctx workflow.Context, cluster, nodeName string) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
@@ -457,11 +449,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "expected_uid", Doc: "The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, cluster, crName string, gvr *GVR, expectedUID string) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("cannot call mark_cr_complete from outside temporal workflow")
-				}
+			func(ctx workflow.Context, cluster, crName string, gvr *GVR, expectedUID string) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
@@ -489,11 +477,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "expected_uid", Doc: "The original CR UID captured when selecting the request. When supplied, mutations reject a different UID; omission retains legacy name-based behavior.", Optional: true, Default: ""},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, cluster, crName string, gvr *GVR, field, value string, expectedUID string) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("cannot call update_cr_status from outside temporal workflow")
-				}
+			func(ctx workflow.Context, cluster, crName string, gvr *GVR, field, value string, expectedUID string) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
@@ -601,11 +585,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "timeout", Doc: "Timeout as a duration string (e.g. '168h' for 7 days). Defaults to 7 days.", Optional: true, Default: "168h"},
 			},
 			[]scriptrt.Return{},
-			func(t *starlark.Thread, cluster, crName string, gvr *GVR, field, value, timeoutStr string) error {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return fmt.Errorf("cannot call wait_for_cr_change from outside temporal workflow")
-				}
+			func(ctx workflow.Context, cluster, crName string, gvr *GVR, field, value, timeoutStr string) error {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return validationErr
 				}
@@ -639,7 +619,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 					_, _ = m.removeCRSignalFn(ctx, signalstore.RemoveSignalArgs{SignalName: signalName}).Get(ctx)
 				}()
 
-				ok, _ = workflow.GetSignalChannel(ctx, signalName).ReceiveWithTimeout(ctx, timeout, nil)
+				ok, _ := workflow.GetSignalChannel(ctx, signalName).ReceiveWithTimeout(ctx, timeout, nil)
 				if !ok {
 					return fmt.Errorf("timeout waiting for CR %q field %q to reach %q", crName, field, value)
 				}
@@ -878,7 +858,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "gvr", Doc: "The GVR instance."},
 			},
-			func(t *starlark.Thread, group, version, resource string) (*GVR, error) {
+			func(group, version, resource string) (*GVR, error) {
 				return &GVR{
 					GroupVersionResource: schema.GroupVersionResource{
 						Group:    group,
@@ -904,11 +884,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "RunPodResult with exit_code, logs, and termination_message."},
 			},
-			func(t *starlark.Thread, cluster, namespace, node, command, timeoutStr, image string, args []string, env map[string]string) (*RunPodResult, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("cannot call run_pod from outside temporal workflow")
-				}
+			func(ctx workflow.Context, cluster, namespace, node, command, timeoutStr, image string, args []string, env map[string]string) (*RunPodResult, error) {
 				if validationErr := m.config.validateClusterAllowedInWorkflow(ctx, cluster); validationErr != nil {
 					return nil, validationErr
 				}
