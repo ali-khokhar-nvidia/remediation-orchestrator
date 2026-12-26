@@ -277,7 +277,7 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 			if param.Default == nil {
 				if t == reflect.TypeFor[*starlark.Function]() || isFunctionParam(t) || t == reflect.TypeFor[FuncOrValue]() {
 					param.Default = reflect.Zero(t).Interface()
-				} else if t != reflect.TypeFor[starlark.Callable]() {
+				} else {
 					return nil, fmt.Errorf("optional param %s must have a default value", param.Name)
 				}
 			} else if defaultType := reflect.TypeOf(param.Default); !defaultType.AssignableTo(t) {
@@ -420,7 +420,7 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //     none works with AllowOutsideWorkflow.
 //   - Use *Callback for functions registered during file evaluation and invoked later.
 //   - An optional Function or *Callback defaults to nil and accepts None.
-//   - Optional parameters must provide default values except for functions, FuncOrValue and starlark.Callable.
+//   - Optional parameters must provide default values except for functions and FuncOrValue.
 //     Use immutable values or containers of such values. Each call gets private copies of
 //     mutable Go maps and slices and Starlark lists, dictionaries and sets. Frozen containers
 //     stay read-only. Slice copies include only visible elements. Identical slice views share
