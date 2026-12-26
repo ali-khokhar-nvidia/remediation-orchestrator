@@ -5,6 +5,7 @@ package scriptrt
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -132,7 +133,7 @@ func TestModuleCallsScriptFunction(t *testing.T) {
 			}
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			env.ExecuteWorkflow(func(ctx workflow.Context) (string, error) {
-				handle, runErr := session.Execute(main, &Args{}, WithTemporalThreadModifier(ctx))
+				handle, runErr := session.Execute(ctx, main, &Args{})
 				if runErr != nil {
 					return "", runErr
 				}
@@ -161,7 +162,7 @@ func TestModuleCallsScriptFunction(t *testing.T) {
 
 // runFunctionScript runs body as the main function of a script, in a workflow that logs to the
 // returned buffer.
-func runFunctionScript(t *testing.T, body string, modifiers ...ThreadModifier) (*bytes.Buffer, error) {
+func runFunctionScript(t *testing.T, body string, before FunctionHook, after FunctionReturnHook) (*bytes.Buffer, error) {
 	t.Helper()
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithModule("m", functionModule{})))
 	session, err := rt.LoadScript(&Script{Name: "main.star", Contents: "def main():\n    " + body + "\n"})
@@ -178,7 +179,7 @@ func runFunctionScript(t *testing.T, body string, modifiers ...ThreadModifier) (
 	env := suite.NewTestWorkflowEnvironment()
 	var runErr error
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, runErr = session.Execute(main, &Args{}, append(modifiers, WithTemporalThreadModifier(ctx))...)
+		_, runErr = session.Execute(WithFunctionReturnHooks(WithFunctionHooks(ctx, before), after), main, &Args{})
 		return nil
 	})
 	if err := env.GetWorkflowError(); err != nil {
@@ -190,7 +191,7 @@ func runFunctionScript(t *testing.T, body string, modifiers ...ThreadModifier) (
 // Temporal panics when a worker cannot continue a run, and retries the task when it gets that
 // panic itself.
 func TestPanicInCoroutineReachesTemporal(t *testing.T) {
-	_, err := runFunctionScript(t, `m.both({"a": lambda: m.boom()})`)
+	_, err := runFunctionScript(t, `m.both({"a": lambda: m.boom()})`, nil, nil)
 	if panicked := (*temporal.PanicError)(nil); !errors.As(err, &panicked) {
 		t.Errorf("got error %v, want Temporal to get the panic", err)
 	}
@@ -199,13 +200,11 @@ func TestPanicInCoroutineReachesTemporal(t *testing.T) {
 func TestFunctionInCoroutineRunsUnderTheHooks(t *testing.T) {
 	var called, returned []string
 	_, err := runFunctionScript(t, `m.both({"a": lambda: m.pause()})`,
-		WithFunctionHooks(func(name string, _ *starlark.Thread, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
+		func(_ workflow.Context, name string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
 			called = append(called, name)
 			return nil
-		}),
-		WithFunctionReturnHooks(func(name string, _ *starlark.Thread, _ starlark.Value, _ error) {
-			returned = append(returned, name)
-		}))
+		},
+		func(_ workflow.Context, name string, _ starlark.Value, _ error) { returned = append(returned, name) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,12 +216,37 @@ func TestFunctionInCoroutineRunsUnderTheHooks(t *testing.T) {
 	}
 }
 
+// Traces find the function that made a call by the context of the two.
+func TestFunctionKeepsTheContextOfTheCall(t *testing.T) {
+	contexts := map[string]workflow.Context{}
+	_, err := runFunctionScript(t, `m.retry(fn = lambda node: m.tag())`,
+		func(ctx workflow.Context, name string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
+			contexts[name] = ctx
+			return nil
+		}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if contexts["m.tag"] == nil || contexts["m.tag"] != contexts["m.retry"] {
+		t.Errorf("m.tag has the context %v, m.retry has %v, want the same", contexts["m.tag"], contexts["m.retry"])
+	}
+}
+
 func TestREPLKnowsPrintBeforeACommand(t *testing.T) {
 	repl := NewREPLSession(NewRuntimeWithModules(slogt.New(t), NewModules()), nil)
 	repl.Reset()
 	if names := repl.GetGlobalNames(); !slices.Contains(names, "print") {
 		t.Errorf("names = %q, want print too", names)
 	}
+}
+
+// recordingModule has a print that shows the text in the workflow's history.
+type recordingModule struct{ recorded []string }
+
+func (*recordingModule) Doc() string { return "Records prints." }
+func (m *recordingModule) Bindings() StarDict {
+	return StarDict{"print": MakeStarFn("Record a text.", []Param{{Name: "text", Doc: "The text."}}, nil,
+		func(_ workflow.Context, text string) error { m.recorded = append(m.recorded, text); return nil })}
 }
 
 type takesFunction struct {
@@ -268,10 +292,11 @@ func TestScriptFunctionDefault(t *testing.T) {
 
 func TestScriptFunctionBelongsToOneWorkflowRun(t *testing.T) {
 	var kept Function
+	var keptCtx workflow.Context
 	module := ModuleFunc("Keeps a function.", func() StarDict {
 		return StarDict{"keep": MakeStarFn("Keep a function.", []Param{{Name: "fn", Doc: "The function."}}, nil,
-			func(_ workflow.Context, fn Function) error {
-				kept = fn
+			func(ctx workflow.Context, fn Function) error {
+				kept, keptCtx = fn, ctx
 				return nil
 			})}
 	})
@@ -295,10 +320,10 @@ func TestScriptFunctionBelongsToOneWorkflowRun(t *testing.T) {
 		}
 	}
 	run("first", func(ctx workflow.Context) error {
-		if _, err := session.Execute(main, &Args{}, WithTemporalThreadModifier(ctx)); err != nil {
+		if _, err := session.Execute(ctx, main, &Args{}); err != nil {
 			return err
 		}
-		if got, err := kept(ctx); err != nil || fmt.Sprint(got) != "42" {
+		if got, err := kept(keptCtx); err != nil || fmt.Sprint(got) != "42" {
 			t.Errorf("in its own run: got %v, %v", got, err)
 		}
 		if _, err := kept(nil); err == nil || err.Error() != want { //nolint:staticcheck // A module's mistake must not panic.
@@ -306,10 +331,89 @@ func TestScriptFunctionBelongsToOneWorkflowRun(t *testing.T) {
 		}
 		return nil
 	})
+	first := kept
 	run("second", func(ctx workflow.Context) error {
-		if _, err := kept(ctx); err == nil || err.Error() != want {
+		if _, err := session.Execute(ctx, main, &Args{}); err != nil {
+			return err
+		}
+		if _, err := first(keptCtx); err == nil || err.Error() != want {
 			t.Errorf("in another run: got %v, want %q", err, want)
 		}
 		return nil
 	})
+}
+
+// passingModule keeps a function that one REPL command passes until another command calls it.
+type passingModule struct {
+	kept Function
+	// id is the workflow_id function that "start" runs.
+	id *Workflow
+}
+
+func (*passingModule) Doc() string { return "Keeps a function." }
+func (m *passingModule) Bindings() StarDict {
+	return StarDict{
+		"keep": MakeStarFn("Keep a function.", []Param{{Name: "fn", Doc: "The function."}}, nil,
+			func(_ workflow.Context, fn Function) error { m.kept = fn; return nil }),
+		"call": MakeStarFn("Call it in a coroutine of its own.", nil, nil, func(ctx workflow.Context) error {
+			future, done := workflow.NewFuture(ctx)
+			workflow.Go(ctx, func(ctx workflow.Context) {
+				_, err := m.kept(ctx)
+				done.SetError(err)
+			})
+			return future.Get(ctx, nil)
+		}),
+		"start": MakeStarFn("Compute the ID of a new run.", nil, nil, func(ctx workflow.Context) error {
+			_, err := m.id.ExecuteIDFn(ctx, nil)
+			return err
+		}),
+	}
+}
+
+// A function keeps the hooks of the command that passed it, whoever calls it. What it prints goes to the
+// command that is running. Neither may depend on a workflow_id function in between, which has no hooks.
+func TestPassedFunctionKeepsItsHooks(t *testing.T) {
+	history, m := &recordingModule{}, &passingModule{}
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(history), WithModule("m", m)))
+	child, err := rt.LoadScript(&Script{Name: "child.star", Contents: "def workflow_id():\n    m.call()\n    return \"id\"\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := child.GetGlobal("workflow_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.id = &Workflow{Script: "child.star", IDFn: id.(*starlark.Function), rt: rt}
+	helper := func(_ context.Context, name string) (*Script, error) {
+		return &Script{Name: name, Contents: "def say():\n    print(\"kept\")\n"}, nil
+	}
+	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		repl := NewREPLSession(rt, helper)
+		var called []string
+		run := func(command, code, want string) {
+			_, output, err := repl.Execute(WithFunctionHooks(ctx, func(_ workflow.Context, name string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
+				called = append(called, command+" "+name)
+				return nil
+			}), code)
+			if err != nil || output != want {
+				t.Errorf("%s: output %q, error %v, want output %q", code, output, err, want)
+			}
+		}
+		run("load", `load("helper.star", "say")`, "")
+		run("keep", "m.keep(say)", "None")
+		run("call", "m.call()", "kept\n")
+		run("start", "m.start()", "kept\n")
+		want := []string{"keep <expr>", "keep m.keep", "call <expr>", "call m.call", "keep say", "keep print", "start <expr>", "start m.start", "keep say", "keep print"}
+		if called = slices.DeleteFunc(called, func(call string) bool { return strings.HasPrefix(call, "load ") }); !slices.Equal(called, want) {
+			t.Errorf("called = %q, want %q", called, want)
+		}
+		return nil
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if len(history.recorded) > 0 {
+		t.Errorf("recorded = %q, want nothing, because the REPL shows it", history.recorded)
+	}
 }

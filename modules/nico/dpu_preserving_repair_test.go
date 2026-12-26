@@ -232,8 +232,8 @@ func TestPreservingBindingDoesNotRetryAmbiguousRestart(t *testing.T) {
 	}, activity.RegisterOptions{Name: "nico/dpu_preserving_reprovision_restart"})
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-		_, _, err := repl.Execute(fmt.Sprintf(`contract = nico.dpu_preservation_contract("tenant-opt-in", "instance-1", "11111111-1111-4111-8111-111111111111", "tenant-org-1", "exclusive-maintenance", "qualified-release-guard", "qualified-core", %q)
+		repl := scriptrt.NewREPLSession(rt, nil)
+		_, _, err := repl.Execute(ctx, fmt.Sprintf(`contract = nico.dpu_preservation_contract("tenant-opt-in", "instance-1", "11111111-1111-4111-8111-111111111111", "tenant-org-1", "exclusive-maintenance", "qualified-release-guard", "qualified-core", %q)
 nico.dpu_preserving_reprovision_restart("dh1", "site-1", "host-1", "dpu-1", "incident-1", "failed-version", contract)`, now.Add(time.Hour).Format(time.RFC3339)))
 		return err
 	})

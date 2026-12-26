@@ -459,7 +459,7 @@ func TestProgramCache_LoadScriptParseSkipErrorsFreezeAndMutation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GetGlobal error = %v", err)
 		}
-		_, err = s.Execute(fn, &Args{})
+		_, err = s.Execute(nil, fn, &Args{})
 		if err == nil || !strings.Contains(err.Error(), "cannot append to frozen list") {
 			t.Fatalf("Execute(mutate) error = %v, want frozen list error", err)
 		}
@@ -550,7 +550,7 @@ func TestProgramCache_LoadScriptParseSkipErrorsFreezeAndMutation(t *testing.T) {
 		if got := fnMut.(*starlark.Function).Position().Filename(); got != "mut.star" {
 			t.Fatalf("mutated filename = %q, want mut.star", got)
 		}
-		res, err := sMut.Execute(fnMut, &Args{})
+		res, err := sMut.Execute(nil, fnMut, &Args{})
 		if err != nil || res.res.String() != "2" {
 			t.Fatalf("mutated f() = %v, %v, want 2", res, err)
 		}
@@ -567,7 +567,7 @@ func TestProgramCache_LoadScriptParseSkipErrorsFreezeAndMutation(t *testing.T) {
 		if got := fnOrig.(*starlark.Function).Position().Filename(); got != "orig.star" {
 			t.Fatalf("original filename = %q, want orig.star", got)
 		}
-		res, err = sOrig.Execute(fnOrig, &Args{})
+		res, err = sOrig.Execute(nil, fnOrig, &Args{})
 		if err != nil || res.res.String() != "1" {
 			t.Fatalf("original f() = %v, %v, want 1", res, err)
 		}
@@ -611,7 +611,7 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 					errs <- err
 					return
 				}
-				res, err := s.Execute(fn, &Args{})
+				res, err := s.Execute(nil, fn, &Args{})
 				if err != nil {
 					errs <- err
 					return
@@ -708,11 +708,11 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		r1, err := s1.Execute(fn1, &Args{})
+		r1, err := s1.Execute(nil, fn1, &Args{})
 		if err != nil || r1.res.String() != "11" {
 			t.Fatalf("rt1 compute() = %v, %v, want 11", r1, err)
 		}
-		r2, err := s2.Execute(fn2, &Args{})
+		r2, err := s2.Execute(nil, fn2, &Args{})
 		if err != nil || r2.res.String() != "21" {
 			t.Fatalf("rt2 compute() = %v, %v, want 21", r2, err)
 		}
@@ -732,13 +732,13 @@ func TestProgramCache_ConcurrentRevisionsSharedProgramsAndREPLLoad(t *testing.T)
 		rt.programCache = cache
 
 		repl := NewREPLSession(rt, source)
-		if _, _, err := repl.Execute(`load("helper.star", "answer")`); err != nil {
+		if _, _, err := repl.Execute(nil, `load("helper.star", "answer")`); err != nil {
 			t.Fatalf("repl load error = %v", err)
 		}
 		if !cache.hasKey("helper.star", depSrc) {
 			t.Fatal("expected REPL load() dependency to populate programCache")
 		}
-		val, _, err := repl.Execute(`answer()`)
+		val, _, err := repl.Execute(nil, `answer()`)
 		if err != nil || val.String() != "42" {
 			t.Fatalf("repl answer() = %v, %v, want 42", val, err)
 		}

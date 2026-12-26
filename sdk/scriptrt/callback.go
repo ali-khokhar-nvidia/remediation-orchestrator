@@ -30,20 +30,15 @@ func (c *Callback) Name() string {
 	return c.fn.Name()
 }
 
-// Execute calls the function in a workflow using the runtime that loaded it.
+// Execute calls the function in a workflow using the runtime that loaded it. The function hooks of
+// ctx don't run: they are for the script that runs there, and the callback can be another script's.
 func (c *Callback) Execute(ctx workflow.Context, args map[string]any) (*ExecuteHandle, error) {
-	logger := workflow.GetLogger(ctx)
-	base := WithTemporalThreadModifier(ctx)
-	return executeFn(starlark.Call, logger, workflow.GetMetricsHandler(ctx), c.owner.rt, c.fn, args, func(t *starlark.Thread) {
-		base(t)
-		setScriptLogger(t, logger, c.owner.name)
-	})
+	return executeFn(starlark.Call, workflow.GetMetricsHandler(ctx), c.owner.rt, c.fn, args,
+		execution{ctx: ctx, logger: newScriptLogger(workflow.GetLogger(ctx), c.owner.name)})
 }
 
 // ExecuteInActivity calls the function on a fresh activity thread. The call stops when ctx ends.
 func (c *Callback) ExecuteInActivity(ctx context.Context, args map[string]any) (*ExecuteHandle, error) {
-	logger := activity.GetLogger(ctx)
-	return executeFn(callUntilDone(ctx), logger, activity.GetMetricsHandler(ctx), c.owner.rt, c.fn, args, func(t *starlark.Thread) {
-		setScriptLogger(t, logger, c.owner.name)
-	})
+	return executeFn(callUntilDone(ctx), activity.GetMetricsHandler(ctx), c.owner.rt, c.fn, args,
+		execution{logger: newScriptLogger(activity.GetLogger(ctx), c.owner.name)})
 }

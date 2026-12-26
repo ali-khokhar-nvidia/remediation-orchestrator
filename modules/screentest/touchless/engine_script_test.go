@@ -102,7 +102,7 @@ func runScriptEntrypointIn(env *testsuite.TestWorkflowEnvironment, rt *scriptrt.
 		if err != nil {
 			return err
 		}
-		_, err = session.Execute(fn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(run(ctx)))
+		_, err = session.Execute(run(ctx), fn, &scriptrt.Args{})
 		return err
 	}
 	env.RegisterWorkflow(testWf)

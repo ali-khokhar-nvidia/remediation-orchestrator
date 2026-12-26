@@ -16,14 +16,14 @@ import (
 // callHooks is a helper that fires both the pre- and post-call hooks on h,
 // simulating a successful function call.
 func callHooks(h *CellAnalysisHooks, fnName, position string) {
-	_ = h.PreCallHook(fnName, nil, starlark.Tuple{}, nil, position)
-	h.PostCallHook(fnName, nil, starlark.None, nil)
+	_ = h.PreCallHook(nil, fnName, starlark.Tuple{}, nil, position)
+	h.PostCallHook(nil, fnName, starlark.None, nil)
 }
 
 // callHooksWithError fires both hooks simulating a failing function call.
 func callHooksWithError(h *CellAnalysisHooks, fnName string, err error) {
-	_ = h.PreCallHook(fnName, nil, starlark.Tuple{}, nil, "")
-	h.PostCallHook(fnName, nil, nil, err)
+	_ = h.PreCallHook(nil, fnName, starlark.Tuple{}, nil, "")
+	h.PostCallHook(nil, fnName, nil, err)
 }
 
 func TestCellAnalysisHooks_SuccessfulCall(t *testing.T) {
@@ -97,8 +97,8 @@ func TestCellAnalysisHooks_DoesNotCaptureReturnValues(t *testing.T) {
 	h := NewCellAnalysisHooks()
 	result := strings.Repeat("x", 2_000_001)
 
-	_ = h.PreCallHook("list_nodes", nil, starlark.Tuple{}, nil, "repl.star:1:1")
-	h.PostCallHook("list_nodes", nil, starlark.String(result), nil)
+	_ = h.PreCallHook(nil, "list_nodes", starlark.Tuple{}, nil, "repl.star:1:1")
+	h.PostCallHook(nil, "list_nodes", starlark.String(result), nil)
 
 	eventsJSON, err := json.Marshal(h.Events())
 	if err != nil {

@@ -26,7 +26,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/ssaauth"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func validConfig() ModuleConfig {
@@ -499,28 +498,16 @@ func TestPowerBindingRequiresExplicitAttachedInstanceAcknowledgement(t *testing.
 	if acknowledgeParam.Name != "acknowledge_attached_instance" || !acknowledgeParam.Optional || !ok || defaultValue {
 		t.Fatalf("acknowledge_attached_instance default = %#v, want false", acknowledgeParam.Default)
 	}
-	starValue, err := powerFn.ToStarValue(runtime, "power")
-	if err != nil {
-		t.Fatalf("creating power callable: %v", err)
-	}
-	callable, ok := starValue.(starlark.Callable)
-	if !ok {
-		t.Fatalf("power value type = %T, want callable", starValue)
-	}
 
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterActivityWithOptions(powerActivity, activity.RegisterOptions{Name: "nico/power"})
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		thread := &starlark.Thread{Name: "nico-power-policy-test"}
-		scriptrt.WithTemporalThreadModifier(ctx)(thread)
-		args := starlark.Tuple{starlark.String("dh1"), starlark.String("machine-1"), starlark.String("GracefulRestart")}
-		if _, err := starlark.Call(thread, callable, args, nil); err != nil {
+		repl := scriptrt.NewREPLSession(runtime, nil)
+		if _, _, err := repl.Execute(ctx, `nico.power("dh1", "machine-1", "GracefulRestart")`); err != nil {
 			return fmt.Errorf("calling power with defaults: %w", err)
 		}
-		if _, err := starlark.Call(thread, callable, args, []starlark.Tuple{
-			{starlark.String("acknowledge_attached_instance"), starlark.True},
-		}); err != nil {
+		if _, _, err := repl.Execute(ctx, `nico.power("dh1", "machine-1", "GracefulRestart", acknowledge_attached_instance = True)`); err != nil {
 			return fmt.Errorf("calling power with explicit acknowledgement: %w", err)
 		}
 		return nil

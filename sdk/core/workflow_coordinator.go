@@ -194,7 +194,7 @@ func coordinatorRunStarlark(ctx workflow.Context, s *scriptrt.Session, fn *starl
 	if err != nil {
 		return fmt.Errorf("coordinator Starlark args: %w", err)
 	}
-	_, err = s.Execute(fn, fnArgs, scriptrt.WithTemporalThreadModifier(ctx))
+	_, err = s.Execute(ctx, fn, fnArgs)
 	if err != nil {
 		return fmt.Errorf("coordinator Starlark %q: %w", fn.Name(), err)
 	}

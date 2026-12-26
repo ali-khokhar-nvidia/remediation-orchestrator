@@ -194,13 +194,13 @@ def main():
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterActivityWithOptions(mod.activityCurrentBreakfixEvents, activity.RegisterOptions{Name: "history/current_breakfix_events"})
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err := session.Execute(ctx, main, &scriptrt.Args{})
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := session.Execute(main, &scriptrt.Args{}); err == nil {
+	if _, err := session.Execute(nil, main, &scriptrt.Args{}); err == nil {
 		t.Fatal("a call outside a Temporal workflow must fail")
 	}
 }
@@ -234,7 +234,7 @@ def main():
 	}, activity.RegisterOptions{Name: "history/last_event"})
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
 		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, &scriptrt.ThreadLocalStorage{ClusterID: "run-cluster"})
-		_, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err := session.Execute(ctx, main, &scriptrt.Args{})
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {

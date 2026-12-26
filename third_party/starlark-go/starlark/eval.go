@@ -115,35 +115,6 @@ func (thread *Thread) Cancel(reason string) {
 	atomic.CompareAndSwapPointer((*unsafe.Pointer)(unsafe.Pointer(&thread.cancelReason)), nil, unsafe.Pointer(&reason))
 }
 
-// Clone creates a shallow copy of the thread with its own locals map.
-// The new thread shares Print, Load, and hook functions but has independent
-// thread-local storage (copied from the original). The call stack is not
-// copied -- the clone starts with an empty stack.
-//
-//workflowcheck:ignore
-func (thread *Thread) Clone() *Thread {
-	t := &Thread{
-		Name:                thread.Name,
-		Print:               thread.Print,
-		Load:                thread.Load,
-		OnMaxSteps:          thread.OnMaxSteps,
-		FunctionHooks:       thread.FunctionHooks,
-		FunctionReturnHooks: thread.FunctionReturnHooks,
-	}
-	if thread.locals != nil {
-		t.locals = make(map[string]interface{}, len(thread.locals))
-		keys := make([]string, 0, len(thread.locals))
-		for k := range thread.locals {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			t.locals[k] = thread.locals[k]
-		}
-	}
-	return t
-}
-
 // SetLocal sets the thread-local value associated with the specified key.
 // It must not be called after execution begins.
 func (thread *Thread) SetLocal(key string, value interface{}) {

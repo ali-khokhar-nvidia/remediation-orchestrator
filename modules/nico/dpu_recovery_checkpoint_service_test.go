@@ -63,19 +63,19 @@ func TestDpuRecoveryCheckpointServiceKeepsClaimAcrossWorkerRestart(t *testing.T)
 			var actions, reads atomic.Int32
 			observed := make(chan struct{}, 1)
 			parent := func(ctx workflow.Context) error {
-				repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-				_, _, executeErr := repl.Execute(`
+				repl := scriptrt.NewREPLSession(rt, nil)
+				_, _, executeErr := repl.Execute(ctx, `
 def main():
     claim.up_to(1, pool="nico-host/host-1", retain_on_failure=True, identity="dh1/site-1", incident_key="incident-1", max_attempts=2, attempt_window="1h", cooldown="10m")
     receipt = None
     versions = {}
-    if "` + action + `" == "restart":
+    if "`+action+`" == "restart":
         nico.dpu_power("dh1", "host-1", "dpu-1", site_id="site-1")
     else:
         receipt = nico.dpu_reprovision_set("dh1", "host-1", "dpu-1", site_id="site-1", incident_key="incident-1")
         versions = {"nic":"approved-version"}
     policy = nico.dpu_recovery_policy("simulator-contract", ["Ready"], ["Ready"], "dpu-health", ["network-ready"], "50s", "1s", "4s", "5s", dpu_down_states=["Down"])
-    recovery = nico.wait_for_dpu_recovery("dh1", "site-1", "host-1", ["dpu-1"], "incident-1", "` + action + `", policy, expected_versions=versions, firmware_request=receipt)
+    recovery = nico.wait_for_dpu_recovery("dh1", "site-1", "host-1", ["dpu-1"], "incident-1", "`+action+`", policy, expected_versions=versions, firmware_request=receipt)
     if not recovery.recovered:
         fail(recovery.reason)
     claim.complete_dpu_recovery(recovery)

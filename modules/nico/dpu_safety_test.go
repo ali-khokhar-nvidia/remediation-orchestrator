@@ -272,14 +272,14 @@ func TestDpuSafetyBindingsExposeVerifiedInventory(t *testing.T) {
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", mod)))
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
+		repl := scriptrt.NewREPLSession(rt, nil)
 		checks := []struct{ expression, want string }{
 			{`nico.get_dpu_machine("dh1", "dpu-1", "` + dpuTestSiteID + `").dpu.software_components[0].version`, `"7.8.9"`},
 			{`nico.get_dpu_machine("dh1", "dpu-1", "` + dpuTestSiteID + `").dpu.bmc_info.firmware_revision`, `"4.5.6"`},
 			{`nico.validate_dpu_target("dh1", "host-1", "dpu-1").target.dpu.host_machine_id`, `"host-1"`},
 		}
 		for _, check := range checks {
-			value, _, err := repl.Execute(check.expression)
+			value, _, err := repl.Execute(ctx, check.expression)
 			if err != nil {
 				return fmt.Errorf("%s: %w", check.expression, err)
 			}

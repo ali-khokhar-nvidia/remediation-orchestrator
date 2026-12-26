@@ -575,7 +575,7 @@ type analysisCallFrame struct {
 func newAnalysisHooks(analysisLog *AnalysisLog, cfg *replayConfig) (scriptrt.FunctionHook, scriptrt.FunctionReturnHook) {
 	callStack := make([]analysisCallFrame, 0)
 
-	loggingHook := scriptrt.FunctionHook(func(fnName string, thread *starlark.Thread, args starlark.Tuple, kwargs []starlark.Tuple, position string) error {
+	loggingHook := scriptrt.FunctionHook(func(ctx workflow.Context, fnName string, args starlark.Tuple, kwargs []starlark.Tuple, position string) error {
 		if cfg.ignoredFunctions[fnName] {
 			callStack = append(callStack, analysisCallFrame{
 				sequenceID: analysisLog.reserveSequenceID(),
@@ -626,13 +626,11 @@ func newAnalysisHooks(analysisLog *AnalysisLog, cfg *replayConfig) (scriptrt.Fun
 
 		event := NewFunctionCallEvent(fnName, argsSlice, goKwargs, position)
 
-		if wctx, ok := thread.Local("temporal-context").(workflow.Context); ok {
-			now := workflow.Now(wctx)
-			event.Details.Timestamp = now
-			event.SetTiming(&TemporalTimingInfo{
-				Timestamp: now,
-			})
-		}
+		now := workflow.Now(ctx)
+		event.Details.Timestamp = now
+		event.SetTiming(&TemporalTimingInfo{
+			Timestamp: now,
+		})
 
 		analysisLog.AppendTypedEvent(event)
 		callStack = append(callStack, analysisCallFrame{
@@ -642,11 +640,8 @@ func newAnalysisHooks(analysisLog *AnalysisLog, cfg *replayConfig) (scriptrt.Fun
 		return nil
 	})
 
-	postCallHook := scriptrt.FunctionReturnHook(func(fnName string, thread *starlark.Thread, result starlark.Value, funcErr error) {
-		var timestamp time.Time
-		if wctx, ok := thread.Local("temporal-context").(workflow.Context); ok {
-			timestamp = workflow.Now(wctx)
-		}
+	postCallHook := scriptrt.FunctionReturnHook(func(ctx workflow.Context, fnName string, result starlark.Value, funcErr error) {
+		timestamp := workflow.Now(ctx)
 
 		// Find the matching call on the stack (LIFO - last in, first out)
 		var frame analysisCallFrame

@@ -660,7 +660,7 @@ def test_spawn_cancellation():
 
 def test_spawn_with_activity():
     """Spawn executes a function that calls an activity (sleep).
-    Verifies activity dispatch works correctly from the cloned thread.
+    Verifies that the function can start an activity.
     """
     got = patterns.wait("spawn with activity", patterns.spawn(lambda p: [sleep("1ms"), "activity_done"][-1]))
     if got != "activity_done":
@@ -680,10 +680,8 @@ def test_spawn_named_function():
 def test_spawn_shared_mutable_state():
     """Spawn closure captures a mutable list from the parent scope.
     The spawned function appends to the list. After wait returns, the
-    parent reads the mutation. This verifies that cloned thread locals
-    don't break shared object references -- the list is the same object
-    in both parent and child because Clone copies locals map entries
-    (pointers) not deep copies.
+    parent reads the mutation. This verifies that the list is the same
+    object in both parent and child.
     """
     results = []
 
@@ -701,8 +699,7 @@ def test_spawn_cross_coroutine_mutation():
     """Two concurrently spawned functions share a mutable list.
     Both workers append to and read from the same list while running
     in parallel. After both complete, the list contains entries from
-    both workers, proving the object reference is shared across cloned
-    threads.
+    both workers, proving that they share the object.
     """
     shared = []
 

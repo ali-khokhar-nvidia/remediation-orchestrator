@@ -136,12 +136,7 @@ func GetREPLWorkflow(rr *REPLRunner) func(ctx workflow.Context, args REPLWorkflo
 
 		// Add thread local storage to the workflow context to support global variables
 		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage(args.ClusterID, args.DatacenterID))
-
-		// Setup thread modifiers for the REPL session
-		threadModifiers := []scriptrt.ThreadModifier{
-			scriptrt.WithTemporalThreadModifier(ctx),
-			scriptrt.WithFunctionHooks(scriptworkflow.CreateAmbientFeatureFlagHook()),
-		}
+		ctx = scriptrt.WithFunctionHooks(ctx, scriptworkflow.CreateAmbientFeatureFlagHook())
 
 		if err := scriptworkflow.SetupAmbientFeatureFlags(ctx, args.InitialFeatureFlags); err != nil {
 			updateFinalStatus(SessionStatusFailed)
@@ -192,7 +187,7 @@ func GetREPLWorkflow(rr *REPLRunner) func(ctx workflow.Context, args REPLWorkflo
 				return cached, nil
 			}
 			return nil, fmt.Errorf("script %q not found; ensure it is accessible via load()", scriptName)
-		}, threadModifiers...)
+		})
 
 		// Setup query handler for getting chat messages
 		err := workflow.SetQueryHandler(ctx, "messages", func() ([]ChatMessage, error) {
@@ -432,10 +427,6 @@ func executeCode(
 
 	// Execute the code in a separate goroutine
 	workflow.Go(childCtx, func(ctx workflow.Context) {
-		threadMods := []scriptrt.ThreadModifier{
-			scriptrt.WithTemporalThreadModifier(ctx),
-		}
-
 		// During replay, rr carries analysis hooks that write function call/return
 		// events into the shared AnalysisLog (same mechanism as the main timeline).
 		// CellAnalysisHooks are not needed: their events would be discarded by the
@@ -447,21 +438,15 @@ func executeCode(
 		// window when a timeline is later requested.
 		var cellHooks *scriptworkflow.CellAnalysisHooks
 		if rr.AnalysisFunctionHook != nil {
-			threadMods = append(threadMods,
-				scriptrt.WithFunctionHooks(rr.AnalysisFunctionHook),
-				scriptrt.WithFunctionReturnHooks(rr.AnalysisFunctionReturnHook),
-			)
+			ctx = scriptrt.WithFunctionHooks(ctx, rr.AnalysisFunctionHook)
+			ctx = scriptrt.WithFunctionReturnHooks(ctx, rr.AnalysisFunctionReturnHook)
 		} else {
 			cellHooks = scriptworkflow.NewCellAnalysisHooks()
-			threadMods = append(threadMods,
-				scriptrt.WithFunctionHooks(cellHooks.PreCallHook),
-				scriptrt.WithFunctionReturnHooks(cellHooks.PostCallHook),
-			)
+			ctx = scriptrt.WithFunctionHooks(ctx, cellHooks.PreCallHook)
+			ctx = scriptrt.WithFunctionReturnHooks(ctx, cellHooks.PostCallHook)
 		}
 
-		val, output, err := repl.Execute(code,
-			scriptrt.WithREPLThreadModifiers(threadMods...),
-		)
+		val, output, err := repl.Execute(ctx, code)
 
 		var events []scriptworkflow.CellEvent
 		if cellHooks != nil {

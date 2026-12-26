@@ -174,8 +174,8 @@ func TestRPCRejectsInvalidRequestsBeforeSchedulingActivity(t *testing.T) {
 				activities++
 			})
 			environment.ExecuteWorkflow(func(ctx workflow.Context) error {
-				repl := scriptrt.NewREPLSession(runtime, nil, scriptrt.WithTemporalThreadModifier(ctx))
-				_, _, err := repl.Execute(test.call)
+				repl := scriptrt.NewREPLSession(runtime, nil)
+				_, _, err := repl.Execute(ctx, test.call)
 				return err
 			})
 			if err := environment.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), test.wantErr) {
@@ -352,8 +352,8 @@ func TestTypedRequestResolvesSecretsOnlyInsideActivity(t *testing.T) {
 		}
 	})
 	environment.ExecuteWorkflow(func(ctx workflow.Context) (string, error) {
-		repl := scriptrt.NewREPLSession(runtime, nil, scriptrt.WithTemporalThreadModifier(ctx))
-		result, _, err := repl.Execute(`nico.grpc.echo(
+		repl := scriptrt.NewREPLSession(runtime, nil)
+		result, _, err := repl.Execute(ctx, `nico.grpc.echo(
     request=nico.grpc.EchoRequest(message="{secret:TEST_CREDENTIAL}"),
     data_hall="test-hall",
 ).message`)

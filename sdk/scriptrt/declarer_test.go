@@ -146,7 +146,7 @@ def late():
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Execute(fn, &Args{}); err == nil || !strings.Contains(err.Error(), "declare.triggers can only be called while a script loads") {
+	if _, err := s.Execute(nil, fn, &Args{}); err == nil || !strings.Contains(err.Error(), "declare.triggers can only be called while a script loads") {
 		t.Errorf("a late call returned %v", err)
 	}
 	if triggers, _ := declared(t, s); len(triggers) != 0 {
@@ -209,5 +209,34 @@ declare.workflow(drain)
 		if _, err := d.Workflow(wf.MainFn, nil, nil, nil, nil, 0); !errors.Is(err, errDeclarerClosed) {
 			t.Errorf("a %s Declarer declared a workflow after the call returned: %v", name, err)
 		}
+	}
+}
+
+// A load ends for everyone, also for Go code that still has the thread of the load.
+func TestDeclarationIsRefusedAfterLoad(t *testing.T) {
+	var loading *starlark.Thread
+	keep := starlark.NewBuiltin("keep_thread", func(thread *starlark.Thread, _ *starlark.Builtin, _ starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
+		loading = thread
+		return starlark.None, nil
+	})
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
+		WithModule("declare", &declaringModule{}),
+		WithBuiltin(ModuleFunc("Keeps the thread.", func() StarDict {
+			return StarDict{"keep_thread": MakeStarValue("Keeps the thread.", keep)}
+		})),
+	))
+	s, err := rt.LoadScript(&Script{Name: "late.star", Contents: "def late():\n    declare.workflow(late)\nkeep_thread()\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	late, err := s.GetGlobal("late")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = starlark.Call(loading, late, nil, nil); err == nil || !strings.Contains(err.Error(), "can only be called while a script loads") {
+		t.Errorf("error = %v, want the late declaration refused", err)
+	}
+	if _, workflows := declared(t, s); len(workflows) != 0 {
+		t.Errorf("declared workflows %v after the load", workflows)
 	}
 }

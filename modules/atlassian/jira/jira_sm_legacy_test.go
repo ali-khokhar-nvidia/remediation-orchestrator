@@ -137,7 +137,7 @@ func waitInScript(t *testing.T, request *LegacyRequest, script string, builtins 
 		t.Fatal(err)
 	}
 	return func(ctx workflow.Context) error {
-		_, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err := session.Execute(ctx, main, &scriptrt.Args{})
 		return err
 	}
 }

@@ -55,7 +55,7 @@ func (f *fixture) workflow(name, line string) func(workflow.Context) error {
 		f.t.Fatal(err)
 	}
 	return func(ctx workflow.Context) error {
-		_, runErr := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, runErr := session.Execute(ctx, main, &scriptrt.Args{})
 		return runErr
 	}
 }

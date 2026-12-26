@@ -17,7 +17,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/sourcegraph/conc/panics"
 	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
@@ -30,29 +29,23 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 )
 
-// FunctionHook defines the signature for a hook executed before a Go function wrapped by MakeStarFn is called.
+// FunctionHook runs before each function call while a script runs. An error stops the call.
 type FunctionHook func(
+	ctx workflow.Context, // The context of the call
 	funcName string, // The name the function is exposed as in Starlark
-	thread *starlark.Thread, // The current Starlark thread
 	args starlark.Tuple, // Positional arguments from Starlark
 	kwargs []starlark.Tuple, // Keyword arguments from Starlark
 	position string, // Position string from Starlark interpreter (filename:line:col)
 ) error
 
 type FunctionReturnHook func(
+	ctx workflow.Context, // The context of the call
 	funcName string, // The name the function is exposed as in Starlark
-	thread *starlark.Thread, // The current Starlark thread
 	result starlark.Value, // The result of the function call (nil if error)
 	err error, // The error returned by the function (nil if success)
 )
 
-var (
-	temporalLocalKey             = "temporal-context"
-	localStorageInWorkflowCtxKey = "workflow-context-local-storage"
-	metadataValidationLocalKey   = "metadata-validation"
-	loadingSessionKey            = "scriptrt.loadingSession"
-	loggerKey                    = "scriptrt.logger"
-)
+var localStorageInWorkflowCtxKey = "workflow-context-local-storage"
 
 const (
 	MetricStarlarkFunctionCallsTotal   = "starlark_function_calls_total"
@@ -67,8 +60,8 @@ var fileOptions = &syntax.FileOptions{
 }
 
 func TemporalWorkflowContextFromThread(t *starlark.Thread) (workflow.Context, bool) {
-	wctx, ok := t.Local(temporalLocalKey).(workflow.Context)
-	return wctx, ok
+	ctx := executionOf(t).ctx
+	return ctx, ctx != nil
 }
 
 // GetThreadLocalStorageFromContext retrieves ThreadLocalStorage from a workflow.Context
@@ -117,6 +110,7 @@ type Session struct {
 
 	execLock sync.Mutex
 
+	loading     bool // the script runs its top level right now
 	initialized bool
 	globals     starlark.StringDict
 
@@ -527,9 +521,9 @@ func (s *Session) executeGlobal() error {
 			return
 		}
 
-		thread := s.getThread()
-		defer setLoadingSession(thread, s)()
-		globals, err = prog.Init(thread, builtIns)
+		s.loading = true
+		defer func() { s.loading = false }()
+		globals, err = prog.Init(s.execution().newThread(), builtIns)
 		//workflowcheck:ignore freezing Starlark globals iterates a map in order-independent fashion, matching starlark.ExecFileOptions
 		globals.Freeze()
 		if err != nil {
@@ -582,7 +576,8 @@ func (s *Session) constructBuiltIns() starlark.StringDict {
 	return builtIns
 }
 
-func (s *Session) Execute(fn starlark.Value, args *Args, threadModifiers ...ThreadModifier) (*ExecuteHandle, error) {
+// Execute calls a function of the script in ctx, with the hooks that ctx has. ctx is nil outside a workflow.
+func (s *Session) Execute(ctx workflow.Context, fn starlark.Value, args *Args) (*ExecuteHandle, error) {
 	if !s.initialized {
 		return nil, fmt.Errorf("(*Runtime).ExecuteGlobal() must be called prior to Execute")
 	}
@@ -609,12 +604,9 @@ func (s *Session) Execute(fn starlark.Value, args *Args, threadModifiers ...Thre
 			return
 		}
 
-		t := s.getThread()
-		for _, threadModifier := range threadModifiers {
-			threadModifier(t)
-		}
-
-		res, err = starlark.Call(t, fn, starArgs, starKwargs)
+		call := s.execution()
+		call.ctx, call.hooks = ctx, hooksOf(ctx)
+		res, err = starlark.Call(call.newThread(), fn, starArgs, starKwargs)
 		if err != nil {
 			if evalErr, ok := err.(*starlark.EvalError); ok {
 				// Access the error message and stack trace
@@ -797,51 +789,45 @@ func (s *Session) removeDeclarations(workflows []*Workflow, entrypoints []*Entry
 	}
 }
 
-func (s *Session) getThread() *starlark.Thread {
-	t := &starlark.Thread{
-		Print: printToLogger,
-		Load: func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
-			if s.depScriptLoader == nil {
-				return nil, errors.New("load() is not configured for this session")
-			}
-			return s.depScriptLoader.Load(s, thread, scriptName)
-		},
-	}
+// execution describes a run of this script's code, outside a workflow.
+func (s *Session) execution() execution {
+	logger := scriptLogger{Logger: s.logger, script: s.script.Name}
 	if s.importer.Logger != nil {
-		t.SetLocal(loggerKey, s.importer)
+		logger = s.importer
 	} else if s.validation {
-		t.SetLocal(loggerKey, scriptLogger{Logger: slog.New(slog.DiscardHandler), script: s.script.Name})
-	} else {
-		t.SetLocal(loggerKey, scriptLogger{Logger: s.logger, script: s.script.Name})
+		logger.Logger = slog.New(slog.DiscardHandler)
 	}
-	if s.metadataValidation {
-		t.SetMaxExecutionSteps(metadataValidationMaxSteps)
-		t.OnMaxSteps = func(thread *starlark.Thread) {
-			// Bound the diagnostic so runaway recursion cannot flood the API response.
-			const maxCallFrames = 10
-			depth := thread.CallStackDepth()
-			stack := make(starlark.CallStack, min(depth, maxCallFrames))
-			for i := range stack {
-				stack[len(stack)-1-i] = thread.CallFrame(i)
-			}
-			frame := stack.At(0)
-			message := fmt.Sprintf(
-				"metadata validation exceeded the %d-step limit while executing %q at %s. Check for heavy initialization, large loops, or excessive recursion.\n",
-				metadataValidationMaxSteps, frame.Name, frame.Pos,
-			)
-			if depth > len(stack) {
-				message += "Earlier call frames omitted.\n"
-			}
-			thread.Cancel(message + stack.String())
-		}
-		t.SetLocal(metadataValidationLocalKey, true)
-	}
-	return t
+	return execution{session: s, logger: logger}
 }
 
-func isMetadataValidationThread(thread *starlark.Thread) bool {
-	metadataValidation, _ := thread.Local(metadataValidationLocalKey).(bool)
-	return metadataValidation
+func (s *Session) loadDependency(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
+	if s.depScriptLoader == nil {
+		return nil, errors.New("load() is not configured for this session")
+	}
+	return s.depScriptLoader.Load(s, thread, scriptName)
+}
+
+// limitSteps stops a script that is loaded only for its metadata when it runs too long.
+func limitSteps(t *starlark.Thread) {
+	t.SetMaxExecutionSteps(metadataValidationMaxSteps)
+	t.OnMaxSteps = func(thread *starlark.Thread) {
+		// Bound the diagnostic so runaway recursion cannot flood the API response.
+		const maxCallFrames = 10
+		depth := thread.CallStackDepth()
+		stack := make(starlark.CallStack, min(depth, maxCallFrames))
+		for i := range stack {
+			stack[len(stack)-1-i] = thread.CallFrame(i)
+		}
+		frame := stack.At(0)
+		message := fmt.Sprintf(
+			"metadata validation exceeded the %d-step limit while executing %q at %s. Check for heavy initialization, large loops, or excessive recursion.\n",
+			metadataValidationMaxSteps, frame.Name, frame.Pos,
+		)
+		if depth > len(stack) {
+			message += "Earlier call frames omitted.\n"
+		}
+		thread.Cancel(message + stack.String())
+	}
 }
 
 func (s *Session) Script() *Script {
@@ -849,10 +835,11 @@ func (s *Session) Script() *Script {
 }
 
 func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any) (*ExecuteHandle, error) {
-	return executeFn(starlark.Call, workflow.GetLogger(wctx), workflow.GetMetricsHandler(wctx), rt, fn, argsMap, WithTemporalThreadModifier(wctx))
+	return executeFn(starlark.Call, workflow.GetMetricsHandler(wctx), rt, fn, argsMap,
+		execution{ctx: wctx, logger: newScriptLogger(workflow.GetLogger(wctx), fn.Position().Filename())})
 }
 
-func executeFn(call starlarkCall, logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, argsMap map[string]any, threadModifier ThreadModifier) (*ExecuteHandle, error) {
+func executeFn(call starlarkCall, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, argsMap map[string]any, e execution) (*ExecuteHandle, error) {
 	fnArgs, err := NewArgsFromMap(rt, fn, argsMap)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create fn args: %w", err)
@@ -866,10 +853,10 @@ func executeFn(call starlarkCall, logger log.Logger, mh client.MetricsHandler, r
 		return nil, fmt.Errorf("failed to unmarshal args: %w", err)
 	}
 
-	return callFn(call, logger, mh, rt, fn, args, threadModifier)
+	return callFn(call, mh, rt, fn, args, e)
 }
 
-func callFn(call starlarkCall, logger log.Logger, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, args *Args, threadModifier ThreadModifier) (*ExecuteHandle, error) {
+func callFn(call starlarkCall, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, args *Args, e execution) (*ExecuteHandle, error) {
 	fnMetrics := mh.WithTags(map[string]string{"function": fn.Name()})
 
 	var err error
@@ -885,11 +872,7 @@ func callFn(call starlarkCall, logger log.Logger, mh client.MetricsHandler, rt *
 		}
 		fnMetrics.Counter(MetricStarlarkFunctionCallsTotal).Inc(1)
 
-		t := &starlark.Thread{Print: printToLogger}
-		setScriptLogger(t, logger, fn.Position().Filename())
-		threadModifier(t)
-
-		res, err = call(t, fn, starArgs, starKwargs)
+		res, err = call(e.newThread(), fn, starArgs, starKwargs)
 		if err != nil {
 			// Record failures for this Starlark function call
 			fnMetrics.Counter(MetricStarlarkFunctionCallsFailed).Inc(1)
@@ -899,7 +882,7 @@ func callFn(call starlarkCall, logger log.Logger, mh client.MetricsHandler, rt *
 				errorMessage := evalErr.Error()
 				stackTrace := evalErr.Backtrace()
 
-				t.Local(loggerKey).(scriptLogger).Error("error executing function", "error", errorMessage, "stack_trace", stackTrace)
+				e.logger.Error("error executing function", "error", errorMessage, "stack_trace", stackTrace)
 				err = fmt.Errorf("runtime: failed to call function %q %q: %w", fn.String(), errorMessage, err)
 			} else {
 				err = fmt.Errorf("runtime: failed to call function %q: %w", fn.String(), err)
@@ -940,43 +923,6 @@ func callUntilDone(ctx context.Context) starlarkCall {
 			return nil, fmt.Errorf("%w: %w", ctx.Err(), err)
 		}
 		return res, err
-	}
-}
-
-// scriptLogger is the logger of the script that a thread runs.
-type scriptLogger struct {
-	*slog.Logger
-	script string
-}
-
-// forCall returns the logger for the function that thread is calling. When the call
-// is written in a helper file, the logger names that file too.
-func (l scriptLogger) forCall(thread *starlark.Thread) *slog.Logger {
-	for depth := 1; depth < thread.CallStackDepth(); depth++ {
-		// A builtin such as sorted can make the call. Look for the script's code behind it.
-		caller := thread.CallFrame(depth).Pos.Filename()
-		if caller == "<builtin>" {
-			continue
-		}
-		if caller != l.script {
-			return l.With("loaded_script", caller)
-		}
-		break
-	}
-	return l.Logger
-}
-
-// setScriptLogger sets the logger that ScriptRT supplies to the functions called
-// on t. Outside a Session, which has its own, it is the logger of the workflow or
-// activity that runs the script's function.
-func setScriptLogger(t *starlark.Thread, logger log.Logger, script string) {
-	t.SetLocal(loggerKey, scriptLogger{Logger: slog.New(NewWorkflowSlogHandler(logger, "script_name", script)), script: script})
-}
-
-// printToLogger prints to the logger that ScriptRT supplies on t.
-func printToLogger(t *starlark.Thread, msg string) {
-	if logger, ok := t.Local(loggerKey).(scriptLogger); ok {
-		logger.forCall(t).Info(msg)
 	}
 }
 
@@ -1053,44 +999,6 @@ func (eh *ExecuteHandle) Value() interface{} {
 		panic(fmt.Errorf("failed to convert starlark value to go value: %w", err))
 	}
 	return goValue
-}
-
-type ThreadModifier func(t *starlark.Thread)
-
-// WithFunctionHooks adds one or more hooks to the Starlark thread. Hooks execute in
-// the order they are provided and run before each Starlark function invocation.
-func WithFunctionHooks(hooks ...FunctionHook) ThreadModifier {
-	return func(t *starlark.Thread) {
-		for _, hook := range hooks {
-			if hook == nil {
-				continue
-			}
-			t.FunctionHooks = append(t.FunctionHooks, hook)
-		}
-	}
-}
-
-// WithFunctionReturnHooks adds one or more post-call hooks to the Starlark thread.
-// Hooks execute in the order they are provided after each function returns.
-func WithFunctionReturnHooks(hooks ...FunctionReturnHook) ThreadModifier {
-	return func(t *starlark.Thread) {
-		for _, hook := range hooks {
-			if hook == nil {
-				continue
-			}
-			t.FunctionReturnHooks = append(t.FunctionReturnHooks, hook)
-		}
-	}
-}
-
-func WithTemporalThreadModifier(ctx workflow.Context) ThreadModifier {
-	return func(t *starlark.Thread) {
-		t.SetLocal(temporalLocalKey, ctx)
-		t.Name = fmt.Sprintf("run workflow - %s", workflow.GetInfo(ctx).WorkflowExecution.ID)
-		starlarktime.SetNow(t, func() (time.Time, error) {
-			return workflow.Now(ctx), nil
-		})
-	}
 }
 
 type ThreadLocalStorage struct {

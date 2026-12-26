@@ -381,12 +381,7 @@ func QueryAllAmbientFeatureFlags(ctx context.Context, temporalClient client.Clie
 }
 
 func CreateAmbientFeatureFlagHook() scriptrt.FunctionHook {
-	return func(functionName string, thread *starlark.Thread, args starlark.Tuple, kwargs []starlark.Tuple, position string) error {
-		ctx, ok := scriptrt.TemporalWorkflowContextFromThread(thread)
-		if !ok {
-			return nil
-		}
-
+	return func(ctx workflow.Context, functionName string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
 		var interceptorErr error
 		functionDisableFlagName := StarlarkFunctionNameToDisableFunctionFlag(functionName)
 		moduleDisableFlagName, isModuleFunc := StarlarkFunctionNameToDisableModuleFlag(functionName)

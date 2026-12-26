@@ -107,7 +107,7 @@ func TestLoggingUsesWorkflowLoggerWithoutActivities(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err = session.Execute(ctx, main, &scriptrt.Args{})
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {

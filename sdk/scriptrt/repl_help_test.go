@@ -95,7 +95,7 @@ func TestHelpBuiltinResolvesCorrectModule(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, output, err := repl.Execute(tt.code)
+			_, output, err := repl.Execute(nil, tt.code)
 			if err != nil {
 				t.Fatalf("Execute(%q) failed: %v", tt.code, err)
 			}
@@ -137,7 +137,7 @@ func TestHelpBuiltinResolvesNestedBindings(t *testing.T) {
 		{code: `help("example.nested.find_machine_ids")`, want: "Find matching machine IDs."},
 	} {
 		t.Run(test.code, func(t *testing.T) {
-			_, output, err := repl.Execute(test.code)
+			_, output, err := repl.Execute(nil, test.code)
 			if err != nil {
 				t.Fatalf("Execute(%q): %v", test.code, err)
 			}

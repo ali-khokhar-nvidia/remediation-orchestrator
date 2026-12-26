@@ -103,13 +103,13 @@ func TestGeneratedRESTSelectsConnectionAndPreservesPagination(t *testing.T) {
 			env.SetWorkerOptions(temporalworker.Options{BackgroundActivityContext: tenantcontext.WithTenantUUIDInContext(t.Context(), tenantUUID.String())})
 			env.RegisterActivityWithOptions(w.Activities["nico/rest/get_all_machine"], activity.RegisterOptions{Name: "nico/rest/get_all_machine"})
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-				_, _, err := repl.Execute(`request = nico.rest.GetAllMachineRequest(siteId="caller-site", pageNumber=2, pageSize=1, orderBy="ID_ASC")
+				repl := scriptrt.NewREPLSession(rt, nil)
+				_, _, err := repl.Execute(ctx, `request = nico.rest.GetAllMachineRequest(siteId="caller-site", pageNumber=2, pageSize=1, orderBy="ID_ASC")
 page = nico.rest.get_all_machine(request=request, data_hall="selected-hall")`)
 				if err != nil {
 					return err
 				}
-				value, _, err := repl.Execute(`page.pagination.page_number == 2 and page.pagination.has_next and page.pagination.total == 3 and request.siteId == "caller-site" and request.pageNumber == 2`)
+				value, _, err := repl.Execute(ctx, `page.pagination.page_number == 2 and page.pagination.has_next and page.pagination.total == 3 and request.siteId == "caller-site" and request.pageNumber == 2`)
 				if err != nil {
 					return err
 				}
@@ -159,7 +159,7 @@ func TestGeneratedRESTRejectsAmbiguousAndUnknownConnections(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			env.RegisterActivityWithOptions(w.Activities["nico/rest/get_all_machine"], activity.RegisterOptions{Name: "nico/rest/get_all_machine"})
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				_, _, err := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx)).Execute(`nico.rest.get_all_machine(request=nico.rest.GetAllMachineRequest()` + tc.argument + `)`)
+				_, _, err := scriptrt.NewREPLSession(rt, nil).Execute(ctx, `nico.rest.get_all_machine(request=nico.rest.GetAllMachineRequest()`+tc.argument+`)`)
 				return err
 			})
 			if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), tc.want) {

@@ -102,7 +102,7 @@ func scriptWorkflow(t *testing.T, script string) func(workflow.Context) (any, er
 	}
 	return func(ctx workflow.Context) (any, error) {
 		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
-		handle, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		handle, err := session.Execute(ctx, main, &scriptrt.Args{})
 		if err != nil {
 			return nil, err
 		}

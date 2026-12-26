@@ -290,7 +290,7 @@ func (sm *Module) Bindings() scriptrt.StarDict {
 	}
 }
 
-func (sm *Module) sendMessageFunc(t *starlark.Thread, message string, channel string, threadTS string, broadcast bool, useThreadForWorkflow bool) (string, error) {
+func (sm *Module) sendMessageFunc(ctx workflow.Context, message string, channel string, threadTS string, broadcast bool, useThreadForWorkflow bool) (string, error) {
 	if strings.TrimSpace(message) == "" {
 		return "", errors.New("message cannot be empty. Please provide a non-empty message to send to Slack")
 	}
@@ -320,7 +320,7 @@ func (sm *Module) sendMessageFunc(t *starlark.Thread, message string, channel st
 
 	// Handle automatic workflow-based threading using thread local storage
 	if useThreadForWorkflow && threadTS == "" {
-		if localStorage, ok := scriptrt.GetThreadLocalStorage(t); ok {
+		if localStorage, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
 			threadKey := fmt.Sprintf("slack_thread_%s", channel)
 			if existingThreadTS := localStorage.Get(threadKey); existingThreadTS != nil {
 				if ts, ok := existingThreadTS.(starlark.String); ok {
@@ -346,18 +346,13 @@ func (sm *Module) sendMessageFunc(t *starlark.Thread, message string, channel st
 		Broadcast:    broadcast,
 	}
 
-	ctx, hasWorkflowCtx := scriptrt.TemporalWorkflowContextFromThread(t)
-	if !hasWorkflowCtx {
-		return "", errors.New("sendMessage requires a workflow context")
-	}
-
 	result, err := sm.sendMessageFn(ctx, args).Get(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to send message: %w", err)
 	}
 
 	if useThreadForWorkflow && result.ThreadTS != "" {
-		if localStorage, ok := scriptrt.GetThreadLocalStorage(t); ok {
+		if localStorage, ok := scriptrt.GetThreadLocalStorageFromContext(ctx); ok {
 			threadKey := fmt.Sprintf("slack_thread_%s", channel)
 			localStorage.Set(threadKey, starlark.String(result.ThreadTS))
 		}

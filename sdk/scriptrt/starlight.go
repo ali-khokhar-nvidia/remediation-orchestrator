@@ -303,7 +303,7 @@ func (rt *Runtime) logClusterIDFilters(thread *starlark.Thread, optionalParams [
 func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, inputs starFnInputs, requiredParams, optionalParams []ArgType, allowedDuringValidation bool) *starlark.Builtin {
 	signatures := starFnSignatures(requiredParams, optionalParams)
 	return starlark.NewBuiltin(name, func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-		if isMetadataValidationThread(thread) && !allowedDuringValidation {
+		if s := executionOf(thread).session; s != nil && s.metadataValidation && !allowedDuringValidation {
 			return starlark.None, fmt.Errorf("%s is not allowed while collecting script metadata", name)
 		}
 
@@ -516,7 +516,7 @@ func convertStarArgument(rt *Runtime, thread *starlark.Thread, value starlark.Va
 		if fn == nil {
 			return reflect.Value{}, fmt.Errorf("expected function, got a nil function pointer")
 		}
-		s := loadingSession(thread)
+		s := executionOf(thread).loadingSession()
 		if s == nil {
 			return reflect.Value{}, fmt.Errorf("binding a callback requires active file evaluation")
 		}
@@ -542,7 +542,7 @@ func convertStarArgument(rt *Runtime, thread *starlark.Thread, value starlark.Va
 // which Starlark signature is accepted.
 func toGoFnArguments(rt *Runtime, thread *starlark.Thread, functionName string, paramTypes []reflect.Type, signature starFnSignature, bound starFnArgs) ([]reflect.Value, error) {
 	// Leave room for the arguments that prependContext adds after conversion.
-	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+4)
+	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+3)
 	for i, arg := range bound.requiredValues {
 		value, err := convertStarArgument(rt, thread, arg, paramTypes[i])
 		if err != nil {
@@ -666,16 +666,16 @@ func (copies defaultCopies) cloneStarValue(value starlark.Value) starlark.Value 
 // prependContext adds the arguments that ScriptRT supplies. It also returns the
 // Declarer, if the function takes one, because the caller has to finish it.
 func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, args []reflect.Value) ([]reflect.Value, *Declarer, error) {
+	e := executionOf(thread)
 	if inputs.logger {
-		logger, ok := thread.Local(loggerKey).(scriptLogger)
-		if !ok {
+		if e.logger.Logger == nil {
 			return nil, nil, fmt.Errorf("%s was called on a thread without a logger", name)
 		}
-		args = slices.Insert(args, 0, reflect.ValueOf(logger.forCall(thread)))
+		args = slices.Insert(args, 0, reflect.ValueOf(e.logger.forCall(thread)))
 	}
 	var declarer *Declarer
 	if inputs.declarer {
-		s := loadingSession(thread)
+		s := e.loadingSession()
 		if s == nil {
 			return nil, nil, fmt.Errorf("%s can only be called while a script loads", name)
 		}
@@ -686,12 +686,11 @@ func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, 
 		args = slices.Insert(args, 0, reflect.ValueOf(thread))
 	}
 	if inputs.workflow {
-		ctx, ok := TemporalWorkflowContextFromThread(thread)
-		if !ok && !inputs.workflowOptional {
+		if e.ctx == nil && !inputs.workflowOptional {
 			return nil, nil, fmt.Errorf("cannot call %s from outside temporal workflow", name)
 		}
 		// Through a pointer, because reflect.ValueOf(nil) has no type.
-		args = slices.Insert(args, 0, reflect.ValueOf(&ctx).Elem())
+		args = slices.Insert(args, 0, reflect.ValueOf(&e.ctx).Elem())
 	}
 	return args, declarer, nil
 }

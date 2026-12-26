@@ -56,7 +56,7 @@ func scriptParent(t *testing.T, contents string) func(workflow.Context) (string,
 		if err != nil {
 			return "", err
 		}
-		h, err := s.Execute(fn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		h, err := s.Execute(ctx, fn, &scriptrt.Args{})
 		if err != nil {
 			return "", err
 		}
@@ -91,11 +91,11 @@ func replParent(t *testing.T, source scriptrt.ScriptSource, commands ...string) 
 	rt, _ := sourceRuntime(t)
 	return func(ctx workflow.Context) (string, error) {
 		ctx = scriptrt.WithThreadLocalStorageInContext(ctx, scriptrt.NewThreadLocalStorage("", ""))
-		session := scriptrt.NewREPLSession(rt, source, scriptrt.WithTemporalThreadModifier(ctx))
+		session := scriptrt.NewREPLSession(rt, source)
 		var value starlark.Value
 		for _, command := range commands {
 			var err error
-			if value, _, err = session.Execute(command); err != nil {
+			if value, _, err = session.Execute(ctx, command); err != nil {
 				return "", err
 			}
 		}
@@ -209,7 +209,7 @@ func TestFunctionToolCallsAnInlineTool(t *testing.T) {
 	var caller starlark.Value
 	for _, command := range []string{probeHelper, "def caller():\n    \"\"\"Caller.\"\"\"\n    return probe()\n", "caller"} {
 		var err error
-		if caller, _, err = script.Execute(command); err != nil {
+		if caller, _, err = script.Execute(nil, command); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,10 +218,10 @@ func TestFunctionToolCallsAnInlineTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	agent := scriptrt.NewREPLSession(rt, nil)
-	if err := (&Module{}).preloadTools(agent, tools); err != nil {
+	if err := (&Module{}).preloadTools(nil, agent, tools); err != nil {
 		t.Fatal(err)
 	}
-	if got, _, err := agent.Execute("caller()"); err != nil || got != starlark.String("helper") {
+	if got, _, err := agent.Execute(nil, "caller()"); err != nil || got != starlark.String("helper") {
 		t.Errorf("caller() = %v, %v, want the inline tool's value", got, err)
 	}
 }
@@ -230,10 +230,10 @@ func TestFunctionToolCallsAnInlineTool(t *testing.T) {
 func TestEmptySourceIsRefused(t *testing.T) {
 	rt, _ := sourceRuntime(t)
 	script := scriptrt.NewREPLSession(rt, nil)
-	if _, _, err := script.Execute(probeHelper); err != nil {
+	if _, _, err := script.Execute(nil, probeHelper); err != nil {
 		t.Fatal(err)
 	}
-	probe, _, err := script.Execute("probe")
+	probe, _, err := script.Execute(nil, "probe")
 	if err != nil {
 		t.Fatal(err)
 	}

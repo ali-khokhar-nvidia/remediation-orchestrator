@@ -24,12 +24,12 @@ func (m *constructorModule) Attrs() scriptrt.StarDict { return m.catalog.Constru
 func TestConstructorsPreserveTypesAndNulls(t *testing.T) {
 	rt := newBindingsRuntime(t)
 	repl := scriptrt.NewREPLSession(rt, nil)
-	_, _, err := repl.Execute(`machine = nico.rest.Machine(id="machine-1", labels={"rack": "rack-1"})
+	_, _, err := repl.Execute(nil, `machine = nico.rest.Machine(id="machine-1", labels={"rack": "rack-1"})
 request = nico.rest.UpdateMachineRequest(machineId=machine.id, body=nico.rest.MachineUpdateRequest(maintenanceMessage=None, labels=machine.labels))`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, _, err := repl.Execute(`request`)
+	value, _, err := repl.Execute(nil, `request`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ request = nico.rest.UpdateMachineRequest(machineId=machine.id, body=nico.rest.Ma
 	if !strings.Contains(string(data), `"maintenanceMessage":null`) || strings.Contains(string(data), `"setMaintenanceMode"`) {
 		t.Fatalf("JSON loses omitted/null distinction: %s", data)
 	}
-	value, _, err = repl.Execute(`request.body.maintenanceMessage == None and machine.labels["rack"] == "rack-1"`)
+	value, _, err = repl.Execute(nil, `request.body.maintenanceMessage == None and machine.labels["rack"] == "rack-1"`)
 	if err != nil || value != starlark.True {
 		t.Fatalf("typed nested attributes = %v, %v", value, err)
 	}
@@ -69,7 +69,7 @@ func TestPaginationRequestFieldsAndOmission(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			value, _, err := repl.Execute(tc.constructor)
+			value, _, err := repl.Execute(nil, tc.constructor)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -89,7 +89,7 @@ func TestPaginationRequestFieldsAndOmission(t *testing.T) {
 }
 
 func TestHelpShowsConstructor(t *testing.T) {
-	_, output, err := scriptrt.NewREPLSession(newBindingsRuntime(t), nil).Execute("help(nico.rest.GetAllMachineRequest)")
+	_, output, err := scriptrt.NewREPLSession(newBindingsRuntime(t), nil).Execute(nil, "help(nico.rest.GetAllMachineRequest)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestConstructorsValidateOneOfAlternatives(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			script := "nico.rest.TenantIdentityConfigCreateOrUpdateRequest(" + tc.arguments + ")"
-			_, _, err := scriptrt.NewREPLSession(runtime, nil).Execute(script)
+			_, _, err := scriptrt.NewREPLSession(runtime, nil).Execute(nil, script)
 			if tc.wantError {
 				if err == nil {
 					t.Fatal("constructor accepted an invalid request")

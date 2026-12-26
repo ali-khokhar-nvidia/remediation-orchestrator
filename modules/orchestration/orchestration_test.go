@@ -198,7 +198,7 @@ def runtime_registration():
 		if err != nil {
 			return err
 		}
-		_, err = session.Execute(fn, args, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err = session.Execute(ctx, fn, args)
 		return err
 	})
 	err := env.GetWorkflowError()

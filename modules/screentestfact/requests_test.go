@@ -387,11 +387,7 @@ func TestGetRequestBindingReturnsTenantSettingsOrNone(t *testing.T) {
 	}
 
 	logger := slogt.New(t)
-	rt := scriptrt.NewRuntime(logger)
-	binding, err := m.Bindings()["get_request"].ToStarValue(rt, ModuleName+".get_request")
-	if err != nil {
-		t.Fatal(err)
-	}
+	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule(ModuleName, m)))
 	wantSettings := map[string]any{
 		"script_name": options.ScriptName, "workflow_name": options.WorkflowName,
 		"launch_args": options.LaunchArgs, "custom_workflow_id_prefix": prefix,
@@ -417,9 +413,8 @@ func TestGetRequestBindingReturnsTenantSettingsOrNone(t *testing.T) {
 			const activityName = ModuleName + "/get_request"
 			env.RegisterActivityWithOptions(w.Activities[activityName], activity.RegisterOptions{Name: activityName})
 			env.ExecuteWorkflow(func(ctx workflow.Context) (map[string]any, error) {
-				thread := &starlark.Thread{}
-				thread.SetLocal("temporal-context", tenantcontext.WithTenantUUID(ctx, tc.tenant))
-				value, err := starlark.Call(thread, binding, starlark.Tuple{starlark.String(tc.id.String())}, nil)
+				repl := scriptrt.NewREPLSession(rt, nil)
+				value, _, err := repl.Execute(tenantcontext.WithTenantUUID(ctx, tc.tenant), fmt.Sprintf("%s.get_request(%q)", ModuleName, tc.id))
 				if err != nil || value == starlark.None {
 					return nil, err
 				}

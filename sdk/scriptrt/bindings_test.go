@@ -48,7 +48,7 @@ func TestModuleFunctionsAreBuiltOnce(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			handle, err := session.Execute(main, &Args{})
+			handle, err := session.Execute(nil, main, &Args{})
 			if err != nil {
 				t.Error(err)
 				return
@@ -134,7 +134,7 @@ def change():
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Execute(fn, &Args{}); err == nil || !strings.Contains(err.Error(), "frozen") {
+	if _, err := s.Execute(nil, fn, &Args{}); err == nil || !strings.Contains(err.Error(), "frozen") {
 		t.Errorf("changing a list in a loaded script's struct returned %v, want a frozen error", err)
 	}
 }

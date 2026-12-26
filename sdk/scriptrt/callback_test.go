@@ -14,6 +14,7 @@ import (
 	"weak"
 
 	"github.com/neilotoole/slogt"
+	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
@@ -135,43 +136,6 @@ func TestCallbackRejectsNilFunction(t *testing.T) {
 	}
 }
 
-func TestCallbackCloneDuringLoadCompletion(t *testing.T) {
-	// A binding can hand a cloned thread to a goroutine and return immediately.
-	// That call must see either the complete owner or an expired load.
-	done := make(chan error, 1)
-	params := []Param{{Name: "fn", Doc: "Filter."}}
-	rt := NewRuntime(slogt.New(t))
-	save := MakeStarFn("Save.", params, nil, func(cb *Callback) error {
-		if cb.owner.rt != rt || cb.owner.name != "clone.star" {
-			return fmt.Errorf("incomplete callback owner: %v", cb.owner)
-		}
-		return nil
-	})
-	builtin, err := save.ToStarValue(rt, "save")
-	if err != nil {
-		t.Fatal(err)
-	}
-	launch := MakeStarFn("Call on a clone.", params, nil, func(thread *starlark.Thread, fn *starlark.Function) error {
-		clone := thread.Clone()
-		go func() {
-			_, callErr := starlark.Call(clone, builtin, starlark.Tuple{fn}, nil)
-			done <- callErr
-		}()
-		return nil
-	})
-	if err = rt.LoadModules(NewModules(WithBuiltin(ModuleFunc("Callbacks.", func() StarDict {
-		return StarDict{"launch": launch}
-	})))); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = rt.LoadScript(&Script{Name: "clone.star", Contents: "def check():\n    pass\nlaunch(check)"}); err != nil {
-		t.Fatal(err)
-	}
-	if err = <-done; err != nil && !strings.Contains(err.Error(), "active file evaluation") {
-		t.Fatal(err)
-	}
-}
-
 func TestCallbackDefault(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	params := []Param{{Name: "fn", Doc: "Filter.", Optional: true, Default: (*Callback)(nil)}}
@@ -188,9 +152,7 @@ func TestCallbackDefault(t *testing.T) {
 
 func TestCallbackRequiresActiveFile(t *testing.T) {
 	var saved []*Callback
-	var loadThread *starlark.Thread
-	save := func(thread *starlark.Thread, cb *Callback) error {
-		loadThread = thread.Clone()
+	save := func(cb *Callback) error {
 		saved = append(saved, cb)
 		return nil
 	}
@@ -212,7 +174,7 @@ declare()
 	}
 
 	repl := NewREPLSession(rt, func(context.Context, string) (*Script, error) { return script, nil })
-	if _, _, err := repl.Execute(`load("shared.star", "declare")`); err != nil {
+	if _, _, err := repl.Execute(nil, `load("shared.star", "declare")`); err != nil {
 		t.Fatal(err)
 	}
 	if len(saved) != 3 || saved[2].owner.name != script.Name {
@@ -224,9 +186,7 @@ declare()
 			t.Errorf("got error %v and %d registrations, want rejection before entering Go", err, len(saved))
 		}
 	}
-	_, _, err := repl.Execute("declare()")
-	assertInactive(err)
-	_, err = starlark.Call(loadThread, saved[2].fn, nil, nil)
+	_, _, err := repl.Execute(nil, "declare()")
 	assertInactive(err)
 
 	s, err := rt.LoadScript(&Script{Name: "repair.star", Contents: "def run():\n    save(run)\n"})
@@ -237,7 +197,7 @@ declare()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.Execute(run, &Args{})
+	_, err = s.Execute(nil, run, &Args{})
 	assertInactive(err)
 
 	var suite testsuite.WorkflowTestSuite
@@ -361,5 +321,51 @@ func testCallbackExecution(t *testing.T, cb *Callback, value string) {
 	})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// callCounter counts the function calls that ScriptRT reports itself.
+type callCounter struct {
+	client.MetricsHandler
+	calls *int64
+}
+
+func (c callCounter) WithTags(map[string]string) client.MetricsHandler { return c }
+func (c callCounter) Inc(n int64)                                      { *c.calls += n }
+func (c callCounter) Counter(name string) client.MetricsCounter {
+	if name != MetricStarlarkFunctionCallsTotal {
+		return c.MetricsHandler.Counter(name)
+	}
+	return c
+}
+
+// A run counts its calls with its hooks, so ScriptRT counts a callback only outside a run.
+func TestCallbackRunsWithoutTheHooksOfTheCaller(t *testing.T) {
+	session, err := NewRuntime(slogt.New(t)).LoadScript(&Script{Name: "child.star", Contents: "def workflow_id():\n    return \"id\"\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := session.GetGlobal("workflow_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wf := &Workflow{Script: "child.star", IDFn: id.(*starlark.Function), rt: session.Runtime()}
+	var reported, hooked int64
+	var suite testsuite.WorkflowTestSuite
+	suite.SetMetricsHandler(callCounter{MetricsHandler: client.MetricsNopHandler, calls: &reported})
+	env := suite.NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		ctx = WithFunctionHooks(ctx, func(workflow.Context, string, starlark.Tuple, []starlark.Tuple, string) error {
+			hooked++
+			return nil
+		})
+		_, err := wf.ExecuteIDFn(ctx, nil)
+		return err
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if reported != 1 || hooked != 0 {
+		t.Errorf("counted the call %d times and ran %d hooks, want 1 and 0", reported, hooked)
 	}
 }

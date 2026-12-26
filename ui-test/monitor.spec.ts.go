@@ -74,7 +74,7 @@ identifier_key = "teleport"
 			"COMMAND":  `echo \"; injected = True; #`,
 		} {
 			literal := strconv.Quote(value)
-			parsed, _, err := scriptrt.NewREPLSession(env.Runtime, nil).Execute(literal)
+			parsed, _, err := scriptrt.NewREPLSession(env.Runtime, nil).Execute(nil, literal)
 			if err != nil || parsed.String() != literal {
 				env.T.Fatalf("Starlark fixture %s did not round-trip: %v", name, err)
 			}

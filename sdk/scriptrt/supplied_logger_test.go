@@ -8,9 +8,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
@@ -73,7 +75,7 @@ func TestLoadSuppliesScriptLogger(t *testing.T) {
 
 func TestREPLSuppliesItsLogger(t *testing.T) {
 	rt, output := loggingRuntime(t)
-	if _, _, err := NewREPLSession(rt, nil).Execute(`note("typed")`); err != nil {
+	if _, _, err := NewREPLSession(rt, nil).Execute(nil, `note("typed")`); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(output.String(), "msg=typed session=repl") {
@@ -91,7 +93,7 @@ func TestREPLInWorkflowLogsToTheWorkflow(t *testing.T) {
 		source := func(context.Context, string) (*Script, error) {
 			return &Script{Name: "shared.star", Contents: "note(\"loading\")\nready = True\n"}, nil
 		}
-		_, _, err := NewREPLSession(rt, source, WithTemporalThreadModifier(ctx)).Execute("load(\"shared.star\", \"ready\")\nnote(\"typed\")")
+		_, _, err := NewREPLSession(rt, source).Execute(ctx, "load(\"shared.star\", \"ready\")\nnote(\"typed\")")
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {
@@ -215,5 +217,35 @@ func TestLoadedFileLogsForTheLoadingScript(t *testing.T) {
 		if !strings.Contains(output.String(), want) {
 			t.Errorf("output = %q, want %q", output, want)
 		}
+	}
+}
+
+// A helper passes note itself, so no code of the helper is on the thread that calls it.
+func TestSuppliedLoggerNamesHelperThatPassedAFunction(t *testing.T) {
+	var logs bytes.Buffer
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(loggingModule{}), WithModule("m", functionModule{})))
+	helper := map[string]*Script{"shared.star": {Name: "shared.star", Contents: "def check():\n    m.retry(fn = note)\n"}}
+	session, err := rt.LoadScript(&Script{Name: "repair.star", Contents: "load('shared.star', 'check')\ndef main():\n    check()\n    m.retry(fn = note)\n"}, WithDependencyScripts(helper))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var suite testsuite.WorkflowTestSuite
+	suite.SetLogger(log.NewStructuredLogger(slog.New(slog.NewTextHandler(&logs, nil))))
+	env := suite.NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		_, err := ExecuteFn(ctx, rt, session.globals["main"].(*starlark.Function), nil)
+		return err
+	})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for line := range strings.Lines(logs.String()) {
+		if _, fields, ok := strings.Cut(line, "msg=node-1 "); ok {
+			lines = append(lines, fields[strings.Index(fields, "script_name"):])
+		}
+	}
+	if want := []string{"script_name=repair.star loaded_script=shared.star\n", "script_name=repair.star\n"}; !slices.Equal(lines, want) {
+		t.Errorf("lines = %q, want %q", lines, want)
 	}
 }

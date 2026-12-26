@@ -83,9 +83,10 @@ func scriptParamType(t reflect.Type) reflect.Type {
 }
 
 func newFunction(rt *Runtime, thread *starlark.Thread, fn starlark.Callable) Function {
+	passed := *executionOf(thread)
+	passed.logger.passedIn = callingFile(thread)
 	return func(ctx workflow.Context, args ...any) (starlark.Value, error) {
-		own, ok := TemporalWorkflowContextFromThread(thread)
-		if !ok || ctx == nil || workflow.GetInfo(own).WorkflowExecution != workflow.GetInfo(ctx).WorkflowExecution {
+		if passed.ctx == nil || ctx == nil || workflow.GetInfo(passed.ctx).WorkflowExecution != workflow.GetInfo(ctx).WorkflowExecution {
 			return nil, fmt.Errorf("function %s can only be called in the workflow run that passed it", fn.Name())
 		}
 		starArgs := make(starlark.Tuple, len(args))
@@ -100,10 +101,8 @@ func newFunction(rt *Runtime, thread *starlark.Thread, fn starlark.Callable) Fun
 			starArgs[i] = value
 		}
 		// A thread has one context, so every call gets a thread of its own.
-		// TODO: Build the thread instead of cloning one, once ScriptRT has one description of a run
-		// (context, logger, output and hooks) that every caller uses.
-		running := thread.Clone()
-		WithTemporalThreadModifier(ctx)(running)
-		return starlark.Call(running, fn, starArgs, nil)
+		call := passed
+		call.ctx = ctx
+		return starlark.Call(call.newThread(), fn, starArgs, nil)
 	}
 }

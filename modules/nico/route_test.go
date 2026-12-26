@@ -536,7 +536,7 @@ func runRoutingScript(t *testing.T, mod *Module, env *testsuite.TestWorkflowEnvi
 		if err != nil {
 			return err
 		}
-		_, err = session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err = session.Execute(ctx, main, &scriptrt.Args{})
 		return err
 	})
 	return env.GetWorkflowError()
@@ -884,7 +884,7 @@ def main():
 		if err != nil {
 			return err
 		}
-		handle, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		handle, err := session.Execute(ctx, main, &scriptrt.Args{})
 		if err != nil {
 			return fmt.Errorf("execute main: %w", err)
 		}

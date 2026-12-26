@@ -69,9 +69,7 @@ func (w *Workflow) ExecuteIDFnOutsideWorkflow(ctx context.Context, args *Args) (
 	} else {
 		logger = log.NewStructuredLogger(w.rt.logger)
 	}
-	return callFn(callUntilDone(ctx), logger, metrics, w.rt, w.IDFn, args, func(t *starlark.Thread) {
-		setScriptLogger(t, logger, w.Script)
-	})
+	return callFn(callUntilDone(ctx), metrics, w.rt, w.IDFn, args, execution{logger: newScriptLogger(logger, w.Script)})
 }
 
 type EntrypointType string

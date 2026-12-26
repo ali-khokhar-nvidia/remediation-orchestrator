@@ -38,8 +38,6 @@ type REPLSession struct {
 	rt     *Runtime
 	logger *slog.Logger
 
-	tms []ThreadModifier
-
 	output strings.Builder // everything that was printed since the last command started
 
 	depScriptLoader *dependencyScriptLoader
@@ -48,11 +46,10 @@ type REPLSession struct {
 	initialized bool
 }
 
-func NewREPLSession(rt *Runtime, scriptSource ScriptSource, tms ...ThreadModifier) *REPLSession {
+func NewREPLSession(rt *Runtime, scriptSource ScriptSource) *REPLSession {
 	s := &REPLSession{
 		rt:      rt,
 		logger:  rt.logger.With("session", "repl"),
-		tms:     tms,
 		globals: make(starlark.StringDict),
 	}
 	if scriptSource != nil {
@@ -69,17 +66,10 @@ func (s *REPLSession) initialize() {
 }
 
 type REPLOptions struct {
-	tms           []ThreadModifier
 	extraBuiltins map[string]ArgsFn
 }
 
 type REPLExecuteOption func(ro *REPLOptions)
-
-func WithREPLThreadModifiers(extraTms ...ThreadModifier) REPLExecuteOption {
-	return func(ro *REPLOptions) {
-		ro.tms = append(ro.tms, extraTms...)
-	}
-}
 
 func WithExtraBuiltin(name string, fn ArgsFn) REPLExecuteOption {
 	return func(ro *REPLOptions) {
@@ -91,19 +81,19 @@ func WithExtraBuiltin(name string, fn ArgsFn) REPLExecuteOption {
 }
 
 // Execute runs a command and returns the last expression's value and the output of the print statements,
-// also when the command fails.
-// A command that ends with a question mark asks for help.
-func (s *REPLSession) Execute(code string, reo ...REPLExecuteOption) (starlark.Value, string, error) {
-	return s.execute(preprocessREPLInput(code), reo...)
+// also when the command fails. A command that ends with a question mark asks for help. It runs in ctx, with
+// the hooks that ctx has. ctx is nil outside a workflow.
+func (s *REPLSession) Execute(ctx workflow.Context, code string, reo ...REPLExecuteOption) (starlark.Value, string, error) {
+	return s.execute(ctx, preprocessREPLInput(code), reo...)
 }
 
 // Define runs source that defines functions for later commands.
-func (s *REPLSession) Define(source string, reo ...REPLExecuteOption) error {
-	_, _, err := s.execute(source, reo...)
+func (s *REPLSession) Define(ctx workflow.Context, source string, reo ...REPLExecuteOption) error {
+	_, _, err := s.execute(ctx, source, reo...)
 	return err
 }
 
-func (s *REPLSession) execute(code string, reo ...REPLExecuteOption) (starlark.Value, string, error) {
+func (s *REPLSession) execute(ctx workflow.Context, code string, reo ...REPLExecuteOption) (starlark.Value, string, error) {
 	if !s.initialized {
 		s.initialize()
 	}
@@ -115,22 +105,23 @@ func (s *REPLSession) execute(code string, reo ...REPLExecuteOption) (starlark.V
 	}
 
 	s.output.Reset()
-	thread := s.getThread()
-
-	for _, tm := range s.tms {
-		tm(thread)
+	command := execution{ctx: ctx, hooks: hooksOf(ctx), logger: scriptLogger{Logger: s.logger, script: replFilename}}
+	if s.depScriptLoader != nil {
+		command.session = &Session{
+			rt:              s.rt,
+			logger:          s.logger,
+			script:          &Script{Name: "<repl>"},
+			entrypoints:     make(map[string]*Entrypoint),
+			workflows:       make(map[string]*Workflow),
+			depScriptLoader: s.depScriptLoader,
+			print:           starlark.NewBuiltin("print", s.print),
+		}
 	}
-
-	// Apply extra thread modifiers from options
-	for _, tm := range opts.tms {
-		tm(thread)
-	}
-
-	if ctx, ok := TemporalWorkflowContextFromThread(thread); ok {
+	if ctx != nil {
 		// The runtime's logger would repeat the command's lines on every replay.
-		logger := slog.New(NewWorkflowSlogHandler(workflow.GetLogger(ctx), "session", "repl"))
-		thread.SetLocal(loggerKey, scriptLogger{Logger: logger, script: replFilename})
+		command.logger.Logger = slog.New(NewWorkflowSlogHandler(workflow.GetLogger(ctx), "session", "repl"))
 	}
+	thread := command.newThread()
 
 	// Add extra builtins from options
 	for name, fn := range wfutil.Iterate(opts.extraBuiltins) {
@@ -224,28 +215,6 @@ func (s *REPLSession) constructBuiltIns() starlark.StringDict {
 	builtIns["help"] = MakeHelpBuiltin(s.rt)
 
 	return builtIns
-}
-
-// getThread creates a new thread for REPL execution
-func (s *REPLSession) getThread() *starlark.Thread {
-	t := &starlark.Thread{}
-	t.SetLocal(loggerKey, scriptLogger{Logger: s.logger, script: replFilename})
-	if s.depScriptLoader != nil {
-		loader := s.depScriptLoader
-		stubSession := &Session{
-			rt:              s.rt,
-			logger:          s.logger,
-			script:          &Script{Name: "<repl>"},
-			entrypoints:     make(map[string]*Entrypoint),
-			workflows:       make(map[string]*Workflow),
-			depScriptLoader: loader,
-			print:           starlark.NewBuiltin("print", s.print),
-		}
-		t.Load = func(thread *starlark.Thread, scriptName string) (starlark.StringDict, error) {
-			return loader.Load(stubSession, thread, scriptName)
-		}
-	}
-	return t
 }
 
 // Reset clears the session state, keeping only the builtin modules

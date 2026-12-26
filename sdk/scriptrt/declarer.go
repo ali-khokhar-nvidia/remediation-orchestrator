@@ -6,7 +6,6 @@ package scriptrt
 import (
 	"errors"
 	"fmt"
-	"sync/atomic"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
@@ -78,22 +77,3 @@ func (d *Declarer) finish(failed bool) {
 }
 
 func (d *Declarer) closed() bool { return d.call == nil || d.call.session == nil }
-
-// setLoadingSession marks s as loading on thread until the returned function is
-// called. A cloned thread shares the mark and can outlive the load, so the mark is
-// cleared instead of removed.
-func setLoadingSession(thread *starlark.Thread, s *Session) (done func()) {
-	var loading atomic.Pointer[Session]
-	loading.Store(s)
-	thread.SetLocal(loadingSessionKey, &loading)
-	return func() { loading.Store(nil) }
-}
-
-// loadingSession returns the session of the script that is loading on thread, or
-// nil if none is.
-func loadingSession(thread *starlark.Thread) *Session {
-	if loading, ok := thread.Local(loadingSessionKey).(*atomic.Pointer[Session]); ok {
-		return loading.Load()
-	}
-	return nil
-}

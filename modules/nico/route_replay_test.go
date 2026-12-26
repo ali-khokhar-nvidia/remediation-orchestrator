@@ -63,7 +63,7 @@ func TestNICoBindingReplaysWaitingWorkflowAfterRouteChanges(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if _, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx)); err != nil {
+				if _, err := session.Execute(ctx, main, &scriptrt.Args{}); err != nil {
 					return err
 				}
 				return workflow.Sleep(ctx, time.Minute)
@@ -114,7 +114,7 @@ func TestNICoRESTBindingReplaysOmittedDataHallAfterRouteChanges(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if _, err := session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx)); err != nil {
+				if _, err := session.Execute(ctx, main, &scriptrt.Args{}); err != nil {
 					return err
 				}
 				called = true
@@ -169,7 +169,7 @@ func TestNICoUnknownRouteReplaysOriginalRejection(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = session.Execute(main, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err = session.Execute(ctx, main, &scriptrt.Args{})
 		if err == nil || !strings.Contains(err.Error(), `unknown data hall "dh99" (configured: dh-direct, dh2-agent)`) {
 			return fmt.Errorf("original rejection changed: %v", err)
 		}
@@ -199,8 +199,8 @@ func TestNICoGRPCBindingReplaysBeforeAndAfterDataHallRecording(t *testing.T) {
 				replayer := worker.NewWorkflowReplayer()
 				called := false
 				replayer.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
-					repl := scriptrt.NewREPLSession(rt, nil, scriptrt.WithTemporalThreadModifier(ctx))
-					_, _, err := repl.Execute(`nico.grpc.find_machine_ids(request=nico.grpc.MachineSearchConfig())`)
+					repl := scriptrt.NewREPLSession(rt, nil)
+					_, _, err := repl.Execute(ctx, `nico.grpc.find_machine_ids(request=nico.grpc.MachineSearchConfig())`)
 					if err != nil {
 						return err
 					}

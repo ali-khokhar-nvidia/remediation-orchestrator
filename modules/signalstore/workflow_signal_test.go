@@ -255,7 +255,7 @@ def main():
 		activity.RegisterOptions{Name: ModuleName + "/" + ActivityNameRemoveSignal},
 	)
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		_, err := session.Execute(mainFn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		_, err := session.Execute(ctx, mainFn, &scriptrt.Args{})
 		return err
 	})
 	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "wait timed out") {
@@ -449,7 +449,7 @@ def main():
 	)
 	var attrs string
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		result, executeErr := session.Execute(mainFn, &scriptrt.Args{}, scriptrt.WithTemporalThreadModifier(ctx))
+		result, executeErr := session.Execute(ctx, mainFn, &scriptrt.Args{})
 		if executeErr != nil {
 			return executeErr
 		}
