@@ -6,7 +6,6 @@ package jira
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -128,7 +127,7 @@ func waitInScript(t *testing.T, request *LegacyRequest, script string, builtins 
 		func() (*LegacyRequest, error) { return request, nil })}
 	maps.Copy(functions, builtins)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(scriptrt.ModuleFunc(
-		"Test functions.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict { return functions }, (&Module{}).StarTypes()...))))
+		"Test functions.", func() scriptrt.StarDict { return functions }, (&Module{}).StarTypes()...))))
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "wait.star", Contents: script})
 	if err != nil {
 		t.Fatal(err)

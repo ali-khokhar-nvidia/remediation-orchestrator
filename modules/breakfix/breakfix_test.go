@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"log/slog"
 	"os"
 	"strings"
 	"testing"
@@ -120,7 +119,7 @@ breakfix.on_fact("repair_candidate", wf, "inventory", inventory.facts.asset_heal
 			}
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 				scriptrt.WithBuiltin(workflows.NewModule(nil)), scriptrt.WithModule("breakfix", m),
-				scriptrt.WithModule("inventory", scriptrt.ModuleFunc("Inventory facts", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+				scriptrt.WithModule("inventory", scriptrt.ModuleFunc("Inventory facts", func() scriptrt.StarDict {
 					return scriptrt.StarDict{"facts": scriptrt.MakeStarValue("Facts", catalog)}
 				}, knowledgestar.StarTypes()...)),
 			))
@@ -326,7 +325,7 @@ func TestOnFactWorkflowParameters(t *testing.T) {
 	}
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)), scriptrt.WithModule("breakfix", m),
-		scriptrt.WithModule("inventory", scriptrt.ModuleFunc("Inventory facts", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+		scriptrt.WithModule("inventory", scriptrt.ModuleFunc("Inventory facts", func() scriptrt.StarDict {
 			return scriptrt.StarDict{"facts": scriptrt.MakeStarValue("Facts", catalog)}
 		}, knowledgestar.StarTypes()...)),
 	))
@@ -416,6 +415,8 @@ def repair_asset(%s):
     """
     if not (%s):
         fail("unexpected workflow arguments")
+
+register_workflow(repair_asset)
 `, tc.params, tc.docs, tc.check)}
 			session, err := rt.LoadScript(script)
 			if err != nil {
@@ -426,7 +427,7 @@ def repair_asset(%s):
 				t.Fatal(err)
 			}
 			fn := value.(*starlark.Function)
-			wf, err := session.RegisterWorkflow(fn, nil, nil, nil, nil, 0, nil)
+			wf, err := session.GetWorkflow("repair_asset")
 			if err != nil {
 				t.Fatal(err)
 			}

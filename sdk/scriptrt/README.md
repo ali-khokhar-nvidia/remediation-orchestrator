@@ -8,7 +8,7 @@ The `scriptrt` package is a robust Go framework designed for running, managing, 
 The primary functionality of the `scriptrt` package is executing Starlark scripts.
 
 ### Module Management
-Modules can be specified via TOML configuration files and loaded into the Starlark environment. Modules can supply `Init()` and `Cleanup()` functions that get called when a when script session is loaded.
+Modules can be specified via TOML configuration files and loaded into the Starlark environment. The runtime builds the functions of a module once, when it loads the module. A module with a `CleanupWorkflow(ctx workflow.Context) error` method gets a call each time a workflow has loaded or run its own script.
 
 ### Temporal Context Support
 The `scriptrt` package integrates with Temporal's workflow context, allowing Starlark scripts to interact with Temporal workflows.

@@ -128,7 +128,7 @@ func TestPrintEmitsOneLogOutsideREPL(t *testing.T) {
 // script that registered it, with the helper file that wrote the line.
 func TestSavedCallbackPrintsUnderItsScript(t *testing.T) {
 	var saved *scriptrt.Callback
-	callbacks := scriptrt.ModuleFunc("Save a callback.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+	callbacks := scriptrt.ModuleFunc("Save a callback.", func() scriptrt.StarDict {
 		return scriptrt.StarDict{"save": scriptrt.MakeStarFn("Save a callback.", []scriptrt.Param{{Name: "fn", Doc: "Function."}}, nil,
 			func(fn *scriptrt.Callback) error {
 				saved = fn

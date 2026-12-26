@@ -18,9 +18,9 @@ type helpTestModule struct {
 	types []StarType
 }
 
-func (m *helpTestModule) Doc() string                                    { return m.doc }
-func (m *helpTestModule) ToStarDict(_ *Session, _ *slog.Logger) StarDict { return m.dict }
-func (m *helpTestModule) StarTypes() []StarType                          { return m.types }
+func (m *helpTestModule) Doc() string           { return m.doc }
+func (m *helpTestModule) Bindings() StarDict    { return m.dict }
+func (m *helpTestModule) StarTypes() []StarType { return m.types }
 
 type helpTestNested struct{}
 
@@ -71,9 +71,7 @@ func TestHelpBuiltinResolvesCorrectModule(t *testing.T) {
 	}
 
 	repl := NewREPLSession(rt, nil)
-	if err := repl.initialize(); err != nil {
-		t.Fatalf("failed to initialize REPL session: %v", err)
-	}
+	repl.initialize()
 
 	tests := []struct {
 		name           string
@@ -127,9 +125,7 @@ func TestHelpBuiltinResolvesNestedBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	repl := NewREPLSession(rt, nil)
-	if err := repl.initialize(); err != nil {
-		t.Fatalf("initialize REPL: %v", err)
-	}
+	repl.initialize()
 
 	for _, test := range []struct {
 		code string

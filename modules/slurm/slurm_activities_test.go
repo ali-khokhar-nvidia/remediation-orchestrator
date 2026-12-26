@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"reflect"
 	"slices"
 	"sort"
@@ -3842,7 +3841,7 @@ func testSlurmCallbackActivities(
 	slurmModule := &Module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Observe the handler.", func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Observe the handler.", func() scriptrt.StarDict {
 			return scriptrt.StarDict{"record_handler": scriptrt.MakeStarFn("Record a call.", nil, nil, func() error {
 				if recordHandler != nil {
 					recordHandler()

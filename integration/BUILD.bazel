@@ -605,7 +605,6 @@ go_test(
     ],
     deps = [
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
         "@io_temporal_go_api//enums/v1:enums",
         "@io_temporal_go_sdk//client",
         "@io_temporal_go_sdk//workflow",
@@ -2225,7 +2224,6 @@ go_test(
         "//sdk/scriptworkflow",
         "//sdk/store",
         "//sdk/tenantcontext",
-        "//third_party/starlark-go/starlark",
         "@com_github_google_uuid//:uuid",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_temporal_go_api//enums/v1:enums",

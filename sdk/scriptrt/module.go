@@ -4,20 +4,16 @@
 package scriptrt
 
 import (
-	"log/slog"
 	"maps"
 	"slices"
 )
 
-// Module gives scripts a set of functions and constants. Besides Doc, a module
-// has a Bindings() StarDict method that returns them. The runtime calls it once,
-// when it loads the module, so the result cannot depend on a script. A function
-// lists what it needs, as MakeStarFn describes.
-//
-// ToStarDict(*Session, *slog.Logger) StarDict is the old form, which the runtime
-// calls for every session. Do not use it in a new module. A module cannot have both.
+// Module gives scripts a set of functions and constants. The runtime calls
+// Bindings once, when it loads the module, so the result cannot depend on a script. A
+// function lists what it needs, as MakeStarFn describes.
 type Module interface {
 	Doc() string
+	Bindings() StarDict
 }
 
 type HasStarTypes interface {
@@ -71,7 +67,7 @@ func (m *Modules) GetModule(moduleName string) (Module, bool) {
 }
 
 type moduleFunc struct {
-	fn        func(s *Session, l *slog.Logger) StarDict
+	fn        func() StarDict
 	doc       string
 	starTypes []StarType
 }
@@ -84,12 +80,11 @@ func (mf *moduleFunc) StarTypes() []StarType {
 	return mf.starTypes
 }
 
-func (mf *moduleFunc) ToStarDict(s *Session, l *slog.Logger) StarDict {
-	return mf.fn(s, l)
+func (mf *moduleFunc) Bindings() StarDict {
+	return mf.fn()
 }
 
-// ModuleFunc makes a test module whose functions are built again for each session.
-// TODO: Delete it together with sessionModule. A new test module has Bindings.
-func ModuleFunc(doc string, fn func(s *Session, l *slog.Logger) StarDict, starTypes ...StarType) Module {
+// ModuleFunc makes a module from a function that returns its bindings.
+func ModuleFunc(doc string, fn func() StarDict, starTypes ...StarType) Module {
 	return &moduleFunc{fn: fn, doc: doc, starTypes: starTypes}
 }

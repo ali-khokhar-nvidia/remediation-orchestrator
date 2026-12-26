@@ -6,7 +6,6 @@ package orchestration
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -85,7 +84,7 @@ func factRuntime(t *testing.T) *scriptrt.Runtime {
 		}
 		options = append(options, scriptrt.WithModule(provider.source, scriptrt.ModuleFunc(
 			"Test provider facts.",
-			func(*scriptrt.Session, *slog.Logger) scriptrt.StarDict {
+			func() scriptrt.StarDict {
 				return scriptrt.StarDict{
 					"facts": scriptrt.MakeStarValue("Published fact selectors.", catalog),
 				}

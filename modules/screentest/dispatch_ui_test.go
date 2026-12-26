@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -31,9 +30,7 @@ func registeredDispatchScript(t *testing.T) (*scriptrt.Runtime, *mockstore.MockS
 	registrationModule := &Module{config: &ModuleConfig{}}
 	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(registrationModule.Doc(), func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-			return registrationModule.Bindings()
-		}, registrationModule.StarTypes()...)),
+		scriptrt.WithModule("screentest", registrationModule),
 	))
 	mainStore := mockstore.NewMockStore(mockstore.MockStoreData{})
 	script, err := mainStore.AddNewScript(t.Context(), "dispatch.star", "def dispatch():\n    pass\n\nscreentest.validator(register_workflow(dispatch))\n", "test-user")

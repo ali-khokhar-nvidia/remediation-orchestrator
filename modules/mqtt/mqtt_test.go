@@ -6,7 +6,6 @@ package mqtt
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -85,13 +84,7 @@ func TestOnMachineStateRegisters(t *testing.T) {
 	m := &Module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("mqtt", scriptrt.ModuleFunc(
-			"mqtt module",
-			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.Bindings()
-			},
-			m.StarTypes()...,
-		)),
+		scriptrt.WithModule("mqtt", m),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 
@@ -205,13 +198,7 @@ func TestOnMachineStateRegistersAndRoutesAssignedFailures(t *testing.T) {
 	m := &Module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("mqtt", scriptrt.ModuleFunc(
-			"mqtt module",
-			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.Bindings()
-			},
-			m.StarTypes()...,
-		)),
+		scriptrt.WithModule("mqtt", m),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 

@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -673,7 +672,7 @@ func TestStarlarkAnalysisComplexTypes(t *testing.T) {
 	}
 
 	mockTestingModule := scriptrt.ModuleFunc("analysis_test",
-		func(s *scriptrt.Session, l *slog.Logger) scriptrt.StarDict {
+		func() scriptrt.StarDict {
 			return scriptrt.StarDict{
 				"get_custom_struct": scriptrt.MakeStarFn(
 					"Returns a mock Go struct based on name.",

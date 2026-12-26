@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"reflect"
 	"strings"
 	"sync"
@@ -113,13 +112,7 @@ func TestSendPipelineNotificationStarlarkDispatchesWithoutSlackSender(t *testing
 
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
-			m.Doc(),
-			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.Bindings()
-			},
-			m.StarTypes()...,
-		)),
+		scriptrt.WithModule("screentest", m),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
@@ -197,13 +190,7 @@ func TestSendPipelineNotificationsStarlarkDispatchesOneActivity(t *testing.T) {
 
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("screentest", scriptrt.ModuleFunc(
-			m.Doc(),
-			func(s *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.Bindings()
-			},
-			m.StarTypes()...,
-		)),
+		scriptrt.WithModule("screentest", m),
 	)
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := rt.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `

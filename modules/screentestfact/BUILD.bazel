@@ -55,6 +55,7 @@ go_test(
     deps = [
         "//modules",
         "//modules/orchestration",
+        "//modules/workflows",
         "//sdk/core",
         "//sdk/dbtest",
         "//sdk/identity",

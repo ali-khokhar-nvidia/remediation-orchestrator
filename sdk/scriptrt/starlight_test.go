@@ -6,7 +6,6 @@ package scriptrt
 import (
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"math/big"
 	"reflect"
 	"slices"
@@ -842,7 +841,7 @@ func TestRuntime_RequiredKeywordArguments(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var callCount int
 			rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-				WithModule("example", ModuleFunc("Example functions.", func(_ *Session, _ *slog.Logger) StarDict {
+				WithModule("example", ModuleFunc("Example functions.", func() StarDict {
 					return StarDict{
 						"combine": MakeStarFn(
 							"Combine three integers.",
@@ -894,7 +893,7 @@ func TestRuntime_RequiredKeywordArguments(t *testing.T) {
 }
 
 func TestNoneInATypedListIsAnError(t *testing.T) {
-	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Lists.", func(*Session, *slog.Logger) StarDict {
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Lists.", func() StarDict {
 		return StarDict{
 			"numbers": MakeStarFn("Takes numbers.", []Param{{Name: "n", Doc: "Numbers."}}, nil, func(*starlark.Thread, []float64) error { return nil }),
 			"values":  MakeStarFn("Takes values.", []Param{{Name: "v", Doc: "Values."}}, nil, func(*starlark.Thread, []any) error { return nil }),

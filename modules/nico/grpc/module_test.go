@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -335,7 +334,7 @@ func TestTypedRequestResolvesSecretsOnlyInsideActivity(t *testing.T) {
 	}
 	types := append([]scriptrt.StarType{scriptrt.MakeStarType(module.Doc(), module), common.StarlarkRetryPolicyType()}, module.StarTypes()...)
 	runtime := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
-		"Test NICo namespace.", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+		"Test NICo namespace.", func() scriptrt.StarDict {
 			return scriptrt.StarDict{"grpc": scriptrt.MakeStarValue(module.Doc(), module)}
 		}, types...,
 	))))
@@ -400,7 +399,7 @@ func newModuleRuntime(t *testing.T, module *Module) *scriptrt.Runtime {
 	t.Helper()
 	types := append([]scriptrt.StarType{scriptrt.MakeStarTypeWithName(module.Doc(), module, "nico.grpc"), common.StarlarkRetryPolicyType()}, module.StarTypes()...)
 	return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico", scriptrt.ModuleFunc(
-		"Module test namespace.", func(_ *scriptrt.Session, _ *slog.Logger) scriptrt.StarDict {
+		"Module test namespace.", func() scriptrt.StarDict {
 			return scriptrt.StarDict{"grpc": scriptrt.MakeStarValue(module.Doc(), module)}
 		}, types...,
 	))))

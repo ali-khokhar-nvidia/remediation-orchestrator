@@ -6,7 +6,6 @@ package firebird
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"reflect"
 	"strings"
 	"testing"
@@ -119,13 +118,7 @@ func TestMaintenancePollersPreserveCallbackPolicies(t *testing.T) {
 
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-			m.Doc(),
-			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.Bindings()
-			},
-			m.StarTypes()...,
-		)),
+		scriptrt.WithModule(ModuleName, m),
 	)
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	session, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
@@ -327,13 +320,7 @@ func TestOnMaintenanceEventRejectsAmbiguousSerializedWorkflowID(t *testing.T) {
 	m := &module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-			m.Doc(),
-			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.Bindings()
-			},
-			m.StarTypes()...,
-		)),
+		scriptrt.WithModule(ModuleName, m),
 	)
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
 	_, err := runtime.LoadScript(&scriptrt.Script{Name: "test.star", Contents: `
@@ -363,13 +350,7 @@ func TestOnMaintenanceEventRejectsInvalidSerializedWorkflowIDKey(t *testing.T) {
 	m := &module{}
 	modules := scriptrt.NewModules(
 		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule(ModuleName, scriptrt.ModuleFunc(
-			m.Doc(),
-			func(session *scriptrt.Session, logger *slog.Logger) scriptrt.StarDict {
-				return m.Bindings()
-			},
-			m.StarTypes()...,
-		)),
+		scriptrt.WithModule(ModuleName, m),
 	)
 	for _, test := range []struct {
 		name     string
