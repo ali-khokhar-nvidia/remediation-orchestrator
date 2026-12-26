@@ -51,8 +51,8 @@ import (
 // initialize sets up all the components of the environment
 func (env *Environment) initialize(clusterID, datacenterID string) error {
 	if env.Config.Services != nil {
-		if env.Config.MockDB || env.Config.TemporalServer != nil || env.Config.FastScheduling || env.Config.UseDynamicModuleLoading {
-			return fmt.Errorf("persistent services require static modules and cannot combine mock database or application-owned Temporal settings")
+		if env.Config.MockDB || env.Config.Database != nil || env.Config.TemporalServer != nil || env.Config.FastScheduling || env.Config.UseDynamicModuleLoading {
+			return fmt.Errorf("persistent services require static modules and cannot combine another database or application-owned Temporal settings")
 		}
 		release, err := env.Config.Services.acquire()
 		if err != nil {
@@ -159,6 +159,8 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 		var connectionURL string
 		if env.Config.Services != nil {
 			connectionURL = env.Config.Services.connectionURL
+		} else if env.Config.Database != nil {
+			connectionURL = env.Config.Database.ConnectionURL
 		} else {
 			pgConfig := env.Config.PostgreSQL
 			if pgConfig.TempDir == "" {

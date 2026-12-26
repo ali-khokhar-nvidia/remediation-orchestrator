@@ -8,6 +8,10 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -94,6 +98,66 @@ func TestNewMaestroTestDBIsOwnCopy(t *testing.T) {
 		if exists {
 			t.Errorf("the %s database has the first database's table", name)
 		}
+	}
+}
+
+func TestNewMaestroTestDBReusesDirectory(t *testing.T) {
+	var directories [2]string
+	for i := range directories {
+		// The subtest closes its database before the next one starts.
+		t.Run("", func(t *testing.T) {
+			pool := NewMaestroTestDB(t)
+			if err := pool.QueryRow(t.Context(), "SHOW data_directory").Scan(&directories[i]); err != nil {
+				t.Fatal(err)
+			}
+			var settings int
+			if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM pg_file_settings WHERE sourcefile LIKE '%auto.conf'").Scan(&settings); err != nil {
+				t.Fatal(err)
+			}
+			if settings != 0 {
+				t.Errorf("found %d settings from an earlier database", settings)
+			}
+			// These fail if an earlier database's changes are still there.
+			for _, statement := range []string{
+				"CREATE TABLE leftover AS SELECT repeat('x', 500) FROM generate_series(1, 20000)",
+				"CREATE ROLE leftover",
+				"CREATE DATABASE leftover",
+				"ALTER SYSTEM SET work_mem = '1MB'",
+				"DROP TABLE scripts CASCADE",
+			} {
+				if _, err := pool.Exec(t.Context(), statement); err != nil {
+					t.Fatalf("%s: %v", statement, err)
+				}
+			}
+		})
+	}
+	if directories[0] != directories[1] {
+		t.Errorf("the second database got %s, want the first one's %s", directories[1], directories[0])
+	}
+}
+
+// Bazel stops a test's process group when the test ends in any way, so a server
+// in that group can't outlive a test that crashed or timed out.
+func TestNewMaestroTestDBServerEndsWithTestProcess(t *testing.T) {
+	var directory string
+	if err := NewMaestroTestDB(t).QueryRow(t.Context(), "SHOW data_directory").Scan(&directory); err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(filepath.Join(directory, "postmaster.pid"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line, _, _ := strings.Cut(string(content), "\n")
+	pid, err := strconv.Atoi(line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := syscall.Getpgid(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if group != syscall.Getpgrp() {
+		t.Errorf("the server is in process group %d, want the test's group %d", group, syscall.Getpgrp())
 	}
 }
 

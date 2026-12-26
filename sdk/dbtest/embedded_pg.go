@@ -4,6 +4,7 @@
 package dbtest
 
 import (
+	"context"
 	"os"
 	"sync"
 	"testing"
@@ -18,15 +19,10 @@ var postgresPath string
 
 type TestPG = postgres.Instance
 
-// cachedTemplate prepares the Bazel-cached database once for the test process.
-var cachedTemplate = sync.OnceValues(func() (string, error) {
-	path, err := runfiles.Rlocation(cachedDBPath)
-	// Bazel removes TEST_TMPDIR, so without it nothing would remove the copy.
-	directory := os.Getenv("TEST_TMPDIR")
-	if err != nil || directory == "" {
-		return path, err
-	}
-	return postgres.CloneableTemplate(path, directory)
+// recycler serves every migrated database of the test process.
+var recycler = sync.OnceValues(func() (*postgres.Recycler, error) {
+	cfg, err := PostgresConfig(true)
+	return postgres.NewRecycler(cfg), err
 })
 
 // NewTestPostgres reuses the Bazel-cached, migrated database for Go tests.
@@ -46,7 +42,16 @@ func newTestPostgresInternal(t *testing.T, useCached bool) *TestPG {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pg, err := postgres.Start(t.Context(), cfg)
+	start := func(ctx context.Context) (*TestPG, error) { return postgres.Start(ctx, cfg) }
+	// Bazel removes TEST_TMPDIR, so without it nothing would remove the directories.
+	if cfg.TemplatePath != "" && cfg.TempDir != "" {
+		migrated, recyclerErr := recycler()
+		if recyclerErr != nil {
+			t.Fatal(recyclerErr)
+		}
+		start = migrated.Start
+	}
+	pg, err := start(t.Context())
 	if err != nil {
 		t.Fatalf("start PostgreSQL: %v", err)
 	}
@@ -66,7 +71,7 @@ func PostgresConfig(useCached bool) (postgres.Config, error) {
 	}
 	cfg := postgres.Config{BinariesPath: binaries, TempDir: os.Getenv("TEST_TMPDIR")}
 	if useCached && cachedDBPath != "" {
-		cfg.TemplatePath, err = cachedTemplate()
+		cfg.TemplatePath, err = runfiles.Rlocation(cachedDBPath)
 		if err != nil {
 			return postgres.Config{}, err
 		}

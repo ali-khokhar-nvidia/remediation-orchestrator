@@ -5,11 +5,11 @@
 
 package postgres
 
-// CloneableTemplate returns template, because only macOS clones it.
-func CloneableTemplate(template, _ string) (string, error) {
+// cloneableTemplate returns template, because only macOS clones it.
+func cloneableTemplate(template, _ string) (string, error) {
 	return template, nil
 }
 
-func cloneTemplate(_, _ string) (bool, error) {
+func clone(_, _ string) (bool, error) {
 	return false, nil
 }

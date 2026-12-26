@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/converter"
 
@@ -310,6 +311,34 @@ func TestCloseClosesConnectionsWithoutRequests(t *testing.T) {
 	defer conn.Close()
 	if err := env.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestEnvironmentBorrowsDatabase(t *testing.T) {
+	database := dbtest.NewTestPostgres(t)
+	env, err := New(t.Context(), slogt.New(t), Config{TestName: t.Name(), Database: database, TempDir: t.TempDir()})
+	if env != nil {
+		t.Cleanup(func() {
+			if closeErr := env.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
+		})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := env.Pool.Config().ConnString(); got != database.ConnectionURL {
+		t.Errorf("the environment uses %s, want %s", got, database.ConnectionURL)
+	}
+	if err = env.Close(); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(t.Context(), database.ConnectionURL)
+	if err != nil {
+		t.Fatalf("closing the environment stopped the borrowed database: %v", err)
+	}
+	if err = conn.Close(t.Context()); err != nil {
+		t.Error(err)
 	}
 }
 

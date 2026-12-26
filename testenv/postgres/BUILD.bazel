@@ -12,6 +12,7 @@ go_test(
     srcs = [
         "clone_darwin_test.go",
         "postgres_test.go",
+        "recycler_test.go",
     ],
     embed = [":postgres"],
     deps = select({
@@ -31,6 +32,7 @@ go_library(
         "clone_darwin.go",
         "clone_other.go",
         "postgres.go",
+        "recycler.go",
     ],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/testenv/postgres",
     visibility = ["//visibility:public"],
