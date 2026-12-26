@@ -264,7 +264,7 @@ func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
 			if param.Default == nil {
 				if t == reflect.TypeFor[*starlark.Function]() || isFunctionParam(t) || t == reflect.TypeFor[FuncOrValue]() {
 					param.Default = reflect.Zero(t).Interface()
-				} else if t != reflect.TypeFor[starlark.Callable]() {
+				} else {
 					return nil, fmt.Errorf("optional param %s must have a default value", param.Name)
 				}
 			} else if defaultType := reflect.TypeOf(param.Default); !defaultType.AssignableTo(t) {
@@ -396,7 +396,7 @@ func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
 //     none works with AllowOutsideWorkflow.
 //   - Use *Callback for functions registered during file evaluation and invoked later.
 //   - An optional Function or *Callback defaults to nil and accepts None.
-//   - Optional parameters must provide default values except for functions, FuncOrValue and starlark.Callable.
+//   - Optional parameters must provide default values except for functions and FuncOrValue.
 //     A default map or slice can only hold strings, numbers and bools, and each call gets its own
 //     copy. A default Starlark value is frozen. Any other default, such as a pointer, is the same one
 //     in every call, so the function must not change it.

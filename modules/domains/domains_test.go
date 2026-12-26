@@ -23,6 +23,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
@@ -269,9 +270,8 @@ func TestPerformOnDomain(t *testing.T) {
 
 			var performResult *PerformResult
 			testWorkflow := func(ctx workflow.Context) error {
-				t := &starlark.Thread{}
 				var err error
-				performResult, err = m.performOnDomain(ctx, t, "test-cluster", tc.hostname, testFn, tc.excludeTriggering, tc.timeout)
+				performResult, err = m.performOnDomain(ctx, "test-cluster", tc.hostname, testFn, tc.excludeTriggering, tc.timeout)
 				return err
 			}
 
@@ -459,15 +459,12 @@ func domainWorkflowExecution(workflowID, runID, tenantUUID string) *workflowpb.W
 	}
 }
 
-func makeTestCallable(permanentFails map[string]error, failUntilAttempt map[string]int) (starlark.Callable, *[]string) {
+func makeTestCallable(permanentFails map[string]error, failUntilAttempt map[string]int) (scriptrt.Function, *[]string) {
 	var succeeded []string
 	attempts := map[string]int{}
 
-	fn := starlark.NewBuiltin("test_fn", func(_ *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-		var nodeID string
-		if err := starlark.UnpackArgs(b.Name(), args, kwargs, "node_id", &nodeID); err != nil {
-			return nil, err
-		}
+	fn := func(_ workflow.Context, args ...any) (starlark.Value, error) {
+		nodeID := args[0].(string)
 		attempts[nodeID]++
 
 		if err, ok := permanentFails[nodeID]; ok {
@@ -478,7 +475,7 @@ func makeTestCallable(permanentFails map[string]error, failUntilAttempt map[stri
 		}
 		succeeded = append(succeeded, nodeID)
 		return starlark.None, nil
-	})
+	}
 
 	return fn, &succeeded
 }

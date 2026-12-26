@@ -24,7 +24,6 @@ go_library(
         "//sdk/tenantcontext",
         "//sdk/topology",
         "//sdk/worker",
-        "//third_party/starlark-go/starlark",
         "@com_github_google_uuid//:uuid",
         "@com_github_jackc_pgx_v5//:pgx",
         "@com_github_jackc_pgx_v5//pgxpool",
@@ -49,6 +48,7 @@ go_test(
     deps = [
         "//sdk/core",
         "//sdk/dbtest",
+        "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/tenant",
         "//sdk/tenantcontext",

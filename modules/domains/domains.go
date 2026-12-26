@@ -30,7 +30,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	topo "github.com/dsx-ai-factory/remediation-orchestrator/sdk/topology"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -264,11 +263,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "result", Doc: "PerformResult with succeeded and failed hostname lists."},
 			},
-			func(t *starlark.Thread, hostname string, fn starlark.Callable, excludeTriggering bool, timeoutStr string) (*PerformResult, error) {
-				ctx, ok := scriptrt.TemporalWorkflowContextFromThread(t)
-				if !ok {
-					return nil, fmt.Errorf("cannot call perform from outside temporal workflow")
-				}
+			func(ctx workflow.Context, hostname string, fn scriptrt.Function, excludeTriggering bool, timeoutStr string) (*PerformResult, error) {
 				timeout, err := time.ParseDuration(timeoutStr)
 				if err != nil {
 					return nil, fmt.Errorf("invalid timeout %q: %w", timeoutStr, err)
@@ -277,7 +272,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				if err != nil {
 					return nil, err
 				}
-				return m.performOnDomain(ctx, t, clusterID, hostname, fn, excludeTriggering, timeout)
+				return m.performOnDomain(ctx, clusterID, hostname, fn, excludeTriggering, timeout)
 			},
 		),
 
@@ -438,7 +433,7 @@ func (m *Module) resolveClusterID(ctx workflow.Context) (string, error) {
 	return clusterID, nil
 }
 
-func (m *Module) performOnDomain(ctx workflow.Context, t *starlark.Thread, clusterID, hostname string, fn starlark.Callable, excludeTriggering bool, timeout time.Duration) (*PerformResult, error) {
+func (m *Module) performOnDomain(ctx workflow.Context, clusterID, hostname string, fn scriptrt.Function, excludeTriggering bool, timeout time.Duration) (*PerformResult, error) {
 	logger := workflow.GetLogger(ctx)
 
 	result, err := m.getNodesInDomainFn(ctx, getNodesArgs{
@@ -461,14 +456,13 @@ func (m *Module) performOnDomain(ctx workflow.Context, t *starlark.Thread, clust
 	logger.Info("Performing operation on domain",
 		"triggering_hostname", hostname,
 		"total", total,
-		"fn", fn.Name(),
 		"exclude_triggering", excludeTriggering,
 		"timeout", timeout,
 	)
 
 	deadline := workflow.Now(ctx).Add(timeout)
 	var succeeded []string
-	failed := attemptOnNodes(t, fn, targets)
+	failed := attemptOnNodes(ctx, fn, targets)
 	for _, nodeID := range targets {
 		if !containsStr(failed, nodeID) {
 			succeeded = append(succeeded, nodeID)
@@ -487,7 +481,7 @@ func (m *Module) performOnDomain(ctx workflow.Context, t *starlark.Thread, clust
 			return nil, fmt.Errorf("interrupted while waiting to retry: %w", err)
 		}
 
-		stillFailed := attemptOnNodes(t, fn, failed)
+		stillFailed := attemptOnNodes(ctx, fn, failed)
 		for _, nodeID := range failed {
 			if !containsStr(stillFailed, nodeID) {
 				succeeded = append(succeeded, nodeID)
@@ -511,11 +505,10 @@ func (m *Module) performOnDomain(ctx workflow.Context, t *starlark.Thread, clust
 	return &PerformResult{Succeeded: succeeded, Failed: failed}, nil
 }
 
-func attemptOnNodes(t *starlark.Thread, fn starlark.Callable, nodes []string) []string {
+func attemptOnNodes(ctx workflow.Context, fn scriptrt.Function, nodes []string) []string {
 	var failed []string
 	for _, nodeID := range nodes {
-		args := starlark.Tuple{starlark.String(nodeID)}
-		if _, err := starlark.Call(t, fn, args, nil); err != nil {
+		if _, err := fn(ctx, nodeID); err != nil {
 			failed = append(failed, nodeID)
 		}
 	}

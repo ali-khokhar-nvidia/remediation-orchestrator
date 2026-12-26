@@ -137,7 +137,7 @@ Apply a function to each node in a domain. Retries failed nodes with exponential
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="hostname" type="string">Any hostname in the target domain. Used to look up which domain to operate on.</StarlarkParam>
-<StarlarkParam name="fn" type="callable">Function to apply to each node in the domain. Called once per node with the node's hostname.</StarlarkParam>
+<StarlarkParam name="fn" type="function">Function to apply to each node in the domain. Called once per node with the node's hostname.</StarlarkParam>
 <StarlarkParam name="exclude_triggering" type="bool" optional>If true, skip the triggering hostname.</StarlarkParam>
 <StarlarkParam name="timeout" type="string" optional>Max time to retry failed nodes (e.g., '10m', '30m'). Defaults to '10m'.</StarlarkParam>
 </StarlarkParams>
