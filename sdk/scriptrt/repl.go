@@ -211,7 +211,7 @@ func (s *REPLSession) constructBuiltIns() starlark.StringDict {
 	builtIns["err"] = starlark.NewBuiltin("err", makeErr)
 
 	// Add help() builtin for documentation
-	builtIns["help"] = MakeHelpBuiltin(s.rt)
+	builtIns["help"] = makeHelpBuiltin(s.rt)
 
 	return builtIns
 }

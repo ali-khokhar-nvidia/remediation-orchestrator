@@ -17,7 +17,6 @@ go_test(
         "//modules/command",
         "//modules/objectstore",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_temporal_go_sdk//client",
         "@io_temporal_go_sdk//testsuite",

@@ -6,11 +6,11 @@ package scriptworkflow
 import (
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func incidentHistoryGuard(ctx workflow.Context, _ string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
+func incidentHistoryGuard(ctx workflow.Context, _ string, _ starvalue.Tuple, _ []starvalue.Tuple, _ string) error {
 	if err := temporalutil.IncidentEscalation(ctx); err != nil {
 		return err
 	}

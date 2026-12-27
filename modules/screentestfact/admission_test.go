@@ -31,11 +31,11 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // Completion-wait events keep these fixtures independent of workflow scheduling order.
@@ -393,12 +393,12 @@ func TestScreenTestAdmissionBindings(t *testing.T) {
 				if callErr != nil {
 					return "", callErr
 				}
-				ids, ok := value.(starlark.Tuple)
+				ids, ok := value.(starvalue.Tuple)
 				if !ok || len(ids) != 2 {
 					return "", fmt.Errorf("callback returned %v, want workflow and run IDs", value)
 				}
-				workflowID, workflowOK := starlark.AsString(ids[0])
-				runID, runOK := starlark.AsString(ids[1])
+				workflowID, workflowOK := starvalue.AsString(ids[0])
+				runID, runOK := starvalue.AsString(ids[1])
 				last := launches[len(launches)-1]
 				if !workflowOK || !runOK || workflowID != last.WorkflowID || runID != last.RunID {
 					return "", fmt.Errorf("callback returned %v, want execution %s/%s", value, last.WorkflowID, last.RunID)

@@ -20,9 +20,9 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	knowledgestar "github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge/starlark"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const factWorkflowScript = `
@@ -194,7 +194,7 @@ def runtime_registration():
 		if err != nil {
 			return err
 		}
-		args, err := scriptrt.NewArgsFromMap(rt, fn.(*starlark.Function), nil)
+		args, err := scriptrt.NewArgsFromMap(rt, fn.(*starvalue.Function), nil)
 		if err != nil {
 			return err
 		}

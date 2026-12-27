@@ -14,12 +14,12 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/rest/gen"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
-func (c *Catalog) starValue(rt *scriptrt.Runtime, name string, s *Schema, v any) (starlark.Value, error) {
+func (c *Catalog) starValue(rt *scriptrt.Runtime, name string, s *Schema, v any) (starvalue.Value, error) {
 	if v == nil {
-		return starlark.None, nil
+		return starvalue.None, nil
 	}
 
 	if s != nil && s.Ref != "" {
@@ -42,7 +42,7 @@ func (c *Catalog) starValue(rt *scriptrt.Runtime, name string, s *Schema, v any)
 	}
 	switch v := v.(type) {
 	case []any:
-		values := make([]starlark.Value, len(v))
+		values := make([]starvalue.Value, len(v))
 		var itemSchema *Schema
 		if s != nil {
 			itemSchema = s.Items
@@ -56,12 +56,12 @@ func (c *Catalog) starValue(rt *scriptrt.Runtime, name string, s *Schema, v any)
 			values[i] = converted
 		}
 
-		result := starlark.NewList(values)
+		result := starvalue.NewList(values)
 
 		result.Freeze()
 		return result, nil
 	case map[string]any:
-		result := starlark.NewDict(len(v))
+		result := starvalue.NewDict(len(v))
 		var valueSchema *Schema
 		if s != nil {
 			valueSchema = s.Additional
@@ -72,7 +72,7 @@ func (c *Catalog) starValue(rt *scriptrt.Runtime, name string, s *Schema, v any)
 			if err != nil {
 				return nil, err
 			}
-			if err = result.SetKey(starlark.String(key), converted); err != nil {
+			if err = result.SetKey(starvalue.String(key), converted); err != nil {
 				return nil, err
 			}
 		}
@@ -82,35 +82,35 @@ func (c *Catalog) starValue(rt *scriptrt.Runtime, name string, s *Schema, v any)
 	case json.Number:
 		// The JSON decoder uses Number so 64-bit IDs and counters retain precision.
 		if n, ok := new(big.Int).SetString(string(v), 10); ok {
-			return starlark.MakeBigInt(n), nil
+			return starvalue.MakeBigInt(n), nil
 		}
 
 		f, err := v.Float64()
-		return starlark.Float(f), err
+		return starvalue.Float(f), err
 	default:
 		return scriptrt.MakeStarValue("", v).ToStarValue(rt, name)
 	}
 }
 
-func inputJSON(v starlark.Value) (any, error) {
+func inputJSON(v starvalue.Value) (any, error) {
 	switch v := v.(type) {
-	case starlark.NoneType:
+	case starvalue.NoneType:
 		return nil, nil
-	case starlark.String:
+	case starvalue.String:
 		return string(v), nil
-	case starlark.Bool:
+	case starvalue.Bool:
 		return bool(v), nil
-	case starlark.Int:
+	case starvalue.Int:
 		return json.Number(v.String()), nil
-	case starlark.Float:
+	case starvalue.Float:
 		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
 			return nil, fmt.Errorf("JSON numbers must be finite")
 		}
 		return float64(v), nil
-	case *starlark.Dict:
+	case *starvalue.Dict:
 		values := map[string]any{}
 		for _, item := range v.Items() {
-			key, ok := starlark.AsString(item[0])
+			key, ok := starvalue.AsString(item[0])
 			if !ok {
 				return nil, fmt.Errorf("JSON object keys must be strings")
 			}
@@ -122,11 +122,11 @@ func inputJSON(v starlark.Value) (any, error) {
 		}
 
 		return values, nil
-	case starlark.Iterable:
+	case starvalue.Iterable:
 		values := []any{}
 		iter := v.Iterate()
 		defer iter.Done()
-		var item starlark.Value
+		var item starvalue.Value
 		for iter.Next(&item) {
 			value, err := inputJSON(item)
 			if err != nil {

@@ -17,8 +17,8 @@ go_library(
     deps = [
         "//sdk/scriptrt",
         "//sdk/secrets",
+        "//sdk/starvalue",
         "//sdk/temporalutil",
-        "//third_party/starlark-go/starlark",
         "@io_temporal_go_sdk//temporal",
         "@io_temporal_go_sdk//workflow",
     ],
@@ -35,7 +35,7 @@ go_test(
     deps = [
         ":common",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_temporal_go_sdk//log",
         "@io_temporal_go_sdk//temporal",

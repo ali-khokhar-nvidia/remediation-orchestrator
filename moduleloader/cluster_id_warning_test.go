@@ -15,7 +15,6 @@ import (
 	_ "github.com/dsx-ai-factory/remediation-orchestrator/modules/noderegistry"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // The modules of a tenant's runtime are built with a logger that writes nothing, so
@@ -44,7 +43,7 @@ def run():
 		if err != nil {
 			return err
 		}
-		_, err = scriptrt.ExecuteFn(ctx, rt, run.(*starlark.Function), nil)
+		_, err = s.Execute(ctx, run, &scriptrt.Args{})
 		return err
 	})
 	if err := env.GetWorkflowError(); err != nil {

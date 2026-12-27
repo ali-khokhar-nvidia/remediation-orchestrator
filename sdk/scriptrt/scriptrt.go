@@ -58,11 +58,6 @@ var fileOptions = &syntax.FileOptions{
 	Recursion: true,
 }
 
-func TemporalWorkflowContextFromThread(t *starlark.Thread) (workflow.Context, bool) {
-	ctx := executionOf(t).ctx
-	return ctx, ctx != nil
-}
-
 type Runtime struct {
 	logger *slog.Logger
 
@@ -808,11 +803,6 @@ func limitSteps(t *starlark.Thread) {
 	}
 }
 
-func ExecuteFn(wctx workflow.Context, rt *Runtime, fn *starlark.Function, argsMap map[string]any) (*ExecuteHandle, error) {
-	return executeFn(starlark.Call, workflow.GetMetricsHandler(wctx), rt, fn, argsMap,
-		execution{ctx: wctx, logger: newScriptLogger(workflow.GetLogger(wctx), fn.Position().Filename())})
-}
-
 func executeFn(call starlarkCall, mh client.MetricsHandler, rt *Runtime, fn *starlark.Function, argsMap map[string]any, e execution) (*ExecuteHandle, error) {
 	fnArgs, err := NewArgsFromMap(rt, fn, argsMap)
 	if err != nil {
@@ -867,7 +857,7 @@ func callFn(call starlarkCall, mh client.MetricsHandler, rt *Runtime, fn *starla
 	if recovered.AsError() != nil {
 		// Record failures for panics during Starlark function execution
 		fnMetrics.Counter(MetricStarlarkFunctionCallsFailed).Inc(1)
-		return nil, fmt.Errorf("panic in scriptrt ExecuteFn: %w", recovered.AsError())
+		return nil, fmt.Errorf("panic in function %q: %w", fn.Name(), recovered.AsError())
 	}
 
 	if err != nil {

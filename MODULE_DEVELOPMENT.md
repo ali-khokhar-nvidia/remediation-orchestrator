@@ -31,9 +31,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlight/convert"
 
-	"go.starlark.net/starlark"
 	"go.temporal.io/sdk/workflow"
 )
 
@@ -110,7 +108,7 @@ Note the use of `temporalutil.RegisterActivity`, which registers the activity to
 
 ## Step 5: Implement `scriptrt.Module`
 
-Give the module a `Doc()` method and a `Bindings()` method that returns its functions. A runtime calls `Bindings()` when it loads the module, not for each script, and all its scripts use the same functions. A process can build several runtimes, such as one for each tenant. Each function lists what it needs, such as `workflow.Context`, and `scriptrt.MakeStarFn` describes what it can list. A module does not keep anything that belongs to one script or one run. Return it to the script instead. The script can pass it to the next call, or keep it with `globals`.
+Give the module a `Doc()` method and a `Bindings()` method that returns its functions. A runtime calls `Bindings()` when it loads the module, not for each script, and all its scripts use the same functions. A process can build several runtimes, such as one for each tenant. Each function lists what it needs, such as `workflow.Context`, and `scriptrt.MakeStarFn` describes what it can list. Starlark's values, such as `starvalue.String`, come from [sdk/starvalue](./sdk/starvalue/starvalue.go), because Bazel does not let a module import the `starlark` package. A module does not keep anything that belongs to one script or one run. Return it to the script instead. The script can pass it to the next call, or keep it with `globals`.
 
 See [example/module.go](./modules/example/module.go) for an example module.
 

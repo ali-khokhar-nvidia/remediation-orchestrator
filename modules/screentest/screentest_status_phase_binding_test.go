@@ -5,7 +5,6 @@ package screentest
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -21,7 +20,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/workflows"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type statusPhaseBindingCalls struct {
@@ -85,11 +83,7 @@ func runStatusPhaseStarlark(t *testing.T, body string, version *workflow.Version
 		if err != nil {
 			return err
 		}
-		fn, ok := value.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, err = scriptrt.ExecuteFn(ctx, rt, fn, nil)
+		_, err = session.Execute(ctx, value, &scriptrt.Args{})
 		return err
 	})
 	return calls, env.GetWorkflowError()

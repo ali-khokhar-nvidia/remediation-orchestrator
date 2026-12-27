@@ -18,9 +18,9 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/grpc/bindings"
 	gen "github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/grpc/gen"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -159,7 +159,7 @@ func (m *Module) methodFunction(binding methodBinding) any {
 		"nico.grpc."+binding.spec.Name,
 		m.catalog.Wrap(binding.spec.NewRequest()),
 		m.catalog.Wrap(binding.spec.NewResponse()),
-		func(ctx workflow.Context, request gen.Message, dataHall string, retry starlark.Value) (gen.Message, error) {
+		func(ctx workflow.Context, request gen.Message, dataHall string, retry starvalue.Value) (gen.Message, error) {
 			// Go permits conversion between wrappers with identical layouts, so
 			// the protobuf descriptor must still match this RPC's request.
 			actual := request.ProtobufMessage().ProtoReflect().Descriptor().FullName()
@@ -174,7 +174,7 @@ func (m *Module) methodFunction(binding methodBinding) any {
 
 // execute crosses the activity boundary using serialized fields rather
 // than wrapper objects, preserving activity-side secret resolution.
-func (m *Module) execute(ctx workflow.Context, binding methodBinding, request gen.Message, dataHall string, retry starlark.Value) (gen.Message, error) {
+func (m *Module) execute(ctx workflow.Context, binding methodBinding, request gen.Message, dataHall string, retry starvalue.Value) (gen.Message, error) {
 	executionOptions, err := common.ActivityOptionsFromStarlark(retry)
 	if err != nil {
 		return nil, err

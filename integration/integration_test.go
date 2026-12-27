@@ -24,11 +24,10 @@ import (
 	sdlog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
@@ -1053,9 +1052,9 @@ func (m *callableTestModule) Bindings() scriptrt.StarDict {
 				{Name: "cb", Doc: "A callable to call.", Optional: true},
 			},
 			[]scriptrt.Return{{Name: "result", Doc: "The result of the call or a default string."}},
-			func(ctx workflow.Context, cb scriptrt.Function) (starlark.Value, error) {
+			func(ctx workflow.Context, cb scriptrt.Function) (starvalue.Value, error) {
 				if cb == nil {
-					return starlark.String("nil callback received"), nil
+					return starvalue.String("nil callback received"), nil
 				}
 				// Call the provided function with no arguments
 				return cb(ctx)
@@ -1065,8 +1064,8 @@ func (m *callableTestModule) Bindings() scriptrt.StarDict {
 			"A simple Go function to be used as a callback.",
 			[]scriptrt.Param{},
 			[]scriptrt.Return{{Name: "result", Doc: "A fixed string."}},
-			func(thread *starlark.Thread) (starlark.Value, error) {
-				return starlark.String("go callback says hi"), nil
+			func() (starvalue.Value, error) {
+				return starvalue.String("go callback says hi"), nil
 			},
 		),
 	}
@@ -1133,7 +1132,7 @@ func TestMaestroKwargResultType(t *testing.T) {
 							{Name: "b", Doc: "Denominator"},
 						},
 						[]scriptrt.Return{{Name: "result", Doc: "The division result"}},
-						func(thread *starlark.Thread, a, b float64) (float64, error) {
+						func(a, b float64) (float64, error) {
 							if b == 0 {
 								return 0, fmt.Errorf("division by zero")
 							}
@@ -1146,7 +1145,7 @@ func TestMaestroKwargResultType(t *testing.T) {
 							{Name: "json_str", Doc: "JSON string to parse"},
 						},
 						[]scriptrt.Return{{Name: "result", Doc: "Parsed JSON as dict"}},
-						func(thread *starlark.Thread, jsonStr string) (map[string]interface{}, error) {
+						func(jsonStr string) (map[string]interface{}, error) {
 							var result map[string]interface{}
 							err := json.Unmarshal([]byte(jsonStr), &result)
 							if err != nil {
@@ -1161,7 +1160,7 @@ func TestMaestroKwargResultType(t *testing.T) {
 							{Name: "user_id", Doc: "User ID to fetch"},
 						},
 						[]scriptrt.Return{{Name: "user", Doc: "User data"}},
-						func(thread *starlark.Thread, userID int) (map[string]interface{}, error) {
+						func(userID int) (map[string]interface{}, error) {
 							// Simulate a user database
 							users := map[int]map[string]interface{}{
 								1: {"id": 1, "name": "Alice", "email": "alice@example.com"},

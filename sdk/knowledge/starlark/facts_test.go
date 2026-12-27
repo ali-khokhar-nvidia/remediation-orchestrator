@@ -13,7 +13,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func TestFactCatalogValidation(t *testing.T) {
@@ -76,7 +76,7 @@ func TestFactCatalogStarlark(t *testing.T) {
 				return scriptrt.StarDict{
 					"facts": scriptrt.MakeStarValue("Published selectors.", catalog),
 					"select_fact": scriptrt.MakeStarFn("Select a provider fact.", []scriptrt.Param{{Name: "fact", Doc: "Selected selector."}}, nil,
-						func(_ *starlark.Thread, value starlark.Value) error {
+						func(value starvalue.Value) error {
 							name, recovered, selectErr := FactFromStarValue(value)
 							if selectErr != nil {
 								return selectErr

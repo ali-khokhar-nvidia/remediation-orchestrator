@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/text/language"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func Test_ParseLanguage(t *testing.T) {
@@ -45,7 +45,7 @@ func Test_ParseLanguage(t *testing.T) {
 }
 
 func Test_StringifyTuple(t *testing.T) {
-	tuple := starlark.Tuple{starlark.String("Hello World!"), starlark.Float(12.24), starlark.MakeInt(101)}
+	tuple := starvalue.Tuple{starvalue.String("Hello World!"), starvalue.Float(12.24), starvalue.MakeInt(101)}
 
 	strOutput := stringifyTuple(tuple)
 
@@ -56,7 +56,7 @@ func Test_StringifyTuple(t *testing.T) {
 }
 
 func Test_StringifyTuple_Recursive(t *testing.T) {
-	tuple := starlark.Tuple{starlark.MakeInt(101), starlark.Tuple{starlark.MakeInt(202), starlark.Tuple{starlark.MakeInt(303)}}}
+	tuple := starvalue.Tuple{starvalue.MakeInt(101), starvalue.Tuple{starvalue.MakeInt(202), starvalue.Tuple{starvalue.MakeInt(303)}}}
 
 	strOutput := stringifyTuple(tuple)
 

@@ -27,10 +27,9 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 )
 
 func TestScreenTestRequestPollSchedule(t *testing.T) {
@@ -90,20 +89,23 @@ func TestValidateRegistration(t *testing.T) {
 func TestPrepareFactLaunchPassesFactToCallback(t *testing.T) {
 	m := &Module{}
 	rt := scriptrt.NewRuntime(slogt.New(t))
-	thread := &starlark.Thread{}
-	callbacks, err := starlark.ExecFileOptions(&syntax.FileOptions{}, thread, "callback.star", `
+	session, err := rt.LoadScript(&scriptrt.Script{Name: "callback.star", Contents: `
 def callback(fact):
     """Read the fact's tags.
 
     Args:
       fact: dict[string:any], Matched fact and its properties.
     """
-    return fact["properties"]["tag"]
-`, nil)
+    return str(fact["properties"]["tag"])
+`})
 	if err != nil {
 		t.Fatal(err)
 	}
-	callback := callbacks["callback"].(*starlark.Function)
+	global, err := session.GetGlobal("callback")
+	if err != nil {
+		t.Fatal(err)
+	}
+	callback := global.(*starvalue.Function)
 	observedAt := time.Date(2026, 11, 23, 10, 30, 0, 123456789, time.FixedZone("EST", -5*60*60))
 	for _, tc := range []struct {
 		source string
@@ -152,13 +154,12 @@ def callback(fact):
 			if err = json.Unmarshal(encoded, &received); err != nil {
 				t.Fatal(err)
 			}
-			positional, keyword, err := received.ToStarlarkTuple(rt)
+			returned, err := session.Execute(nil, callback, &received)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := starlark.Call(thread, callback, positional, keyword)
-			if wantTags := `["gpu", "local", "gpu"]`; err != nil || got.String() != wantTags {
-				t.Fatalf("callback returned %v, %v, want %s", got, err, wantTags)
+			if got, wantTags := returned.Value(), `["gpu", "local", "gpu"]`; got != wantTags {
+				t.Fatalf("callback returned %v, want %v", got, wantTags)
 			}
 		})
 	}
@@ -416,7 +417,7 @@ func TestGetRequestBindingReturnsTenantSettingsOrNone(t *testing.T) {
 			env.ExecuteWorkflow(func(ctx workflow.Context) (map[string]any, error) {
 				repl := scriptrt.NewREPLSession(rt, nil)
 				value, _, err := repl.Execute(tenantcontext.WithTenantUUID(ctx, tc.tenant), fmt.Sprintf("%s.get_request(%q)", ModuleName, tc.id))
-				if err != nil || value == starlark.None {
+				if err != nil || value == starvalue.None {
 					return nil, err
 				}
 				decoded, err := scriptrt.FromStarValue(value)

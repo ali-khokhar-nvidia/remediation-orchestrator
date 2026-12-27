@@ -22,12 +22,12 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
-func pollJSONValues(values ...starlark.Value) *starlark.List {
-	return starlark.NewList(values)
+func pollJSONValues(values ...starvalue.Value) *starvalue.List {
+	return starvalue.NewList(values)
 }
 
 func pollJSONString(value string) pollJSONTerminalValue {
@@ -161,14 +161,14 @@ func TestPollJSONActivityRetriesUntilTerminalResponse(t *testing.T) {
 			ctx,
 			server.URL,
 			[]string{"result", "state"},
-			pollJSONValues(starlark.String("done")),
+			pollJSONValues(starvalue.String("done")),
 			time.Minute,
 			nil,
 			"",
-			pollJSONValues(starlark.MakeInt(stdhttp.StatusTooManyRequests)),
+			pollJSONValues(starvalue.MakeInt(stdhttp.StatusTooManyRequests)),
 			&RetryPolicy{InitialInterval: time.Millisecond, BackoffCoefficient: 1, MaximumInterval: time.Millisecond, MaximumAttempts: 3},
 			[]string{"error", "category"},
-			pollJSONValues(starlark.String("permanent"), starlark.String("misconfigured")),
+			pollJSONValues(starvalue.String("permanent"), starvalue.String("misconfigured")),
 		)
 		return err
 	})
@@ -186,12 +186,12 @@ func TestPollJSONActivityRetriesUntilTerminalResponse(t *testing.T) {
 func TestPollJSONRetryableStatusNormalization(t *testing.T) {
 	tests := []struct {
 		name  string
-		value starlark.Value
+		value starvalue.Value
 		want  []int
 	}{
-		{name: "none", value: starlark.None},
+		{name: "none", value: starvalue.None},
 		{name: "empty list", value: pollJSONValues()},
-		{name: "status codes", value: pollJSONValues(starlark.MakeInt(429), starlark.MakeInt(503), starlark.MakeInt(429)), want: []int{429, 503, 429}},
+		{name: "status codes", value: pollJSONValues(starvalue.MakeInt(429), starvalue.MakeInt(503), starvalue.MakeInt(429)), want: []int{429, 503, 429}},
 	}
 
 	for _, tt := range tests {
@@ -214,36 +214,36 @@ func TestPollJSONRejectsInvalidArguments(t *testing.T) {
 		name                 string
 		url                  string
 		path                 []string
-		terminalValues       starlark.Value
+		terminalValues       starvalue.Value
 		maxDuration          time.Duration
-		retryableStatusCodes starlark.Value
+		retryableStatusCodes starvalue.Value
 		terminalErrorPath    []string
-		terminalErrorValues  starlark.Value
+		terminalErrorValues  starvalue.Value
 		wantMessage          string
 	}{
-		{name: "empty url", url: "", path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, wantMessage: "url must be an absolute HTTP or HTTPS URL"},
-		{name: "relative url", url: "/jobs", path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, wantMessage: "url must be an absolute HTTP or HTTPS URL"},
-		{name: "malformed url", url: "https://[::1", path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, wantMessage: "url must be an absolute HTTP or HTTPS URL"},
-		{name: "unsupported url scheme", url: "ftp://example.invalid/jobs", path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, wantMessage: "url must be an absolute HTTP or HTTPS URL"},
-		{name: "empty path", url: validURL, path: nil, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second},
-		{name: "empty path key", url: validURL, path: []string{""}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second},
-		{name: "terminal values not a list", url: validURL, path: []string{"state"}, terminalValues: starlark.Tuple{starlark.String("done")}, maxDuration: time.Second},
+		{name: "empty url", url: "", path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, wantMessage: "url must be an absolute HTTP or HTTPS URL"},
+		{name: "relative url", url: "/jobs", path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, wantMessage: "url must be an absolute HTTP or HTTPS URL"},
+		{name: "malformed url", url: "https://[::1", path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, wantMessage: "url must be an absolute HTTP or HTTPS URL"},
+		{name: "unsupported url scheme", url: "ftp://example.invalid/jobs", path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, wantMessage: "url must be an absolute HTTP or HTTPS URL"},
+		{name: "empty path", url: validURL, path: nil, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second},
+		{name: "empty path key", url: validURL, path: []string{""}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second},
+		{name: "terminal values not a list", url: validURL, path: []string{"state"}, terminalValues: starvalue.Tuple{starvalue.String("done")}, maxDuration: time.Second},
 		{name: "empty terminal values", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(), maxDuration: time.Second},
-		{name: "none terminal value", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.None), maxDuration: time.Second},
-		{name: "float terminal value", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.Float(1)), maxDuration: time.Second},
-		{name: "out of range terminal value", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.MakeUint64(math.MaxUint64)), maxDuration: time.Second},
-		{name: "nonpositive duration", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: 0},
-		{name: "retryable statuses not a list", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, retryableStatusCodes: starlark.Tuple{starlark.MakeInt(503)}, wantMessage: "retryable_status_codes must be a list"},
-		{name: "string retryable status", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starlark.String("503")), wantMessage: "must be an integer"},
-		{name: "boolean retryable status", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starlark.True), wantMessage: "must be an integer"},
-		{name: "float retryable status", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starlark.Float(503.5)), wantMessage: "must be an integer"},
-		{name: "retryable status below range", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starlark.MakeInt(99)), wantMessage: "must be a non-2xx HTTP status code"},
-		{name: "retryable 2xx status", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starlark.MakeInt(200)), wantMessage: "must be a non-2xx HTTP status code"},
-		{name: "retryable status above range", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starlark.MakeInt(600)), wantMessage: "must be a non-2xx HTTP status code"},
-		{name: "terminal error path without values", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, terminalErrorPath: []string{"error", "category"}, wantMessage: "must be provided together"},
-		{name: "terminal error values without path", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, terminalErrorValues: pollJSONValues(starlark.String("permanent")), wantMessage: "must be provided together"},
-		{name: "empty terminal error path key", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, terminalErrorPath: []string{"error", ""}, terminalErrorValues: pollJSONValues(starlark.String("permanent")), wantMessage: "must not contain an empty key"},
-		{name: "terminal error values not a list", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starlark.String("done")), maxDuration: time.Second, terminalErrorPath: []string{"error", "category"}, terminalErrorValues: starlark.Tuple{starlark.String("permanent")}, wantMessage: "terminal_error_values must be a list"},
+		{name: "none terminal value", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.None), maxDuration: time.Second},
+		{name: "float terminal value", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.Float(1)), maxDuration: time.Second},
+		{name: "out of range terminal value", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.MakeUint64(math.MaxUint64)), maxDuration: time.Second},
+		{name: "nonpositive duration", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: 0},
+		{name: "retryable statuses not a list", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, retryableStatusCodes: starvalue.Tuple{starvalue.MakeInt(503)}, wantMessage: "retryable_status_codes must be a list"},
+		{name: "string retryable status", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starvalue.String("503")), wantMessage: "must be an integer"},
+		{name: "boolean retryable status", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starvalue.True), wantMessage: "must be an integer"},
+		{name: "float retryable status", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starvalue.Float(503.5)), wantMessage: "must be an integer"},
+		{name: "retryable status below range", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starvalue.MakeInt(99)), wantMessage: "must be a non-2xx HTTP status code"},
+		{name: "retryable 2xx status", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starvalue.MakeInt(200)), wantMessage: "must be a non-2xx HTTP status code"},
+		{name: "retryable status above range", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, retryableStatusCodes: pollJSONValues(starvalue.MakeInt(600)), wantMessage: "must be a non-2xx HTTP status code"},
+		{name: "terminal error path without values", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, terminalErrorPath: []string{"error", "category"}, wantMessage: "must be provided together"},
+		{name: "terminal error values without path", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, terminalErrorValues: pollJSONValues(starvalue.String("permanent")), wantMessage: "must be provided together"},
+		{name: "empty terminal error path key", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, terminalErrorPath: []string{"error", ""}, terminalErrorValues: pollJSONValues(starvalue.String("permanent")), wantMessage: "must not contain an empty key"},
+		{name: "terminal error values not a list", url: validURL, path: []string{"state"}, terminalValues: pollJSONValues(starvalue.String("done")), maxDuration: time.Second, terminalErrorPath: []string{"error", "category"}, terminalErrorValues: starvalue.Tuple{starvalue.String("permanent")}, wantMessage: "terminal_error_values must be a list"},
 	}
 
 	for _, tt := range tests {
@@ -373,14 +373,14 @@ func TestPollJSONWorkflowOutcomes(t *testing.T) {
 					ctx,
 					"https://example.invalid",
 					[]string{"state"},
-					pollJSONValues(starlark.String("done")),
+					pollJSONValues(starvalue.String("done")),
 					time.Minute,
 					nil,
 					"",
-					starlark.None,
+					starvalue.None,
 					&RetryPolicy{MaximumAttempts: 1},
 					nil,
-					starlark.None,
+					starvalue.None,
 				)
 				return err
 			})

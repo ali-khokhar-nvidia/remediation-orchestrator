@@ -20,11 +20,11 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type FeatureFlagSignalCallback func(ctx workflow.Context, flagName string, enabled bool, flagChangeReason string)
@@ -404,7 +404,7 @@ func QueryAllAmbientFeatureFlags(ctx context.Context, temporalClient client.Clie
 }
 
 func CreateAmbientFeatureFlagHook() scriptrt.FunctionHook {
-	return func(ctx workflow.Context, functionName string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
+	return func(ctx workflow.Context, functionName string, _ starvalue.Tuple, _ []starvalue.Tuple, _ string) error {
 		var interceptorErr error
 		functionDisableFlagName := StarlarkFunctionNameToDisableFunctionFlag(functionName)
 		moduleDisableFlagName, isModuleFunc := StarlarkFunctionNameToDisableModuleFlag(functionName)

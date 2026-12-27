@@ -69,7 +69,6 @@ go_test(
         "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/tenantcontext",
-        "//third_party/starlark-go/starlark",
         "@com_github_firebird_dc_firebird_proto_contracts//gen/go",
         "@com_github_google_uuid//:uuid",
         "@com_github_neilotoole_slogt//:slogt",

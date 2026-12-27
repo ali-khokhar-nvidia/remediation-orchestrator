@@ -15,7 +15,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/auth/authz"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestAPIDocsRoutes(t *testing.T) {
@@ -68,7 +67,7 @@ func TestServeStarlarkDocsJSON(t *testing.T) {
 	if err := rt.LoadModules(scriptrt.NewModules(
 		scriptrt.WithModule("testmod", scriptrt.ModuleFunc("test module", func() scriptrt.StarDict {
 			return scriptrt.StarDict{
-				"do_thing": scriptrt.MakeStarFn("Does a thing.", []scriptrt.Param{}, []scriptrt.Return{}, func(t *starlark.Thread) error {
+				"do_thing": scriptrt.MakeStarFn("Does a thing.", []scriptrt.Param{}, []scriptrt.Return{}, func() error {
 					return nil
 				}),
 			}

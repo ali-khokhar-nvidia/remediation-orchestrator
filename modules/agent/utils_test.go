@@ -4,15 +4,18 @@
 package agent
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/neilotoole/slogt"
+
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func TestCreateParamBuiltin(t *testing.T) {
-	rt := scriptrt.NewRuntime(nil)
+	rt := scriptrt.NewRuntime(slogt.New(t))
 
 	tests := []struct {
 		name        string
@@ -92,15 +95,10 @@ func TestCreateParamBuiltin(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			paramBuiltin := scriptrt.MakeArgsFn(rt, "param", paramFn(tt.toolParams)).(starlark.Callable)
-
-			thread := &starlark.Thread{}
-			args := starlark.Tuple{
-				starlark.String(tt.callModule),
-				starlark.String(tt.callKey),
-			}
-
-			result, err := paramBuiltin.CallInternal(thread, args, nil)
+			result, _, err := scriptrt.NewREPLSession(rt, nil).Execute(nil,
+				fmt.Sprintf("param(%q, %q)", tt.callModule, tt.callKey),
+				scriptrt.WithExtraBuiltin("param", paramFn(tt.toolParams)),
+			)
 
 			if (err != nil) != tt.wantErr {
 				t.Errorf("param() error = %v, wantErr %v", err, tt.wantErr)
@@ -116,18 +114,18 @@ func TestCreateParamBuiltin(t *testing.T) {
 
 			switch want := tt.want.(type) {
 			case string:
-				got, ok := result.(starlark.String)
+				got, ok := result.(starvalue.String)
 				if !ok {
-					t.Errorf("param() returned %T, want starlark.String", result)
+					t.Errorf("param() returned %T, want a Starlark string", result)
 					return
 				}
 				if string(got) != want {
 					t.Errorf("param() = %v, want %v", string(got), want)
 				}
 			case int64:
-				got, ok := result.(starlark.Int)
+				got, ok := result.(starvalue.Int)
 				if !ok {
-					t.Errorf("param() returned %T, want starlark.Int", result)
+					t.Errorf("param() returned %T, want a Starlark int", result)
 					return
 				}
 				gotInt, _ := got.Int64()
@@ -135,9 +133,9 @@ func TestCreateParamBuiltin(t *testing.T) {
 					t.Errorf("param() = %v, want %v", gotInt, want)
 				}
 			case bool:
-				got, ok := result.(starlark.Bool)
+				got, ok := result.(starvalue.Bool)
 				if !ok {
-					t.Errorf("param() returned %T, want starlark.Bool", result)
+					t.Errorf("param() returned %T, want a Starlark bool", result)
 					return
 				}
 				if bool(got) != want {
@@ -149,54 +147,25 @@ func TestCreateParamBuiltin(t *testing.T) {
 }
 
 func TestCreateParamBuiltin_InvalidArgs(t *testing.T) {
-	rt := scriptrt.NewRuntime(nil)
-	paramBuiltin := scriptrt.MakeArgsFn(rt, "param", paramFn(map[string]map[string]any{
+	rt := scriptrt.NewRuntime(slogt.New(t))
+	param := scriptrt.WithExtraBuiltin("param", paramFn(map[string]map[string]any{
 		"test": {"key": "value"},
-	})).(starlark.Callable)
-
-	thread := &starlark.Thread{}
+	}))
 
 	tests := []struct {
 		name        string
-		args        starlark.Tuple
-		wantErr     bool
+		call        string
 		errContains string
 	}{
-		{
-			name:        "no arguments",
-			args:        starlark.Tuple{},
-			wantErr:     true,
-			errContains: "missing argument",
-		},
-		{
-			name: "one argument only",
-			args: starlark.Tuple{
-				starlark.String("module"),
-			},
-			wantErr:     true,
-			errContains: "missing argument",
-		},
-		{
-			name: "wrong argument types",
-			args: starlark.Tuple{
-				starlark.MakeInt(42),
-				starlark.String("key"),
-			},
-			wantErr:     true,
-			errContains: "got int",
-		},
+		{name: "no arguments", call: `param()`, errContains: "missing argument"},
+		{name: "one argument only", call: `param("module")`, errContains: "missing argument"},
+		{name: "wrong argument types", call: `param(42, "key")`, errContains: "got int"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := paramBuiltin.CallInternal(thread, tt.args, nil)
-
-			if (err != nil) != tt.wantErr {
-				t.Errorf("param() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-
-			if tt.wantErr && !strings.Contains(err.Error(), tt.errContains) {
+			_, _, err := scriptrt.NewREPLSession(rt, nil).Execute(nil, tt.call, param)
+			if err == nil || !strings.Contains(err.Error(), tt.errContains) {
 				t.Errorf("param() error = %v, want error containing %q", err, tt.errContains)
 			}
 		})

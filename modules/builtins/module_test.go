@@ -21,9 +21,9 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type logRecorder struct {
@@ -372,7 +372,7 @@ func TestIDFunctionPrints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repair := &scriptrt.Workflow{Name: "repair", Script: "repair.star", IDFn: idFn.(*starlark.Function)}
+	repair := &scriptrt.Workflow{Name: "repair", Script: "repair.star", IDFn: idFn.(*starvalue.Function)}
 
 	var suite testsuite.WorkflowTestSuite
 	suite.SetLogger(temporallog.NewStructuredLogger(logger))

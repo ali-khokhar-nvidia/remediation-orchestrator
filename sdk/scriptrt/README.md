@@ -21,13 +21,6 @@ Using `workflow.Go` from the Temporal SDK, the package ensures concurrency safet
 
 ArgTypes and `scriptrt.Args` are essential components of the `scriptrt` package, allowing for the definition, validation, and passing of arguments to Starlark functions from Go.
 
-### Load vs Exec Threads
-
-The `scriptrt` package uses two types of threads: the load thread and the exec thread.
-
-*   The load thread is responsible for loading the script and constructing the Starlark environment. This is used to differentiate between an out-of-band execution (i.e. executing activities outside of a temporal workflow) and execution within a workflow context.
-*   The exec thread is used to execute specific functions within the script within a temporal workflow.
-
 ## Usage
 
 To use the `scriptrt` package, you'll need to create a `Runtime` instance and generate a `Session` to load a Starlark script.
@@ -38,9 +31,10 @@ package main
 
 import (
     "log/slog"
+    "os"
 
-    "github.com/dsx-ai-factory/remediation-orchestrator"
     "github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+    "github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func main() {
@@ -54,13 +48,16 @@ def greet(name, age):
         name: string, The person's name.
         age: int, The person's age.
     """
-    print("Hello, {"+name+"}! You are "+age+" years old.")
+    print("Hello, %s! You are %d years old." % (name, age))
 `
 
-    modules := scriptrt.NewModules()
-    rt := scriptrt.NewRuntimeWithModules(logger, modules)
+    rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules())
 
     s, err := rt.LoadScript(&scriptrt.Script{Name: "example.star", Contents: script})
+    if err != nil {
+        logger.Error("failed to load script", "error", err)
+        return
+    }
 
     v, err := s.GetGlobal("greet")
     if err != nil {
@@ -68,15 +65,15 @@ def greet(name, age):
         return
     }
 
-    fn, ok := v.(*starlark.Function)
+    fn, ok := v.(*starvalue.Function)
     if !ok {
         logger.Error("greet is not a function")
         return
     }
 
-    args, err := scriptrt.NewArgsFromMap(fn, map[string]any{
+    args, err := scriptrt.NewArgsFromMap(rt, fn, map[string]any{
         "name": "John",
-        "age": 34,
+        "age":  34,
     })
     if err != nil {
         logger.Error("failed to create args", "error", err)

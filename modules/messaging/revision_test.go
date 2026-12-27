@@ -9,7 +9,7 @@ import (
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // TestRevisionHeaderUntypedNil pins that an untyped nil header value is
@@ -59,9 +59,9 @@ def copy_comment(rev):
 	if err != nil {
 		t.Fatal(err)
 	}
-	copyComment, ok := fn.(*starlark.Function)
+	copyComment, ok := fn.(*starvalue.Function)
 	if !ok {
-		t.Fatalf("copy_comment type = %T, want *starlark.Function", fn)
+		t.Fatalf("copy_comment type = %T, want a Starlark function", fn)
 	}
 	file := scriptrt.NewFileWithSize("image.png", "test", "source-image", 42)
 	rev := Comment(SetContent(FormatText, "comment"), SetHeader("file_mapping", map[string]*scriptrt.File{

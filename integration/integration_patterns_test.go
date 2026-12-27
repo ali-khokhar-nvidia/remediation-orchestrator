@@ -13,7 +13,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/patterns"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func TestSequenceScript(t *testing.T) {
@@ -390,7 +390,7 @@ func (s *testSelectionEventSource) Attrs() scriptrt.StarDict {
 		"value": scriptrt.MakeStarFn("the value received from the signal", nil, []scriptrt.Return{
 			{Doc: "the value", Name: "value"},
 		},
-			func(t *starlark.Thread) (string, error) {
+			func() (string, error) {
 				return s.value, nil
 			}),
 	}
@@ -405,7 +405,7 @@ func (s *testSelectionEventSource) Hash() (uint32, error) {
 	//        lambda p: test_selection.when("test1"): "pass",
 	//    })
 
-	return starlark.String(fmt.Sprintf("%T:%s", s, s.name)).Hash()
+	return starvalue.String(fmt.Sprintf("%T:%s", s, s.name)).Hash()
 }
 
 func TestSwitchScript(t *testing.T) {

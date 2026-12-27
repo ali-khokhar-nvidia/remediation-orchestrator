@@ -15,9 +15,9 @@ go_library(
     deps = [
         "//modules",
         "//sdk/scriptrt",
+        "//sdk/starvalue",
         "//sdk/store",
         "//sdk/worker",
-        "//third_party/starlark-go/starlark",
     ],
 )
 

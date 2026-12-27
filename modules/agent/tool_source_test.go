@@ -19,8 +19,8 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const probeHelper = "def probe():\n    \"\"\"Probe.\"\"\"\n    return 'helper'\n"
@@ -92,14 +92,14 @@ func replParent(t *testing.T, source scriptrt.ScriptSource, commands ...string) 
 	return func(ctx workflow.Context) (string, error) {
 		ctx = scriptrt.WithRun(ctx, scriptrt.Run{})
 		session := scriptrt.NewREPLSession(rt, source)
-		var value starlark.Value
+		var value starvalue.Value
 		for _, command := range commands {
 			var err error
 			if value, _, err = session.Execute(ctx, command); err != nil {
 				return "", err
 			}
 		}
-		return record(ctx, string(value.(starlark.String)))
+		return record(ctx, string(value.(starvalue.String)))
 	}
 }
 
@@ -206,7 +206,7 @@ func TestTwoToolsCannotShareAName(t *testing.T) {
 func TestFunctionToolCallsAnInlineTool(t *testing.T) {
 	rt, _ := sourceRuntime(t)
 	script := scriptrt.NewREPLSession(rt, nil)
-	var caller starlark.Value
+	var caller starvalue.Value
 	for _, command := range []string{probeHelper, "def caller():\n    \"\"\"Caller.\"\"\"\n    return probe()\n", "caller"} {
 		var err error
 		if caller, _, err = script.Execute(nil, command); err != nil {
@@ -221,7 +221,7 @@ func TestFunctionToolCallsAnInlineTool(t *testing.T) {
 	if err := (&Module{}).preloadTools(nil, agent, tools); err != nil {
 		t.Fatal(err)
 	}
-	if got, _, err := agent.Execute(nil, "caller()"); err != nil || got != starlark.String("helper") {
+	if got, _, err := agent.Execute(nil, "caller()"); err != nil || got != starvalue.String("helper") {
 		t.Errorf("caller() = %v, %v, want the inline tool's value", got, err)
 	}
 }

@@ -20,10 +20,9 @@ import (
 	"go.temporal.io/sdk/contrib/opentelemetry"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
@@ -250,7 +249,7 @@ func (wr *WorkflowRunner) ResolveRuntime(ctx workflow.Context, ref tenant.Config
 
 // CreateFunctionCallMetricHook returns a FunctionHook that increments a counter per call.
 func CreateFunctionCallMetricHook() scriptrt.FunctionHook {
-	return func(ctx workflow.Context, functionName string, _ starlark.Tuple, _ []starlark.Tuple, _ string) error {
+	return func(ctx workflow.Context, functionName string, _ starvalue.Tuple, _ []starvalue.Tuple, _ string) error {
 		mh := workflow.GetMetricsHandler(ctx)
 		fnMetrics := mh.WithTags(map[string]string{"function": functionName})
 		fnMetrics.Counter(scriptrt.MetricStarlarkFunctionCallsTotal).Inc(1)
@@ -261,7 +260,7 @@ func CreateFunctionCallMetricHook() scriptrt.FunctionHook {
 // CreateFunctionErrorMetricHook returns a FunctionReturnHook that increments a counter when an error occurs.
 // This includes errors that are returned to the starlark scripts wrapped in Result objects when the caller sets use_result=True.
 func CreateFunctionErrorMetricHook() scriptrt.FunctionReturnHook {
-	return func(ctx workflow.Context, functionName string, result starlark.Value, callErr error) {
+	return func(ctx workflow.Context, functionName string, result starvalue.Value, callErr error) {
 		useResult := "false"
 		if callErr == nil {
 			if wrappedResult, ok := result.(*scriptrt.Result); !ok || !wrappedResult.IsErr() {
@@ -875,7 +874,7 @@ func (wr *WorkflowRunner) GetScriptWorkflowDefinition() func(ctx workflow.Contex
 }
 
 // queryHandler executes the Starlark query function.
-func queryHandler(ctx workflow.Context, s *scriptrt.Session, fn *starlark.Function, args *core.ScriptWorkflowArgs) (any, error) {
+func queryHandler(ctx workflow.Context, s *scriptrt.Session, fn *starvalue.Function, args *core.ScriptWorkflowArgs) (any, error) {
 	// Note: Query handlers cannot execute activities or start child workflows.
 	// Hooks likely don't make sense or aren't easily applicable here as query handlers
 	// run in a different context. We execute without hooks.
@@ -890,7 +889,7 @@ func queryHandler(ctx workflow.Context, s *scriptrt.Session, fn *starlark.Functi
 	return validateAndFormatReturnValue(res.Value(), fn)
 }
 
-func validateAndFormatReturnValue(goValue any, fn *starlark.Function) (any, error) {
+func validateAndFormatReturnValue(goValue any, fn *starvalue.Function) (any, error) {
 	returnType := scriptrt.ParseReturnType(fn)
 
 	if returnType != "" {

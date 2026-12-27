@@ -11,8 +11,8 @@ import (
 	"go.temporal.io/sdk/temporal"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // RetryPolicy configures Temporal retries for one NICo activity.
@@ -59,12 +59,12 @@ func NewRetryPolicy(
 }
 
 // NewRetryPolicyFromStarlark converts a Starlark retry policy value.
-func NewRetryPolicyFromStarlark(value starlark.Value) (*RetryPolicy, error) {
+func NewRetryPolicyFromStarlark(value starvalue.Value) (*RetryPolicy, error) {
 	if value == nil {
 		return nil, fmt.Errorf("nico: retry policy value cannot be nil")
 	}
 	// None intentionally represents an omitted optional retry policy.
-	if value == starlark.None {
+	if value == starvalue.None {
 		return nil, nil
 	}
 
@@ -102,7 +102,7 @@ func (p *RetryPolicy) Attrs() scriptrt.StarDict {
 
 // ActivityOptionsFromStarlark leaves registration defaults intact for an omitted
 // retry policy and otherwise applies the caller's policy to this activity only.
-func ActivityOptionsFromStarlark(retry starlark.Value) ([]temporalutil.ActivityOption, error) {
+func ActivityOptionsFromStarlark(retry starvalue.Value) ([]temporalutil.ActivityOption, error) {
 	policy, err := NewRetryPolicyFromStarlark(retry)
 	if err != nil {
 		return nil, err
@@ -122,7 +122,7 @@ func StarlarkRetryPolicyParam() scriptrt.Param {
 		Name:     "retry",
 		Doc:      "Temporal activity retry policy. None disables automatic retries.",
 		Optional: true,
-		Default:  starlark.None,
+		Default:  starvalue.None,
 	}
 }
 

@@ -11,7 +11,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // TimeoutEventSource fires after a specified duration. Use with Select()
@@ -37,7 +37,7 @@ func (s *TimeoutEventSource) Attrs() scriptrt.StarDict {
 }
 
 func (s *TimeoutEventSource) Hash() (uint32, error) {
-	return starlark.String(fmt.Sprintf("timeout:%s", s.duration)).Hash()
+	return starvalue.String(fmt.Sprintf("timeout:%s", s.duration)).Hash()
 }
 
 // DeadlineEventSource fires at a fixed point in time. The timer is started
@@ -57,7 +57,7 @@ func (s *DeadlineEventSource) Attrs() scriptrt.StarDict {
 }
 
 func (s *DeadlineEventSource) Hash() (uint32, error) {
-	return starlark.String(s.id).Hash()
+	return starvalue.String(s.id).Hash()
 }
 
 func (m *Module) timeoutAttrs() scriptrt.StarDict {

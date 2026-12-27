@@ -14,8 +14,8 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starlarkutil"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
 )
 
@@ -75,9 +75,9 @@ func (mod *Module) removeCodeBlockFromResponse(response string) string {
 }
 
 // choose is the function `choose(choice, description)` of the agent's code.
-func choose(args starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
+func choose(args starvalue.Tuple, kwargs []starvalue.Tuple) (any, error) {
 	var choice, description string
-	if err := starlark.UnpackArgs("choose", args, kwargs, "choice", &choice, "description", &description); err != nil {
+	if err := starvalue.UnpackArgs("choose", args, kwargs, "choice", &choice, "description", &description); err != nil {
 		return nil, err
 	}
 
@@ -87,7 +87,7 @@ func choose(args starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
 	}, nil
 }
 
-func extractChoiceFromValue(val starlark.Value) *ChoiceResult {
+func extractChoiceFromValue(val starvalue.Value) *ChoiceResult {
 	if choiceResult, ok := val.(*ChoiceResult); ok {
 		return choiceResult
 	}
@@ -96,9 +96,9 @@ func extractChoiceFromValue(val starlark.Value) *ChoiceResult {
 
 // paramFn returns the function `param(module, key)` of the agent's code.
 func paramFn(toolParamsMap map[string]map[string]any) scriptrt.ArgsFn {
-	return func(argsT starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
+	return func(argsT starvalue.Tuple, kwargs []starvalue.Tuple) (any, error) {
 		var modName, key string
-		if err := starlark.UnpackArgs("param", argsT, kwargs, "module", &modName, "key", &key); err != nil {
+		if err := starvalue.UnpackArgs("param", argsT, kwargs, "module", &modName, "key", &key); err != nil {
 			return nil, err
 		}
 		modKV, ok := toolParamsMap[modName]
@@ -312,26 +312,26 @@ func buildAndValidateAllTools(tools []interface{}, toolParams map[string]map[str
 
 	// The agent loads tools one by one, and a function can call a tool that is given as text.
 	var inlineTools, functionTools []ToolDefinition
-	var functions []*starlark.Function // of functionTools
+	var functions []*starvalue.Function // of functionTools
 
 	for i, item := range tools {
 		var toolName string
 		var approvalRequired, hasSource bool
 		var source string
-		var fn *starlark.Function
+		var fn *starvalue.Function
 
 		switch v := item.(type) {
 		case string:
 			toolName = v
 
-		case *starlark.Function:
+		case *starvalue.Function:
 			fn = v
 
 		case map[string]any:
 			switch tool := v["tool"].(type) {
 			case string:
 				toolName = tool
-			case *starlark.Function:
+			case *starvalue.Function:
 				fn = tool
 			case nil:
 				return nil, fmt.Errorf("tool dict at index %d has no tool under 'tool'", i)

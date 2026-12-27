@@ -29,12 +29,12 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/toposort"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // GetScript retrieves a script by its name from the Remediation Orchestrator instance.
@@ -408,7 +408,7 @@ func (env *Environment) RegisterExecuteFunctionWorkflow(clusterID, datacenterID 
 			return nil, fmt.Errorf("function %s not found in script %s", funcName, script.Name)
 		}
 
-		starlarkFn, ok := starlarkFnVal.(*starlark.Function)
+		starlarkFn, ok := starlarkFnVal.(*starvalue.Function)
 		if !ok {
 			return nil, fmt.Errorf("%s in script %s is not a Starlark function", funcName, script.Name)
 		}
@@ -448,7 +448,7 @@ func (env *Environment) RegisterExecuteFunctionWorkflow(clusterID, datacenterID 
 
 // recordCall records module function calls, which the runtime names
 // module.function. Replayed calls were recorded when they first ran.
-func (env *Environment) recordCall(ctx workflow.Context, name string, args starlark.Tuple, kwargs []starlark.Tuple, _ string) error {
+func (env *Environment) recordCall(ctx workflow.Context, name string, args starvalue.Tuple, kwargs []starvalue.Tuple, _ string) error {
 	// Mark before filtering calls or replay so builtin sleeps use the same branch.
 	markScriptSleepBranch(ctx)
 	module, _, ok := strings.Cut(name, ".")
@@ -470,7 +470,7 @@ func (env *Environment) recordCall(ctx workflow.Context, name string, args starl
 		call.Args[i] = value
 	}
 	for _, kwarg := range kwargs {
-		key, _ := starlark.AsString(kwarg[0])
+		key, _ := starvalue.AsString(kwarg[0])
 		value, err := scriptrt.FromStarValue(kwarg[1])
 		if err != nil {
 			return fmt.Errorf("record %s argument %s: %w", name, key, err)
@@ -537,7 +537,7 @@ func executeStarlarkFunction[T any](env *Environment, scriptName, funcName strin
 		return result, nil, fmt.Errorf("function %s not found in script %s", funcName, script.Name)
 	}
 
-	starlarkFn, ok := starlarkFnVal.(*starlark.Function)
+	starlarkFn, ok := starlarkFnVal.(*starvalue.Function)
 	if !ok {
 		return result, nil, fmt.Errorf("%s in script %s is not a Starlark function", funcName, script.Name)
 	}

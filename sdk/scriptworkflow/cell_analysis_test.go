@@ -10,19 +10,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // callHooks is a helper that fires both the pre- and post-call hooks on h,
 // simulating a successful function call.
 func callHooks(h *CellAnalysisHooks, fnName, position string) {
-	_ = h.PreCallHook(nil, fnName, starlark.Tuple{}, nil, position)
-	h.PostCallHook(nil, fnName, starlark.None, nil)
+	_ = h.PreCallHook(nil, fnName, starvalue.Tuple{}, nil, position)
+	h.PostCallHook(nil, fnName, starvalue.None, nil)
 }
 
 // callHooksWithError fires both hooks simulating a failing function call.
 func callHooksWithError(h *CellAnalysisHooks, fnName string, err error) {
-	_ = h.PreCallHook(nil, fnName, starlark.Tuple{}, nil, "")
+	_ = h.PreCallHook(nil, fnName, starvalue.Tuple{}, nil, "")
 	h.PostCallHook(nil, fnName, nil, err)
 }
 
@@ -97,8 +97,8 @@ func TestCellAnalysisHooks_DoesNotCaptureReturnValues(t *testing.T) {
 	h := NewCellAnalysisHooks()
 	result := strings.Repeat("x", 2_000_001)
 
-	_ = h.PreCallHook(nil, "list_nodes", starlark.Tuple{}, nil, "repl.star:1:1")
-	h.PostCallHook(nil, "list_nodes", starlark.String(result), nil)
+	_ = h.PreCallHook(nil, "list_nodes", starvalue.Tuple{}, nil, "repl.star:1:1")
+	h.PostCallHook(nil, "list_nodes", starvalue.String(result), nil)
 
 	eventsJSON, err := json.Marshal(h.Events())
 	if err != nil {

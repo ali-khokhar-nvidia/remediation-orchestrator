@@ -10,7 +10,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // Semaphore is a bounded concurrency token. Acquire a token by using
@@ -67,7 +67,7 @@ func (s *Semaphore) Attrs() scriptrt.StarDict {
 }
 
 func (s *Semaphore) Hash() (uint32, error) {
-	return starlark.String(s.id).Hash()
+	return starvalue.String(s.id).Hash()
 }
 
 func (m *Module) semaphoreAttrs() scriptrt.StarDict {

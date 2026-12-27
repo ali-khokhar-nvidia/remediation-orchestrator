@@ -15,10 +15,10 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestPersistEntrypointsSynchronizesWorkflowCatalog(t *testing.T) {
@@ -277,7 +277,7 @@ func testScheduleRegistrar(extra ...scriptrt.ModuleOptions) *scriptrt.Modules {
 						{Name: "fn", Doc: "The Starlark function to register."},
 					},
 					[]scriptrt.Return{},
-					func(d *scriptrt.Declarer, fn *starlark.Function) error {
+					func(d *scriptrt.Declarer, fn *starvalue.Function) error {
 						wf, err := d.Workflow(fn, nil, nil, nil, nil, 5)
 						if err != nil {
 							return err

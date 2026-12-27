@@ -18,10 +18,10 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/secrets"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	startime "github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/lib/time"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // httpFileSourceName is the FileSource identifier for files streamed from an
@@ -216,7 +216,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				retryParam(),
 			},
 			[]scriptrt.Return{{Name: "response", Doc: "Response with body and status_code."}},
-			func(ctx workflow.Context, url string, headers map[string]string, auth string, query map[string]any, urlBaseSecret string, querySecrets map[string]string, retry starlark.Value) (*Response, error) {
+			func(ctx workflow.Context, url string, headers map[string]string, auth string, query map[string]any, urlBaseSecret string, querySecrets map[string]string, retry starvalue.Value) (*Response, error) {
 				policy, err := retryPolicyFromStar(retry)
 				if err != nil {
 					return nil, err
@@ -241,9 +241,9 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "max_duration", Doc: "Positive maximum duration for all polling attempts."},
 				{Name: "headers", Doc: "Request headers (string to string).", Optional: true, Default: map[string]string{}},
 				{Name: "auth", Doc: "OAuth2 client-credentials profile name.", Optional: true, Default: ""},
-				{Name: "retryable_status_codes", Doc: "Non-2xx HTTP status codes that should continue polling.", Optional: true, Default: starlark.None},
+				{Name: "retryable_status_codes", Doc: "Non-2xx HTTP status codes that should continue polling.", Optional: true, Default: starvalue.None},
 				{Name: "terminal_error_path", Doc: "Optional JSON path inspected on otherwise retryable non-2xx responses.", Optional: true, Default: []string{}},
-				{Name: "terminal_error_values", Doc: "Values that return a matching non-2xx response instead of retrying it.", Optional: true, Default: starlark.None},
+				{Name: "terminal_error_values", Doc: "Values that return a matching non-2xx response instead of retrying it.", Optional: true, Default: starvalue.None},
 				retryParam(),
 			},
 			[]scriptrt.Return{
@@ -254,14 +254,14 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				ctx workflow.Context,
 				url string,
 				path []string,
-				terminalValues starlark.Value,
+				terminalValues starvalue.Value,
 				maxDuration time.Duration,
 				headers map[string]string,
 				auth string,
-				retryableStatusCodes starlark.Value,
+				retryableStatusCodes starvalue.Value,
 				terminalErrorPath []string,
-				terminalErrorValues starlark.Value,
-				retry starlark.Value,
+				terminalErrorValues starvalue.Value,
+				retry starvalue.Value,
 			) (*Response, string, error) {
 				policy, err := retryPolicyFromStar(retry)
 				if err != nil {
@@ -283,7 +283,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				retryParam(),
 			},
 			[]scriptrt.Return{{Name: "response", Doc: "Response with body and status_code."}},
-			func(ctx workflow.Context, url, body string, headers map[string]string, auth, contentType string, urlBaseSecret string, bodySecrets map[string]string, retry starlark.Value) (*Response, error) {
+			func(ctx workflow.Context, url, body string, headers map[string]string, auth, contentType string, urlBaseSecret string, bodySecrets map[string]string, retry starvalue.Value) (*Response, error) {
 				policy, err := retryPolicyFromStar(retry)
 				if err != nil {
 					return nil, err
@@ -307,7 +307,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "response", Doc: "Response of any HTTP status, or None when the activity failed before recording one."},
 				{Name: "error", Doc: "Empty when response is set; otherwise a safe ambiguous-request error."},
 			},
-			func(ctx workflow.Context, url, body string, headers map[string]string, auth, contentType string, urlBaseSecret string, bodySecrets map[string]string, retry starlark.Value) (*Response, string, error) {
+			func(ctx workflow.Context, url, body string, headers map[string]string, auth, contentType string, urlBaseSecret string, bodySecrets map[string]string, retry starvalue.Value) (*Response, string, error) {
 				policy, err := retryPolicyFromStar(retry)
 				if err != nil {
 					return nil, "", err
@@ -326,7 +326,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				retryParam(),
 			},
 			[]scriptrt.Return{{Name: "response", Doc: "Response with body and status_code."}},
-			func(ctx workflow.Context, url, body string, headers map[string]string, auth, contentType string, retry starlark.Value) (*Response, error) {
+			func(ctx workflow.Context, url, body string, headers map[string]string, auth, contentType string, retry starvalue.Value) (*Response, error) {
 				policy, err := retryPolicyFromStar(retry)
 				if err != nil {
 					return nil, err
@@ -352,7 +352,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				retryParam(),
 			},
 			[]scriptrt.Return{{Name: "response", Doc: "Response with body and status_code."}},
-			func(ctx workflow.Context, url, body string, headers map[string]string, auth, contentType string, retry starlark.Value) (*Response, error) {
+			func(ctx workflow.Context, url, body string, headers map[string]string, auth, contentType string, retry starvalue.Value) (*Response, error) {
 				policy, err := retryPolicyFromStar(retry)
 				if err != nil {
 					return nil, err
@@ -378,7 +378,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				retryParam(),
 			},
 			[]scriptrt.Return{{Name: "response", Doc: "Response with body and status_code."}},
-			func(ctx workflow.Context, url string, file *scriptrt.File, field string, headers map[string]string, auth string, retry starlark.Value) (*Response, error) {
+			func(ctx workflow.Context, url string, file *scriptrt.File, field string, headers map[string]string, auth string, retry starvalue.Value) (*Response, error) {
 				policy, err := retryPolicyFromStar(retry)
 				if err != nil {
 					return nil, err

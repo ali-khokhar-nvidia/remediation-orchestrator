@@ -11,7 +11,7 @@ import (
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 const healthDurablePackage = "maestro/modules/runbooks"
@@ -96,7 +96,7 @@ func TestHostHealthTriageIdentity(t *testing.T) {
 			if star.Type() != "runbooks."+tc.name {
 				t.Fatalf("star type=%s", star.Type())
 			}
-			attrs := star.(starlark.HasAttrs)
+			attrs := star.(starvalue.HasAttrs)
 			wantAttrs := map[string][]string{"ResultsReport": {"category", "exit_code", "message", "result", "retryable", "test_output"}, "TestOutput": {"result", "result_type", "unknown"}, "TestOutputType": {"value"}}
 			names := attrs.AttrNames()
 			if !reflect.DeepEqual(names, wantAttrs[tc.name]) {

@@ -25,13 +25,13 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/pgxstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type scriptContextRecordingStore struct {
@@ -181,7 +181,7 @@ func TestExecuteIDFnOutsideWorkflow(t *testing.T) {
 		if globalErr != nil {
 			return nil, globalErr
 		}
-		handle, executeErr := (&scriptrt.Workflow{Script: "callback.star", IDFn: fn.(*starlark.Function)}).ExecuteIDFnOutsideWorkflow(ctx, &scriptrt.Args{})
+		handle, executeErr := (&scriptrt.Workflow{Script: "callback.star", IDFn: fn.(*starvalue.Function)}).ExecuteIDFnOutsideWorkflow(ctx, &scriptrt.Args{})
 		if executeErr != nil {
 			return nil, executeErr
 		}
@@ -246,7 +246,7 @@ func TestExecuteWorkflowDoesNotReloadTheEntrypointScript(t *testing.T) {
 						{Name: "id_fn", Doc: "The Starlark function that returns the workflow ID."},
 					},
 					[]scriptrt.Return{},
-					func(d *scriptrt.Declarer, fn, idFn *starlark.Function) error {
+					func(d *scriptrt.Declarer, fn, idFn *starvalue.Function) error {
 						wf, err := d.Workflow(fn, idFn, nil, nil, nil, 0)
 						if err != nil {
 							return err

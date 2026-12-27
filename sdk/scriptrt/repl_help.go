@@ -12,9 +12,9 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlarkstruct"
 )
 
-// MakeHelpBuiltin creates a help() builtin function for the REPL.
+// makeHelpBuiltin creates a help() builtin function for the REPL.
 // It provides documentation for modules and functions.
-func MakeHelpBuiltin(rt *Runtime) *starlark.Builtin {
+func makeHelpBuiltin(rt *Runtime) *starlark.Builtin {
 	return starlark.NewBuiltin("help", func(thread *starlark.Thread, fn *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 		if len(kwargs) > 0 {
 			return nil, fmt.Errorf("help() does not accept keyword arguments")

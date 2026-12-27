@@ -19,11 +19,11 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // mockErrorActivities implements nautobotActivities methods and always returns an error for testing failure cases.
@@ -276,7 +276,7 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("convert legacy locations scope to Starlark: %v", err)
 	}
-	if locations, ok := legacyLocations.(*starlark.List); !ok || locations.Len() != 0 {
+	if locations, ok := legacyLocations.(*starvalue.List); !ok || locations.Len() != 0 {
 		t.Fatalf("legacy Starlark locations = %v, want an empty list", legacyLocations)
 	}
 
@@ -351,12 +351,12 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 				if err != nil {
 					return fmt.Errorf("convert locations scope to Starlark: %w", err)
 				}
-				locationsList, ok := locationsValue.(*starlark.List)
+				locationsList, ok := locationsValue.(*starvalue.List)
 				if !ok || locationsList.Len() != len(tc.locations) {
 					return fmt.Errorf("Starlark locations = %v, want list of %d entries", locationsValue, len(tc.locations))
 				}
 				for i, location := range tc.locations {
-					if locationsList.Index(i) != starlark.String(location) {
+					if locationsList.Index(i) != starvalue.String(location) {
 						return fmt.Errorf("Starlark locations[%d] = %s, want %q", i, locationsList.Index(i), location)
 					}
 				}
@@ -364,12 +364,12 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 				if err != nil {
 					return fmt.Errorf("convert VLAN scope to Starlark: %w", err)
 				}
-				vlansList, ok := vlansValue.(*starlark.List)
+				vlansList, ok := vlansValue.(*starvalue.List)
 				if !ok || vlansList.Len() != len(tc.vlans) {
 					return fmt.Errorf("Starlark vlans = %v, want list of %d entries", vlansValue, len(tc.vlans))
 				}
 				for i, vlan := range tc.vlans {
-					if vlansList.Index(i) != starlark.String(vlan) {
+					if vlansList.Index(i) != starvalue.String(vlan) {
 						return fmt.Errorf("Starlark vlans[%d] = %s, want %q", i, vlansList.Index(i), vlan)
 					}
 				}

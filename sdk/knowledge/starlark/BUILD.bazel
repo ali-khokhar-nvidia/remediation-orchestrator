@@ -12,7 +12,7 @@ go_library(
     deps = [
         "//sdk/knowledge",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@com_github_google_uuid//:uuid",
     ],
 )
@@ -24,7 +24,7 @@ go_test(
     deps = [
         "//sdk/knowledge",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@com_github_google_uuid//:uuid",
         "@com_github_neilotoole_slogt//:slogt",
     ],

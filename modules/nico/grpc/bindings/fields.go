@@ -11,7 +11,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type messageField struct {
@@ -26,9 +26,9 @@ func (f *messageField) StarType(rt *scriptrt.Runtime) (string, error) {
 	return f.catalog.fieldType(rt, f.descriptor)
 }
 
-func (f *messageField) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.Value, error) {
+func (f *messageField) ToStarValue(rt *scriptrt.Runtime, name string) (starvalue.Value, error) {
 	if !f.present {
-		return starlark.None, nil
+		return starvalue.None, nil
 	}
 	return f.catalog.fieldValue(rt, name, f.descriptor, f.value)
 }
@@ -75,18 +75,18 @@ func (c *Catalog) fieldType(rt *scriptrt.Runtime, field protoreflect.FieldDescri
 
 // fieldValue keeps nested messages typed and traverses maps in sorted order
 // so inspecting a message remains deterministic inside a workflow.
-func (c *Catalog) fieldValue(rt *scriptrt.Runtime, name string, field protoreflect.FieldDescriptor, value protoreflect.Value) (starlark.Value, error) {
+func (c *Catalog) fieldValue(rt *scriptrt.Runtime, name string, field protoreflect.FieldDescriptor, value protoreflect.Value) (starvalue.Value, error) {
 	if field.IsList() {
 		list := value.List()
-		values := make([]starlark.Value, 0, list.Len())
+		values := make([]starvalue.Value, 0, list.Len())
 		for i := range list.Len() {
 			item, err := c.scalarValue(rt, name, field, list.Get(i))
 			if err != nil {
-				return starlark.None, err
+				return starvalue.None, err
 			}
 			values = append(values, item)
 		}
-		result := starlark.NewList(values)
+		result := starvalue.NewList(values)
 		result.Freeze()
 		return result, nil
 	}
@@ -100,18 +100,18 @@ func (c *Catalog) fieldValue(rt *scriptrt.Runtime, name string, field protorefle
 		slices.SortFunc(keys, func(a, b protoreflect.MapKey) int {
 			return strings.Compare(fmt.Sprint(a.Interface()), fmt.Sprint(b.Interface()))
 		})
-		dict := starlark.NewDict(len(keys))
+		dict := starvalue.NewDict(len(keys))
 		for _, key := range keys {
 			starKey, err := c.scalarValue(rt, name, field.MapKey(), key.Value())
 			if err != nil {
-				return starlark.None, err
+				return starvalue.None, err
 			}
 			starValue, err := c.scalarValue(rt, name, field.MapValue(), mapping.Get(key))
 			if err != nil {
-				return starlark.None, err
+				return starvalue.None, err
 			}
 			if err := dict.SetKey(starKey, starValue); err != nil {
-				return starlark.None, err
+				return starvalue.None, err
 			}
 		}
 		dict.Freeze()
@@ -120,13 +120,13 @@ func (c *Catalog) fieldValue(rt *scriptrt.Runtime, name string, field protorefle
 	return c.scalarValue(rt, name, field, value)
 }
 
-func (c *Catalog) scalarValue(rt *scriptrt.Runtime, name string, field protoreflect.FieldDescriptor, value protoreflect.Value) (starlark.Value, error) {
+func (c *Catalog) scalarValue(rt *scriptrt.Runtime, name string, field protoreflect.FieldDescriptor, value protoreflect.Value) (starvalue.Value, error) {
 	converted := value.Interface()
 	switch field.Kind() {
 	case protoreflect.MessageKind, protoreflect.GroupKind:
 		converted = c.Wrap(value.Message().Interface())
 	case protoreflect.BytesKind:
-		converted = starlark.Bytes(value.Bytes())
+		converted = starvalue.Bytes(value.Bytes())
 	case protoreflect.EnumKind:
 		converted = int32(value.Enum())
 		if enum := field.Enum().Values().ByNumber(value.Enum()); enum != nil {

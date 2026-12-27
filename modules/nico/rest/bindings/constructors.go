@@ -12,7 +12,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/rest/gen"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type constructor struct {
@@ -53,8 +53,8 @@ func (c *constructor) Params(_ *scriptrt.Runtime) ([]scriptrt.ArgType, error) {
 			Type:        c.catalog.typeName(field),
 			Doc:         field.Description,
 			Optional:    !slices.Contains(required, name),
-			Default:     starlark.None,
-			ReflectType: reflect.TypeFor[starlark.Value](),
+			Default:     starvalue.None,
+			ReflectType: reflect.TypeFor[starvalue.Value](),
 		})
 	}
 
@@ -69,13 +69,13 @@ func (c *constructor) MarshalJSON() ([]byte, error) {
 	return nil, fmt.Errorf("REST constructors cannot be serialized")
 }
 
-func (c *constructor) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.Value, error) {
-	return scriptrt.MakeArgsFn(rt, name, func(args starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
+func (c *constructor) ToStarValue(rt *scriptrt.Runtime, name string) (starvalue.Value, error) {
+	return scriptrt.MakeArgsFn(rt, name, func(args starvalue.Tuple, kwargs []starvalue.Tuple) (any, error) {
 		s := c.catalog.Schemas[c.name]
 		required := c.catalog.required(s)
 		names := c.parameterNames()
 
-		values := make([]starlark.Value, len(names))
+		values := make([]starvalue.Value, len(names))
 		unpack := make([]any, 0, len(names)*2)
 		for i, key := range names {
 			param := key
@@ -84,7 +84,7 @@ func (c *constructor) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.V
 			}
 			unpack = append(unpack, param, &values[i])
 		}
-		if err := starlark.UnpackArgs(name, args, kwargs, unpack...); err != nil {
+		if err := starvalue.UnpackArgs(name, args, kwargs, unpack...); err != nil {
 			return nil, err
 		}
 

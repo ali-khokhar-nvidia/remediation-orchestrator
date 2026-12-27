@@ -14,7 +14,6 @@ import (
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // buildRunbooksModuleRuntime constructs a Starlark runtime exposing the provided runbooks Module under the name "runbooks".
@@ -95,11 +94,7 @@ func TestPowerCycleNode_Starlark_PropagatesError_WhenFailOnErrorTrue(t *testing.
 		if err != nil {
 			return "", err
 		}
-		fn, ok := mainFn.(*starlark.Function)
-		if !ok {
-			return "", fmt.Errorf("main is not a function")
-		}
-		_, err = scriptrt.ExecuteFn(ctx, rt, fn, nil)
+		_, err = ses.Execute(ctx, mainFn, &scriptrt.Args{})
 		if err != nil {
 			return "", err
 		}
@@ -128,11 +123,7 @@ func TestPowerCycleNode_Starlark_NonFatal_WhenFailOnErrorFalse(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		fn, ok := mainFn.(*starlark.Function)
-		if !ok {
-			return nil, fmt.Errorf("main is not a function")
-		}
-		eh, err := scriptrt.ExecuteFn(ctx, rt, fn, nil)
+		eh, err := ses.Execute(ctx, mainFn, &scriptrt.Args{})
 		if err != nil {
 			return nil, err
 		}
@@ -172,11 +163,7 @@ func TestPowerResetNode_Starlark_NonFatal_WhenFailOnErrorFalse(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		fn, ok := mainFn.(*starlark.Function)
-		if !ok {
-			return nil, fmt.Errorf("main is not a function")
-		}
-		eh, err := scriptrt.ExecuteFn(ctx, rt, fn, nil)
+		eh, err := ses.Execute(ctx, mainFn, &scriptrt.Args{})
 		if err != nil {
 			return nil, err
 		}
@@ -223,11 +210,7 @@ func TestGPUReset_Starlark_NonFatalErrorIncludesMessage(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		fn, ok := mainFn.(*starlark.Function)
-		if !ok {
-			return nil, fmt.Errorf("main is not a function")
-		}
-		eh, err := scriptrt.ExecuteFn(ctx, rt, fn, nil)
+		eh, err := ses.Execute(ctx, mainFn, &scriptrt.Args{})
 		if err != nil {
 			return nil, err
 		}

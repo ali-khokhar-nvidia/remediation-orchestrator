@@ -27,6 +27,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
@@ -35,7 +36,6 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type fakeTemporalClient struct {
@@ -294,7 +294,7 @@ func workflowRegistration() scriptrt.ModuleOptions {
 				"Register a workflow.",
 				[]scriptrt.Param{{Name: "workflow_function", Doc: "The workflow function."}},
 				[]scriptrt.Return{},
-				func(d *scriptrt.Declarer, fn *starlark.Function) error {
+				func(d *scriptrt.Declarer, fn *starvalue.Function) error {
 					_, err := d.Workflow(fn, nil, nil, nil, nil, 0)
 					return err
 				},
@@ -1105,7 +1105,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 		return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
 			scriptrt.WithModule("tenantmod", scriptrt.ModuleFunc("draft config module", func() scriptrt.StarDict {
 				return scriptrt.StarDict{
-					"ping": scriptrt.MakeStarFn("ping", []scriptrt.Param{}, []scriptrt.Return{}, func(_ *starlark.Thread) error {
+					"ping": scriptrt.MakeStarFn("ping", []scriptrt.Param{}, []scriptrt.Return{}, func() error {
 						*pingCalled = true
 						return nil
 					}),

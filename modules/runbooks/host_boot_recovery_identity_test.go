@@ -13,8 +13,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/patterns"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 const bootDurablePackage = "maestro/modules/runbooks"
@@ -28,16 +27,16 @@ func TestHostBootRecoveryResultIdentity(t *testing.T) {
 	for _, tc := range []struct {
 		name, binding, payload string
 		result                 scriptrt.HasAttrs
-		attrs                  map[string]starlark.Value
+		attrs                  map[string]starvalue.Value
 	}{
-		{"WaitBootResult", "wait_boot", `{"Booted":true,"PostCode":"ready","StuckDetected":false}`, &WaitBootResult{Booted: true, PostCode: "ready"}, map[string]starlark.Value{"booted": starlark.Bool(true), "post_code": starlark.String("ready"), "stuck_detected": starlark.Bool(false)}},
-		{"WaitBootResult", "wait_boot", `{"Booted":false,"PostCode":"","StuckDetected":false}`, &WaitBootResult{}, map[string]starlark.Value{"booted": starlark.Bool(false), "post_code": starlark.String(""), "stuck_detected": starlark.Bool(false)}},
-		{"EnsureBootResult", "ensure_boot", `{"Booted":true,"PostCode":"ready","Attempts":2}`, &EnsureBootResult{Booted: true, PostCode: "ready", Attempts: 2}, map[string]starlark.Value{"booted": starlark.Bool(true), "post_code": starlark.String("ready"), "attempts": starlark.MakeInt(2)}},
-		{"EnsureBootResult", "ensure_boot", `{"Booted":false,"PostCode":"","Attempts":0}`, &EnsureBootResult{}, map[string]starlark.Value{"booted": starlark.Bool(false), "post_code": starlark.String(""), "attempts": starlark.MakeInt(0)}},
-		{"GracefulShutdownResult", "graceful_shutdown", `{"Initiated":true}`, &GracefulShutdownResult{Initiated: true}, map[string]starlark.Value{"initiated": starlark.Bool(true)}},
-		{"GracefulShutdownResult", "graceful_shutdown", `{"Initiated":false}`, &GracefulShutdownResult{}, map[string]starlark.Value{"initiated": starlark.Bool(false)}},
-		{"EnhancedPowerCycleResult", "enhanced_power_cycle", `{"Outcome":"PoweredOn","FailureReason":"LoginTimeout","InitialPowerState":"Off","FinalPowerState":"On","BootAttempts":1,"LoginAvailable":false,"Message":"test"}`, &EnhancedPowerCycleResult{Outcome: "PoweredOn", FailureReason: "LoginTimeout", InitialPowerState: "Off", FinalPowerState: "On", BootAttempts: 1, Message: "test"}, map[string]starlark.Value{"outcome": starlark.String("PoweredOn"), "failure_reason": starlark.String("LoginTimeout"), "initial_power_state": starlark.String("Off"), "final_power_state": starlark.String("On"), "boot_attempts": starlark.MakeInt(1), "login_available": starlark.Bool(false), "message": starlark.String("test")}},
-		{"EnhancedPowerCycleResult", "enhanced_power_cycle", `{"Outcome":"","FailureReason":"","InitialPowerState":"","FinalPowerState":"","BootAttempts":0,"LoginAvailable":false,"Message":""}`, &EnhancedPowerCycleResult{}, map[string]starlark.Value{"outcome": starlark.String(""), "failure_reason": starlark.String(""), "initial_power_state": starlark.String(""), "final_power_state": starlark.String(""), "boot_attempts": starlark.MakeInt(0), "login_available": starlark.Bool(false), "message": starlark.String("")}},
+		{"WaitBootResult", "wait_boot", `{"Booted":true,"PostCode":"ready","StuckDetected":false}`, &WaitBootResult{Booted: true, PostCode: "ready"}, map[string]starvalue.Value{"booted": starvalue.Bool(true), "post_code": starvalue.String("ready"), "stuck_detected": starvalue.Bool(false)}},
+		{"WaitBootResult", "wait_boot", `{"Booted":false,"PostCode":"","StuckDetected":false}`, &WaitBootResult{}, map[string]starvalue.Value{"booted": starvalue.Bool(false), "post_code": starvalue.String(""), "stuck_detected": starvalue.Bool(false)}},
+		{"EnsureBootResult", "ensure_boot", `{"Booted":true,"PostCode":"ready","Attempts":2}`, &EnsureBootResult{Booted: true, PostCode: "ready", Attempts: 2}, map[string]starvalue.Value{"booted": starvalue.Bool(true), "post_code": starvalue.String("ready"), "attempts": starvalue.MakeInt(2)}},
+		{"EnsureBootResult", "ensure_boot", `{"Booted":false,"PostCode":"","Attempts":0}`, &EnsureBootResult{}, map[string]starvalue.Value{"booted": starvalue.Bool(false), "post_code": starvalue.String(""), "attempts": starvalue.MakeInt(0)}},
+		{"GracefulShutdownResult", "graceful_shutdown", `{"Initiated":true}`, &GracefulShutdownResult{Initiated: true}, map[string]starvalue.Value{"initiated": starvalue.Bool(true)}},
+		{"GracefulShutdownResult", "graceful_shutdown", `{"Initiated":false}`, &GracefulShutdownResult{}, map[string]starvalue.Value{"initiated": starvalue.Bool(false)}},
+		{"EnhancedPowerCycleResult", "enhanced_power_cycle", `{"Outcome":"PoweredOn","FailureReason":"LoginTimeout","InitialPowerState":"Off","FinalPowerState":"On","BootAttempts":1,"LoginAvailable":false,"Message":"test"}`, &EnhancedPowerCycleResult{Outcome: "PoweredOn", FailureReason: "LoginTimeout", InitialPowerState: "Off", FinalPowerState: "On", BootAttempts: 1, Message: "test"}, map[string]starvalue.Value{"outcome": starvalue.String("PoweredOn"), "failure_reason": starvalue.String("LoginTimeout"), "initial_power_state": starvalue.String("Off"), "final_power_state": starvalue.String("On"), "boot_attempts": starvalue.MakeInt(1), "login_available": starvalue.Bool(false), "message": starvalue.String("test")}},
+		{"EnhancedPowerCycleResult", "enhanced_power_cycle", `{"Outcome":"","FailureReason":"","InitialPowerState":"","FinalPowerState":"","BootAttempts":0,"LoginAvailable":false,"Message":""}`, &EnhancedPowerCycleResult{}, map[string]starvalue.Value{"outcome": starvalue.String(""), "failure_reason": starvalue.String(""), "initial_power_state": starvalue.String(""), "final_power_state": starvalue.String(""), "boot_attempts": starvalue.MakeInt(0), "login_available": starvalue.Bool(false), "message": starvalue.String("")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			typ := reflect.TypeOf(tc.result)
@@ -117,15 +116,14 @@ func TestHostBootRecoveryResultIdentity(t *testing.T) {
 				if star.Type() != name || star.String() != name {
 					t.Errorf("type/string = %q/%q; want %q", star.Type(), star.String(), name)
 				}
-				thread := &starlark.Thread{Name: "identity"}
-				globals := starlark.StringDict{"result": star}
-				for _, expr := range []string{"type(result)", "str(result)", "repr(result)"} {
-					v, evalErr := starlark.EvalOptions(&syntax.FileOptions{}, thread, "identity.star", expr, globals)
-					if evalErr != nil || v != starlark.String(name) {
+				result := scriptrt.WithExtraBuiltin("result", func(starvalue.Tuple, []starvalue.Tuple) (any, error) { return tc.result, nil })
+				for _, expr := range []string{"type(result())", "str(result())", "repr(result())"} {
+					v, _, evalErr := scriptrt.NewREPLSession(rt, nil).Execute(nil, expr, result)
+					if evalErr != nil || v != starvalue.String(name) {
 						t.Errorf("%s = %v, %v", expr, v, evalErr)
 					}
 				}
-				attrs := star.(starlark.HasAttrs)
+				attrs := star.(starvalue.HasAttrs)
 				if len(attrs.AttrNames()) != len(tc.attrs) {
 					t.Fatalf("attributes = %v; want %v", attrs.AttrNames(), tc.attrs)
 				}

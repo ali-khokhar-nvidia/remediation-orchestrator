@@ -17,8 +17,8 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/patterns"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type WorkItem struct {
@@ -414,7 +414,7 @@ func (s *WorkItemCaseJQLEventSource) Attrs() scriptrt.StarDict {
 }
 
 func (s *WorkItemCaseJQLEventSource) Hash() (uint32, error) {
-	return starlark.String(fmt.Sprintf("%T:%s:%s:%s", s, s.workItem.ConnectionName, s.workItem.Key, s.jql)).Hash()
+	return starvalue.String(fmt.Sprintf("%T:%s:%s:%s", s, s.workItem.ConnectionName, s.workItem.Key, s.jql)).Hash()
 }
 
 // Activity execution methods for WorkItem

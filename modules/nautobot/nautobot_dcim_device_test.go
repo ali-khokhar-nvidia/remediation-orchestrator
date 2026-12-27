@@ -6,7 +6,7 @@ package nautobot
 import (
 	"testing"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func TestDcimDevice_Attrs(t *testing.T) {
@@ -36,9 +36,9 @@ func TestDcimDevice_Attrs(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ToStarValue failed: %v", err)
 			}
-			str, ok := starVal.(starlark.String)
+			str, ok := starVal.(starvalue.String)
 			if !ok {
-				t.Fatalf("expected starlark.String for key %s, got %T", tt.key, starVal)
+				t.Fatalf("expected a Starlark string for key %s, got %T", tt.key, starVal)
 			}
 			if string(str) != tt.expect {
 				t.Errorf("%s: got %q, want %q", tt.key, str, tt.expect)
@@ -51,9 +51,9 @@ func TestDcimDevice_Attrs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ToStarValue failed: %v", err)
 		}
-		lst, ok := starVal.(*starlark.List)
+		lst, ok := starVal.(*starvalue.List)
 		if !ok {
-			t.Fatalf("expected starlark.List for tags, got %T", starVal)
+			t.Fatalf("expected a Starlark list for tags, got %T", starVal)
 		}
 		expectTags := make([]string, len(testDcimDevice.Tags))
 		for i, tag := range testDcimDevice.Tags {
@@ -63,9 +63,9 @@ func TestDcimDevice_Attrs(t *testing.T) {
 			t.Fatalf("tags: got %d, want %d", lst.Len(), len(expectTags))
 		}
 		for i, want := range expectTags {
-			str, ok := lst.Index(i).(starlark.String)
+			str, ok := lst.Index(i).(starvalue.String)
 			if !ok {
-				t.Errorf("tags[%d]: expected starlark.String, got %T", i, lst.Index(i))
+				t.Errorf("tags[%d]: expected a Starlark string, got %T", i, lst.Index(i))
 				continue
 			}
 			if string(str) != want {

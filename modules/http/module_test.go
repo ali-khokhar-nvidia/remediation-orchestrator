@@ -20,7 +20,7 @@ import (
 	"go.temporal.io/sdk/testsuite"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func executeGet(t *testing.T, a *activities, args requestActivityArgs) (*Response, error) {
@@ -996,7 +996,7 @@ func TestModuleHTTPFunctionsAcceptRetryPolicy(t *testing.T) {
 		}
 
 		retry := params[len(params)-1]
-		if retry.Name != "retry" || retry.Type != "any" || !retry.Optional || retry.Default != starlark.None {
+		if retry.Name != "retry" || retry.Type != "any" || !retry.Optional || retry.Default != starvalue.None {
 			t.Errorf("%s retry parameter = %+v, want optional retry=None", name, retry)
 		}
 	}
@@ -1040,11 +1040,11 @@ func TestNewRetryPolicy(t *testing.T) {
 }
 
 func TestRetryPolicyFromStarPreservesBooleanCompatibility(t *testing.T) {
-	policy, err := retryPolicyFromStar(starlark.True)
+	policy, err := retryPolicyFromStar(starvalue.True)
 	if err != nil || policy != nil {
 		t.Fatalf("retryPolicyFromStar(True) = (%+v, %v), want (nil, nil)", policy, err)
 	}
-	policy, err = retryPolicyFromStar(starlark.False)
+	policy, err = retryPolicyFromStar(starvalue.False)
 	if err != nil || policy == nil || policy.MaximumAttempts != 1 {
 		t.Fatalf("retryPolicyFromStar(False) = (%+v, %v), want MaximumAttempts=1", policy, err)
 	}
@@ -1072,7 +1072,7 @@ assert(policy.non_retryable_error_types == ["http.PermanentError"])
 					"Fail the script unless the condition holds.",
 					[]scriptrt.Param{{Name: "condition", Doc: "The condition to check."}},
 					[]scriptrt.Return{},
-					func(_ *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}
@@ -1151,7 +1151,7 @@ assert(not "super-secret-body" in message)
 					"Return a Response with the given status and a secret body.",
 					[]scriptrt.Param{{Name: "status", Doc: "HTTP status code."}},
 					[]scriptrt.Return{{Name: "response", Doc: "The canned response."}},
-					func(_ *starlark.Thread, status int) (*Response, error) {
+					func(status int) (*Response, error) {
 						return &Response{StatusCode: status, Body: `{"detail":"super-secret-body"}`}, nil
 					},
 				),
@@ -1163,7 +1163,7 @@ assert(not "super-secret-body" in message)
 					"Fail the script unless the condition holds.",
 					[]scriptrt.Param{{Name: "condition", Doc: "The condition to check."}},
 					[]scriptrt.Return{},
-					func(_ *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}

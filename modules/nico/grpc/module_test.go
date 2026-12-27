@@ -30,8 +30,8 @@ import (
 	gen "github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/grpc/gen"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/secrets"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestNewModuleRegistersGeneratedUnaryMethods(t *testing.T) {
@@ -87,7 +87,7 @@ func TestNewModuleRegistersGeneratedUnaryMethods(t *testing.T) {
 			t.Errorf("%s data_hall parameter = %+v, expected optional data_hall=\"\"", name, dataHall)
 		}
 		retry := params[len(params)-1]
-		if retry.Name != "retry" || !retry.Optional || retry.Default != starlark.None {
+		if retry.Name != "retry" || !retry.Optional || retry.Default != starvalue.None {
 			t.Errorf("%s retry parameter = %+v, expected optional retry=None", name, retry)
 		}
 	}
@@ -360,7 +360,7 @@ func TestTypedRequestResolvesSecretsOnlyInsideActivity(t *testing.T) {
 		if err != nil {
 			return "", err
 		}
-		message, _ := starlark.AsString(result)
+		message, _ := starvalue.AsString(result)
 		return message, nil
 	})
 	if err := environment.GetWorkflowError(); err != nil {

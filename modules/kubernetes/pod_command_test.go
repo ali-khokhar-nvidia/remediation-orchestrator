@@ -1008,12 +1008,12 @@ func TestExecInPodBindingPropagatesTheKillOptions(t *testing.T) {
 			ModuleName, "exec_in_pod", nil, temporalutil.DefaultFastTimeout,
 		),
 	}
-	runtime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     handle = kubernetes.tenant_pod_handle("veracity", "veracity-home-0")
     kubernetes.exec_in_pod(handle, "true", maximum_attempts = 1, keep_descendants_alive = True)
 `)
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		return executeNodeMutationScript(ctx, runtime, session)
+		return executeNodeMutationScript(ctx, session)
 	})
 	if err := env.GetWorkflowError(); err == nil {
 		t.Fatal("workflow error = nil, want the activity's error after one attempt")

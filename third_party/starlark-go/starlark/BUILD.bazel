@@ -4,7 +4,15 @@
 load("@rules_go//go:def.bzl", "go_library")
 load("//rules/go:defs.bzl", "go_test")
 
-package(default_visibility = ["//visibility:public"])
+# Don't add modules here. They get the values from //sdk/starvalue, and the thread is only for what runs or describes scripts.
+package(default_visibility = [
+    "//docs/internal/starlarkreference:__pkg__",
+    "//sdk/scriptprepare:__pkg__",
+    "//sdk/scriptrt:__pkg__",
+    "//sdk/scripttest:__pkg__",
+    "//sdk/starvalue:__pkg__",
+    "//third_party/starlark-go:__subpackages__",
+])
 
 go_library(
     name = "starlark",

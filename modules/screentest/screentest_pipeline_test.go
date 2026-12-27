@@ -5,6 +5,7 @@ package screentest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -28,11 +29,11 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestPipelineEligibleNodesFilterStarlarkHelpers(t *testing.T) {
@@ -188,11 +189,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 
@@ -430,11 +427,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 
@@ -739,11 +732,7 @@ def main():
 		if getErr != nil {
 			return getErr
 		}
-		mainFn, ok := mainValue.(*starlark.Function)
-		if !ok {
-			return errors.New("main is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+		_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 		return executeErr
 	})
 
@@ -936,15 +925,24 @@ def _apply_transition_batch(transition_args, state_args, hostnames):
 		if getErr != nil {
 			return getErr
 		}
-		applyTransitionBatchFn, ok := applyTransitionBatch.(*starlark.Function)
-		if !ok {
-			return errors.New("_apply_transition_batch is not a Starlark function")
-		}
-		_, executeErr := scriptrt.ExecuteFn(ctx, rt, applyTransitionBatchFn, map[string]any{
+		args, argsErr := scriptrt.NewArgsFromMap(rt, applyTransitionBatch.(*starvalue.Function), map[string]any{
 			"transition_args": "transition",
 			"state_args":      "state",
 			"hostnames":       []string{"gpu-rack-B001-T01", "gpu-rack-b007-T01", "template10", "gpu-rack-B001-T01"},
 		})
+		if argsErr != nil {
+			return argsErr
+		}
+		// A callback gets its arguments as JSON.
+		encoded, argsErr := json.Marshal(args)
+		if argsErr != nil {
+			return argsErr
+		}
+		var received *scriptrt.Args
+		if argsErr = json.Unmarshal(encoded, &received); argsErr != nil {
+			return argsErr
+		}
+		_, executeErr := session.Execute(ctx, applyTransitionBatch, received)
 		return executeErr
 	})
 
@@ -1609,11 +1607,7 @@ def main():
 				if getErr != nil {
 					return getErr
 				}
-				mainFn, ok := mainValue.(*starlark.Function)
-				if !ok {
-					return errors.New("main is not a Starlark function")
-				}
-				_, executeErr := scriptrt.ExecuteFn(ctx, rt, mainFn, nil)
+				_, executeErr := session.Execute(ctx, mainValue, &scriptrt.Args{})
 				return executeErr
 			})
 

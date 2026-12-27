@@ -11,7 +11,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // RetryPolicy configures Temporal retries for one HTTP activity.
@@ -79,14 +79,14 @@ func (p *RetryPolicy) temporalPolicy() *temporal.RetryPolicy {
 	}
 }
 
-func retryPolicyFromStar(value starlark.Value) (*RetryPolicy, error) {
-	if value == nil || value == starlark.None {
+func retryPolicyFromStar(value starvalue.Value) (*RetryPolicy, error) {
+	if value == nil || value == starvalue.None {
 		return nil, nil
 	}
 
 	// The Boolean form predates configurable policies. Keep accepting it so a
 	// pinned script can replay after workers adopt the new module implementation.
-	if enabled, ok := value.(starlark.Bool); ok {
+	if enabled, ok := value.(starvalue.Bool); ok {
 		if bool(enabled) {
 			return nil, nil
 		}
@@ -109,6 +109,6 @@ func retryParam() scriptrt.Param {
 		Name:     "retry",
 		Doc:      "Temporal activity retry policy from http.retry_policy. None preserves the existing Remediation Orchestrator default. The legacy True/False form remains supported for compatibility.",
 		Optional: true,
-		Default:  starlark.None,
+		Default:  starvalue.None,
 	}
 }

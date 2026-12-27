@@ -137,7 +137,7 @@ func TestRuntime_ExecuteSimpleScriptWithModule(t *testing.T) {
 					"Some cool function.",
 					[]Param{},
 					[]Return{},
-					func(t *starlark.Thread) error {
+					func() error {
 						called = true
 						return nil
 					},
@@ -199,7 +199,7 @@ func TestStarFnRejectsInvalidInputs(t *testing.T) {
 		{"optional before required", []Param{{Name: "first", Doc: "First.", Optional: true, Default: ""}, param}, func(string, string) error { return nil }, "optional params must come after required params"},
 		{"wrong type of default", []Param{{Name: "value", Doc: "Value.", Optional: true, Default: 1}}, func(string) error { return nil }, "is not assignable to function param type string"},
 		{"optional without default", []Param{{Name: "value", Doc: "Value.", Optional: true}}, func(string) error { return nil }, "optional param value must have a default value"},
-		{"misplaced thread", []Param{param, {Name: "thread", Doc: "Thread."}}, func(string, *starlark.Thread) error { return nil }, "implicit parameter *starlark.Thread"},
+		{"misplaced context", []Param{param, {Name: "ctx", Doc: "Context."}}, func(string, workflow.Context) error { return nil }, "must precede script arguments"},
 		{"function outside a workflow", []Param{param}, func(Function) error { return nil }, "must list workflow.Context"},
 		{"function while loading", []Param{param}, func(*Declarer, Function) error { return nil }, "must list workflow.Context"},
 		{"dict outside a workflow", []Param{param}, func(Dict) error { return nil }, "must list workflow.Context"},
@@ -215,51 +215,41 @@ func TestStarFnRejectsInvalidInputs(t *testing.T) {
 }
 
 func TestStarFnIterableArguments(t *testing.T) {
-	for _, thread := range []bool{false, true} {
-		t.Run(fmt.Sprintf("thread=%t", thread), func(t *testing.T) {
-			calls := 0
-			process := func(items starlark.Iterable, fields starlark.IterableMapping) error {
-				calls++
-				return nil
+	calls := 0
+	fn := func(items starlark.Iterable, fields starlark.IterableMapping) error {
+		calls++
+		return nil
+	}
+	params := []Param{{Name: "items", Doc: "Items."}, {Name: "fields", Doc: "Fields."}}
+	optional := []Param{
+		{Name: "items", Doc: "Items.", Optional: true, Default: starlark.NewList(nil)},
+		{Name: "fields", Doc: "Fields.", Optional: true, Default: starlark.NewDict(0)},
+	}
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Example.", func() StarDict {
+		return StarDict{
+			"required": MakeStarFn("Process.", params, nil, fn),
+			"optional": MakeStarFn("Process.", optional, nil, fn),
+		}
+	}))))
+	for _, tc := range []struct{ script, want string }{
+		{"required([], {})", ""},
+		{"required(items=[], fields={})", ""},
+		{"optional()", ""},
+		{"optional(items=[], fields={})", ""},
+		{"required(True, {})", "expected type starlark.Iterable"},
+		{"required([], [])", "expected type starlark.IterableMapping"},
+		{"optional(items=True)", "expected type starlark.Iterable"},
+		{"optional(fields=[])", "expected type starlark.IterableMapping"},
+	} {
+		calls = 0
+		_, err := rt.LoadScript(&Script{Name: "args.star", Contents: tc.script})
+		if tc.want == "" {
+			if err != nil || calls != 1 {
+				t.Errorf("%s: calls=%d, err=%v", tc.script, calls, err)
 			}
-			var fn any = process
-			if thread {
-				fn = func(_ *starlark.Thread, items starlark.Iterable, fields starlark.IterableMapping) error {
-					return process(items, fields)
-				}
-			}
-			params := []Param{{Name: "items", Doc: "Items."}, {Name: "fields", Doc: "Fields."}}
-			optional := []Param{
-				{Name: "items", Doc: "Items.", Optional: true, Default: starlark.NewList(nil)},
-				{Name: "fields", Doc: "Fields.", Optional: true, Default: starlark.NewDict(0)},
-			}
-			rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Example.", func() StarDict {
-				return StarDict{
-					"required": MakeStarFn("Process.", params, nil, fn),
-					"optional": MakeStarFn("Process.", optional, nil, fn),
-				}
-			}))))
-			for _, tc := range []struct{ script, want string }{
-				{"required([], {})", ""},
-				{"required(items=[], fields={})", ""},
-				{"optional()", ""},
-				{"optional(items=[], fields={})", ""},
-				{"required(True, {})", "expected type starlark.Iterable"},
-				{"required([], [])", "expected type starlark.IterableMapping"},
-				{"optional(items=True)", "expected type starlark.Iterable"},
-				{"optional(fields=[])", "expected type starlark.IterableMapping"},
-			} {
-				calls = 0
-				_, err := rt.LoadScript(&Script{Name: "args.star", Contents: tc.script})
-				if tc.want == "" {
-					if err != nil || calls != 1 {
-						t.Errorf("%s: calls=%d, err=%v", tc.script, calls, err)
-					}
-				} else if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "panic") || calls != 0 {
-					t.Errorf("%s: calls=%d, err=%v, want argument error containing %q", tc.script, calls, err, tc.want)
-				}
-			}
-		})
+		} else if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "panic") || calls != 0 {
+			t.Errorf("%s: calls=%d, err=%v, want argument error containing %q", tc.script, calls, err, tc.want)
+		}
 	}
 }
 
@@ -390,51 +380,6 @@ def main():
 	}
 }
 
-func TestRuntime_ExecuteModuleFunctionWithWorkflowContextAndThread(t *testing.T) {
-	script := `
-def main():
-	example.coolfunc("value")
-`
-	called := false
-	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
-		WithModule("example", ModuleFunc("some module", func() StarDict {
-			return StarDict{
-				"coolfunc": MakeStarFn(
-					"Some cool function.",
-					[]Param{{Name: "value", Doc: "A value."}},
-					[]Return{},
-					func(ctx workflow.Context, thread *starlark.Thread, value string) error {
-						threadCtx, ok := TemporalWorkflowContextFromThread(thread)
-						if !ok || workflow.GetInfo(threadCtx).WorkflowExecution.ID != workflow.GetInfo(ctx).WorkflowExecution.ID {
-							return fmt.Errorf("function did not receive the current workflow context and thread")
-						}
-						called = value == "value"
-						return nil
-					},
-				),
-			}
-		})),
-	))
-
-	testSuite := &testsuite.WorkflowTestSuite{}
-	env := testSuite.NewTestWorkflowEnvironment()
-	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		ses, err := rt.LoadScript(&Script{Name: "test.star", Contents: script})
-		if err != nil {
-			return err
-		}
-		_, err = ses.Execute(ctx, ses.globals["main"], &Args{})
-		return err
-	})
-
-	if err := env.GetWorkflowError(); err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Fatal("function was not called")
-	}
-}
-
 func TestRuntime_NonexistentModuleStaticError(t *testing.T) {
 	script := `
 def entrypoint():
@@ -462,7 +407,7 @@ func TestRuntime_ExecuteFunctionCall(t *testing.T) {
 				{Name: "fn", Doc: "The function to register."},
 			},
 			[]Return{},
-			func(t *starlark.Thread, v *starlark.Function) error {
+			func(v *starlark.Function) error {
 				recordedF = v
 				return nil
 			},
@@ -474,7 +419,7 @@ func TestRuntime_ExecuteFunctionCall(t *testing.T) {
 				{Name: "s", Doc: "The string to print."},
 			},
 			[]Return{},
-			func(t *starlark.Thread, s string) error {
+			func(s string) error {
 				printVal = s
 				return nil
 			},
@@ -571,7 +516,7 @@ register(test_things)
 					{Name: "fn", Doc: "The function to register."},
 				},
 				[]Return{},
-				func(t *starlark.Thread, v *starlark.Function) error {
+				func(v *starlark.Function) error {
 					recordedF = v
 					return nil
 				},
@@ -583,7 +528,7 @@ register(test_things)
 					{Name: "b", Doc: "The second value."},
 				},
 				[]Return{},
-				func(t *starlark.Thread, a, b any) error {
+				func(a, b any) error {
 					if !reflect.DeepEqual(a, b) {
 						return fmt.Errorf("%v != %v", a, b)
 					}
@@ -596,7 +541,7 @@ register(test_things)
 				[]Return{
 					{Name: "things", Doc: "A list of things."},
 				},
-				func(t *starlark.Thread) (*ListIterator[*Thing], error) {
+				func() (*ListIterator[*Thing], error) {
 					var seq iter.Seq[*Thing] = func(yield func(*Thing) bool) {
 						for _, thing := range things {
 							if !yield(thing) {
@@ -613,7 +558,7 @@ register(test_things)
 					{Name: "things", Doc: "A list of things."},
 				},
 				[]Return{},
-				func(t *starlark.Thread, got []*Thing) error {
+				func(got []*Thing) error {
 					if !reflect.DeepEqual(got, things) {
 						return fmt.Errorf("expected things %v, got %v", things, got)
 					}
@@ -647,7 +592,7 @@ func TestRuntime_FailedListCallReturnsItsError(t *testing.T) {
 				"This fails to list things.",
 				[]Param{},
 				[]Return{{Name: "things", Doc: "A list of things."}},
-				func(t *starlark.Thread) (*ListIterator[*Thing], error) {
+				func() (*ListIterator[*Thing], error) {
 					return nil, fmt.Errorf("listing failed")
 				},
 			),
@@ -690,7 +635,7 @@ do_thing(thing)`
 					{Name: "thing", Doc: "The thing to do."},
 				},
 				[]Return{},
-				func(t *starlark.Thread, thing *Thing) error {
+				func(thing *Thing) error {
 					if thing == nil {
 						return fmt.Errorf("expecting non-nil thing")
 					}
@@ -711,7 +656,7 @@ do_thing(thing)`
 				[]Return{
 					{Name: "thing", Doc: "A thing."},
 				},
-				func(t *starlark.Thread, mainFn *starlark.Function, l []any, d map[string]any, args map[string]any) (*Thing, error) {
+				func(mainFn *starlark.Function, l []any, d map[string]any, args map[string]any) (*Thing, error) {
 					var rawArgs map[string]any
 					err := json.Unmarshal([]byte(`
 					{
@@ -809,7 +754,7 @@ func (t *Thing) Attrs() StarDict {
 			"This function prints the thing.",
 			[]Param{},
 			[]Return{},
-			func(_ *starlark.Thread) error {
+			func() error {
 				fmt.Println("From Thing.print():")
 				fmt.Printf("Something: %s\n", t.Something)
 				fmt.Printf("Other: %s\n", t.Other)
@@ -835,7 +780,7 @@ func (t *testModule) Bindings() StarDict {
 			[]Return{
 				{Name: "thing", Doc: "The thing to return."},
 			},
-			func(t *starlark.Thread) (*Thing, error) {
+			func() (*Thing, error) {
 				return &Thing{Something: "some thing", Other: "other thing"}, nil
 			}),
 		"print_thing": MakeStarFn(
@@ -844,7 +789,7 @@ func (t *testModule) Bindings() StarDict {
 				{Name: "thing", Doc: "The thing to print."},
 			},
 			[]Return{},
-			func(t *starlark.Thread, thing *Thing) error {
+			func(thing *Thing) error {
 				fmt.Println("From scriptrt.print_thing():")
 				fmt.Printf("Something: %s\n", thing.Something)
 				fmt.Printf("Other: %s\n", thing.Other)
@@ -857,7 +802,7 @@ func (t *testModule) Bindings() StarDict {
 				{Name: "string", Doc: "Some string."},
 			},
 			[]Return{},
-			func(t *starlark.Thread, string someStringType) error {
+			func(string someStringType) error {
 				fmt.Printf("scriptrt.SomeStringType: %s\n", string)
 				return nil
 			},
@@ -936,7 +881,7 @@ func TestRuntime_ThreadLocalHook(t *testing.T) {
 					"Registers the main func",
 					[]Param{{Name: "fn", Doc: "Function"}},
 					[]Return{},
-					func(t *starlark.Thread, fn *starlark.Function) error {
+					func(fn *starlark.Function) error {
 						recordedF = fn
 						return nil
 					},
@@ -945,7 +890,7 @@ func TestRuntime_ThreadLocalHook(t *testing.T) {
 					"Calls the hook",
 					[]Param{{Name: "val", Doc: "A value"}},
 					[]Return{},
-					func(t *starlark.Thread, val int) error {
+					func(val int) error {
 						called = true
 						return nil
 					},
@@ -1336,7 +1281,7 @@ def main():
 				[]Return{
 					{Name: "result", Doc: "The result of execution."},
 				},
-				func(t *starlark.Thread, mainFn *starlark.Function, args map[string]any) (string, error) {
+				func(mainFn *starlark.Function, args map[string]any) (string, error) {
 					// Create args from map - this is where the bug would occur
 					fnArgs, err := NewArgsFromMap(
 						rt,
@@ -1369,7 +1314,7 @@ def main():
 					}
 
 					// Execute the function with proper args and kwargs
-					result, err := starlark.Call(t, mainFn, starArgs, starKwargs)
+					result, err := starlark.Call(&starlark.Thread{}, mainFn, starArgs, starKwargs)
 					if err != nil {
 						return "", fmt.Errorf("failed to call function: %w", err)
 					}
@@ -1593,7 +1538,7 @@ test()`
 					"Returns a string value",
 					[]Param{},
 					[]Return{{Name: "value", Doc: "A string value"}},
-					func(t *starlark.Thread) (string, error) {
+					func() (string, error) {
 						callCount++
 						return "hello", nil
 					},
@@ -1602,7 +1547,7 @@ test()`
 					"Returns an int value",
 					[]Param{},
 					[]Return{{Name: "value", Doc: "An int value"}},
-					func(t *starlark.Thread) (int, error) {
+					func() (int, error) {
 						callCount++
 						return 42, nil
 					},
@@ -1652,7 +1597,7 @@ assert(normal_result == "hello")
 						{Name: "condition", Doc: "The condition to check"},
 					},
 					[]Return{},
-					func(t *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}
@@ -1667,7 +1612,7 @@ assert(normal_result == "hello")
 					"Returns a string value",
 					[]Param{},
 					[]Return{{Name: "value", Doc: "A string value"}},
-					func(t *starlark.Thread) (string, error) {
+					func() (string, error) {
 						return "hello", nil
 					},
 				),
@@ -1675,7 +1620,7 @@ assert(normal_result == "hello")
 					"Returns an error",
 					[]Param{},
 					[]Return{{Name: "value", Doc: "Never returned"}},
-					func(t *starlark.Thread) (string, error) {
+					func() (string, error) {
 						return "", fmt.Errorf("intentional error")
 					},
 				),
@@ -1724,7 +1669,7 @@ assert(default_result.error == None)
 						{Name: "condition", Doc: "The condition to check"},
 					},
 					[]Return{},
-					func(t *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}
@@ -1775,7 +1720,7 @@ assert(result_err.error == "division by zero")
 						{Name: "condition", Doc: "The condition to check"},
 					},
 					[]Return{},
-					func(t *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}
@@ -1853,7 +1798,7 @@ assert(result5 == "processed: required with positional")
 						{Name: "condition", Doc: "The condition to check"},
 					},
 					[]Return{},
-					func(t *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}
@@ -1871,7 +1816,7 @@ assert(result5 == "processed: required with positional")
 						{Name: "optional", Doc: "Optional parameter", Optional: true, Default: "default"},
 					},
 					[]Return{{Name: "result", Doc: "Processed result"}},
-					func(t *starlark.Thread, required string, optional string) (string, error) {
+					func(required string, optional string) (string, error) {
 						return fmt.Sprintf("processed: %s with %s", required, optional), nil
 					},
 				),
@@ -1914,7 +1859,7 @@ assert(normal[1] == 42)
 						{Name: "condition", Doc: "The condition to check"},
 					},
 					[]Return{},
-					func(t *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}
@@ -1932,7 +1877,7 @@ assert(normal[1] == 42)
 						{Name: "first", Doc: "First value"},
 						{Name: "second", Doc: "Second value"},
 					},
-					func(t *starlark.Thread) (string, int, error) {
+					func() (string, int, error) {
 						return "first", 42, nil
 					},
 				),
@@ -1964,7 +1909,7 @@ assert(c - a == set(["baz"]))
 						{Name: "condition", Doc: "The condition to check"},
 					},
 					[]Return{},
-					func(t *starlark.Thread, condition bool) error {
+					func(condition bool) error {
 						if !condition {
 							return fmt.Errorf("assertion failed")
 						}
@@ -2054,7 +1999,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 							{Name: "suffix", Doc: "Optional suffix.", Optional: true, Default: ""},
 						},
 						[]Return{},
-						func(t *starlark.Thread, hostname, reason, suffix string) error {
+						func(hostname, reason, suffix string) error {
 							c.host = hostname
 							c.reason = reason
 							c.suffix = suffix
@@ -2209,7 +2154,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 				{Name: "reason", Doc: "Drain reason."},
 			},
 			[]Return{},
-			func(t *starlark.Thread, hostname, reason string) error { return nil },
+			func(hostname, reason string) error { return nil },
 		)
 		params, err := fn.Params(rt)
 		if err != nil {
@@ -2231,7 +2176,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 			"Invalid deprecated parameter.",
 			[]Param{{Name: "hostname", Doc: "Node hostname.", Deprecated: true}},
 			[]Return{},
-			func(t *starlark.Thread) error { return nil },
+			func() error { return nil },
 		)
 		_, err := fn.Params(NewRuntime(slogt.New(t)))
 		want := "param hostname: Deprecated is only supported for cluster_id"
@@ -2245,7 +2190,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 			"bad.",
 			[]Param{{Name: "cluster_id", Doc: "Deprecated; ignored.", Deprecated: true, Optional: true, Default: ""}},
 			[]Return{},
-			func(t *starlark.Thread) error { return nil },
+			func() error { return nil },
 		)
 		_, err := fn.Params(NewRuntime(slogt.New(t)))
 		if err == nil {
@@ -2265,7 +2210,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 				{Name: "old_b", Doc: "deprecated b", Deprecated: true},
 			},
 			[]Return{},
-			func(t *starlark.Thread, keep string) error { return nil },
+			func(keep string) error { return nil },
 		)
 		_, err := fn.Params(NewRuntime(slogt.New(t)))
 		if err == nil {
@@ -2303,7 +2248,7 @@ func TestActivityCallStopsWhenItsContextEnds(t *testing.T) {
 				var end context.CancelFunc
 				started := false
 				rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Ends the context.", func() StarDict {
-					return StarDict{"end_context": MakeStarFn("Ends the context.", nil, nil, func(*starlark.Thread) error {
+					return StarDict{"end_context": MakeStarFn("Ends the context.", nil, nil, func() error {
 						started = true
 						end()
 						return nil

@@ -22,11 +22,11 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // An ID function can come from an imported helper. Its log lines name the script
@@ -41,7 +41,7 @@ func TestIDFunctionLogsUnderRegisteringScript(t *testing.T) {
 			return scriptrt.StarDict{
 				"register_workflow": scriptrt.MakeStarFn("Register a workflow.", []scriptrt.Param{
 					{Name: "fn", Doc: "Workflow function."}, {Name: "id_fn", Doc: "Workflow ID function."},
-				}, nil, func(d *scriptrt.Declarer, fn, idFn *starlark.Function) error {
+				}, nil, func(d *scriptrt.Declarer, fn, idFn *starvalue.Function) error {
 					_, err := d.Workflow(fn, idFn, nil, nil, nil, 0)
 					return err
 				}),
@@ -164,7 +164,7 @@ func TestIDFunctionDoesNotRunAfterItsContextEnds(t *testing.T) {
 		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Workflows.", func() scriptrt.StarDict {
 			return scriptrt.StarDict{"register_workflow": scriptrt.MakeStarFn("Register a workflow.", []scriptrt.Param{
 				{Name: "fn", Doc: "Workflow function."}, {Name: "id_fn", Doc: "Workflow ID function."},
-			}, nil, func(d *scriptrt.Declarer, fn, idFn *starlark.Function) error {
+			}, nil, func(d *scriptrt.Declarer, fn, idFn *starvalue.Function) error {
 				_, err := d.Workflow(fn, idFn, nil, nil, nil, 0)
 				return err
 			})}

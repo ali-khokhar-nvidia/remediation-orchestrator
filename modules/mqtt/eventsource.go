@@ -11,8 +11,8 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/patterns"
 	signalstoremod "github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const moduleName = "mqtt"
@@ -83,5 +83,5 @@ func (s *OnTopicEventSource) Attrs() scriptrt.StarDict {
 }
 
 func (s *OnTopicEventSource) Hash() (uint32, error) {
-	return starlark.String(fmt.Sprintf("mqtt:on_topic:%s", s.topic)).Hash()
+	return starvalue.String(fmt.Sprintf("mqtt:on_topic:%s", s.topic)).Hash()
 }

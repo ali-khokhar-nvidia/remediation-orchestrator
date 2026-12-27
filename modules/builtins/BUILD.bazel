@@ -34,10 +34,10 @@ go_test(
     deps = [
         "//modules",
         "//sdk/scriptrt",
+        "//sdk/starvalue",
         "//sdk/temporalutil",
         "//sdk/tenantcontext",
         "//sdk/worker",
-        "//third_party/starlark-go/starlark",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_temporal_go_sdk//activity",
         "@io_temporal_go_sdk//log",

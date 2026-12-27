@@ -17,10 +17,10 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -139,7 +139,7 @@ type scriptserverResolveDependencyScriptsActivityResult struct {
 }
 
 // Runs Starlark with one dict: phase, coordinator_workflow_id, expected_acks, plus any optional keys from extra for this step.
-func coordinatorEmitStarlark(ctx workflow.Context, s *scriptrt.Session, fn *starlark.Function, wid string, expectedAcks int, phase string, extra map[string]any) error {
+func coordinatorEmitStarlark(ctx workflow.Context, s *scriptrt.Session, fn *starvalue.Function, wid string, expectedAcks int, phase string, extra map[string]any) error {
 	if fn == nil {
 		return nil
 	}
@@ -152,7 +152,7 @@ func coordinatorEmitStarlark(ctx workflow.Context, s *scriptrt.Session, fn *star
 	return coordinatorRunStarlark(ctx, s, fn, ev)
 }
 
-func coordinatorLoadStarlarkSession(ctx workflow.Context, rt *scriptrt.Runtime, scriptName, functionName string) (*scriptrt.Session, *starlark.Function, error) {
+func coordinatorLoadStarlarkSession(ctx workflow.Context, rt *scriptrt.Runtime, scriptName, functionName string) (*scriptrt.Session, *starvalue.Function, error) {
 	actx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout:    time.Minute,
 		ScheduleToCloseTimeout: 30 * time.Minute,
@@ -182,14 +182,14 @@ func coordinatorLoadStarlarkSession(ctx workflow.Context, rt *scriptrt.Runtime, 
 	if fnVal == nil {
 		return nil, nil, fmt.Errorf("coordinator function %q not found in script %q", functionName, scriptName)
 	}
-	fn, ok := fnVal.(*starlark.Function)
+	fn, ok := fnVal.(*starvalue.Function)
 	if !ok {
 		return nil, nil, fmt.Errorf("coordinator function %q is not a function", functionName)
 	}
 	return s, fn, nil
 }
 
-func coordinatorRunStarlark(ctx workflow.Context, s *scriptrt.Session, fn *starlark.Function, event map[string]any) error {
+func coordinatorRunStarlark(ctx workflow.Context, s *scriptrt.Session, fn *starvalue.Function, event map[string]any) error {
 	fnArgs, err := scriptrt.NewArgsFromMap(s.Runtime(), fn, map[string]any{"event": event})
 	if err != nil {
 		return fmt.Errorf("coordinator Starlark args: %w", err)
@@ -215,7 +215,7 @@ func workflowCoordinatorWorkflowImpl(ctx workflow.Context, rt *scriptrt.Runtime,
 	wid := workflow.GetInfo(ctx).WorkflowExecution.ID
 
 	var coordSession *scriptrt.Session
-	var coordFn *starlark.Function
+	var coordFn *starvalue.Function
 	if args.CoordinatorFunctionName != "" {
 		var err error
 		coordSession, coordFn, err = coordinatorLoadStarlarkSession(ctx, rt, args.CoordinatorScriptName, args.CoordinatorFunctionName)

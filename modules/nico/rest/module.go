@@ -16,9 +16,9 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/common"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/rest/bindings"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type (
@@ -135,13 +135,13 @@ func (m *Module) methodFunction(b binding) any {
 		"nico.rest."+b.operation.Name,
 		m.catalog.Wrap(b.operation.RequestType, nil),
 		m.catalog.Wrap(b.operation.ResponseType, nil),
-		func(ctx workflow.Context, request bindings.Record, dataHall string, retry starlark.Value) (bindings.Record, error) {
+		func(ctx workflow.Context, request bindings.Record, dataHall string, retry starvalue.Value) (bindings.Record, error) {
 			return m.execute(ctx, b, request, dataHall, retry)
 		},
 	)
 }
 
-func (m *Module) execute(ctx workflow.Context, b binding, request bindings.Record, dataHall string, retry starlark.Value) (bindings.Record, error) {
+func (m *Module) execute(ctx workflow.Context, b binding, request bindings.Record, dataHall string, retry starvalue.Value) (bindings.Record, error) {
 	if err := m.catalog.ValidateRequest(b.operation, request); err != nil {
 		return nil, err
 	}

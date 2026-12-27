@@ -14,12 +14,12 @@ import (
 	"go.temporal.io/api/serviceerror"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestAuthoritativeWorkflowIDAndPinnedRevision(t *testing.T) {
@@ -27,7 +27,7 @@ func TestAuthoritativeWorkflowIDAndPinnedRevision(t *testing.T) {
 		scriptrt.WithBuiltin(scriptrt.ModuleFunc("Registration", func() scriptrt.StarDict {
 			return scriptrt.StarDict{"register_workflow": scriptrt.MakeStarFn("Register", []scriptrt.Param{
 				{Name: "fn", Doc: "Workflow function."}, {Name: "id_fn", Doc: "Workflow identity function."},
-			}, nil, func(d *scriptrt.Declarer, fn, idFn *starlark.Function) error {
+			}, nil, func(d *scriptrt.Declarer, fn, idFn *starvalue.Function) error {
 				_, err := d.Workflow(fn, idFn, nil, nil, nil, 0)
 				return err
 			})}

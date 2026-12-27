@@ -9,7 +9,7 @@ import (
 
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // NewActivityFunctionForStarlark preserves concrete generated types for argument
@@ -18,7 +18,7 @@ func NewActivityFunctionForStarlark[Request, Response any](
 	name string,
 	requestPrototype Request,
 	responsePrototype Response,
-	execute func(workflow.Context, Request, string, starlark.Value) (Response, error),
+	execute func(workflow.Context, Request, string, starvalue.Value) (Response, error),
 ) any {
 	requestType := reflect.TypeOf(requestPrototype)
 	responseType := reflect.TypeOf(responsePrototype)
@@ -27,7 +27,7 @@ func NewActivityFunctionForStarlark[Request, Response any](
 			reflect.TypeFor[workflow.Context](),
 			requestType,
 			reflect.TypeFor[string](),
-			reflect.TypeFor[starlark.Value](),
+			reflect.TypeFor[starvalue.Value](),
 		},
 		[]reflect.Type{responseType, reflect.TypeFor[error]()},
 		false,
@@ -47,7 +47,7 @@ func NewActivityFunctionForStarlark[Request, Response any](
 			args[0].Interface().(workflow.Context),
 			args[1].Interface().(Request),
 			args[2].String(),
-			args[3].Interface().(starlark.Value),
+			args[3].Interface().(starvalue.Value),
 		)
 		if err != nil {
 			errorValue = reflect.ValueOf(err)

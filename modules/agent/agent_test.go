@@ -19,8 +19,7 @@ import (
 	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/syntax"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type customParam struct {
@@ -326,13 +325,22 @@ func TestBuildRegisteredTool(t *testing.T) {
 	}
 }
 
-func scriptFunctions(t *testing.T, contents string) starlark.StringDict {
+func loadScript(t *testing.T, contents string) *scriptrt.Session {
 	t.Helper()
-	globals, err := starlark.ExecFileOptions(&syntax.FileOptions{}, &starlark.Thread{}, "test.star", contents, starlark.StringDict{"param": starlark.None})
+	session, err := scriptrt.NewRuntime(slogt.New(t)).LoadScript(&scriptrt.Script{Name: "test.star", Contents: contents})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return globals
+	return session
+}
+
+func scriptFunction(t *testing.T, script *scriptrt.Session, name string) starvalue.Value {
+	t.Helper()
+	fn, err := script.GetGlobal(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fn
 }
 
 // TestAgentToolsInSameScript verifies that agent can use tools defined in the same script
@@ -353,15 +361,15 @@ def check_disk_space():
 	return {"free": "100GB", "used": "50GB"}
 `
 
-	defs := scriptFunctions(t, scriptContents)
+	script := loadScript(t, scriptContents)
 
 	tools := []any{
-		defs["validate_host"],
+		scriptFunction(t, script, "validate_host"),
 		map[string]any{
-			"tool":              defs["restart_service"],
+			"tool":              scriptFunction(t, script, "restart_service"),
 			"approval_required": true,
 		},
-		defs["check_disk_space"],
+		scriptFunction(t, script, "check_disk_space"),
 	}
 
 	toolParams := map[string]map[string]any{
@@ -440,11 +448,11 @@ def check_disk():
 	return {"free": "100GB"}
 `
 
-	defs := scriptFunctions(t, scriptContents)
+	script := loadScript(t, scriptContents)
 
 	tools := []any{
-		defs["validate_host"],
-		defs["check_disk"],
+		scriptFunction(t, script, "validate_host"),
+		scriptFunction(t, script, "check_disk"),
 		map[string]any{
 			"tool": "restart_node",
 			"source": `def restart_node():
@@ -538,10 +546,10 @@ def check_disk():
 	return {"free": "100GB"}
 `
 
-	defs := scriptFunctions(t, scriptContents)
+	script := loadScript(t, scriptContents)
 
 	tools := []any{
-		defs["validate_host"],
+		scriptFunction(t, script, "validate_host"),
 		"nonexistent_function",
 	}
 

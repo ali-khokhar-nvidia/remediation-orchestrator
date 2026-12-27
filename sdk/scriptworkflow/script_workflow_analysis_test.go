@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +36,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalcodec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalstorage"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
@@ -1339,4 +1341,40 @@ func startCompressedHistoryWorkflow(t *testing.T, tc client.Client, functionName
 		t.Fatalf("start fixture workflow: %v", err)
 	}
 	return run, WithWorkflow(historyWorkflow, workflow.RegisterOptions{Name: workflowName})
+}
+
+// namedValue has a name like a function, but a script cannot call it.
+type namedValue struct{ starvalue.Value }
+
+func (namedValue) Name() string { return "rack-7" }
+
+func TestAnalysisLogDescribesStarlarkValues(t *testing.T) {
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
+	s, err := rt.LoadScript(&scriptrt.Script{Name: "values.star", Contents: `
+def drain(node):
+    """Drains a node."""
+
+builtin = len
+nodes = ["a", "b"]
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]map[string]any{
+		"drain":   {"name": "drain", "doc": "Drains a node."},
+		"builtin": {"name": "len"},
+		"nodes":   {"starlark_type": "list", "repr": `["a", "b"]`},
+	} {
+		value, err := s.GetGlobal(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := normalizeEventValue(value); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %v, want %v", name, got, want)
+		}
+	}
+	want := map[string]any{"starlark_type": "string", "repr": `"node-42"`}
+	if got := normalizeEventValue(namedValue{starvalue.String("node-42")}); !reflect.DeepEqual(got, want) {
+		t.Errorf("a value with a name = %v, want %v", got, want)
+	}
 }

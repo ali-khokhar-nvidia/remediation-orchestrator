@@ -17,12 +17,12 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // TestGetDynamicConfig_ForwardsConfigRef guards the worker-side half of the
@@ -262,7 +262,7 @@ func newProbeRuntime(t *testing.T, label string, executed *string) *scriptrt.Run
 				"Registers a workflow.",
 				[]scriptrt.Param{{Name: "fn", Doc: "Workflow function."}},
 				nil,
-				func(d *scriptrt.Declarer, fn *starlark.Function) error {
+				func(d *scriptrt.Declarer, fn *starvalue.Function) error {
 					_, err := d.Workflow(fn, nil, nil, nil, nil, 0)
 					return err
 				},

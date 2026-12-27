@@ -14,7 +14,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/common"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type callRequest struct {
@@ -40,9 +40,9 @@ func TestActivityFunctionPreservesTypesArgumentsAndErrors(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			called := false
 			function := common.NewActivityFunctionForStarlark("nico.test.call", &callRequest{}, &callResponse{},
-				func(ctx workflow.Context, request *callRequest, hall string, retry starlark.Value) (*callResponse, error) {
+				func(ctx workflow.Context, request *callRequest, hall string, retry starvalue.Value) (*callResponse, error) {
 					called = true
-					if ctx == nil || request != test.request || hall != "test-hall" || retry != starlark.True {
+					if ctx == nil || request != test.request || hall != "test-hall" || retry != starvalue.True {
 						t.Errorf("callback arguments = %v, %v, %q, %v", ctx, request, hall, retry)
 					}
 					if test.executeError != nil {
@@ -51,7 +51,7 @@ func TestActivityFunctionPreservesTypesArgumentsAndErrors(t *testing.T) {
 					return &callResponse{Message: request.Message}, nil
 				},
 			)
-			call, ok := function.(func(workflow.Context, *callRequest, string, starlark.Value) (*callResponse, error))
+			call, ok := function.(func(workflow.Context, *callRequest, string, starvalue.Value) (*callResponse, error))
 			if !ok {
 				t.Fatalf("function type = %T, want concrete request and response types", function)
 			}
@@ -60,7 +60,7 @@ func TestActivityFunctionPreservesTypesArgumentsAndErrors(t *testing.T) {
 			suite.SetLogger(temporallog.NewStructuredLogger(slogt.New(t)))
 			env := suite.NewTestWorkflowEnvironment()
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				response, err := call(ctx, test.request, "test-hall", starlark.True)
+				response, err := call(ctx, test.request, "test-hall", starvalue.True)
 				if test.wantError != "" {
 					if err == nil || err.Error() != test.wantError || response != nil {
 						return fmt.Errorf("result = %v, %v; want nil and %q", response, err, test.wantError)

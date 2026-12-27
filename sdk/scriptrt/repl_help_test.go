@@ -7,8 +7,6 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // helpTestModule implements Module for testing help resolution.
@@ -30,7 +28,7 @@ func (*helpTestNested) Attrs() StarDict {
 			"Find matching machine IDs.",
 			[]Param{{Name: "request", Doc: "Search criteria."}},
 			[]Return{{Name: "result", Doc: "Matching IDs."}},
-			func(_ *starlark.Thread, request string) (string, error) { return request, nil },
+			func(request string) (string, error) { return request, nil },
 		),
 	}
 }
@@ -45,7 +43,7 @@ func TestHelpBuiltinResolvesCorrectModule(t *testing.T) {
 				"Alpha execute doc.",
 				[]Param{{Name: "cmd", Doc: "command to run"}},
 				nil,
-				func(thread *starlark.Thread, cmd string) error { return nil },
+				func(cmd string) error { return nil },
 			),
 		},
 	}
@@ -57,7 +55,7 @@ func TestHelpBuiltinResolvesCorrectModule(t *testing.T) {
 				"Beta execute doc.",
 				[]Param{{Name: "cmd", Doc: "command to run"}},
 				nil,
-				func(thread *starlark.Thread, cmd string) error { return nil },
+				func(cmd string) error { return nil },
 			),
 		},
 	}

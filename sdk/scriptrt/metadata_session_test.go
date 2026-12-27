@@ -10,8 +10,6 @@ import (
 	"testing"
 
 	"github.com/neilotoole/slogt"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestMetadataValidationSessionAllowsMarkedBindings(t *testing.T) {
@@ -20,11 +18,11 @@ func TestMetadataValidationSessionAllowsMarkedBindings(t *testing.T) {
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("guard", ModuleFunc("test module", func() StarDict {
 			return StarDict{
-				"unsafe": MakeStarFn("unsafe", nil, nil, func(*starlark.Thread) error {
+				"unsafe": MakeStarFn("unsafe", nil, nil, func() error {
 					unsafeCalls++
 					return nil
 				}),
-				"safe": MakeStarFn("safe", nil, nil, func(*starlark.Thread) error {
+				"safe": MakeStarFn("safe", nil, nil, func() error {
 					safeCalls++
 					return nil
 				}, AllowDuringValidation()),
@@ -68,7 +66,7 @@ func TestMetadataValidationSessionAppliesToDependencies(t *testing.T) {
 	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("guard", ModuleFunc("test module", func() StarDict {
 			return StarDict{
-				"unsafe": MakeStarFn("unsafe", nil, nil, func(*starlark.Thread) error {
+				"unsafe": MakeStarFn("unsafe", nil, nil, func() error {
 					calls++
 					return nil
 				}),

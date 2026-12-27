@@ -20,7 +20,6 @@ go_test(
         "//modules/command",
         "//modules/filetransfer",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
         "@com_github_neilotoole_slogt//:slogt",
         "@io_temporal_go_sdk//testsuite",
         "@io_temporal_go_sdk//workflow",

@@ -10,7 +10,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type asyncResult struct {
@@ -65,7 +65,7 @@ func (s *SpawnEventSource) Attrs() scriptrt.StarDict {
 }
 
 func (s *SpawnEventSource) Hash() (uint32, error) {
-	return starlark.String(s.id).Hash()
+	return starvalue.String(s.id).Hash()
 }
 
 // spawnAttrs provides the Starlark binding for patterns.spawn().

@@ -17,7 +17,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // graphqlArgs carries a query and its variables into the GraphQL activity.
@@ -47,7 +47,7 @@ type graphQLHTTPError struct {
 
 // GraphQL runs a Nautobot query as an activity and returns its data as a
 // Starlark dictionary.
-func (m *Module) GraphQL(ctx workflow.Context, query string, variables map[string]any) (*starlark.Dict, error) {
+func (m *Module) GraphQL(ctx workflow.Context, query string, variables map[string]any) (*starvalue.Dict, error) {
 	result, err := m.graphqlFn(ctx, graphqlArgs{Query: query, Variables: variables}).Get(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query Nautobot GraphQL: %w", err)
@@ -57,7 +57,7 @@ func (m *Module) GraphQL(ctx workflow.Context, query string, variables map[strin
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode Nautobot GraphQL data: %w", err)
 	}
-	data, ok := value.(*starlark.Dict)
+	data, ok := value.(*starvalue.Dict)
 	if !ok {
 		return nil, fmt.Errorf("Nautobot GraphQL data must be an object")
 	}

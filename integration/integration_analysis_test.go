@@ -23,7 +23,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func cleanupIntegrationAnalysisLog(t *testing.T, analysisLog *scriptworkflow.AnalysisLog) {
@@ -611,7 +611,7 @@ func (s SimpleStruct) Attrs() scriptrt.StarDict {
 		"age":  scriptrt.MakeStarValue("The age of the struct.", s.Age),
 		"function": scriptrt.MakeStarFn("The function of the struct.", []scriptrt.Param{}, []scriptrt.Return{
 			{Name: "result", Doc: "The result of the function."},
-		}, func(_ *starlark.Thread) (any, error) { return "hello", nil }),
+		}, func() (any, error) { return "hello", nil }),
 	}
 }
 
@@ -644,8 +644,8 @@ func (c CustomStarlarkValue) Type() string {
 	return "custom"
 }
 
-func (c CustomStarlarkValue) Truth() starlark.Bool {
-	return starlark.Bool(c.Value != "")
+func (c CustomStarlarkValue) Truth() starvalue.Bool {
+	return starvalue.Bool(c.Value != "")
 }
 
 func (c CustomStarlarkValue) Hash() (uint32, error) {
@@ -661,7 +661,7 @@ func TestStarlarkAnalysisComplexTypes(t *testing.T) {
 	t.Parallel()
 
 	mockData := map[string]interface{}{
-		"custom":     starlark.Value(CustomStarlarkValue{Value: "custom"}),
+		"custom":     starvalue.Value(CustomStarlarkValue{Value: "custom"}),
 		"simple":     SimpleStruct{Name: "Simple", Age: 30},
 		"unexported": StructWithUnexported{Exported: "visible", unexported: "hidden", Number: 42},
 		"unserializable": map[string]any{
@@ -678,7 +678,7 @@ func TestStarlarkAnalysisComplexTypes(t *testing.T) {
 					"Returns a mock Go struct based on name.",
 					[]scriptrt.Param{{Name: "name", Doc: "The name of the struct to return."}},
 					[]scriptrt.Return{{Name: "struct_val", Doc: "A mock Go struct."}},
-					func(_ *starlark.Thread, name string) (any, error) {
+					func(name string) (any, error) {
 						if data, ok := mockData[name]; ok {
 							return data, nil
 						}
@@ -689,7 +689,7 @@ func TestStarlarkAnalysisComplexTypes(t *testing.T) {
 					"Returns a map containing unserializable Go types.",
 					[]scriptrt.Param{},
 					[]scriptrt.Return{{Name: "map_val", Doc: "A map containing unserializable Go types."}},
-					func(_ *starlark.Thread) (any, error) {
+					func() (any, error) {
 						if data, ok := mockData["unserializable"]; ok {
 							return data, nil
 						}

@@ -13,7 +13,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func TestNodeFromK8sNode_IncludesConditionsAndBootID(t *testing.T) {
@@ -207,7 +207,7 @@ func TestNodeInfoFromNode_ExposesConditionsAndBootID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("boot_id ToStarValue() error = %v", err)
 	}
-	if got, ok := starlark.AsString(bootID); !ok || got != "boot-after" {
+	if got, ok := starvalue.AsString(bootID); !ok || got != "boot-after" {
 		t.Fatalf("boot_id = %v, want boot-after", bootID)
 	}
 }

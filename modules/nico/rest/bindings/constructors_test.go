@@ -12,7 +12,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/rest/bindings"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type constructorModule struct {
@@ -45,7 +45,7 @@ request = nico.rest.UpdateMachineRequest(machineId=machine.id, body=nico.rest.Ma
 		t.Fatalf("JSON loses omitted/null distinction: %s", data)
 	}
 	value, _, err = repl.Execute(nil, `request.body.maintenanceMessage == None and machine.labels["rack"] == "rack-1"`)
-	if err != nil || value != starlark.True {
+	if err != nil || value != starvalue.True {
 		t.Fatalf("typed nested attributes = %v, %v", value, err)
 	}
 }

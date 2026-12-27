@@ -18,7 +18,7 @@ go_library(
     deps = [
         "//modules/nico/grpc/gen",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@org_golang_google_protobuf//encoding/protojson",
         "@org_golang_google_protobuf//proto",
         "@org_golang_google_protobuf//reflect/protoreflect",
@@ -32,7 +32,7 @@ go_test(
         ":bindings",
         "//modules/nico/grpc/gen",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@com_github_neilotoole_slogt//:slogt",
     ],
 )

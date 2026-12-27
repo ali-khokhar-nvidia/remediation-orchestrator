@@ -418,7 +418,7 @@ func TestBulkAddTaintStarlarkBinding(t *testing.T) {
 			ModuleName, "bulk_add_taint", nil, temporalutil.DefaultFastTimeout,
 		),
 	}
-	runtime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     result = kubernetes.bulk_add_taint(["worker-1", "worker-2"], "screentest.dgxc.nvidia.com/role")
     if len(result.failures) != 0:
         fail("expected no failures, got " + str(result.failures))
@@ -428,7 +428,7 @@ func TestBulkAddTaintStarlarkBinding(t *testing.T) {
 `)
 
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		return executeNodeMutationScript(ctx, runtime, session)
+		return executeNodeMutationScript(ctx, session)
 	})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatalf("bulk add taint workflow error = %v", err)
@@ -659,7 +659,7 @@ func TestBulkRemoveTaintStarlarkBinding(t *testing.T) {
 			ModuleName, "bulk_remove_taint", nil, temporalutil.DefaultFastTimeout,
 		),
 	}
-	runtime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     result = kubernetes.bulk_remove_taint(["worker-1", "worker-2"], "screentest.dgxc.nvidia.com/role")
     if len(result.failures) != 0:
         fail("expected no failures, got " + str(result.failures))
@@ -669,7 +669,7 @@ func TestBulkRemoveTaintStarlarkBinding(t *testing.T) {
 `)
 
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		return executeNodeMutationScript(ctx, runtime, session)
+		return executeNodeMutationScript(ctx, session)
 	})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatalf("bulk remove taint workflow error = %v", err)
@@ -942,7 +942,7 @@ func TestBulkRemoveNodeLabelsStarlarkBinding(t *testing.T) {
 			ModuleName, "bulk_remove_node_labels", nil, temporalutil.DefaultFastTimeout,
 		),
 	}
-	runtime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     result = kubernetes.bulk_remove_node_labels(["worker-1", "worker-2"], ["screentest.dgxc.nvidia.com/role"])
     if len(result.failures) != 0:
         fail("expected no failures, got " + str(result.failures))
@@ -952,7 +952,7 @@ func TestBulkRemoveNodeLabelsStarlarkBinding(t *testing.T) {
 `)
 
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		return executeNodeMutationScript(ctx, runtime, session)
+		return executeNodeMutationScript(ctx, session)
 	})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatalf("remove node labels workflow error = %v", err)
@@ -1148,14 +1148,14 @@ func TestBulkSetNodeLabelsStarlarkBinding(t *testing.T) {
 			ModuleName, "bulk_set_node_labels", nil, temporalutil.DefaultFastTimeout,
 		),
 	}
-	scriptRuntime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     result = kubernetes.bulk_set_node_labels(["worker-1", "worker-2"], {"screentest.dgxc.nvidia.com/role": "screening"})
     if len(result.failures) != 1 or result.failures["missing"] != "not found":
         fail("expected the stubbed failure, got " + str(result.failures))
 `)
 
 	env.ExecuteWorkflow(func(ctx workflow.Context) error {
-		return executeNodeMutationScript(ctx, scriptRuntime, session)
+		return executeNodeMutationScript(ctx, session)
 	})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatalf("set node labels workflow error = %v", err)

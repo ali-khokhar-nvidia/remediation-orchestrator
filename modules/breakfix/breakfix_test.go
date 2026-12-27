@@ -31,12 +31,12 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	knowledgestar "github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge/starlark"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestMain(m *testing.M) {
@@ -180,7 +180,7 @@ breakfix.on_fact("repair_candidate", wf, "inventory", inventory.facts.asset_heal
 			if fnErr != nil {
 				t.Fatal(fnErr)
 			}
-			functionArgs, argsErr := scriptrt.NewArgsFromMap(rt, workflowFn.(*starlark.Function), request.Args)
+			functionArgs, argsErr := scriptrt.NewArgsFromMap(rt, workflowFn.(*starvalue.Function), request.Args)
 			if argsErr != nil {
 				t.Fatal(argsErr)
 			}
@@ -426,7 +426,7 @@ register_workflow(repair_asset)
 			if err != nil {
 				t.Fatal(err)
 			}
-			fn := value.(*starlark.Function)
+			fn := value.(*starvalue.Function)
 			wf, err := session.GetWorkflow("repair_asset")
 			if err != nil {
 				t.Fatal(err)

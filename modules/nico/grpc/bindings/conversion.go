@@ -13,7 +13,7 @@ import (
 
 	gen "github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/grpc/gen"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // decodeMessageFields accepts seconds/nanos constructors despite their string protobuf JSON form.
@@ -32,9 +32,9 @@ func decodeMessageFields(encoded []byte, message proto.Message) error {
 
 // messageFieldJSON converts containers and typed messages to protobuf JSON;
 // protobuf decoding owns range checks and oneof exclusivity.
-func messageFieldJSON(field protoreflect.FieldDescriptor, value starlark.Value) (any, error) {
+func messageFieldJSON(field protoreflect.FieldDescriptor, value starvalue.Value) (any, error) {
 	if field.IsMap() {
-		dict, ok := value.(*starlark.Dict)
+		dict, ok := value.(*starvalue.Dict)
 		if !ok {
 			return nil, fmt.Errorf("expected a dictionary, got %s", value.Type())
 		}
@@ -53,11 +53,11 @@ func messageFieldJSON(field protoreflect.FieldDescriptor, value starlark.Value) 
 		return converted, nil
 	}
 	if field.IsList() {
-		var values starlark.Indexable
+		var values starvalue.Indexable
 		switch list := value.(type) {
-		case *starlark.List:
+		case *starvalue.List:
 			values = list
-		case starlark.Tuple:
+		case starvalue.Tuple:
 			values = list
 		default:
 			return nil, fmt.Errorf("expected a list or tuple, got %s", value.Type())
@@ -75,7 +75,7 @@ func messageFieldJSON(field protoreflect.FieldDescriptor, value starlark.Value) 
 	return scalarFieldJSON(field, value)
 }
 
-func scalarFieldJSON(field protoreflect.FieldDescriptor, value starlark.Value) (any, error) {
+func scalarFieldJSON(field protoreflect.FieldDescriptor, value starvalue.Value) (any, error) {
 	if field.Message() != nil {
 		converted, err := scriptrt.FromStarValue(value)
 		if err != nil {
@@ -91,24 +91,24 @@ func scalarFieldJSON(field protoreflect.FieldDescriptor, value starlark.Value) (
 	valid := false
 	switch field.Kind() {
 	case protoreflect.BoolKind:
-		_, valid = value.(starlark.Bool)
+		_, valid = value.(starvalue.Bool)
 	case protoreflect.StringKind:
-		_, valid = value.(starlark.String)
+		_, valid = value.(starvalue.String)
 	case protoreflect.BytesKind:
-		bytes, ok := value.(starlark.Bytes)
+		bytes, ok := value.(starvalue.Bytes)
 		if ok {
 			return []byte(bytes), nil
 		}
 	case protoreflect.EnumKind:
-		_, isString := value.(starlark.String)
-		_, isInt := value.(starlark.Int)
+		_, isString := value.(starvalue.String)
+		_, isInt := value.(starvalue.Int)
 		valid = isString || isInt
 	case protoreflect.FloatKind, protoreflect.DoubleKind:
-		_, isFloat := value.(starlark.Float)
-		_, isInt := value.(starlark.Int)
+		_, isFloat := value.(starvalue.Float)
+		_, isInt := value.(starvalue.Int)
 		valid = isFloat || isInt
 	default:
-		_, valid = value.(starlark.Int)
+		_, valid = value.(starvalue.Int)
 	}
 	if !valid {
 		return nil, fmt.Errorf("expected protobuf %s, got %s", field.Kind(), value.Type())

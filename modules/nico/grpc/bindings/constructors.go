@@ -10,7 +10,7 @@ import (
 
 	gen "github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/grpc/gen"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type messageConstructor struct {
@@ -53,8 +53,8 @@ func (c *messageConstructor) Params(rt *scriptrt.Runtime) ([]scriptrt.ArgType, e
 			Type:        fieldType,
 			Doc:         c.spec.FieldDocumentation[i],
 			Optional:    true,
-			Default:     starlark.None,
-			ReflectType: reflect.TypeFor[starlark.Value](),
+			Default:     starvalue.None,
+			ReflectType: reflect.TypeFor[starvalue.Value](),
 		})
 	}
 	return params, nil
@@ -70,22 +70,22 @@ func (c *messageConstructor) Returns(rt *scriptrt.Runtime) ([]scriptrt.ArgType, 
 
 // ToStarValue binds optional fields directly because ordinary Go zero-value
 // defaults cannot distinguish omission from explicitly selecting a oneof field.
-func (c *messageConstructor) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.Value, error) {
-	return scriptrt.MakeArgsFn(rt, name, func(args starlark.Tuple, kwargs []starlark.Tuple) (any, error) {
+func (c *messageConstructor) ToStarValue(rt *scriptrt.Runtime, name string) (starvalue.Value, error) {
+	return scriptrt.MakeArgsFn(rt, name, func(args starvalue.Tuple, kwargs []starvalue.Tuple) (any, error) {
 		message := c.spec.NewMessage()
 		fields := message.ProtoReflect().Descriptor().Fields()
-		values := make([]starlark.Value, fields.Len())
+		values := make([]starvalue.Value, fields.Len())
 		unpack := make([]any, 0, fields.Len()*2)
 		for i := range fields.Len() {
-			values[i] = starlark.None
+			values[i] = starvalue.None
 			unpack = append(unpack, string(fields.Get(i).Name())+"?", &values[i])
 		}
-		if err := starlark.UnpackArgs(name, args, kwargs, unpack...); err != nil {
+		if err := starvalue.UnpackArgs(name, args, kwargs, unpack...); err != nil {
 			return nil, err
 		}
 		jsonFields := make(map[string]any, fields.Len())
 		for i, value := range values {
-			if value == starlark.None {
+			if value == starvalue.None {
 				continue
 			}
 			field := fields.Get(i)

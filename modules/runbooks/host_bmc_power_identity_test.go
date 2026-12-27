@@ -13,7 +13,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/patterns"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 const bmcDurablePackage = "maestro/modules/runbooks"
@@ -27,16 +27,16 @@ func TestHostBMCPowerResultIdentity(t *testing.T) {
 	for _, tc := range []struct {
 		name, binding, payload string
 		result                 scriptrt.HasAttrs
-		attrs                  map[string]starlark.Value
+		attrs                  map[string]starvalue.Value
 	}{
-		{"GetPowerStateResult", "get_power_state", `{"State":"On"}`, &GetPowerStateResult{State: "On"}, map[string]starlark.Value{"state": starlark.String("On")}},
-		{"GetPowerStateResult", "get_power_state", `{"State":""}`, &GetPowerStateResult{}, map[string]starlark.Value{"state": starlark.String("")}},
-		{"SetPowerStateResult", "set_power_state", `{"StateSet":true}`, &SetPowerStateResult{StateSet: true}, map[string]starlark.Value{"state_set": starlark.Bool(true)}},
-		{"SetPowerStateResult", "set_power_state", `{"StateSet":false}`, &SetPowerStateResult{}, map[string]starlark.Value{"state_set": starlark.Bool(false)}},
-		{"VerifyBmcOfflineResult", "verify_bmc_offline", `{"Offline":true}`, &VerifyBmcOfflineResult{Offline: true}, map[string]starlark.Value{"offline": starlark.Bool(true)}},
-		{"VerifyBmcOfflineResult", "verify_bmc_offline", `{"Offline":false}`, &VerifyBmcOfflineResult{}, map[string]starlark.Value{"offline": starlark.Bool(false)}},
-		{"VerifyBmcOnlineResult", "verify_bmc_online", `{"Online":true}`, &VerifyBmcOnlineResult{Online: true}, map[string]starlark.Value{"online": starlark.Bool(true)}},
-		{"VerifyBmcOnlineResult", "verify_bmc_online", `{"Online":false}`, &VerifyBmcOnlineResult{}, map[string]starlark.Value{"online": starlark.Bool(false)}},
+		{"GetPowerStateResult", "get_power_state", `{"State":"On"}`, &GetPowerStateResult{State: "On"}, map[string]starvalue.Value{"state": starvalue.String("On")}},
+		{"GetPowerStateResult", "get_power_state", `{"State":""}`, &GetPowerStateResult{}, map[string]starvalue.Value{"state": starvalue.String("")}},
+		{"SetPowerStateResult", "set_power_state", `{"StateSet":true}`, &SetPowerStateResult{StateSet: true}, map[string]starvalue.Value{"state_set": starvalue.Bool(true)}},
+		{"SetPowerStateResult", "set_power_state", `{"StateSet":false}`, &SetPowerStateResult{}, map[string]starvalue.Value{"state_set": starvalue.Bool(false)}},
+		{"VerifyBmcOfflineResult", "verify_bmc_offline", `{"Offline":true}`, &VerifyBmcOfflineResult{Offline: true}, map[string]starvalue.Value{"offline": starvalue.Bool(true)}},
+		{"VerifyBmcOfflineResult", "verify_bmc_offline", `{"Offline":false}`, &VerifyBmcOfflineResult{}, map[string]starvalue.Value{"offline": starvalue.Bool(false)}},
+		{"VerifyBmcOnlineResult", "verify_bmc_online", `{"Online":true}`, &VerifyBmcOnlineResult{Online: true}, map[string]starvalue.Value{"online": starvalue.Bool(true)}},
+		{"VerifyBmcOnlineResult", "verify_bmc_online", `{"Online":false}`, &VerifyBmcOnlineResult{}, map[string]starvalue.Value{"online": starvalue.Bool(false)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			typ := reflect.TypeOf(tc.result)
@@ -116,7 +116,7 @@ func TestHostBMCPowerResultIdentity(t *testing.T) {
 				if star.Type() != name || star.String() != name {
 					t.Errorf("type/string = %q/%q; want %q", star.Type(), star.String(), name)
 				}
-				attrs := star.(starlark.HasAttrs)
+				attrs := star.(starvalue.HasAttrs)
 				if len(attrs.AttrNames()) != len(tc.attrs) {
 					t.Fatalf("attributes = %v; want %v", attrs.AttrNames(), tc.attrs)
 				}

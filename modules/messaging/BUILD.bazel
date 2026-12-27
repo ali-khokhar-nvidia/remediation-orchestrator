@@ -30,7 +30,7 @@ go_test(
     embed = [":messaging"],
     deps = [
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@com_github_neilotoole_slogt//:slogt",
     ],
 )

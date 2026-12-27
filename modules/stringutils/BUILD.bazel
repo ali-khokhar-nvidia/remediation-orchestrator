@@ -16,8 +16,8 @@ go_library(
     deps = [
         "//modules",
         "//sdk/scriptrt",
+        "//sdk/starvalue",
         "//sdk/worker",
-        "//third_party/starlark-go/starlark",
         "@org_golang_x_text//cases",
         "@org_golang_x_text//language",
     ],
@@ -28,7 +28,7 @@ go_test(
     srcs = ["stringutils_test.go"],
     embed = [":stringutils"],
     deps = [
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@org_golang_x_text//language",
     ],
 )

@@ -17,7 +17,7 @@ import (
 
 	"go.temporal.io/sdk/temporal"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -54,7 +54,7 @@ func TestIdentityParsing(t *testing.T) {
 	if !validNodeID("7-opaque:node") {
 		t.Fatal("opaque node ID rejected")
 	}
-	if _, e := positiveID(starlark.String("42")); e == nil {
+	if _, e := positiveID(starvalue.String("42")); e == nil {
 		t.Fatal("endpoint accepted string ID")
 	}
 }

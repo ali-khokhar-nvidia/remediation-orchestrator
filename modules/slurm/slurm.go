@@ -41,13 +41,13 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/nodeprobe"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/ratelimiter"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	topo "github.com/dsx-ai-factory/remediation-orchestrator/sdk/topology"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -1782,7 +1782,7 @@ func (sm *Module) waitForNodeState(ctx workflow.Context, nodeID string, desiredS
 		if err != nil {
 			return fmt.Errorf("retry function failed: %w", err)
 		}
-		retry, ok := result.(starlark.Bool)
+		retry, ok := result.(starvalue.Bool)
 		if !ok {
 			return fmt.Errorf("retry function must return bool, got %T", result)
 		}

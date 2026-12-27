@@ -9,7 +9,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // CellEvent is a simplified, serialization-friendly event for per-cell REPL timeline rendering.
@@ -37,7 +37,7 @@ type CellAnalysisHooks struct {
 func NewCellAnalysisHooks() *CellAnalysisHooks {
 	h := &CellAnalysisHooks{}
 
-	h.PreCallHook = func(ctx workflow.Context, fnName string, _ starlark.Tuple, _ []starlark.Tuple, position string) error {
+	h.PreCallHook = func(ctx workflow.Context, fnName string, _ starvalue.Tuple, _ []starvalue.Tuple, position string) error {
 		h.events = append(h.events, CellEvent{
 			TemporalTimestamp: temporalTimestamp(ctx),
 			EventType:         EventTypeFunctionCall,
@@ -47,7 +47,7 @@ func NewCellAnalysisHooks() *CellAnalysisHooks {
 		return nil
 	}
 
-	h.PostCallHook = func(ctx workflow.Context, fnName string, _ starlark.Value, funcErr error) {
+	h.PostCallHook = func(ctx workflow.Context, fnName string, _ starvalue.Value, funcErr error) {
 		eventType := EventTypeFunctionReturn
 		errMsg := ""
 		if funcErr != nil {

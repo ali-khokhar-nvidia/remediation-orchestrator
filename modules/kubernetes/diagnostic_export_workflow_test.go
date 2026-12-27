@@ -22,7 +22,6 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestResourceExportWorkflowKeepsContentsOutOfHistory(t *testing.T) {
@@ -53,7 +52,7 @@ func TestResourceExportWorkflowKeepsContentsOutOfHistory(t *testing.T) {
 	for _, source := range module.FileSourceSpecs() {
 		registry.Register(source.Name, source.Source)
 	}
-	runtime, session := nodeMutationScript(t, module, `
+	session := nodeMutationScript(t, module, `
     return [
         kubernetes.export_pod(kubernetes.tenant_pod_handle("default", "worker")),
         kubernetes.export_node("test", "worker-1"),
@@ -126,7 +125,7 @@ func TestResourceExportWorkflowKeepsContentsOutOfHistory(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		handle, err := scriptrt.ExecuteFn(ctx, runtime, fn.(*starlark.Function), nil)
+		handle, err := session.Execute(ctx, fn, &scriptrt.Args{})
 		if err != nil {
 			return err
 		}
@@ -174,10 +173,10 @@ func TestResourceExportBindingsRejectUnscopedCalls(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			module := &Module{config: &ModuleConfig{ClusterNames: []string{"test"}}}
-			runtime, session := nodeMutationScript(t, module, "    "+tc.call)
+			session := nodeMutationScript(t, module, "    "+tc.call)
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
-			env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, runtime, session) })
+			env.ExecuteWorkflow(func(ctx workflow.Context) error { return executeNodeMutationScript(ctx, session) })
 			if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), tc.message) {
 				t.Errorf("expected scope rejection, got %v", err)
 			}

@@ -36,22 +36,22 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/ratelimiter"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/router"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestWaitForNodeStateTimeoutCallback(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		retry     starlark.Value
+		retry     starvalue.Value
 		wantCalls int32
 		wantErr   string
 	}{
-		{name: "true retries", retry: starlark.True, wantCalls: 2},
-		{name: "false stops", retry: starlark.False, wantCalls: 1, wantErr: `timeout waiting for node "node-1" to reach a desired state`},
-		{name: "another value fails", retry: starlark.String("yes"), wantCalls: 1, wantErr: "retry function must return bool, got starlark.String"},
+		{name: "true retries", retry: starvalue.True, wantCalls: 2},
+		{name: "false stops", retry: starvalue.False, wantCalls: 1, wantErr: `timeout waiting for node "node-1" to reach a desired state`},
+		{name: "another value fails", retry: starvalue.String("yes"), wantCalls: 1, wantErr: "retry function must return bool, got starlark.String"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			testSuite := &testsuite.WorkflowTestSuite{}
@@ -76,7 +76,7 @@ func TestWaitForNodeStateTimeoutCallback(t *testing.T) {
 				),
 			}
 
-			retry := func(_ workflow.Context, args ...any) (starlark.Value, error) {
+			retry := func(_ workflow.Context, args ...any) (starvalue.Value, error) {
 				if len(args) != 1 || args[0] != "node-1" {
 					t.Errorf("retry function got %v, want node-1", args)
 				}

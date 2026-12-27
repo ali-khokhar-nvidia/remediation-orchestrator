@@ -9,7 +9,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // Releasable is an optional interface for event sources that hold a resource
@@ -116,11 +116,11 @@ func PoolIter(ctx workflow.Context, scenario string, items iter.Seq2[any, error]
 
 // poolItems calls fn with each of the script's items. Errors from fn are carried in the
 // error channel.
-func poolItems(ctx workflow.Context, items starlark.Iterable, fn scriptrt.Function) iter.Seq2[any, error] {
+func poolItems(ctx workflow.Context, items starvalue.Iterable, fn scriptrt.Function) iter.Seq2[any, error] {
 	return func(yield func(any, error) bool) {
 		it := items.Iterate()
 		defer it.Done()
-		var item starlark.Value
+		var item starvalue.Value
 		for it.Next(&item) {
 			if !yield(callFunction(ctx, fn, item)) {
 				return
@@ -142,7 +142,7 @@ func (m *Module) poolAttrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "pool", Doc: "An iterable that yields results in completion order."},
 			},
-			func(ctx workflow.Context, scenario string, items starlark.Iterable, fn scriptrt.Function, concurrency int) (*scriptrt.ListIterator[any], error) {
+			func(ctx workflow.Context, scenario string, items starvalue.Iterable, fn scriptrt.Function, concurrency int) (*scriptrt.ListIterator[any], error) {
 				var gate EventSourceProvider
 				if concurrency > 0 {
 					gate = NewSemaphore(ctx, concurrency)

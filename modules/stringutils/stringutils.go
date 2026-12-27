@@ -15,7 +15,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func NewModule() *stringUtilsModule {
@@ -124,24 +124,24 @@ func (em *stringUtilsModule) Bindings() scriptrt.StarDict {
 	}
 }
 
-func formatArg(arg starlark.Value) interface{} {
+func formatArg(arg starvalue.Value) interface{} {
 	switch v := arg.(type) {
-	case starlark.Tuple:
+	case starvalue.Tuple:
 		return stringifyTuple(v)
-	case starlark.String:
+	case starvalue.String:
 		return v.GoString()
 	default:
 		return v
 	}
 }
 
-func stringifyTuple(tuple starlark.Tuple) string {
+func stringifyTuple(tuple starvalue.Tuple) string {
 	var elements []string
 	for _, elem := range tuple {
 		switch v := elem.(type) {
-		case starlark.Tuple:
+		case starvalue.Tuple:
 			elements = append(elements, stringifyTuple(v))
-		case starlark.String:
+		case starvalue.String:
 			elements = append(elements, string(v))
 		default:
 			elements = append(elements, fmt.Sprint(v))

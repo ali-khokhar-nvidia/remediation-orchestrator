@@ -11,12 +11,10 @@ import (
 	"testing"
 
 	"github.com/neilotoole/slogt"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestStarFn_SourceLocation(t *testing.T) {
-	fn := MakeStarFn("does a thing", []Param{}, []Return{}, func(t *starlark.Thread) error {
+	fn := MakeStarFn("does a thing", []Param{}, []Return{}, func() error {
 		return nil
 	})
 	loc := fn.SourceLocation()
@@ -74,7 +72,7 @@ func TestJSONDocWithLocationGenerator(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	modules := NewModules(WithModule("testmod", ModuleFunc("test module", func() StarDict {
 		return StarDict{
-			"do_thing": MakeStarFn("Does a thing.", []Param{}, []Return{}, func(t *starlark.Thread) error {
+			"do_thing": MakeStarFn("Does a thing.", []Param{}, []Return{}, func() error {
 				return nil
 			}),
 			"MY_CONST": MakeStarValue("A constant.", "value"),
@@ -135,7 +133,7 @@ func TestJSONDocGenerator_NoLocationField(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	modules := NewModules(WithModule("testmod", ModuleFunc("test module", func() StarDict {
 		return StarDict{
-			"do_thing": MakeStarFn("Does a thing.", []Param{}, []Return{}, func(t *starlark.Thread) error {
+			"do_thing": MakeStarFn("Does a thing.", []Param{}, []Return{}, func() error {
 				return nil
 			}),
 		}
@@ -183,7 +181,7 @@ func TestJSONDocGenerators_DeprecatedParameterIsOptional(t *testing.T) {
 						{Name: "cluster_id", Doc: "Deprecated; ignored.", Deprecated: true},
 						{Name: "hostname", Doc: "Node hostname."},
 						{Name: "version", Doc: "Node version.", Optional: true, Default: 0},
-					}, []Return{}, func(t *starlark.Thread, hostname string, version int) error {
+					}, []Return{}, func(hostname string, version int) error {
 						return nil
 					}),
 				}
@@ -461,7 +459,7 @@ func TestDocGeneratorMultiInstanceTypeNames(t *testing.T) {
 			return StarDict{
 				"get_file": MakeStarFn("Gets a file.", []Param{}, []Return{
 					{Name: "file", Doc: "The file."},
-				}, func(t *starlark.Thread) (*File, error) {
+				}, func() (*File, error) {
 					return nil, nil
 				}),
 			}
@@ -470,7 +468,7 @@ func TestDocGeneratorMultiInstanceTypeNames(t *testing.T) {
 			return StarDict{
 				"get_file": MakeStarFn("Gets a file.", []Param{}, []Return{
 					{Name: "file", Doc: "The file."},
-				}, func(t *starlark.Thread) (*File, error) {
+				}, func() (*File, error) {
 					return nil, nil
 				}),
 			}

@@ -16,8 +16,8 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // buildQueryJQL prepends default_query_fields as JQL clauses before the user query.
@@ -538,7 +538,7 @@ func waitForChange(ctx workflow.Context, request *LegacyRequest, jql string, tim
 		if err != nil {
 			return fmt.Errorf("retry function failed: %w", err)
 		}
-		retry, ok := result.(starlark.Bool)
+		retry, ok := result.(starvalue.Bool)
 		if !ok {
 			return fmt.Errorf("retry function must return bool, got %T", result)
 		}

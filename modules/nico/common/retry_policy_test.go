@@ -15,7 +15,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/common"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func TestNewRetryPolicy(t *testing.T) {
@@ -130,7 +130,7 @@ func TestNewRetryPolicyFromStarlark(t *testing.T) {
 		t.Errorf("NewRetryPolicyFromStarlark() = %p, expected %p", converted, policy)
 	}
 
-	converted, err = common.NewRetryPolicyFromStarlark(starlark.None)
+	converted, err = common.NewRetryPolicyFromStarlark(starvalue.None)
 	if err != nil || converted != nil {
 		t.Errorf("NewRetryPolicyFromStarlark(None) = (%+v, %v), expected (nil, nil)", converted, err)
 	}
@@ -140,7 +140,7 @@ func TestNewRetryPolicyFromStarlark(t *testing.T) {
 		t.Errorf("NewRetryPolicyFromStarlark(nil) error = %v, expected nil-value error", err)
 	}
 
-	_, err = common.NewRetryPolicyFromStarlark(starlark.String("invalid"))
+	_, err = common.NewRetryPolicyFromStarlark(starvalue.String("invalid"))
 	if err == nil || !strings.Contains(err.Error(), "policy from nico.grpc or nico.rest") {
 		t.Errorf("NewRetryPolicyFromStarlark(invalid) error = %v, expected type error", err)
 	}
@@ -155,11 +155,11 @@ func TestActivityOptionsFromStarlark(t *testing.T) {
 
 	for _, test := range []struct {
 		name         string
-		value        starlark.Value
+		value        starvalue.Value
 		wantAttempts int32
 		wantOptions  int
 	}{
-		{name: "omitted policy", value: starlark.None, wantAttempts: 7},
+		{name: "omitted policy", value: starvalue.None, wantAttempts: 7},
 		{name: "explicit policy", value: value, wantAttempts: 3, wantOptions: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -211,12 +211,12 @@ func TestStarlarkRetryPolicyParam(t *testing.T) {
 	if !param.Optional {
 		t.Errorf("Optional = false, expected true")
 	}
-	if param.Default != starlark.None {
+	if param.Default != starvalue.None {
 		t.Errorf("Default = %v, expected None", param.Default)
 	}
 }
 
-func retryPolicyStarValue(t *testing.T, policy *common.RetryPolicy) starlark.Value {
+func retryPolicyStarValue(t *testing.T, policy *common.RetryPolicy) starvalue.Value {
 	t.Helper()
 	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithModule("nico",
 		scriptrt.ModuleFunc("NICo retry policies.", func() scriptrt.StarDict {

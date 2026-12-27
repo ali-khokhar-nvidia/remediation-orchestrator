@@ -21,8 +21,8 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 func TestWaitForMaintenanceEventFilter(t *testing.T) {
@@ -125,7 +125,7 @@ func TestWaitForMaintenanceEvent(t *testing.T) {
 				sigstoreCreatePollerFn: signalstore.CreatePollerSignalFunc(temporalutil.NewExecuteActivityFunc[signalstore.CreatePollerSignalArgs, signalstore.CreateSignalResult]("test", "create", nil, temporalutil.DefaultFastTimeout)),
 				sigstoreRemovePollerFn: signalstore.RemovePollerSignalFunc(temporalutil.NewExecuteActivityFunc[signalstore.RemoveSignalArgs, signalstore.RemoveSignalResult]("test", "remove", nil, temporalutil.DefaultFastTimeout)),
 			}
-			runtime, main := maintenanceWaitScript(t, m, test.call)
+			session, main := maintenanceWaitScript(t, m, test.call)
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			var creates []signalstore.CreatePollerSignalArgs
 			var removes []signalstore.RemoveSignalArgs
@@ -148,7 +148,7 @@ func TestWaitForMaintenanceEvent(t *testing.T) {
 			}
 			start := env.Now()
 			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				_, err := scriptrt.ExecuteFn(ctx, runtime, main, nil)
+				_, err := session.Execute(ctx, main, &scriptrt.Args{})
 				return err
 			})
 			err := env.GetWorkflowError()
@@ -187,34 +187,31 @@ func TestWaitForMaintenanceEvent(t *testing.T) {
 }
 
 func TestWaitForMaintenanceEventOutsideWorkflow(t *testing.T) {
-	fn, err := waitForMaintEvtStarFn(&module{}).ToStarValue(scriptrt.NewRuntime(slogt.New(t)), "wait_for_maintenance_event")
-	if err != nil {
-		t.Fatalf("ToStarValue() failed: %v", err)
-	}
-	_, err = starlark.Call(&starlark.Thread{}, fn, starlark.Tuple{starlark.String("instance-1")}, nil)
+	repl := scriptrt.NewREPLSession(maintenanceWaitRuntime(t, &module{}), nil)
+	_, _, err := repl.Execute(nil, `nebius.wait_for_maintenance_event("instance-1")`)
 	if err == nil || !strings.Contains(err.Error(), "from outside temporal workflow") {
 		t.Fatalf("error = %v, want workflow context error", err)
 	}
 }
 
-func maintenanceWaitScript(t *testing.T, m *module, call string) (*scriptrt.Runtime, *starlark.Function) {
+func maintenanceWaitRuntime(t *testing.T, m *module) *scriptrt.Runtime {
 	t.Helper()
 	modules := scriptrt.NewModules(scriptrt.WithModule("nebius", scriptrt.ModuleFunc(m.Doc(),
 		func() scriptrt.StarDict {
 			return scriptrt.StarDict{"wait_for_maintenance_event": waitForMaintEvtStarFn(m)}
 		})))
-	runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
-	session, err := runtime.LoadScript(&scriptrt.Script{Name: "wait_test.star", Contents: fmt.Sprintf("def main():\n    %s\n", call)})
+	return scriptrt.NewRuntimeWithModules(slogt.New(t), modules)
+}
+
+func maintenanceWaitScript(t *testing.T, m *module, call string) (*scriptrt.Session, starvalue.Value) {
+	t.Helper()
+	session, err := maintenanceWaitRuntime(t, m).LoadScript(&scriptrt.Script{Name: "wait_test.star", Contents: fmt.Sprintf("def main():\n    %s\n", call)})
 	if err != nil {
 		t.Fatalf("LoadScript() failed: %v", err)
 	}
-	value, err := session.GetGlobal("main")
+	main, err := session.GetGlobal("main")
 	if err != nil {
 		t.Fatalf("GetGlobal() failed: %v", err)
 	}
-	main, ok := value.(*starlark.Function)
-	if !ok {
-		t.Fatalf("main has type %T, want Starlark function", value)
-	}
-	return runtime, main
+	return session, main
 }

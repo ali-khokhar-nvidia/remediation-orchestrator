@@ -29,11 +29,11 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/identity"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalcodec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalstorage"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	sdkworker "github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // safeGetString safely retrieves a string value from a map, returning the value and
@@ -71,9 +71,11 @@ func safeGetMap(details map[string]any, key string) (map[string]any, bool) {
 
 func normalizeEventValue(value any) any {
 	switch v := value.(type) {
-	case starlark.Callable:
-		return summarizeCallable(v)
-	case starlark.Value:
+	case *starvalue.Function:
+		return describeFunction(v.Name(), v.Doc())
+	case *starvalue.Builtin:
+		return describeFunction(v.Name(), "")
+	case starvalue.Value:
 		return map[string]any{
 			"starlark_type": v.Type(),
 			"repr":          v.String(),
@@ -99,26 +101,12 @@ func normalizeEventValue(value any) any {
 	}
 }
 
-func summarizeCallable(callable starlark.Callable) map[string]any {
-	summary := map[string]any{"name": callable.Name()}
-
-	if doc := getCallableDoc(callable); doc != "" {
-		summary["doc"] = doc
+func describeFunction(name, doc string) map[string]any {
+	described := map[string]any{"name": name}
+	if trimmed := strings.TrimSpace(doc); trimmed != "" {
+		described["doc"] = trimmed
 	}
-
-	return summary
-}
-
-func getCallableDoc(callable starlark.Callable) string {
-	type docProvider interface {
-		Doc() string
-	}
-
-	if provider, ok := callable.(docProvider); ok {
-		return strings.TrimSpace(provider.Doc())
-	}
-
-	return ""
+	return described
 }
 
 // EventType defines the type of event captured during analysis.
@@ -577,7 +565,7 @@ type analysisCallFrame struct {
 func newAnalysisHooks(analysisLog *AnalysisLog, cfg *replayConfig) (scriptrt.FunctionHook, scriptrt.FunctionReturnHook) {
 	callStack := make([]analysisCallFrame, 0)
 
-	loggingHook := scriptrt.FunctionHook(func(ctx workflow.Context, fnName string, args starlark.Tuple, kwargs []starlark.Tuple, position string) error {
+	loggingHook := scriptrt.FunctionHook(func(ctx workflow.Context, fnName string, args starvalue.Tuple, kwargs []starvalue.Tuple, position string) error {
 		if cfg.ignoredFunctions[fnName] {
 			callStack = append(callStack, analysisCallFrame{
 				sequenceID: analysisLog.reserveSequenceID(),
@@ -642,7 +630,7 @@ func newAnalysisHooks(analysisLog *AnalysisLog, cfg *replayConfig) (scriptrt.Fun
 		return nil
 	})
 
-	postCallHook := scriptrt.FunctionReturnHook(func(ctx workflow.Context, fnName string, result starlark.Value, funcErr error) {
+	postCallHook := scriptrt.FunctionReturnHook(func(ctx workflow.Context, fnName string, result starvalue.Value, funcErr error) {
 		timestamp := workflow.Now(ctx)
 
 		// Find the matching call on the stack (LIFO - last in, first out)

@@ -21,7 +21,7 @@ import (
 	metaV1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 
 	"go.temporal.io/sdk/workflow"
 
@@ -1029,13 +1029,13 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "key", Doc: "The label key."},
 				{Name: "value", Doc: "The label value."},
 				{Name: "expected_uid", Doc: "The expected Kubernetes Node UID. Requires expected_value.", Optional: true, Default: ""},
-				{Name: "expected_value", Doc: "The expected value of the existing label. An empty string matches an existing empty value. Requires expected_uid.", Optional: true, Default: starlark.None},
+				{Name: "expected_value", Doc: "The expected value of the existing label. An empty string matches an existing empty value. Requires expected_uid.", Optional: true, Default: starvalue.None},
 			},
 			[]scriptrt.Return{},
-			func(ctx workflow.Context, cluster, node, key, value, expectedUID string, expectedValue starlark.Value) error {
+			func(ctx workflow.Context, cluster, node, key, value, expectedUID string, expectedValue starvalue.Value) error {
 				var priorValue *string
-				if expectedValue != starlark.None {
-					prior, ok := starlark.AsString(expectedValue)
+				if expectedValue != starvalue.None {
+					prior, ok := starvalue.AsString(expectedValue)
 					if !ok {
 						return fmt.Errorf("expected_value must be a string")
 					}

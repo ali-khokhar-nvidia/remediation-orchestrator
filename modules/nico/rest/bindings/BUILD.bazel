@@ -18,7 +18,7 @@ go_library(
     deps = [
         "//modules/nico/rest/gen",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@io_temporal_go_sdk//workflow",
     ],
 )
@@ -29,7 +29,7 @@ go_test(
     deps = [
         ":bindings",
         "//sdk/scriptrt",
-        "//third_party/starlark-go/starlark",
+        "//sdk/starvalue",
         "@com_github_neilotoole_slogt//:slogt",
     ],
 )

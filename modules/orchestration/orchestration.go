@@ -16,9 +16,9 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	knowledgestar "github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge/starlark"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // Module is the contract implemented by a fact-driven workflow module.
@@ -142,10 +142,10 @@ func (c *Controller) Bindings() scriptrt.StarDict {
 				{Name: "workflow", Doc: "Registered workflow that will perform flow admission."},
 				{Name: "source", Doc: "Configured provider publishing the fact."},
 				{Name: "fact", Doc: "Knowledge Graph selector selected from the provider's facts catalog."},
-				{Name: "match", Doc: "Dictionary of string property names and exact string values required for admission consideration.", Optional: true, Default: starlark.NewDict(0)},
+				{Name: "match", Doc: "Dictionary of string property names and exact string values required for admission consideration.", Optional: true, Default: starvalue.NewDict(0)},
 			},
 			nil,
-			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, source string, factValue starlark.Value, match starlark.Value) error {
+			func(d *scriptrt.Declarer, callbackName string, wf *scriptrt.Workflow, source string, factValue starvalue.Value, match starvalue.Value) error {
 				name, fact, err := knowledgestar.FactFromStarValue(factValue)
 				if err != nil {
 					return err
@@ -163,15 +163,15 @@ func (c *Controller) Bindings() scriptrt.StarDict {
 	}
 }
 
-func factMatchProperties(value starlark.Value) (map[string]string, error) {
-	dict, ok := value.(*starlark.Dict)
+func factMatchProperties(value starvalue.Value) (map[string]string, error) {
+	dict, ok := value.(*starvalue.Dict)
 	if !ok {
 		return nil, fmt.Errorf("on_fact match must be a dictionary of strings")
 	}
 	properties := make(map[string]string, dict.Len())
 	for _, item := range dict.Items() {
-		key, keyOK := starlark.AsString(item[0])
-		value, valueOK := starlark.AsString(item[1])
+		key, keyOK := starvalue.AsString(item[0])
+		value, valueOK := starvalue.AsString(item[1])
 		if !keyOK || !valueOK {
 			return nil, fmt.Errorf("on_fact match property names and values must be strings")
 		}

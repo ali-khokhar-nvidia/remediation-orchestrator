@@ -11,7 +11,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 func (m *Module) selectAttrs() scriptrt.StarDict {
@@ -22,12 +22,12 @@ func (m *Module) selectAttrs() scriptrt.StarDict {
 				{Name: "scenario", Doc: "A title for the scenario. This is used to disambiguate and identify scenarios in a script."},
 				{Name: "cases", Doc: "Mapping from events to a handler for the event."},
 				{Name: "id", Doc: "An identifier for the pattern. May be used by downstream consumers to differentiate scenarios.", Optional: true, Default: ""},
-				{Name: "until", Doc: "Loop until any handler returns this value. Defaults to None (single-shot).", Optional: true, Default: starlark.None},
+				{Name: "until", Doc: "Loop until any handler returns this value. Defaults to None (single-shot).", Optional: true, Default: starvalue.None},
 			},
 			[]scriptrt.Return{
 				{Name: "value", Doc: "The final value."},
 			},
-			func(ctx workflow.Context, scenario string, cases scriptrt.Dict, id string, starUntil starlark.Value) (any, error) {
+			func(ctx workflow.Context, scenario string, cases scriptrt.Dict, id string, starUntil starvalue.Value) (any, error) {
 				scenario, err := scenarioOrParent(ctx, scenario)
 				if err != nil {
 					return nil, err
@@ -37,7 +37,7 @@ func (m *Module) selectAttrs() scriptrt.StarDict {
 				opts := &Options{Scenario: scenario, ID: id}
 				precursor := precursorOf(ctx)
 
-				if starUntil == starlark.None {
+				if starUntil == starvalue.None {
 					return Select(ctx, conditionals, opts).Value(ctx, precursor)
 				}
 

@@ -10,7 +10,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/rest/gen"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // Record aliases the generated contract so the runtime and generated objects
@@ -55,6 +55,6 @@ func (f *recordField) StarType(_ *scriptrt.Runtime) (string, error) {
 	return f.catalog.typeName(f.schema), nil
 }
 
-func (f *recordField) ToStarValue(rt *scriptrt.Runtime, name string) (starlark.Value, error) {
+func (f *recordField) ToStarValue(rt *scriptrt.Runtime, name string) (starvalue.Value, error) {
 	return f.catalog.starValue(rt, name, f.schema, f.value)
 }

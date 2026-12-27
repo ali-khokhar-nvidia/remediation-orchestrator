@@ -10,7 +10,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	common "github.com/nebius/gosdk/proto/nebius/common/v1"
 	compute "github.com/nebius/gosdk/proto/nebius/compute/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -130,7 +130,7 @@ func stopInstanceStarFn(nm *module) scriptrt.StarFn {
 			{Name: "instance_id", Doc: "The ID of the instance to stop."},
 		},
 		[]scriptrt.Return{},
-		func(wctx workflow.Context, instanceID starlark.String) error {
+		func(wctx workflow.Context, instanceID starvalue.String) error {
 			stopArgs := stopInstanceArgs{
 				InstanceID: string(instanceID),
 			}
@@ -152,7 +152,7 @@ func startInstanceStarFn(nm *module) scriptrt.StarFn {
 			{Name: "instance_id", Doc: "The ID of the instance to start."},
 		},
 		[]scriptrt.Return{},
-		func(wctx workflow.Context, instanceID starlark.String) error {
+		func(wctx workflow.Context, instanceID starvalue.String) error {
 			startArgs := startInstanceArgs{
 				InstanceID: string(instanceID),
 			}
@@ -174,7 +174,7 @@ func resetInstanceStarFn(nm *module) scriptrt.StarFn {
 			{Name: "instance_id", Doc: "The ID of the instance to reset."},
 		},
 		[]scriptrt.Return{},
-		func(wctx workflow.Context, instanceID starlark.String) error {
+		func(wctx workflow.Context, instanceID starvalue.String) error {
 			stopArgs := stopInstanceArgs{
 				InstanceID: string(instanceID),
 			}
@@ -288,7 +288,7 @@ func getInstanceByNameStarFn(nm *module) scriptrt.StarFn {
 		[]scriptrt.Return{
 			{Name: "instance", Doc: "The Nebius instance."},
 		},
-		func(wctx workflow.Context, hostname starlark.String) (*MnInstance, error) {
+		func(wctx workflow.Context, hostname starvalue.String) (*MnInstance, error) {
 			args := getInstanceByNameArgs{
 				Hostname: string(hostname),
 			}
@@ -335,7 +335,7 @@ func getInstanceByIdStarFn(nm *module) scriptrt.StarFn {
 		[]scriptrt.Return{
 			{Name: "instance", Doc: "The Nebius instance."},
 		},
-		func(wctx workflow.Context, id starlark.String) (*MnInstance, error) {
+		func(wctx workflow.Context, id starvalue.String) (*MnInstance, error) {
 			args := getInstanceByIdArgs{
 				Id: string(id),
 			}
@@ -386,7 +386,7 @@ func setInstanceUnhealthyStarFn(nm *module) scriptrt.StarFn {
 			{Name: "description", Doc: "A description of the failure."},
 		},
 		[]scriptrt.Return{},
-		func(wctx workflow.Context, instanceID, checkID, description starlark.String) error {
+		func(wctx workflow.Context, instanceID, checkID, description starvalue.String) error {
 			args := setInstanceUnhealthyArgs{
 				InstanceID:  string(instanceID),
 				CheckId:     string(checkID),

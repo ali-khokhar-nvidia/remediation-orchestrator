@@ -13,7 +13,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 // FactCatalog exposes named Knowledge Graph selectors as provider.facts.<name>.
@@ -105,7 +105,7 @@ func (v *factValue) Attrs() scriptrt.StarDict {
 
 // FactFromStarValue recovers a provider selector and its catalog label for
 // registration. The returned selector is read-only; consumers must snapshot it.
-func FactFromStarValue(value starlark.Value) (string, *knowledge.Fact, error) {
+func FactFromStarValue(value starvalue.Value) (string, *knowledge.Fact, error) {
 	raw, err := scriptrt.FromStarValue(value)
 	if err != nil {
 		return "", nil, err

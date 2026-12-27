@@ -25,12 +25,12 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantcontext"
 	topo "github.com/dsx-ai-factory/remediation-orchestrator/sdk/topology"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 type staticTopologyProvider struct {
@@ -504,7 +504,7 @@ func makeTestCallable(permanentFails map[string]error, failUntilAttempt map[stri
 	var succeeded []string
 	attempts := map[string]int{}
 
-	fn := func(_ workflow.Context, args ...any) (starlark.Value, error) {
+	fn := func(_ workflow.Context, args ...any) (starvalue.Value, error) {
 		nodeID := args[0].(string)
 		attempts[nodeID]++
 
@@ -515,7 +515,7 @@ func makeTestCallable(permanentFails map[string]error, failUntilAttempt map[stri
 			return nil, fmt.Errorf("transient failure on %s (attempt %d)", nodeID, attempts[nodeID])
 		}
 		succeeded = append(succeeded, nodeID)
-		return starlark.None, nil
+		return starvalue.None, nil
 	}
 
 	return fn, &succeeded

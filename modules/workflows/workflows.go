@@ -4,7 +4,7 @@
 package workflows
 
 import (
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
@@ -41,11 +41,11 @@ func (wm *workflowsModule) Bindings() scriptrt.StarDict {
 				{Name: "workflow", Doc: "The workflow object."},
 			},
 			func(d *scriptrt.Declarer,
-				mainFn *starlark.Function,
-				workflowIDFunc *starlark.Function,
-				onErrorFunc *starlark.Function,
-				onCancelFunc *starlark.Function,
-				queryFunc *starlark.Function,
+				mainFn *starvalue.Function,
+				workflowIDFunc *starvalue.Function,
+				onErrorFunc *starvalue.Function,
+				onCancelFunc *starvalue.Function,
+				queryFunc *starvalue.Function,
 				maxConcurrency int,
 				circuitBreaker map[string]any,
 			) (*scriptrt.Workflow, error) {

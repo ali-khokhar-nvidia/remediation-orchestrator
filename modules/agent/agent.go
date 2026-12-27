@@ -26,13 +26,13 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptworkflow"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/wfutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflownames"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -53,7 +53,7 @@ type ChoiceResult struct {
 	Description string `json:"description"`
 }
 
-// Implement starlark.Value interface for ChoiceResult
+// Implement starvalue.Value interface for ChoiceResult
 func (cr *ChoiceResult) String() string {
 	return fmt.Sprintf("ChoiceResult(choice=%q, description=%q)", cr.Choice, cr.Description)
 }
@@ -64,21 +64,21 @@ func (cr *ChoiceResult) Type() string {
 
 func (cr *ChoiceResult) Freeze() {}
 
-func (cr *ChoiceResult) Truth() starlark.Bool {
-	return starlark.True
+func (cr *ChoiceResult) Truth() starvalue.Bool {
+	return starvalue.True
 }
 
 func (cr *ChoiceResult) Hash() (uint32, error) {
 	return 0, fmt.Errorf("unhashable type: ChoiceResult")
 }
 
-// Implement starlark.HasAttrs for ChoiceResult
-func (cr *ChoiceResult) Attr(name string) (starlark.Value, error) {
+// Implement starvalue.HasAttrs for ChoiceResult
+func (cr *ChoiceResult) Attr(name string) (starvalue.Value, error) {
 	switch name {
 	case "choice":
-		return starlark.String(cr.Choice), nil
+		return starvalue.String(cr.Choice), nil
 	case "description":
-		return starlark.String(cr.Description), nil
+		return starvalue.String(cr.Description), nil
 	default:
 		return nil, nil
 	}

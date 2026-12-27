@@ -11,9 +11,9 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 // Module exposes a generic, tenant-scoped durable key-value store to Starlark.
@@ -87,7 +87,7 @@ func (m *Module) Bindings() scriptrt.StarDict {
 				{Name: "value", Doc: "The value to store (string, number, bool, dict, or list)."},
 			},
 			[]scriptrt.Return{{Name: "result", Doc: "Result with .success."}},
-			func(ctx workflow.Context, collection, key string, value starlark.Value) (*OpResult, error) {
+			func(ctx workflow.Context, collection, key string, value starvalue.Value) (*OpResult, error) {
 				goVal, err := scriptrt.FromStarValue(value)
 				if err != nil {
 					return nil, fmt.Errorf("kv: set %s/%s: %w", collection, key, err)

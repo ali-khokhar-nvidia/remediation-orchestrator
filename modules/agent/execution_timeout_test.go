@@ -26,8 +26,8 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -47,7 +47,7 @@ func newExecutionResultParent(t *testing.T) func(workflow.Context) (string, erro
 		if err != nil {
 			return "", err
 		}
-		choice, ok := value.(starlark.String)
+		choice, ok := value.(starvalue.String)
 		if !ok {
 			return "", fmt.Errorf("unexpected result type %T", value)
 		}

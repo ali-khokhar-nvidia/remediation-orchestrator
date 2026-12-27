@@ -21,8 +21,8 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/secrets"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
 
 const (
@@ -60,14 +60,14 @@ func (m *Module) pollJSON(
 	ctx workflow.Context,
 	url string,
 	path []string,
-	terminalValues starlark.Value,
+	terminalValues starvalue.Value,
 	maxDuration time.Duration,
 	headers map[string]string,
 	auth string,
-	retryableStatusCodes starlark.Value,
+	retryableStatusCodes starvalue.Value,
 	retryPolicy *RetryPolicy,
 	terminalErrorPath []string,
-	terminalErrorValues starlark.Value,
+	terminalErrorValues starvalue.Value,
 ) (*Response, string, error) {
 	if maxDuration <= 0 {
 		return nil, "", invalidPollJSONArgument("max_duration must be positive")
@@ -121,8 +121,8 @@ func (m *Module) pollJSON(
 	return nil, pollJSONError, nil
 }
 
-func normalizePollJSONOptionalValues(value starlark.Value, name string) ([]pollJSONTerminalValue, error) {
-	if value == nil || value == starlark.None {
+func normalizePollJSONOptionalValues(value starvalue.Value, name string) ([]pollJSONTerminalValue, error) {
+	if value == nil || value == starvalue.None {
 		return nil, nil
 	}
 	return normalizePollJSONValues(value, name)
@@ -140,8 +140,8 @@ func pollJSONActivityOptions(maxDuration time.Duration, retryPolicy *RetryPolicy
 	}
 }
 
-func normalizePollJSONValues(value starlark.Value, name string) ([]pollJSONTerminalValue, error) {
-	values, ok := value.(*starlark.List)
+func normalizePollJSONValues(value starvalue.Value, name string) ([]pollJSONTerminalValue, error) {
+	values, ok := value.(*starvalue.List)
 	if !ok {
 		return nil, fmt.Errorf("%s must be a list", name)
 	}
@@ -152,17 +152,17 @@ func normalizePollJSONValues(value starlark.Value, name string) ([]pollJSONTermi
 	normalized := make([]pollJSONTerminalValue, 0, values.Len())
 	for i := range values.Len() {
 		switch item := values.Index(i).(type) {
-		case starlark.String:
+		case starvalue.String:
 			normalized = append(normalized, pollJSONTerminalValue{
 				Kind:        pollJSONScalarString,
 				StringValue: string(item),
 			})
-		case starlark.Bool:
+		case starvalue.Bool:
 			normalized = append(normalized, pollJSONTerminalValue{
 				Kind:         pollJSONScalarBoolean,
 				BooleanValue: bool(item),
 			})
-		case starlark.Int:
+		case starvalue.Int:
 			integer, ok := item.Int64()
 			if !ok {
 				return nil, fmt.Errorf("%s integer at index %d is outside the signed 64-bit range", name, i)
@@ -178,18 +178,18 @@ func normalizePollJSONValues(value starlark.Value, name string) ([]pollJSONTermi
 	return normalized, nil
 }
 
-func normalizePollJSONRetryableStatusCodes(value starlark.Value) ([]int, error) {
-	if value == nil || value == starlark.None {
+func normalizePollJSONRetryableStatusCodes(value starvalue.Value) ([]int, error) {
+	if value == nil || value == starvalue.None {
 		return nil, nil
 	}
-	values, ok := value.(*starlark.List)
+	values, ok := value.(*starvalue.List)
 	if !ok {
 		return nil, fmt.Errorf("retryable_status_codes must be a list")
 	}
 
 	normalized := make([]int, 0, values.Len())
 	for i := range values.Len() {
-		item, ok := values.Index(i).(starlark.Int)
+		item, ok := values.Index(i).(starvalue.Int)
 		if !ok {
 			return nil, fmt.Errorf("retryable_status_codes item at index %d must be an integer", i)
 		}

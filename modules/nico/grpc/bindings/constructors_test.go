@@ -4,6 +4,7 @@
 package bindings_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/grpc/bindings"
 	gen "github.com/dsx-ai-factory/remediation-orchestrator/modules/nico/grpc/gen"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
 type constructorModule struct {
@@ -160,7 +161,7 @@ result = (duration.seconds == 1 and duration.nanos == 123)
 				t.Fatalf("LoadScript() error = %v", err)
 			}
 			result, err := session.GetGlobal("result")
-			if err != nil || result != starlark.True {
+			if err != nil || result != starvalue.True {
 				t.Errorf("result = %v, %v; expected True", result, err)
 			}
 		})
@@ -217,10 +218,7 @@ func TestMessageConstructorDocumentation(t *testing.T) {
 	}{
 		{"nico.grpc.MachineSearchConfig", []string{"include_dpus (bool)", "rack_id (nico.grpc.RackId)", "(optional)", "nico.grpc.MachineSearchConfig"}},
 	} {
-		help, helpErr := starlark.Call(
-			&starlark.Thread{Name: "help"}, scriptrt.MakeHelpBuiltin(runtime),
-			starlark.Tuple{starlark.String(test.name)}, nil,
-		)
+		help, _, helpErr := scriptrt.NewREPLSession(runtime, nil).Execute(nil, fmt.Sprintf("help(%q)", test.name))
 		if helpErr != nil {
 			t.Fatalf("help(%s) error = %v", test.name, helpErr)
 		}
@@ -250,7 +248,7 @@ func TestMessageConstructorDocumentation(t *testing.T) {
 		t.Errorf("constructor documents %d parameters, expected %d fields", len(params), len(typeInfo.Attrs()))
 	}
 	for _, param := range params {
-		if param.Doc == "" || !param.Optional || param.Default != starlark.None {
+		if param.Doc == "" || !param.Optional || param.Default != starvalue.None {
 			t.Errorf("constructor parameter lacks documentation or optional None default: %+v", param)
 		}
 	}
