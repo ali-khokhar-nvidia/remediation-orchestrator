@@ -154,8 +154,166 @@ func TestRuntime_ExecuteSimpleScriptWithModule(t *testing.T) {
 	}
 }
 
+func TestStarFnPureCallbacks(t *testing.T) {
+	greet := MakeStarFn("Greet someone.", []Param{
+		{Name: "prefix", Doc: "The greeting."},
+		{Name: "name", Doc: "Who to greet.", Optional: true, Default: "world"},
+	}, []Return{{Name: "greeting", Doc: "The greeting."}},
+		func(prefix, name string) (string, error) { return prefix + " " + name, nil })
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(
+		WithBuiltin(ModuleFunc("Greetings.", func(*Session, *slog.Logger) StarDict {
+			return StarDict{
+				"greet": greet,
+				"prefix": MakeStarFn("Get the prefix.", nil, []Return{{Name: "prefix", Doc: "The prefix."}},
+					func() (string, error) { return "hello", nil }),
+			}
+		})),
+	))
+	s, err := rt.LoadScript(&Script{Name: "test.star", Contents: `
+first = greet(prefix())
+second = greet(name="Ada", prefix=prefix())
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.globals["first"] != starlark.String("hello world") || s.globals["second"] != starlark.String("hello Ada") {
+		t.Fatalf("unexpected greetings: %v", s.globals)
+	}
+	params, err := greet.Params(rt)
+	if err != nil || len(params) != 2 || params[0].Name != "prefix" || params[1].Default != "world" {
+		t.Fatalf("greet parameters = %+v, %v", params, err)
+	}
+}
+
+func TestStarFnRejectsInvalidInputs(t *testing.T) {
+	rt := NewRuntime(slogt.New(t))
+	param := Param{Name: "value", Doc: "Value."}
+	for _, tc := range []struct {
+		name   string
+		params []Param
+		fn     any
+		want   string
+	}{
+		{"missing argument", []Param{param}, func() error { return nil }, "expected 0 non-deprecated params"},
+		{"optional before required", []Param{{Name: "first", Doc: "First.", Optional: true, Default: ""}, param}, func(string, string) error { return nil }, "optional params must come after required params"},
+		{"wrong type of default", []Param{{Name: "value", Doc: "Value.", Optional: true, Default: 1}}, func(string) error { return nil }, "is not assignable to function param type string"},
+		{"optional without default", []Param{{Name: "value", Doc: "Value.", Optional: true}}, func(string) error { return nil }, "optional param value must have a default value"},
+		{"misplaced thread", []Param{param, {Name: "thread", Doc: "Thread."}}, func(string, *starlark.Thread) error { return nil }, "implicit parameter *starlark.Thread"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			binding := MakeStarFn("Invalid inputs.", tc.params, nil, tc.fn)
+			_, err := binding.ToStarValue(rt, "example.check")
+			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "example.check") {
+				t.Fatalf("got %v, want example.check and %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestStarFnIterableArguments(t *testing.T) {
+	for _, thread := range []bool{false, true} {
+		t.Run(fmt.Sprintf("thread=%t", thread), func(t *testing.T) {
+			calls := 0
+			process := func(items starlark.Iterable, fields starlark.IterableMapping) error {
+				calls++
+				return nil
+			}
+			var fn any = process
+			if thread {
+				fn = func(_ *starlark.Thread, items starlark.Iterable, fields starlark.IterableMapping) error {
+					return process(items, fields)
+				}
+			}
+			params := []Param{{Name: "items", Doc: "Items."}, {Name: "fields", Doc: "Fields."}}
+			optional := []Param{
+				{Name: "items", Doc: "Items.", Optional: true, Default: starlark.NewList(nil)},
+				{Name: "fields", Doc: "Fields.", Optional: true, Default: starlark.NewDict(0)},
+			}
+			rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Example.", func(*Session, *slog.Logger) StarDict {
+				return StarDict{
+					"required": MakeStarFn("Process.", params, nil, fn),
+					"optional": MakeStarFn("Process.", optional, nil, fn),
+				}
+			}))))
+			for _, tc := range []struct{ script, want string }{
+				{"required([], {})", ""},
+				{"required(items=[], fields={})", ""},
+				{"optional()", ""},
+				{"optional(items=[], fields={})", ""},
+				{"required(True, {})", "expected type starlark.Iterable"},
+				{"required([], [])", "expected type starlark.IterableMapping"},
+				{"optional(items=True)", "expected type starlark.Iterable"},
+				{"optional(fields=[])", "expected type starlark.IterableMapping"},
+			} {
+				calls = 0
+				_, err := rt.LoadScript(&Script{Name: "args.star", Contents: tc.script})
+				if tc.want == "" {
+					if err != nil || calls != 1 {
+						t.Errorf("%s: calls=%d, err=%v", tc.script, calls, err)
+					}
+				} else if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "panic") || calls != 0 {
+					t.Errorf("%s: calls=%d, err=%v, want argument error containing %q", tc.script, calls, err, tc.want)
+				}
+			}
+		})
+	}
+}
+
+func TestStarFnDefaultsPerCall(t *testing.T) {
+	names, labels, fields := []string{"a", "b"}, map[string]any{"a": 1}, starlark.NewDict(0)
+	fn := MakeStarFn("Change the defaults.", []Param{
+		{Name: "names", Doc: "Names.", Optional: true, Default: names[:1]},
+		{Name: "labels", Doc: "Labels.", Optional: true, Default: labels},
+		{Name: "tags", Doc: "Tags.", Optional: true, Default: []string(nil)},
+		{Name: "fields", Doc: "Fields.", Optional: true, Default: fields},
+	}, nil, func(names []string, labels map[string]any, tags []string, fields starlark.Value) error {
+		if len(names) != 1 || names[0] != "a" || len(labels) != 1 || tags != nil || bool(fields.Truth()) {
+			return fmt.Errorf("unexpected defaults: %v, %v, %#v, %v", names, labels, tags, fields)
+		}
+		names[0], labels["b"] = "changed", 2
+		_ = append(names, "changed")
+		return nil
+	})
+	if fields.SetKey(starlark.True, starlark.True) == nil {
+		t.Error("the default Starlark value isn't frozen, so one call can change it for the others")
+	}
+	builtin, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "change")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if names[0] != "a" || names[1] != "b" || len(labels) != 1 {
+			t.Errorf("a call changed the original defaults: %v, %v", names, labels)
+		}
+	})
+	for range 8 {
+		t.Run("concurrent", func(t *testing.T) {
+			t.Parallel()
+			if _, err := starlark.Call(&starlark.Thread{}, builtin, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestStarFnRejectsNestedDefaults(t *testing.T) {
+	for _, value := range []any{
+		map[string]any{"names": []string{}},
+		map[starlark.Value]string{starlark.NewSet(0): "a"},
+		[]map[string]any{{}},
+		[]any{starlark.NewList(nil)},
+		[]any{struct{ names []string }{}},
+	} {
+		fn := MakeStarFn("Do nothing.", []Param{{Name: "value", Doc: "Value.", Optional: true, Default: value}}, nil, func(any) error { return nil })
+		if _, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "nothing"); err == nil || !strings.Contains(err.Error(), "can only hold strings, numbers and bools") {
+			t.Errorf("%v: got %v, want a refused default", value, err)
+		}
+	}
+}
+
 func TestRuntime_ExecuteSimpleScriptWithModuleWithoutWorkflowContext(t *testing.T) {
 	script := "example.coolfunc()"
+	called := false
 	_, err := NewRuntimeWithModules(slogt.New(t), NewModules(
 		WithModule("example", ModuleFunc("some module", func(s *Session, l *slog.Logger) StarDict {
 			return StarDict{
@@ -164,6 +322,7 @@ func TestRuntime_ExecuteSimpleScriptWithModuleWithoutWorkflowContext(t *testing.
 					[]Param{},
 					[]Return{},
 					func(ctx workflow.Context) error {
+						called = true
 						return nil
 					},
 				),
@@ -171,10 +330,8 @@ func TestRuntime_ExecuteSimpleScriptWithModuleWithoutWorkflowContext(t *testing.
 		})),
 	)).
 		LoadScript(&Script{Name: "test.star", Contents: script})
-	if err == nil {
-		// we expect an error because the function requires a workflow context
-		// and we don't have one here
-		t.Fatal("expected error, got none")
+	if called || err == nil || !strings.Contains(err.Error(), "cannot call example.coolfunc from outside temporal workflow") {
+		t.Fatalf("wanted a missing workflow context error before calling Go, called=%v, err=%v", called, err)
 	}
 }
 

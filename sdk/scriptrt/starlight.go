@@ -37,9 +37,7 @@ var (
 type starFnSignature struct {
 	requiredParams   []ArgType
 	requiredNames    []string
-	requiredIndex    map[string]int
 	optionalParams   []ArgType
-	optionalIndex    map[string]int
 	deprecatedParams []ArgType
 }
 
@@ -47,8 +45,15 @@ type starFnSignature struct {
 // them to the Go callback.
 type starFnArgs struct {
 	requiredValues   starlark.Tuple
-	optionalKeywords []starlark.Tuple
+	optionalKeywords []starFnKeyword
 	deprecatedValues []starlark.Value
+}
+
+// Keep the caller's keyword order for conversion errors and the declared
+// position for passing the value to Go.
+type starFnKeyword struct {
+	index int
+	value starlark.Value
 }
 
 // starFnBindingFailure retains signature context until all alternatives have
@@ -280,26 +285,27 @@ func (rt *Runtime) logDeprecatedClusterIDArg(thread *starlark.Thread, function, 
 
 // makeStarFnWithKwargs keeps execution separate from binding so accepted
 // signatures share conversion, execution context, and result handling.
-func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, requiredParams []ArgType, optionalParams []ArgType, allowedDuringValidation bool) *starlark.Builtin {
+func makeStarFnWithKwargs(rt *Runtime, name string, gofn reflect.Value, inputs starFnInputs, requiredParams, optionalParams []ArgType, allowedDuringValidation bool) *starlark.Builtin {
+	signatures := starFnSignatures(requiredParams, optionalParams)
 	return starlark.NewBuiltin(name, func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 		if isMetadataValidationThread(thread) && !allowedDuringValidation {
 			return starlark.None, fmt.Errorf("%s is not allowed while collecting script metadata", name)
 		}
 
 		kwargs, maestroOptions := extractMaestroOptions(kwargs)
-		matchedStarFnSignature, boundStarFnArgs, err := bindStarFnArgs(name, requiredParams, optionalParams, args, kwargs)
+		matchedStarFnSignature, boundStarFnArgs, err := bindStarFnArgs(name, signatures, args, kwargs)
 		if err != nil {
 			return starlark.None, err
 		}
 
 		recordDeprecatedArguments(rt, thread, name, boundStarFnArgs.deprecatedValues)
 
-		goArguments, err := toGoFnArguments(name, gofn, matchedStarFnSignature, boundStarFnArgs)
+		goArguments, err := toGoFnArguments(name, inputs.explicit, matchedStarFnSignature, boundStarFnArgs)
 		if err != nil {
 			return starlark.None, err
 		}
 
-		goArguments, err = prependGoFnContext(name, gofn, thread, goArguments)
+		goArguments, err = inputs.prependContext(name, thread, goArguments)
 		if err != nil {
 			return starlark.None, err
 		}
@@ -316,59 +322,33 @@ func newStarFnSignature(requiredParams, optionalParams, deprecatedParams []ArgTy
 	signature := starFnSignature{
 		requiredParams:   requiredParams,
 		requiredNames:    make([]string, len(requiredParams)),
-		requiredIndex:    make(map[string]int, len(requiredParams)),
 		optionalParams:   optionalParams,
-		optionalIndex:    make(map[string]int, len(optionalParams)),
 		deprecatedParams: deprecatedParams,
 	}
 	for index, param := range requiredParams {
 		signature.requiredNames[index] = param.Name
-		signature.requiredIndex[param.Name] = index
-	}
-	for index, param := range optionalParams {
-		signature.optionalIndex[param.Name] = index
 	}
 	return signature
 }
 
-// enumerateStarFnSignatures keeps original calls valid and only prepares the
-// shortened signature when binding against the original has failed.
-func enumerateStarFnSignatures(requiredParams, optionalParams []ArgType) iter.Seq[starFnSignature] {
-	return func(yield func(starFnSignature) bool) {
-		if !yield(newStarFnSignature(requiredParams, optionalParams, nil)) {
-			return
-		}
-
-		deprecatedParams, nonDeprecatedParams := partitionStarFnParams(
-			requiredParams,
-			func(param ArgType) bool { return param.Deprecated },
-		)
-		if len(deprecatedParams) == 0 {
-			return
-		}
-		yield(newStarFnSignature(nonDeprecatedParams, optionalParams, deprecatedParams))
-	}
-}
-
-// partitionStarFnParams keeps signature enumeration independent of parameter
-// classification while preserving the order needed for positional binding.
-func partitionStarFnParams(params []ArgType, partitionFn func(ArgType) bool) (matchingParams, remainingParams []ArgType) {
-	for _, param := range params {
-		if partitionFn(param) {
-			matchingParams = append(matchingParams, param)
-		} else {
-			remainingParams = append(remainingParams, param)
+// Prepare both forms once when the binding accepts a deprecated argument.
+func starFnSignatures(required, optional []ArgType) []starFnSignature {
+	original := newStarFnSignature(required, optional, nil)
+	for i, param := range required {
+		if param.Deprecated {
+			current := slices.Concat(required[:i], required[i+1:])
+			return []starFnSignature{original, newStarFnSignature(current, optional, required[i:i+1])}
 		}
 	}
-	return matchingParams, remainingParams
+	return []starFnSignature{original}
 }
 
 // bindStarFnArgs prefers the original signature so deprecating a parameter
 // does not invalidate mixed calls. Only binding failures try the shortened signature;
 // conversion and side effects happen after selection and cannot trigger a retry.
-func bindStarFnArgs(name string, requiredParams, optionalParams []ArgType, args starlark.Tuple, kwargs []starlark.Tuple) (starFnSignature, starFnArgs, error) {
+func bindStarFnArgs(name string, signatures []starFnSignature, args starlark.Tuple, kwargs []starlark.Tuple) (starFnSignature, starFnArgs, error) {
 	var failures []starFnBindingFailure
-	for signature := range enumerateStarFnSignatures(requiredParams, optionalParams) {
+	for _, signature := range signatures {
 		bound, err := bindArguments(name, signature, args, kwargs)
 		if err == nil {
 			return signature, bound, nil
@@ -450,7 +430,6 @@ func bindArguments(functionName string, signature starFnSignature, args starlark
 		}
 	}
 
-	bound.optionalKeywords = make([]starlark.Tuple, 0, len(kwargs))
 	providedOptionalArgs := make([]bool, len(signature.optionalParams))
 	for _, kwarg := range kwargs {
 		kwargName := string(kwarg[0].(starlark.String))
@@ -458,17 +437,17 @@ func bindArguments(functionName string, signature starFnSignature, args starlark
 			bound.deprecatedValues = append(bound.deprecatedValues, kwarg[1])
 			continue
 		}
-		index, required := signature.requiredIndex[kwargName]
-		if !required {
-			optionalIndex, optional := signature.optionalIndex[kwargName]
-			if !optional {
+		index := slices.Index(signature.requiredNames, kwargName)
+		if index < 0 {
+			optionalIndex := slices.IndexFunc(signature.optionalParams, func(p ArgType) bool { return p.Name == kwargName })
+			if optionalIndex < 0 {
 				return bound, fmt.Errorf("error in %s: unknown kwarg %q", functionName, kwargName)
 			}
 			if providedOptionalArgs[optionalIndex] {
 				return bound, fmt.Errorf("error in %s: multiple values for argument %q", functionName, kwargName)
 			}
 			providedOptionalArgs[optionalIndex] = true
-			bound.optionalKeywords = append(bound.optionalKeywords, kwarg)
+			bound.optionalKeywords = append(bound.optionalKeywords, starFnKeyword{index: optionalIndex, value: kwarg[1]})
 			continue
 		}
 		if providedArgs[index] {
@@ -503,132 +482,108 @@ func recordDeprecatedArguments(rt *Runtime, thread *starlark.Thread, functionNam
 	}
 }
 
+func convertStarArgument(value starlark.Value, target reflect.Type) (reflect.Value, error) {
+	switch target {
+	case reflect.TypeFor[starlark.Value](), reflect.TypeFor[starlark.IterableMapping](), reflect.TypeFor[starlark.Iterable]():
+		// A Go slice or map would lose the original Starlark interfaces.
+		return convertReflectValue(reflect.ValueOf(value), target)
+	}
+	v, err := FromStarValue(value)
+	if err != nil {
+		return reflect.Value{}, err
+	}
+	return convertReflectValue(reflect.ValueOf(v), target)
+}
+
 // toGoFnArguments runs only after binding so conversion cannot influence
 // which Starlark signature is accepted.
-func toGoFnArguments(functionName string, gofn reflect.Value, signature starFnSignature, bound starFnArgs) ([]reflect.Value, error) {
-	requiredArgs := bound.requiredValues
-	optionalKwargs := bound.optionalKeywords
-	optionalParams := signature.optionalParams
-	paramIndex := signature.optionalIndex
-	implicitParams := implicitStarFnParamCount(gofn.Type())
-	vals, err := fromTuple(requiredArgs)
-	if err != nil {
-		return nil, fmt.Errorf("error in %s: couldn't convert args from starlark tuple: %w", functionName, err)
-	}
-
-	rvs := make([]reflect.Value, 0, len(requiredArgs)+len(optionalParams)+implicitParams)
-	for i, v := range vals {
-		val := reflect.ValueOf(v)
-		argT := gofn.Type().In(i + implicitParams)
-
-		if argT == reflect.TypeFor[starlark.Value]() {
-			// if the go type is starlark.Value, just pass it through untouched
-			rvs = append(rvs, reflect.ValueOf(requiredArgs[i]))
-			continue
-		}
-
-		if argT == reflect.TypeFor[starlark.IterableMapping]() {
-			// if the go type is starlark.IterableMapping, just pass it through untouched
-			rvs = append(rvs, reflect.ValueOf(requiredArgs[i]))
-			continue
-		}
-
-		if argT == reflect.TypeFor[starlark.Iterable]() {
-			// if the go type is starlark.Iterable, just pass it through untouched
-			rvs = append(rvs, reflect.ValueOf(requiredArgs[i]))
-			continue
-		}
-
-		val, err = convertReflectValue(val, argT)
+func toGoFnArguments(functionName string, paramTypes []reflect.Type, signature starFnSignature, bound starFnArgs) ([]reflect.Value, error) {
+	// Leave room for the workflow context and thread supplied after conversion.
+	rvs := make([]reflect.Value, len(paramTypes), len(paramTypes)+2)
+	for i, arg := range bound.requiredValues {
+		value, err := convertStarArgument(arg, paramTypes[i])
 		if err != nil {
 			return nil, fmt.Errorf("error in %s: couldn't convert arg %d: %w", functionName, i, err)
 		}
-
-		rvs = append(rvs, val)
+		rvs[i] = value
 	}
 
-	kwargRvs := make([]reflect.Value, len(optionalParams))
-	hasKwargMap := make(map[int]bool)
-	offset := len(rvs)
-
-	// Map each kwarg to its location in the Go function based on the ordered
-	// list of parameters provided.
-	for _, kwarg := range optionalKwargs {
-		kwargName := string(kwarg[0].(starlark.String))
-		kwargVal := kwarg[1]
-
-		index, ok := paramIndex[kwargName]
-		if !ok {
-			return nil, fmt.Errorf("error in %s: unknown kwarg %q", functionName, kwargName)
-		}
-		if hasKwargMap[index] {
-			return nil, fmt.Errorf("error in %s: multiple values for argument %q", functionName, kwargName)
-		}
-		goI := offset + index + implicitParams
-
-		var fromVal interface{}
-		fromVal, err = FromStarValue(kwargVal)
+	optional := rvs[len(bound.requiredValues):]
+	for _, kwarg := range bound.optionalKeywords {
+		param := signature.optionalParams[kwarg.index]
+		value, err := convertStarArgument(kwarg.value, param.ReflectType)
 		if err != nil {
-			return nil, fmt.Errorf("error in %s: couldn't convert from starlark value for kwarg %q: %w", functionName, kwargName, err)
+			return nil, fmt.Errorf("error in %s: couldn't convert reflect value for kwarg %q: %w", functionName, param.Name, err)
 		}
+		optional[kwarg.index] = value
+	}
 
-		argT := gofn.Type().In(goI)
-		if argT == reflect.TypeFor[starlark.Value]() {
-			// if the go type is starlark.Value, just pass it through untouched
-			kwargRvs[index] = reflect.ValueOf(kwargVal)
-			hasKwargMap[index] = true
+	for i, param := range signature.optionalParams {
+		if optional[i].IsValid() {
 			continue
 		}
-
-		var val reflect.Value
-		val, err = convertReflectValue(reflect.ValueOf(fromVal), argT)
-		if err != nil {
-			return nil, fmt.Errorf("error in %s: couldn't convert reflect value for kwarg %q: %w", functionName, kwargName, err)
-		}
-
-		kwargRvs[index] = val
-		hasKwargMap[index] = true
-	}
-
-	// Fill in absent optional parameters with their default values.
-	for i := range kwargRvs {
-		if _, ok := hasKwargMap[i]; !ok {
-			val := reflect.ValueOf(optionalParams[i].Default)
-			if !val.IsValid() {
-				kwargRvs[i] = reflect.Zero(optionalParams[i].ReflectType)
-			} else {
-				kwargRvs[i] = val
-			}
+		if param.Default == nil {
+			optional[i] = reflect.Zero(param.ReflectType)
+		} else {
+			optional[i] = freshDefault(param.Default)
 		}
 	}
-
-	rvs = append(rvs, kwargRvs...)
 	return rvs, nil
 }
 
-// prependGoFnContext preserves thread-based bindings while requiring a
-// workflow context for callbacks that declare one.
-func prependGoFnContext(functionName string, gofn reflect.Value, thread *starlark.Thread, rvs []reflect.Value) ([]reflect.Value, error) {
-	// Insert the thread or workflow context as the first argument if present.
-	// Context-aware callbacks may also request the thread as their second
-	// implicit argument when they need to invoke a Starlark callback.
-	// using workflow context is a super common pattern, so we support extracting it.
-	// other values -may- depend on the thread, so we're maintaining support for that.
-	goFnArgFirstArg := gofn.Type().In(0)
-	if goFnArgFirstArg == reflect.TypeOf(thread) {
-		rvs = slices.Insert(rvs, 0, reflect.ValueOf(thread))
-	} else if goFnArgFirstArg == reflect.TypeFor[workflow.Context]() {
-		ctx, ok := TemporalWorkflowContextFromThread(thread)
-		if !ok {
-			return nil, fmt.Errorf("cannot call %s from outside temporal workflow", functionName)
+// freshDefault returns the default of an optional parameter for one call. The function can change a map or
+// a slice that it gets, so each call gets its own.
+func freshDefault(value any) reflect.Value {
+	v := reflect.ValueOf(value)
+	switch {
+	case v.Kind() == reflect.Map && !v.IsNil():
+		fresh := reflect.MakeMapWithSize(v.Type(), v.Len())
+		for key, item := range v.Seq2() {
+			fresh.SetMapIndex(key, item)
 		}
-		if implicitStarFnParamCount(gofn.Type()) == 2 {
-			rvs = slices.Insert(rvs, 0, reflect.ValueOf(ctx), reflect.ValueOf(thread))
-		} else {
-			rvs = slices.Insert(rvs, 0, reflect.ValueOf(ctx))
+		return fresh
+	case v.Kind() == reflect.Slice && !v.IsNil():
+		fresh := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		reflect.Copy(fresh, v)
+		return fresh
+	}
+	return v
+}
+
+// checkDefault refuses a map or a slice that holds more than plain values, because freshDefault doesn't
+// copy what is in it.
+func checkDefault(value any) error {
+	v := reflect.ValueOf(value)
+	if _, ok := value.(starlark.Value); ok || v.Kind() != reflect.Map && v.Kind() != reflect.Slice {
+		return nil
+	}
+	for key, item := range v.Seq2() {
+		if !isPlain(key) || !isPlain(item) {
+			return fmt.Errorf("a default %s can only hold strings, numbers and bools", v.Type())
 		}
 	}
-	return rvs, nil
+	return nil
+}
+
+func isPlain(v reflect.Value) bool {
+	if v.Kind() == reflect.Interface {
+		v = v.Elem()
+	}
+	return v.Kind() == reflect.String || v.Kind() == reflect.Bool || v.CanInt() || v.CanUint() || v.CanFloat()
+}
+
+func (inputs starFnInputs) prependContext(name string, thread *starlark.Thread, args []reflect.Value) ([]reflect.Value, error) {
+	if inputs.thread {
+		args = slices.Insert(args, 0, reflect.ValueOf(thread))
+	}
+	if inputs.workflow {
+		ctx, ok := TemporalWorkflowContextFromThread(thread)
+		if !ok {
+			return nil, fmt.Errorf("cannot call %s from outside temporal workflow", name)
+		}
+		args = slices.Insert(args, 0, reflect.ValueOf(ctx))
+	}
+	return args, nil
 }
 
 // fromGoFnResults keeps function errors eligible for Result wrapping without
