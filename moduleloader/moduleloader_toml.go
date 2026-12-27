@@ -221,7 +221,6 @@ func NewModulesFromParsedTOMLConfig(
 			Pool:                   dbPool,
 			Logger:                 logger,
 			Store:                  m.Store,
-			Runtime:                m.Runtime,
 			TenantWorkflowExecutor: m.TenantWorkflowExecutor,
 			Config:                 c,
 			Core:                   m,

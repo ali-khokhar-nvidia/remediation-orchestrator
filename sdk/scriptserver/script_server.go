@@ -38,7 +38,8 @@ import (
 )
 
 type ScriptServer struct {
-	m *core.Maestro
+	m  *core.Maestro
+	rt *scriptrt.Runtime // of the default tenant
 
 	logger            *slog.Logger
 	temporalUIBaseURL string
@@ -58,7 +59,7 @@ type ScriptServer struct {
 func (ss *ScriptServer) runtimeForRequest(ctx context.Context) (*scriptrt.Runtime, error) {
 	tenantUUID := tenantcontext.ResolveUUIDFromContextWithDefault(ctx, tenant.DefaultTenantUUID)
 	if tenantUUID == tenant.DefaultTenantUUID {
-		return ss.m.Runtime, nil
+		return ss.rt, nil
 	}
 	if ss.dynamicConfigFetcher == nil || ss.dynamicRuntimeBuilder == nil {
 		return nil, fmt.Errorf("no tenant runtime builder configured but request is for non-default tenant %q", tenantUUID)
@@ -111,22 +112,24 @@ func NewScriptServer(
 	workflowLogsBaseURL string,
 	temporalUIBaseURL string,
 	m *core.Maestro,
+	rt *scriptrt.Runtime,
 	dynamicConfigFetcher scriptworkflow.DynamicConfigFetcher,
 	runtimeBuilder scriptworkflow.RuntimeBuilder,
 	opts ...scriptworkflow.WorkflowRunnerOption,
 ) (*ScriptServer, error) {
 	ss := &ScriptServer{
 		m:                     m,
+		rt:                    rt,
 		logger:                log,
 		temporalUIBaseURL:     temporalUIBaseURL,
 		grafanaBasePath:       workflowLogsBaseURL,
 		dynamicConfigFetcher:  dynamicConfigFetcher,
 		dynamicRuntimeBuilder: runtimeBuilder,
-		workflowAnalyzer:      scriptworkflow.NewWorkflowAnalyzer(log, m.Runtime, runtimeBuilder),
+		workflowAnalyzer:      scriptworkflow.NewWorkflowAnalyzer(log, rt, runtimeBuilder),
 	}
 
 	runner, err := scriptworkflow.NewWorkflowRunner(
-		m.Runtime, m.Store, workflowLogsBaseURL, m.Worker,
+		rt, m.Store, workflowLogsBaseURL, m.Worker,
 		dynamicConfigFetcher,
 		runtimeBuilder,
 		opts...,

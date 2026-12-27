@@ -131,7 +131,7 @@ testmod.register(child)
 						recording.cancelDependency = cancel
 					}
 					m := &Maestro{
-						Store: recording, Runtime: rt, metrics: NewMetrics(),
+						Store: recording, runtime: rt, metrics: NewMetrics(),
 						Client:                 &fakeTemporalClient{describeErr: serviceerror.NewNotFound("not found")},
 						TenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeMulti),
 						tenantRuntimeBuilder:   func(context.Context, string) (*scriptrt.Runtime, error) { return rt, nil },
@@ -359,7 +359,7 @@ testmod.register(callback, callback_id)
 			recording := &scriptContextRecordingStore{Store: db}
 			temporalClient := &fakeTemporalClient{describeErr: serviceerror.NewNotFound("not found")}
 			m := &Maestro{
-				Store: recording, Runtime: rt, metrics: NewMetrics(),
+				Store: recording, runtime: rt, metrics: NewMetrics(),
 				Client:                 temporalClient,
 				TenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
 			}

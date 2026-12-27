@@ -109,7 +109,7 @@ func TestHostBMCPowerResultIdentity(t *testing.T) {
 				if _, err := rt.GetStarType(name); err != nil {
 					t.Error(err)
 				}
-				star, err := scriptrt.MakeStarValue("", tc.result).ToStarValue(rt, "result")
+				star, err := scriptrt.ToStarValue(rt, scriptrt.MakeStarValue("", tc.result), "result")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -126,7 +126,7 @@ func TestHostBMCPowerResultIdentity(t *testing.T) {
 						t.Errorf("attribute %s = %v, %v; want %v", name, got, attrErr, want)
 					}
 				}
-				returns, err := bindings[tc.binding].(scriptrt.StarFn).Returns(rt)
+				returns, err := scriptrt.ReturnTypes(rt, bindings[tc.binding].(scriptrt.StarFn))
 				if err != nil {
 					t.Fatal(err)
 				}

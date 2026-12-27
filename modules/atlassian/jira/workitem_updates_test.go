@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/ctreminiom/go-atlassian/v2/pkg/infra/models"
+	"github.com/neilotoole/slogt"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/atlassian"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/messaging"
@@ -379,6 +380,35 @@ func TestNewCommentVisibility(t *testing.T) {
 				t.Fatalf("got %#v, want type=%q value=%q", v, tt.type_, tt.value)
 			}
 		})
+	}
+}
+
+func TestScriptClearsCommentVisibility(t *testing.T) {
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
+		scriptrt.WithModule("jira", &Module{}), scriptrt.WithModule("messaging", &messaging.Module{})))
+	session, err := rt.LoadScript(&scriptrt.Script{Name: "clear.star", Contents: `
+rev = messaging.comment("for everyone", headers = jira.comment_visibility(None))
+copied = messaging.revision(headers = rev.headers, content = rev.content)
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"rev", "copied"} {
+		global, err := session.GetGlobal(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, err := scriptrt.FromStarValue(global)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rev := value.(*messaging.Revision)
+		if shouldSkipCommentRevision(rev, false, nil) {
+			t.Errorf("%s isn't written", name)
+		}
+		if visibility, set, err := commentVisibilityFromRevision(rev); err != nil || !set || visibility != nil {
+			t.Errorf("%s: visibility = %v, set = %v, %v, want a request to clear it", name, visibility, set, err)
+		}
 	}
 }
 

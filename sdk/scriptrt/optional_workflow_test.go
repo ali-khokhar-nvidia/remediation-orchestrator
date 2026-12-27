@@ -78,7 +78,7 @@ def main():
 
 func TestAllowOutsideWorkflowRefusesAFunctionParam(t *testing.T) {
 	fn := MakeStarFn("Wrong use.", []Param{{Name: "value", Doc: "Value."}}, nil, func(workflow.Context, Function) error { return nil }, AllowOutsideWorkflow())
-	if _, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "example.check"); err == nil || !strings.Contains(err.Error(), "without AllowOutsideWorkflow") {
+	if _, err := fn.toValue(NewRuntime(slogt.New(t)), "example.check"); err == nil || !strings.Contains(err.Error(), "without AllowOutsideWorkflow") {
 		t.Errorf("got %v, want a refusal", err)
 	}
 }

@@ -94,7 +94,7 @@ func TestAgentApprovalSerializedReplay(t *testing.T) {
 				t.Fatalf("fixture records %d tool executions, want %d", toolCalls, expectedCalls)
 			}
 			logger := slogt.New(t)
-			mod, err := NewModule(ModuleConfig{}, nil, scriptrt.NewRuntime(logger), logger, internalworker.NewMockWorker(), nil, nil, nil, "", workflowexec.NewTenantExecutor(workflowexec.ModeSingle), AgentWorkflowName)
+			mod, err := NewModule(ModuleConfig{}, nil, scriptrt.NewREPL(scriptrt.NewRuntime(logger)), logger, internalworker.NewMockWorker(), nil, nil, nil, "", workflowexec.NewTenantExecutor(workflowexec.ModeSingle), AgentWorkflowName)
 			if err != nil {
 				t.Fatal(err)
 			}

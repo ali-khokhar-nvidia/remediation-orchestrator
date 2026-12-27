@@ -541,7 +541,7 @@ func (m *Maestro) prepareWorkflowExecutionFromScript(
 		return nil, fmt.Errorf("authoritative workflow ID must not be empty")
 	}
 	var loadOptions []scriptrt.SessionOption
-	rt := m.Runtime
+	rt := m.runtime
 	runtimeWasBuiltFromRequestedConfigVersion := false
 	if stdCtx, ok := ctx.(context.Context); ok {
 		loadOptions = []scriptrt.SessionOption{

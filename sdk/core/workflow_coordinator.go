@@ -106,7 +106,7 @@ func (a *activities) addMemberToCoordinator(ctx context.Context, args addMemberT
 // runtime. A nil resolver uses the process runtime for static deployments.
 func (m *Maestro) GetCoordinatorWorkflowDefinition(resolveRuntime func(workflow.Context, tenant.ConfigRef) (workflow.Context, *scriptrt.Runtime, error)) func(ctx workflow.Context, args CoordinatorWorkflowArgs) error {
 	return func(ctx workflow.Context, args CoordinatorWorkflowArgs) error {
-		rt := m.Runtime
+		rt := m.runtime
 		if args.CoordinatorFunctionName != "" && resolveRuntime != nil {
 			// Older histories loaded callbacks without fetching tenant configuration.
 			if workflow.GetVersion(ctx, "coordinator-dynamic-module-loading", workflow.DefaultVersion, 1) != workflow.DefaultVersion {

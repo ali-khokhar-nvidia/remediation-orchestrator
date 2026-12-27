@@ -10,6 +10,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/oci/ocicompute"
 	sshmod "github.com/dsx-ai-factory/remediation-orchestrator/modules/ssh"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/cspdiscovereddomainsstore"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/entrypointpoller"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/knowledge"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
@@ -54,7 +55,12 @@ func newModuleFromConfig(cfg *ModuleConfig, name string, l *modules.Loader, infr
 		return nil, err
 	}
 
-	m := infra.Maestro(w)
+	var getEntrypoints entrypointpoller.GetEntrypointsFunc
+	var executeWorkflow entrypointpoller.ExecuteWorkflowFunc
+	if infra.HasRuntime() {
+		m := infra.Maestro(w)
+		getEntrypoints, executeWorkflow = m.GetEntrypoints, m.ExecuteWorkflowFromWorkflow
+	}
 	cspStore := cspdiscovereddomainsstore.NewPgxCSPDiscoveredDomainsStore(infra.Pool)
 	var kg knowledge.Graph
 	if infra.Pool != nil {
@@ -65,9 +71,8 @@ func newModuleFromConfig(cfg *ModuleConfig, name string, l *modules.Loader, infr
 		cfg,
 		w,
 		infra.Store,
-		infra.Runtime,
-		m.GetEntrypoints,
-		m.ExecuteWorkflowFromWorkflow,
+		getEntrypoints,
+		executeWorkflow,
 		ociComputeModule,
 		featureFlagsModule,
 		commandModule,

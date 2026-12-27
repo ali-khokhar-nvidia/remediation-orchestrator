@@ -51,7 +51,6 @@ type moduleScheduleSyncActivities struct {
 	dcg                     DynamicConfigGetter
 	w                       worker.Worker
 	store                   store.Store
-	rt                      *scriptrt.Runtime
 	staticModules           *scriptrt.Modules
 	tenantWorkflowExecutor  *workflowexec.TenantExecutor
 	materializedViewManager *core.MaterializedViewManager
@@ -212,7 +211,7 @@ func (a *moduleScheduleSyncActivities) updateModuleSchedules(ctx context.Context
 	}
 
 	// Sync entrypoint-based schedules (from scripts) directly via the store.
-	epResult, epErr := temporalmod.SyncEntrypointSchedules(ctx, a.store, a.rt, a.tenantWorkflowExecutor, taskQueue, identity.TenantIdentity{
+	epResult, epErr := temporalmod.SyncEntrypointSchedules(ctx, a.store, a.tenantWorkflowExecutor, taskQueue, identity.TenantIdentity{
 		TenantUUID: args.TenantUUID,
 		TenantID:   args.TenantID,
 	})
@@ -562,7 +561,6 @@ func RegisterModuleScheduleSync(
 	ts tenantstore.TenantStore,
 	dcg DynamicConfigGetter,
 	s store.Store,
-	rt *scriptrt.Runtime,
 	staticModules *scriptrt.Modules,
 	tenantWorkflowExecutor *workflowexec.TenantExecutor,
 	materializedViewManager *core.MaterializedViewManager,
@@ -575,7 +573,6 @@ func RegisterModuleScheduleSync(
 		dcg:                     dcg,
 		w:                       w,
 		store:                   s,
-		rt:                      rt,
 		staticModules:           staticModules,
 		tenantWorkflowExecutor:  tenantWorkflowExecutor,
 		materializedViewManager: materializedViewManager,

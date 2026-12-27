@@ -62,18 +62,12 @@ func (c *Catalog) Wrap(message proto.Message) gen.Message {
 func (c *Catalog) StarTypes() []scriptrt.StarType {
 	types := make([]scriptrt.StarType, 0, len(c.specs))
 	for _, spec := range c.specs {
-		types = append(types, scriptrt.MakeStarTypeWithName(spec.Documentation, c.Wrap(spec.NewMessage()), "nico.grpc."+spec.Name))
+		types = append(types, scriptrt.MakeStarTypeWithName(spec.Documentation, c.Wrap(spec.NewMessage()), typeName(spec)))
 	}
 
 	return types
 }
 
-func (c *Catalog) messageType(rt *scriptrt.Runtime, message protoreflect.MessageDescriptor) (string, error) {
-	spec := c.byName[message.FullName()]
-	typeInfo, err := rt.GetStarType("nico.grpc." + spec.Name)
-	if err != nil {
-		return "", err
-	}
-
-	return typeInfo.StarType(rt)
+func typeName(spec gen.MessageSpec) string {
+	return "nico.grpc." + spec.Name
 }

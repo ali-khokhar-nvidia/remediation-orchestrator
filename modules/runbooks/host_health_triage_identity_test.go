@@ -89,7 +89,7 @@ func TestHostHealthTriageIdentity(t *testing.T) {
 					t.Fatalf("decoded=%#v err=%v", decoded.Value, decodeErr)
 				}
 			}
-			star, err := scriptrt.MakeStarValue("", tc.value).ToStarValue(rt, "result")
+			star, err := scriptrt.ToStarValue(rt, scriptrt.MakeStarValue("", tc.value), "result")
 			if err != nil {
 				t.Fatal(err)
 			}

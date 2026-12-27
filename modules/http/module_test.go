@@ -990,9 +990,9 @@ func TestModuleHTTPFunctionsAcceptRetryPolicy(t *testing.T) {
 		if !ok {
 			t.Fatalf(`http module Bindings() missing %q`, name)
 		}
-		params, err := fn.Params(rt)
+		params, err := scriptrt.ParamTypes(rt, fn)
 		if err != nil {
-			t.Fatalf("%s Params() error = %v", name, err)
+			t.Fatalf("%s ParamTypes error = %v", name, err)
 		}
 
 		retry := params[len(params)-1]

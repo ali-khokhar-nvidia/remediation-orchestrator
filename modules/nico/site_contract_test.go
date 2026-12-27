@@ -163,7 +163,7 @@ func TestSiteRoutedBindingSignaturesLeadWithDataHallAndKeepNativeReturns(t *test
 	}
 
 	for name, want := range wantParams {
-		params, err := functions[name].Params(rt)
+		params, err := scriptrt.ParamTypes(rt, functions[name])
 		if err != nil {
 			t.Fatalf("%s Params: %v", name, err)
 		}

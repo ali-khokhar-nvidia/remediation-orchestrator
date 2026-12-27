@@ -23,6 +23,7 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
 )
@@ -141,7 +142,7 @@ func TestResolveInstanceByHardware(t *testing.T) {
 			if err != nil || got.InstanceID != "current" {
 				t.Fatalf("resolveInstance() = %+v, %v, want current", got, err)
 			}
-			healthStale, err := got.Attrs()["health_stale"].ToStarValue(nil, "health_stale")
+			healthStale, err := scriptrt.ToStarValue(nil, got.Attrs()["health_stale"], "health_stale")
 			if err != nil || healthStale.String() != "True" {
 				t.Errorf("health_stale without an observation = %v, %v, want True", healthStale, err)
 			}
@@ -228,15 +229,15 @@ func TestComputeLifecycleContractWithSSA(t *testing.T) {
 		instance.Health == nil || instance.Health.State != "DEGRADED" || instance.HealthStale {
 		t.Fatalf("getInstance() = %+v, %v", instance, err)
 	}
-	instanceType, err := instance.Attrs()["instance_type"].ToStarValue(nil, "instance_type")
+	instanceType, err := scriptrt.ToStarValue(nil, instance.Attrs()["instance_type"], "instance_type")
 	if err != nil || instanceType.String() != `"test-compute-shape"` {
 		t.Errorf("instance_type = %v, %v, want test-compute-shape", instanceType, err)
 	}
-	providerState, err := instance.Health.Attrs()["provider_state"].ToStarValue(nil, "provider_state")
+	providerState, err := scriptrt.ToStarValue(nil, instance.Health.Attrs()["provider_state"], "provider_state")
 	if err != nil || providerState.String() != `"Ready"` {
 		t.Errorf("provider_state = %v, %v, want Ready", providerState, err)
 	}
-	healthStale, err := instance.Attrs()["health_stale"].ToStarValue(nil, "health_stale")
+	healthStale, err := scriptrt.ToStarValue(nil, instance.Attrs()["health_stale"], "health_stale")
 	if err != nil || healthStale.String() != "False" {
 		t.Errorf("health_stale with a fresh observation = %v, %v, want False", healthStale, err)
 	}
@@ -248,7 +249,7 @@ func TestComputeLifecycleContractWithSSA(t *testing.T) {
 		if submitErr != nil || got.Status != want {
 			t.Fatalf("submitOperation() = %+v, %v, want status %s", got, submitErr, want)
 		}
-		retryable, attrErr := got.Attrs()["retryable"].ToStarValue(nil, "retryable")
+		retryable, attrErr := scriptrt.ToStarValue(nil, got.Attrs()["retryable"], "retryable")
 		if attrErr != nil || retryable.String() != "None" {
 			t.Fatalf("omitted retry hint = %v, %v, want None", retryable, attrErr)
 		}
@@ -258,7 +259,7 @@ func TestComputeLifecycleContractWithSSA(t *testing.T) {
 	if err != nil || operation.Status != "NEEDS_ATTENTION" || operation.ErrorCode != "delivery_unconfirmed" {
 		t.Fatalf("getOperation() = %+v, %v", operation, err)
 	}
-	retryable, attrErr := operation.Attrs()["retryable"].ToStarValue(nil, "retryable")
+	retryable, attrErr := scriptrt.ToStarValue(nil, operation.Attrs()["retryable"], "retryable")
 	if attrErr != nil || retryable.String() != "False" {
 		t.Fatalf("explicit retry hint = %v, %v, want False", retryable, attrErr)
 	}

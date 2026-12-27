@@ -5,11 +5,7 @@
 // starlark package itself, because that has the thread and everything else that runs a script.
 package starvalue
 
-import (
-	"math/big"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
-)
+import "github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 
 type (
 	Bool      = starlark.Bool
@@ -36,8 +32,6 @@ const (
 )
 
 func AsString(x Value) (string, bool) { return starlark.AsString(x) }
-
-func MakeBigInt(x *big.Int) Int { return starlark.MakeBigInt(x) }
 
 func MakeInt(x int) Int { return starlark.MakeInt(x) }
 

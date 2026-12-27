@@ -788,15 +788,26 @@ func toStarValue(rt *Runtime, val reflect.Value) (starlark.Value, error) {
 }
 
 func toStarValueWithName(rt *Runtime, val reflect.Value, name string) (starlark.Value, error) {
+	// What an any holds has its own type, such as an item of a []any or the result of a
+	// function that returns any. A nil object in it is still an object.
+	inAny := val.Kind() == reflect.Interface
+	if inAny {
+		val = val.Elem()
+	}
 	if !val.IsValid() {
 		return starlark.None, nil
+	}
+
+	// A Starlark value is already what a script gets. Result is one too, and has Attrs only for its docs.
+	if starval, ok := val.Interface().(starlark.Value); ok {
+		return starval, nil
 	}
 
 	// Check if this is a custom Starlark type. HasAttrs can be implemented by
 	// a struct or a pointer to a struct, so we do not want to dereference the
 	// pointer as doing so would make it no longer implement HasAttrs.
 	withAttrs, ok := val.Interface().(HasAttrs)
-	if ok && (val.Kind() == reflect.Struct || !val.IsNil()) {
+	if ok && (inAny || val.Kind() == reflect.Struct || !val.IsNil()) {
 		attrs := make(map[string]starlark.Value)
 
 		foundAttrs := withAttrs.Attrs()
@@ -808,7 +819,7 @@ func toStarValueWithName(rt *Runtime, val reflect.Value, name string) (starlark.
 			} else if _, isFunction := attr.(StarFn); isFunction {
 				attrName = fmt.Sprintf("(%s).%s", val.Type().String(), k)
 			}
-			starVal, err := attr.ToStarValue(rt, attrName)
+			starVal, err := attr.toValue(rt, attrName)
 			if err != nil {
 				return starlark.None, fmt.Errorf("couldn't convert attr %s to starlark value: %w", k, err)
 			}
@@ -845,9 +856,6 @@ func toStarValueWithName(rt *Runtime, val reflect.Value, name string) (starlark.
 		return startime.Time(val.Interface().(time.Time)), nil
 	}
 
-	if starval, ok := val.Interface().(starlark.Value); ok {
-		return starval, nil
-	}
 	if integer, ok := val.Interface().(*big.Int); ok {
 		if integer == nil {
 			return starlark.None, nil
@@ -887,7 +895,7 @@ func toStarValueWithName(rt *Runtime, val reflect.Value, name string) (starlark.
 		dict := starlark.NewDict(len(mapKeys))
 
 		slices.SortFunc(mapKeys, func(a, b reflect.Value) int {
-			return strings.Compare(a.String(), b.String())
+			return strings.Compare(mapKeyText(a), mapKeyText(b))
 		})
 
 		for i, key := range mapKeys {
@@ -908,13 +916,18 @@ func toStarValueWithName(rt *Runtime, val reflect.Value, name string) (starlark.
 		}
 
 		return dict, nil
-	case reflect.Interface:
-		if val.CanInterface() {
-			return toStarValue(rt, reflect.ValueOf(val.Interface()))
-		}
 	}
 
 	return starlark.None, fmt.Errorf("type %s is not a supported starlark type", val.Type())
+}
+
+// mapKeyText is what the keys of a map are sorted by. A string is used as it is: most maps have
+// such keys, and its type can have a String method that returns something else.
+func mapKeyText(key reflect.Value) string {
+	if key.Kind() == reflect.String {
+		return key.String()
+	}
+	return fmt.Sprint(key)
 }
 
 // FromStarValue is adapted from starlight/convert.FromValue.
@@ -1275,7 +1288,7 @@ func toStarType(rt *Runtime, t string) (string, error) {
 				return "", fmt.Errorf("unknown or unregistered type: %s", starType)
 			}
 
-			realStarType, err := star.StarType(rt)
+			realStarType, err := star.typeName(rt)
 			if err != nil {
 				return "", fmt.Errorf("couldn't get star type for %s: %w", starType, err)
 			}

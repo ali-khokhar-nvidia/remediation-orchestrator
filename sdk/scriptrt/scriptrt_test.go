@@ -52,7 +52,7 @@ func TestRuntime_NestedTypeNamespaces(t *testing.T) {
 				option = WithModule(test.moduleName, module)
 			}
 			runtime := NewRuntimeWithModules(slogt.New(t), NewModules(option))
-			wantName, nameErr := want.StarType(runtime)
+			wantName, nameErr := want.typeName(runtime)
 			if nameErr != nil {
 				t.Fatal(nameErr)
 			}
@@ -180,7 +180,7 @@ second = greet(name="Ada", prefix=prefix())
 	if s.globals["first"] != starlark.String("hello world") || s.globals["second"] != starlark.String("hello Ada") {
 		t.Fatalf("unexpected greetings: %v", s.globals)
 	}
-	params, err := greet.Params(rt)
+	params, err := greet.paramTypes(rt)
 	if err != nil || len(params) != 2 || params[0].Name != "prefix" || params[1].Default != "world" {
 		t.Fatalf("greet parameters = %+v, %v", params, err)
 	}
@@ -206,7 +206,7 @@ func TestStarFnRejectsInvalidInputs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			binding := MakeStarFn("Invalid inputs.", tc.params, nil, tc.fn)
-			_, err := binding.ToStarValue(rt, "example.check")
+			_, err := binding.toValue(rt, "example.check")
 			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "example.check") {
 				t.Fatalf("got %v, want example.check and %q", err, tc.want)
 			}
@@ -271,7 +271,7 @@ func TestStarFnDefaultsPerCall(t *testing.T) {
 	if fields.SetKey(starlark.True, starlark.True) == nil {
 		t.Error("the default Starlark value isn't frozen, so one call can change it for the others")
 	}
-	builtin, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "change")
+	builtin, err := fn.toValue(NewRuntime(slogt.New(t)), "change")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestStarFnRejectsNestedDefaults(t *testing.T) {
 		[]any{struct{ names []string }{}},
 	} {
 		fn := MakeStarFn("Do nothing.", []Param{{Name: "value", Doc: "Value.", Optional: true, Default: value}}, nil, func(any) error { return nil })
-		if _, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "nothing"); err == nil || !strings.Contains(err.Error(), "can only hold strings, numbers and bools") {
+		if _, err := fn.toValue(NewRuntime(slogt.New(t)), "nothing"); err == nil || !strings.Contains(err.Error(), "can only hold strings, numbers and bools") {
 			t.Errorf("%v: got %v, want a refused default", value, err)
 		}
 	}
@@ -2156,9 +2156,9 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 			[]Return{},
 			func(hostname, reason string) error { return nil },
 		)
-		params, err := fn.Params(rt)
+		params, err := fn.paramTypes(rt)
 		if err != nil {
-			t.Fatalf("Params() error: %v", err)
+			t.Fatalf("paramTypes error: %v", err)
 		}
 		if len(params) != 3 {
 			t.Fatalf("expected 3 declared params, got %d", len(params))
@@ -2178,10 +2178,10 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 			[]Return{},
 			func() error { return nil },
 		)
-		_, err := fn.Params(NewRuntime(slogt.New(t)))
+		_, err := fn.paramTypes(NewRuntime(slogt.New(t)))
 		want := "param hostname: Deprecated is only supported for cluster_id"
 		if err == nil || err.Error() != want {
-			t.Fatalf("Params() error = %v, want %q", err, want)
+			t.Fatalf("paramTypes error = %v, want %q", err, want)
 		}
 	})
 
@@ -2192,7 +2192,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 			[]Return{},
 			func() error { return nil },
 		)
-		_, err := fn.Params(NewRuntime(slogt.New(t)))
+		_, err := fn.paramTypes(NewRuntime(slogt.New(t)))
 		if err == nil {
 			t.Fatal("expected error from Deprecated+Optional combination, got none")
 		}
@@ -2212,7 +2212,7 @@ func TestRuntime_DeprecatedParam(t *testing.T) {
 			[]Return{},
 			func(keep string) error { return nil },
 		)
-		_, err := fn.Params(NewRuntime(slogt.New(t)))
+		_, err := fn.paramTypes(NewRuntime(slogt.New(t)))
 		if err == nil {
 			t.Fatal("expected error for multiple Deprecated params, got none")
 		}

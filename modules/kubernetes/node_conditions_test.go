@@ -13,6 +13,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
@@ -203,7 +204,7 @@ func TestNodeInfoFromNode_ExposesConditionsAndBootID(t *testing.T) {
 	if !ok {
 		t.Fatal("NodeInfo.Attrs() is missing boot_id")
 	}
-	bootID, err := bootIDAttr.ToStarValue(nil, "boot_id")
+	bootID, err := scriptrt.ToStarValue(nil, bootIDAttr, "boot_id")
 	if err != nil {
 		t.Fatalf("boot_id ToStarValue() error = %v", err)
 	}

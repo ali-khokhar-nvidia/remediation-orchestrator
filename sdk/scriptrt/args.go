@@ -70,7 +70,7 @@ func (at *ArgType) toStarValue(rt *Runtime, argType string, value any) (starlark
 
 			// Reference the type's attribute names so that we're not converting arbitrary keys.
 			for name, attr := range wfutil.Iterate(foundAttrs) {
-				attrType, err := attr.StarType(rt)
+				attrType, err := attr.typeName(rt)
 				if err != nil {
 					return starlark.None, fmt.Errorf("couldn't get star type for attr %s: %w", name, err)
 				}
@@ -89,7 +89,7 @@ func (at *ArgType) toStarValue(rt *Runtime, argType string, value any) (starlark
 				attrs[name] = starVal
 			}
 
-			starType, err := star.StarType(rt)
+			starType, err := star.typeName(rt)
 			if err != nil {
 				return starlark.None, fmt.Errorf("couldn't get star type for %s: %w", argType, err)
 			}

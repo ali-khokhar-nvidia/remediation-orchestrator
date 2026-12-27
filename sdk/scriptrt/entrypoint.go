@@ -138,6 +138,11 @@ func (e *Entrypoint) ArgTypes() *ArgTypes {
 	return e.argTypes
 }
 
+// WorkflowArgs builds the arguments that the entrypoint starts its workflow with.
+func (e *Entrypoint) WorkflowArgs() (*Args, error) {
+	return e.argTypes.NewArgsFromMap(e.workflow.rt, e.Args())
+}
+
 func (e *Entrypoint) WorkflowName() string {
 	return e.workflowName
 }

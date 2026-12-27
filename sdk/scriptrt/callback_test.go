@@ -73,10 +73,10 @@ func TestCallbackArguments(t *testing.T) {
 		return nil
 	})
 	rt := callbackRuntime(t, save)
-	params, err := save.Params(rt)
+	params, err := save.paramTypes(rt)
 	if err != nil || len(params) != 2 || params[0].Name != "fn" || params[0].Type != "function" || params[0].Optional ||
 		params[1].Name != "other" || params[1].Type != "function" || !params[1].Optional || params[1].Default != (*Callback)(nil) {
-		t.Fatalf("Params() = %v, %v, want save(fn, other=None)", params, err)
+		t.Fatalf("paramTypes = %v, %v, want save(fn, other=None)", params, err)
 	}
 
 	const check = "def check():\n    return True\n"
@@ -119,7 +119,7 @@ func TestCallbackDefault(t *testing.T) {
 	rt := NewRuntime(slogt.New(t))
 	params := []Param{{Name: "fn", Doc: "Filter.", Optional: true, Default: (*Callback)(nil)}}
 	save := func(*Callback) error { return nil }
-	if _, err := MakeStarFn("Save.", params, nil, save).Params(rt); err != nil {
+	if _, err := MakeStarFn("Save.", params, nil, save).paramTypes(rt); err != nil {
 		t.Fatalf("typed nil default: %v", err)
 	}
 }

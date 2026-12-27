@@ -17,9 +17,10 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
-func (c *Catalog) starValue(rt *scriptrt.Runtime, name string, s *Schema, v any) (starvalue.Value, error) {
+// fieldValue types the objects in v, a decoded JSON value, by the schema.
+func (c *Catalog) fieldValue(s *Schema, v any) (any, error) {
 	if v == nil {
-		return starvalue.None, nil
+		return nil, nil
 	}
 
 	if s != nil && s.Ref != "" {
@@ -28,67 +29,60 @@ func (c *Catalog) starValue(rt *scriptrt.Runtime, name string, s *Schema, v any)
 			if !ok {
 				return nil, fmt.Errorf("nico.rest.%s: expected an object in response", s.Ref)
 			}
-			return scriptrt.MakeStarValue("", c.Wrap(s.Ref, values)).ToStarValue(rt, name)
+			return c.Wrap(s.Ref, values), nil
 		}
-		return c.starValue(rt, name, c.Schemas[s.Ref], v)
+		return c.fieldValue(c.Schemas[s.Ref], v)
 	}
 
 	if s != nil {
 		for _, a := range append(slices.Clone(s.OneOf), s.AnyOf...) {
 			if c.validate(a, v) == nil {
-				return c.starValue(rt, name, a, v)
+				return c.fieldValue(a, v)
 			}
 		}
 	}
 	switch v := v.(type) {
 	case []any:
-		values := make([]starvalue.Value, len(v))
+		values := make([]any, len(v))
 		var itemSchema *Schema
 		if s != nil {
 			itemSchema = s.Items
 		}
 
 		for i, item := range v {
-			converted, err := c.starValue(rt, name, itemSchema, item)
+			converted, err := c.fieldValue(itemSchema, item)
 			if err != nil {
 				return nil, err
 			}
 			values[i] = converted
 		}
 
-		result := starvalue.NewList(values)
-
-		result.Freeze()
-		return result, nil
+		return values, nil
 	case map[string]any:
-		result := starvalue.NewDict(len(v))
+		values := make(map[string]any, len(v))
 		var valueSchema *Schema
 		if s != nil {
 			valueSchema = s.Additional
 		}
 
 		for _, key := range workflow.DeterministicKeys(v) {
-			converted, err := c.starValue(rt, name, valueSchema, v[key])
+			converted, err := c.fieldValue(valueSchema, v[key])
 			if err != nil {
 				return nil, err
 			}
-			if err = result.SetKey(starvalue.String(key), converted); err != nil {
-				return nil, err
-			}
+			values[key] = converted
 		}
 
-		result.Freeze()
-		return result, nil
+		return values, nil
 	case json.Number:
 		// The JSON decoder uses Number so 64-bit IDs and counters retain precision.
 		if n, ok := new(big.Int).SetString(string(v), 10); ok {
-			return starvalue.MakeBigInt(n), nil
+			return n, nil
 		}
 
-		f, err := v.Float64()
-		return starvalue.Float(f), err
+		return v.Float64()
 	default:
-		return scriptrt.MakeStarValue("", v).ToStarValue(rt, name)
+		return v, nil
 	}
 }
 

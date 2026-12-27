@@ -36,7 +36,7 @@ func construct(cfg *ModuleConfig, l *modules.Loader, infra modules.Infra, w work
 		// Single-tenant histories recorded the bare name; keep them replayable.
 		workflowName = AgentWorkflowName
 	}
-	return NewModule(*cfg, llmMod, infra.Runtime, infra.Logger, w, metricsMod, infra.Pool, infra.Store, infra.Config.TemporalUIBaseURL, infra.TenantWorkflowExecutor, workflowName, opts...)
+	return NewModule(*cfg, llmMod, infra.REPL(), infra.Logger, w, metricsMod, infra.Pool, infra.Store, infra.Config.TemporalUIBaseURL, infra.TenantWorkflowExecutor, workflowName, opts...)
 }
 
 // ConstructForTest returns the registered constructor with opts applied, for

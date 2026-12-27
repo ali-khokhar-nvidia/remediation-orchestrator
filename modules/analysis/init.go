@@ -27,6 +27,6 @@ func init() {
 		if causalGraphLoaded {
 			options = append(options, WithCausalGraphBuilder(causalGraphMod.Builder()))
 		}
-		return NewModule(cfg.WithDefaults(), llmMod, infra.Runtime, infra.Logger, w, options...)
+		return NewModule(cfg.WithDefaults(), llmMod, infra.Logger, w, options...)
 	})
 }

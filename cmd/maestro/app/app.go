@@ -755,7 +755,6 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 		tenantStore,
 		tenantManager,
 		pgxStore,
-		rt,
 		staticModuleLoadResult.Modules,
 		tenantWorkflowExecutor,
 		maestro.MaterializedViewManager,
@@ -795,12 +794,13 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 		return fmt.Errorf("failed to generate module docs: %w", err)
 	}
 
-	workflowAnalyzer := scriptworkflow.NewWorkflowAnalyzer(logger, maestro.Runtime, uncachedRuntimeBuilder)
+	workflowAnalyzer := scriptworkflow.NewWorkflowAnalyzer(logger, rt, uncachedRuntimeBuilder)
 	scriptServer, err := scriptserver.NewScriptServer(
 		logger,
 		modulesConfig.WorkflowLogsBaseURL,
 		modulesConfig.TemporalUIBaseURL,
 		maestro,
+		rt,
 		dynamicConfigFetcher,
 		uncachedRuntimeBuilder,
 		scriptworkflow.WithTenantRuntimeBuilder(cachedRuntimeBuilder),

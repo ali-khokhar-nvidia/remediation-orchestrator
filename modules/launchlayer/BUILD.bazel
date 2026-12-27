@@ -38,6 +38,7 @@ go_test(
     embed = [":launchlayer"],
     deps = [
         "//modules",
+        "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/tenantcontext",
         "//sdk/worker/workertest",

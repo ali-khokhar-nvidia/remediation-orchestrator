@@ -37,7 +37,7 @@ func TestCoordinatorRuntimeResolution(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
-			m := &Maestro{Runtime: rt}
+			m := &Maestro{runtime: rt}
 			ref := tenant.ConfigRef{ConfigID: 7, ConfigSHA: "test-config-sha"}
 			resolved := false
 			resolve := func(ctx workflow.Context, gotRef tenant.ConfigRef) (workflow.Context, *scriptrt.Runtime, error) {

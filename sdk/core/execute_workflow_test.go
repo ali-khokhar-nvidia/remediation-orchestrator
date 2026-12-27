@@ -1036,7 +1036,7 @@ func TestPrepareWorkflowExecutionFromScript_UsesActivityTenantWhenHTTPContextHas
 
 	var gotTenantID string
 	m := &Maestro{
-		Runtime: scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()),
+		runtime: scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()),
 		tenantRuntimeBuilder: func(_ context.Context, tenantID string) (*scriptrt.Runtime, error) {
 			gotTenantID = tenantID
 			return scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()), nil
@@ -1068,7 +1068,7 @@ func TestLoadEntrypointUsesTheRuntimeOfTheTenant(t *testing.T) {
 	}
 	m := &Maestro{
 		Store:   st,
-		Runtime: scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()),
+		runtime: scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules()),
 		tenantRuntimeBuilder: func(_ context.Context, id string) (*scriptrt.Runtime, error) {
 			if id != tenantUUID {
 				t.Errorf("runtime of tenant %q, want %q", id, tenantUUID)
@@ -1118,7 +1118,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 	t.Run("pinned ConfigRef compiles against draft-config runtime", func(t *testing.T) {
 		var pingCalled, usedActive bool
 		m := &Maestro{
-			Runtime: emptyRuntime,
+			runtime: emptyRuntime,
 			tenantRuntimeBuilder: func(context.Context, string) (*scriptrt.Runtime, error) {
 				usedActive = true
 				return emptyRuntime, nil
@@ -1146,7 +1146,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 	t.Run("zero ConfigRef falls back to active config and cannot resolve module", func(t *testing.T) {
 		var pingCalled, usedActive bool
 		m := &Maestro{
-			Runtime: emptyRuntime,
+			runtime: emptyRuntime,
 			tenantRuntimeBuilder: func(context.Context, string) (*scriptrt.Runtime, error) {
 				usedActive = true
 				return emptyRuntime, nil
@@ -1175,7 +1175,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 
 	t.Run("pinned ConfigRef missing the script's module is attributed to the config", func(t *testing.T) {
 		m := &Maestro{
-			Runtime: emptyRuntime,
+			runtime: emptyRuntime,
 			configRefRuntimeBuilder: func(_ context.Context, _ string, _ tenant.ConfigRef) (*scriptrt.Runtime, error) {
 				return emptyRuntime, nil
 			},
@@ -1190,7 +1190,7 @@ func TestPrepareWorkflowExecutionFromScript_ConfigRefPinsDraftRuntime(t *testing
 
 	t.Run("pinned ConfigRef without a builder is a wiring error", func(t *testing.T) {
 		m := &Maestro{
-			Runtime: emptyRuntime,
+			runtime: emptyRuntime,
 			tenantRuntimeBuilder: func(context.Context, string) (*scriptrt.Runtime, error) {
 				return emptyRuntime, nil
 			},

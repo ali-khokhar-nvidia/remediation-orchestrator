@@ -46,6 +46,21 @@ type REPLSession struct {
 	initialized bool
 }
 
+// REPL runs code that isn't a script, such as the code that an agent writes, with the modules of a
+// runtime. It doesn't give the runtime away, so its user can't load a script.
+type REPL struct {
+	rt *Runtime
+}
+
+func NewREPL(rt *Runtime) REPL {
+	return REPL{rt: rt}
+}
+
+// NewSession starts a REPL session that can't load() scripts.
+func (r REPL) NewSession() *REPLSession {
+	return NewREPLSession(r.rt, nil)
+}
+
 func NewREPLSession(rt *Runtime, scriptSource ScriptSource) *REPLSession {
 	s := &REPLSession{
 		rt:      rt,
@@ -124,7 +139,7 @@ func (s *REPLSession) execute(ctx workflow.Context, code string, reo ...REPLExec
 
 	// Add extra builtins from options
 	for name, fn := range wfutil.Iterate(opts.extraBuiltins) {
-		s.globals[name] = MakeArgsFn(s.rt, name, fn)
+		s.globals[name] = makeArgsFn(s.rt, name, fn)
 	}
 
 	file, err := replFileOptions.Parse(replFilename, code, syntax.RetainComments)

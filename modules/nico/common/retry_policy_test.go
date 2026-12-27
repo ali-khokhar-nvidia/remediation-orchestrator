@@ -223,7 +223,7 @@ func retryPolicyStarValue(t *testing.T, policy *common.RetryPolicy) starvalue.Va
 			return common.StarlarkRetryPolicyBindings()
 		}, common.StarlarkRetryPolicyType()),
 	)))
-	value, err := scriptrt.MakeStarValue("test retry policy", policy).ToStarValue(runtime, "retry")
+	value, err := scriptrt.ToStarValue(runtime, scriptrt.MakeStarValue("test retry policy", policy), "retry")
 	if err != nil {
 		t.Fatalf("ToStarValue() error = %v", err)
 	}

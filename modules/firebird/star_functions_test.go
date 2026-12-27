@@ -25,7 +25,7 @@ import (
 func TestCreateMaintenanceEventStarFunctionHasValidParameterOrder(t *testing.T) {
 	t.Parallel()
 	fn := createMaintenanceEventStarFn(&module{})
-	params, err := fn.Params(scriptrt.NewRuntime(slog.Default()))
+	params, err := scriptrt.ParamTypes(scriptrt.NewRuntime(slog.Default()), fn)
 	if err != nil {
 		t.Fatalf("create_maintenance_event parameters are invalid: %v", err)
 	}

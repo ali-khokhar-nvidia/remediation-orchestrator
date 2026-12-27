@@ -34,12 +34,13 @@ func constructRegistered(t *testing.T, infra modules.Infra, w worker.Worker) (sc
 func TestRegisteredConstructorWiresTheMachineStateStarterOnlyWithFullInfra(t *testing.T) {
 	t.Parallel()
 	fullInfra := func(t *testing.T) modules.Infra {
-		return modules.Infra{
+		infra := modules.Infra{
 			Logger:                 slogt.New(t),
 			Store:                  mockstore.NewMockStore(mockstore.MockStoreData{}),
-			Runtime:                &scriptrt.Runtime{},
 			TenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle),
 		}
+		infra.SetRuntime(&scriptrt.Runtime{})
+		return infra
 	}
 	tests := []struct {
 		name        string
@@ -64,7 +65,7 @@ func TestRegisteredConstructorWiresTheMachineStateStarterOnlyWithFullInfra(t *te
 			name: "no runtime",
 			infra: func(t *testing.T) modules.Infra {
 				infra := fullInfra(t)
-				infra.Runtime = nil
+				infra.SetRuntime(nil)
 				return infra
 			},
 		},

@@ -38,8 +38,9 @@ func sourceRuntime(t *testing.T) (*scriptrt.Runtime, *callbackKeeper) {
 	logger := slogt.New(t)
 	mod := &Module{config: ModuleConfig{WorkflowTimeout: time.Second}, logger: logger, tenantWorkflowExecutor: workflowexec.NewTenantExecutor(workflowexec.ModeSingle), agentWorkflowName: executionChildFixtureName}
 	keeper := &callbackKeeper{}
-	mod.runtime = scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule(ModuleName, mod), scriptrt.WithModule("keeper", keeper)))
-	return mod.runtime, keeper
+	rt := scriptrt.NewRuntimeWithModules(logger, scriptrt.NewModules(scriptrt.WithModule(ModuleName, mod), scriptrt.WithModule("keeper", keeper)))
+	mod.repl = scriptrt.NewREPL(rt)
+	return rt, keeper
 }
 
 // scriptParent runs main() of a script and records the agent's choice.

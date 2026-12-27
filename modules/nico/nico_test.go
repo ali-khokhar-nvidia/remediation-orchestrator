@@ -486,7 +486,7 @@ func TestPowerBindingRequiresExplicitAttachedInstanceAcknowledgement(t *testing.
 		scriptrt.NewModules(scriptrt.WithModule("nico", module)),
 	)
 	powerFn := module.Bindings().Functions()["power"]
-	params, err := powerFn.Params(runtime)
+	params, err := scriptrt.ParamTypes(runtime, powerFn)
 	if err != nil {
 		t.Fatalf("power params: %v", err)
 	}

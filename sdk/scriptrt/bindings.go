@@ -35,13 +35,14 @@ func (rt *Runtime) loadModule(name string, m Module) (*loadedModule, error) {
 	return loaded, nil
 }
 
-// ArgsFn reads its own arguments from the script. ScriptRT converts its result.
+// ArgsFn reads its own arguments from the script. ScriptRT converts its result. Unlike the function
+// of a MakeStarFn, it also runs while a script is only validated, so it may do no more than build a
+// value.
 type ArgsFn func(args starlark.Tuple, kwargs []starlark.Tuple) (any, error)
 
-// MakeArgsFn makes a function that reads its own arguments, such as an extra builtin of a REPL
-// session. MakeStarFn reads them from a Go function. Unlike those, fn also runs while a script
-// is only validated, so it may do no more than build a value.
-func MakeArgsFn(rt *Runtime, name string, fn ArgsFn) starlark.Value {
+// makeArgsFn makes a function that reads its own arguments, such as an extra builtin of a REPL
+// session.
+func makeArgsFn(rt *Runtime, name string, fn ArgsFn) starlark.Value {
 	return starlark.NewBuiltin(name, func(_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 		value, err := fn(args, kwargs)
 		if err != nil {
@@ -60,7 +61,7 @@ func (rt *Runtime) toStarValues(moduleName string, dict StarDict) (starlark.Stri
 	}
 	values := make(starlark.StringDict, len(dict))
 	for name, val := range wfutil.Iterate(dict) {
-		value, err := val.ToStarValue(rt, prefix+name)
+		value, err := val.toValue(rt, prefix+name)
 		if err != nil {
 			return nil, fmt.Errorf("error in %s: %w", name, err)
 		}

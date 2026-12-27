@@ -28,7 +28,7 @@ func buildTypeRewriter(rt *Runtime, modulePrefix string, types map[string]StarTy
 	var oldNew []string
 
 	for instanceType, star := range types {
-		genericType, err := star.StarType(rt)
+		genericType, err := star.typeName(rt)
 		if err != nil {
 			continue
 		}
@@ -223,7 +223,7 @@ func (g *markdownDocGenerator) generateFnDoc(rt *Runtime, fn StarFn, level int, 
 	sb.WriteString(md.HeadingWithAnchor(level, fnID, fnPrefix) + "\n\n")
 	sb.WriteString(fn.Doc() + "\n\n")
 
-	params, err := fn.Params(rt)
+	params, err := fn.paramTypes(rt)
 	if err != nil {
 		return "", fmt.Errorf("couldn't get param types: %w", err)
 	}
@@ -241,7 +241,7 @@ func (g *markdownDocGenerator) generateFnDoc(rt *Runtime, fn StarFn, level int, 
 		sb.WriteString("\n")
 	}
 
-	returns, err := fn.Returns(rt)
+	returns, err := fn.returnTypes(rt)
 	if err != nil {
 		return "", fmt.Errorf("couldn't get return types: %w", err)
 	}
@@ -259,7 +259,7 @@ func (g *markdownDocGenerator) generateFnDoc(rt *Runtime, fn StarFn, level int, 
 }
 
 func (g *markdownDocGenerator) generateGenericDoc(rt *Runtime, star StarValue, level int, name string, modulePrefix string, rewriteType func(string) string) (string, error) {
-	starType, err := star.StarType(rt)
+	starType, err := star.typeName(rt)
 	if err != nil {
 		return "", fmt.Errorf("couldn't get star type for %s: %w", name, err)
 	}
@@ -562,7 +562,7 @@ func (g *jsonDocGenerator) generateModuleDoc(rt *Runtime, m *StarModule) (*StarM
 }
 
 func (g *jsonDocGenerator) generateFnDoc(rt *Runtime, name string, fn StarFn, rewriteType func(string) string) (*StarFnDoc, error) {
-	paramTypes, err := fn.Params(rt)
+	paramTypes, err := fn.paramTypes(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get params: %w", err)
 	}
@@ -577,7 +577,7 @@ func (g *jsonDocGenerator) generateFnDoc(rt *Runtime, name string, fn StarFn, re
 		})
 	}
 
-	returnTypes, err := fn.Returns(rt)
+	returnTypes, err := fn.returnTypes(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get returns: %w", err)
 	}
@@ -599,7 +599,7 @@ func (g *jsonDocGenerator) generateFnDoc(rt *Runtime, name string, fn StarFn, re
 }
 
 func (g *jsonDocGenerator) generateGenericDoc(rt *Runtime, name string, star StarValue, rewriteType func(string) string) (*StarGenericDoc, error) {
-	starType, err := star.StarType(rt)
+	starType, err := star.typeName(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get star type: %w", err)
 	}
@@ -709,7 +709,7 @@ func (g *jsonDocWithLocationGenerator) generateModuleDoc(rt *Runtime, m *StarMod
 }
 
 func (g *jsonDocWithLocationGenerator) generateFnDoc(rt *Runtime, name string, fn StarFn, rewriteType func(string) string) (*StarFnDoc, error) {
-	paramTypes, err := fn.Params(rt)
+	paramTypes, err := fn.paramTypes(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get params: %w", err)
 	}
@@ -724,7 +724,7 @@ func (g *jsonDocWithLocationGenerator) generateFnDoc(rt *Runtime, name string, f
 		})
 	}
 
-	returnTypes, err := fn.Returns(rt)
+	returnTypes, err := fn.returnTypes(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get returns: %w", err)
 	}
@@ -747,7 +747,7 @@ func (g *jsonDocWithLocationGenerator) generateFnDoc(rt *Runtime, name string, f
 }
 
 func (g *jsonDocWithLocationGenerator) generateGenericDoc(rt *Runtime, name string, star StarValue, rewriteType func(string) string) (*StarGenericDoc, error) {
-	starType, err := star.StarType(rt)
+	starType, err := star.typeName(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get star type: %w", err)
 	}
@@ -848,10 +848,10 @@ type ModuleFunctionRef struct {
 	FunctionName string
 }
 
-// GetDocsByModuleFunction batch fetches docstrings for functions filtered by module and function name
-func GetDocsByModuleFunction(rt *Runtime, refs []ModuleFunctionRef) map[string]string {
+// FunctionDocs returns the docstrings of functions by their tool name.
+func (r REPL) FunctionDocs(refs []ModuleFunctionRef) map[string]string {
 	docs := make(map[string]string)
-	modules := rt.StarModules()
+	modules := r.rt.StarModules()
 
 	moduleGroups := make(map[string][]ModuleFunctionRef)
 	for _, ref := range refs {

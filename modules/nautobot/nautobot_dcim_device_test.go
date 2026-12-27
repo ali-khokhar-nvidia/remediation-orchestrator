@@ -6,6 +6,7 @@ package nautobot
 import (
 	"testing"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
@@ -32,7 +33,7 @@ func TestDcimDevice_Attrs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.key, func(t *testing.T) {
-			starVal, err := attrs[tt.key].ToStarValue(nil, tt.key)
+			starVal, err := scriptrt.ToStarValue(nil, attrs[tt.key], tt.key)
 			if err != nil {
 				t.Fatalf("ToStarValue failed: %v", err)
 			}
@@ -47,7 +48,7 @@ func TestDcimDevice_Attrs(t *testing.T) {
 	}
 
 	t.Run("tags", func(t *testing.T) {
-		starVal, err := attrs["tags"].ToStarValue(nil, "tags")
+		starVal, err := scriptrt.ToStarValue(nil, attrs["tags"], "tags")
 		if err != nil {
 			t.Fatalf("ToStarValue failed: %v", err)
 		}

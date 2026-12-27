@@ -391,6 +391,7 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 		"",
 		"", // temporalUIBaseURL - empty for tests
 		maestro,
+		env.Runtime,
 		dynamicConfigFetcher,
 		runtimeBuilder,
 		scriptServerOpts...,
@@ -427,7 +428,6 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 		env.TenantStore,
 		env.TenantManager,
 		env.Store,
-		env.Runtime,
 		staticModuleLoadResult.Modules,
 		env.TenantWorkflowExecutor,
 		maestro.MaterializedViewManager,

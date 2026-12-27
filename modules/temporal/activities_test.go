@@ -78,19 +78,23 @@ temporal.schedule("hourly", wf, ["0 * * * *"])
 	}
 }
 
-func TestCreateOrUpdateEntrypointScheduleReturnsPhysicalIDOnArgsFailure(t *testing.T) {
+func loadSchedule(t *testing.T, contents string, modules ...scriptrt.ModuleOptions) *scriptrt.Session {
+	t.Helper()
 	temporalModule, err := NewModule("", "", worker.NewMockWorker())
 	if err != nil {
 		t.Fatalf("NewModule() error = %v", err)
 	}
-	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(
-		scriptrt.WithBuiltin(workflows.NewModule(nil)),
-		scriptrt.WithModule("temporal", temporalModule),
-	))
-	session, err := rt.LoadScript(&scriptrt.Script{
-		ID:   uuid.New(),
-		Name: "schedule.star",
-		Contents: `
+	modules = append(modules, scriptrt.WithBuiltin(workflows.NewModule(nil)), scriptrt.WithModule("temporal", temporalModule))
+	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(modules...))
+	session, err := rt.LoadScript(&scriptrt.Script{ID: uuid.New(), Name: "schedule.star", Contents: contents})
+	if err != nil {
+		t.Fatalf("LoadScript() error = %v", err)
+	}
+	return session
+}
+
+func TestCreateOrUpdateEntrypointScheduleReturnsPhysicalIDOnArgsFailure(t *testing.T) {
+	session := loadSchedule(t, `
 def scheduled(required):
     """Run scheduled work.
 
@@ -101,11 +105,7 @@ def scheduled(required):
 
 wf = register_workflow(scheduled)
 temporal.schedule("hourly", wf, ["0 * * * *"])
-`,
-	})
-	if err != nil {
-		t.Fatalf("LoadScript() error = %v", err)
-	}
+`)
 	entrypoint, err := session.GetEntrypoint(scriptrt.EntrypointTypeSchedule, "hourly")
 	if err != nil {
 		t.Fatalf("GetEntrypoint() error = %v", err)
@@ -113,7 +113,6 @@ temporal.schedule("hourly", wf, ["0 * * * *"])
 
 	gotID, err := createOrUpdateEntrypointSchedule(
 		testScheduleTenantContext(),
-		rt,
 		workflowexec.NewTenantExecutor(workflowexec.ModeMulti),
 		"test-task-queue",
 		entrypoint,
@@ -128,27 +127,71 @@ temporal.schedule("hourly", wf, ["0 * * * *"])
 }
 
 func TestCreateOrUpdateEntrypointScheduleReturnsPhysicalIDOnCronFailure(t *testing.T) {
-	rt := scriptrt.NewRuntime(slogt.New(t))
-	entrypoint := scriptrt.NewTestEntrypoint(
-		"hourly",
-		scriptrt.EntrypointTypeSchedule,
-		uuid.New(),
-		"schedule.star",
-	)
+	session := loadSchedule(t, `
+def scheduled():
+    """Run scheduled work."""
+    pass
+
+register_workflow(scheduled)
+`)
+	// The workflow's own entrypoint is an HTTP one, so it has no crons.
+	entrypoint, err := session.GetEntrypoint(scriptrt.EntrypointTypeHTTP, "scheduled")
+	if err != nil {
+		t.Fatalf("GetEntrypoint() error = %v", err)
+	}
 
 	gotID, err := createOrUpdateEntrypointSchedule(
 		testScheduleTenantContext(),
-		rt,
 		workflowexec.NewTenantExecutor(workflowexec.ModeMulti),
 		"test-task-queue",
 		entrypoint,
 	)
-	wantID := testScheduleTenantID + ":" + testScheduleTenantUUID + ":schedule_schedule-hourly"
+	wantID := testScheduleTenantID + ":" + testScheduleTenantUUID + ":schedule_schedule-scheduled"
 	if gotID != wantID {
 		t.Fatalf("schedule ID = %q, want %q", gotID, wantID)
 	}
 	if err == nil || !strings.Contains(err.Error(), "couldn't find opt with key crons") {
 		t.Fatalf("error = %v, want missing crons", err)
+	}
+}
+
+// payload is a type that only a tenant's own module has.
+type payload struct{ Name string }
+
+func (p *payload) Attrs() scriptrt.StarDict {
+	return scriptrt.StarDict{"name": scriptrt.MakeStarValue("Name.", p.Name)}
+}
+
+type tenantModule struct{}
+
+func (tenantModule) Doc() string { return "A module that only one tenant has." }
+
+func (tenantModule) Bindings() scriptrt.StarDict { return scriptrt.StarDict{} }
+
+func (tenantModule) StarTypes() []scriptrt.StarType {
+	return []scriptrt.StarType{scriptrt.MakeStarType("Payload.", &payload{})}
+}
+
+// The arguments are checked with the runtime that loaded the script, because
+// their types can come from a module that only the script's tenant has.
+func TestScheduleArgumentTypeFromTenantModule(t *testing.T) {
+	session := loadSchedule(t, `
+def scheduled(payload):
+    """Run scheduled work.
+
+    Args:
+        payload: tenant.Payload, what to work on
+    """
+    pass
+
+temporal.schedule("hourly", register_workflow(scheduled), ["0 * * * *"], args={"payload": {"name": "a"}})
+`, scriptrt.WithModule("tenant", tenantModule{}))
+	entrypoint, err := session.GetEntrypoint(scriptrt.EntrypointTypeSchedule, "hourly")
+	if err != nil {
+		t.Fatalf("GetEntrypoint() error = %v", err)
+	}
+	if _, err := entrypoint.WorkflowArgs(); err != nil {
+		t.Errorf("WorkflowArgs() error = %v", err)
 	}
 }
 

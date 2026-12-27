@@ -43,11 +43,11 @@ func TestPhaseRunnerPreservesReadableResultFile(t *testing.T) {
 		{name: "failed", passed: false, status: HostStatusFailed, failureReason: "diagnostic failed"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			runtime := scriptrt.NewRuntime(slogt.New(t))
-			value, err := scriptrt.MakeStarValue("", map[string]any{
+			runtime := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules())
+			value, err := scriptrt.ToStarValue(runtime, scriptrt.MakeStarValue("", map[string]any{
 				"result": test.passed, "result_record": file,
 				"failure_reason": test.failureReason, "non_fatal_errors": []string{"diagnostic warning"},
-			}).ToStarValue(runtime, "validator_result")
+			}), "validator_result")
 			if err != nil {
 				t.Fatal(err)
 			}

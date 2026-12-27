@@ -67,9 +67,9 @@ func TestNewModuleRegistersGeneratedUnaryMethods(t *testing.T) {
 		if name == "retry_policy" {
 			continue
 		}
-		params, paramsErr := function.Params(runtime)
+		params, paramsErr := scriptrt.ParamTypes(runtime, function)
 		if paramsErr != nil {
-			t.Fatalf("%s Params() error = %v", name, paramsErr)
+			t.Fatalf("%s ParamTypes error = %v", name, paramsErr)
 		}
 		if len(params) < 2 {
 			t.Fatalf("%s has %d Starlark parameters, expected at least two", name, len(params))
@@ -78,7 +78,7 @@ func TestNewModuleRegistersGeneratedUnaryMethods(t *testing.T) {
 		if request.Name != "request" || request.Optional || !strings.HasPrefix(request.Type, "nico.grpc.") {
 			t.Errorf("%s request parameter = %+v, expected a required generated message", name, request)
 		}
-		returns, returnsErr := function.Returns(runtime)
+		returns, returnsErr := scriptrt.ReturnTypes(runtime, function)
 		if returnsErr != nil || len(returns) != 1 || !strings.HasPrefix(returns[0].Type, "nico.grpc.") {
 			t.Errorf("%s returns = %+v, %v; expected one generated message", name, returns, returnsErr)
 		}

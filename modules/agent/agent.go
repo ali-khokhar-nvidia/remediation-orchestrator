@@ -160,7 +160,7 @@ func (r *AgentWorkflowResults) Attrs() scriptrt.StarDict {
 // Module is the main struct for the agent module
 type Module struct {
 	llm                    *llm.Module
-	runtime                *scriptrt.Runtime
+	repl                   scriptrt.REPL
 	logger                 *slog.Logger
 	config                 ModuleConfig
 	worker                 worker.Worker
@@ -334,7 +334,7 @@ type ToolInfo struct {
 func NewModule(
 	config ModuleConfig,
 	llm *llm.Module,
-	runtime *scriptrt.Runtime,
+	repl scriptrt.REPL,
 	logger *slog.Logger,
 	w worker.Worker,
 	metricsModule *metrics.Module,
@@ -356,7 +356,7 @@ func NewModule(
 
 	m := &Module{
 		llm:                    llm,
-		runtime:                runtime,
+		repl:                   repl,
 		logger:                 logger,
 		config:                 config,
 		worker:                 w,

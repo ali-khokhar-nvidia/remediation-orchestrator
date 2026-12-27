@@ -104,7 +104,7 @@ func WithDBPool(pool *pgxpool.Pool) ModuleOption {
 }
 
 // NewModule creates a new analysis module
-func NewModule(config ModuleConfig, llm *llm.Module, _ *scriptrt.Runtime, _ *slog.Logger, w worker.Worker, options ...ModuleOption) (*Module, error) {
+func NewModule(config ModuleConfig, llm *llm.Module, _ *slog.Logger, w worker.Worker, options ...ModuleOption) (*Module, error) {
 	if err := config.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid config: %w", err)
 	}

@@ -335,6 +335,12 @@ def main():
 def main():
     return str(list(patterns.pool("pool", [ok(7)], lambda item: item.unwrap())))
 `, "[7]"},
+		"a result in what a function returns stays a result": {`
+def main():
+    items = patterns.pool("pool", [1, 2], lambda i: {"result": ok(i)}, concurrency = 1)
+    switched = patterns.switch("switch", 1, {1: lambda p: err("down")})
+    return str([i["result"].value for i in items] + [switched.error])
+`, `[1, 2, "down"]`},
 		"a pool stays in its coroutine": {`
 def main():
     pool = patterns.wait("wait", patterns.spawn(lambda p: patterns.pool("pool", [1], lambda i: i)))

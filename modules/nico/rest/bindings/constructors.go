@@ -15,42 +15,30 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 )
 
-type constructor struct {
-	catalog *Catalog
-	name    string
-}
-
 // Constructors lets scripts build schema-checked objects while preserving the
 // difference between omitted fields and explicit nulls.
 func (c *Catalog) Constructors() scriptrt.StarDict {
 	constructors := make(scriptrt.StarDict, len(gen.Names()))
 	for _, name := range gen.Names() {
-		constructors[name] = &constructor{catalog: c, name: name}
+		constructors[name] = c.constructor(name)
 	}
 
 	return constructors
 }
 
-func (c *constructor) StarType(_ *scriptrt.Runtime) (string, error) { return "function", nil }
+func (c *Catalog) constructor(record string) scriptrt.StarFn {
+	s := c.Schemas[record]
+	name := "nico.rest." + record
+	fields := c.fields(s)
+	required := c.required(s)
+	names := parameterNames(fields, required)
 
-func (c *constructor) ReflectType() reflect.Type { return nil }
-
-func (c *constructor) Doc() string {
-	return c.catalog.Schemas[c.name].Description + "\nOmitted optional fields are absent from JSON; explicit None sends null when the schema allows it."
-}
-
-func (c *constructor) Params(_ *scriptrt.Runtime) ([]scriptrt.ArgType, error) {
-	s := c.catalog.Schemas[c.name]
-	fields := c.catalog.fields(s)
-	required := c.catalog.required(s)
 	params := make([]scriptrt.ArgType, 0, len(fields))
-	names := c.parameterNames()
-
 	for _, name := range names {
 		field := fields[name]
 		params = append(params, scriptrt.ArgType{
 			Name:        name,
-			Type:        c.catalog.typeName(field),
+			Type:        c.typeName(field),
 			Doc:         field.Description,
 			Optional:    !slices.Contains(required, name),
 			Default:     starvalue.None,
@@ -58,62 +46,49 @@ func (c *constructor) Params(_ *scriptrt.Runtime) ([]scriptrt.ArgType, error) {
 		})
 	}
 
-	return params, nil
-}
-
-func (c *constructor) Returns(_ *scriptrt.Runtime) ([]scriptrt.ArgType, error) {
-	return []scriptrt.ArgType{{Name: "value", Type: "nico.rest." + c.name, Doc: c.catalog.Schemas[c.name].Description}}, nil
-}
-
-func (c *constructor) MarshalJSON() ([]byte, error) {
-	return nil, fmt.Errorf("REST constructors cannot be serialized")
-}
-
-func (c *constructor) ToStarValue(rt *scriptrt.Runtime, name string) (starvalue.Value, error) {
-	return scriptrt.MakeArgsFn(rt, name, func(args starvalue.Tuple, kwargs []starvalue.Tuple) (any, error) {
-		s := c.catalog.Schemas[c.name]
-		required := c.catalog.required(s)
-		names := c.parameterNames()
-
-		values := make([]starvalue.Value, len(names))
-		unpack := make([]any, 0, len(names)*2)
-		for i, key := range names {
-			param := key
-			if !slices.Contains(required, key) {
-				param += "?"
+	return scriptrt.MakeArgsStarFn(
+		s.Description+"\nOmitted optional fields are absent from JSON; explicit None sends null when the schema allows it.",
+		params,
+		[]scriptrt.ArgType{{Name: "value", Type: name, Doc: s.Description}},
+		func(args starvalue.Tuple, kwargs []starvalue.Tuple) (any, error) {
+			values := make([]starvalue.Value, len(names))
+			unpack := make([]any, 0, len(names)*2)
+			for i, key := range names {
+				param := key
+				if !slices.Contains(required, key) {
+					param += "?"
+				}
+				unpack = append(unpack, param, &values[i])
 			}
-			unpack = append(unpack, param, &values[i])
-		}
-		if err := starvalue.UnpackArgs(name, args, kwargs, unpack...); err != nil {
-			return nil, err
-		}
-
-		data := map[string]any{}
-		for i, key := range names {
-			if values[i] == nil {
-				continue
+			if err := starvalue.UnpackArgs(name, args, kwargs, unpack...); err != nil {
+				return nil, err
 			}
-			v, err := inputJSON(values[i])
-			if err != nil {
-				return nil, fmt.Errorf("%s.%s: %w", name, key, err)
+
+			data := map[string]any{}
+			for i, key := range names {
+				if values[i] == nil {
+					continue
+				}
+				v, err := inputJSON(values[i])
+				if err != nil {
+					return nil, fmt.Errorf("%s.%s: %w", name, key, err)
+				}
+				data[key] = v
 			}
-			data[key] = v
-		}
 
-		// Validate the complete object so each alternative keeps its own field constraints.
-		if err := c.catalog.validate(s, data); err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
-		}
+			// Validate the complete object so each alternative keeps its own field constraints.
+			if err := c.validate(s, data); err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
 
-		return c.catalog.Wrap(c.name, data), nil
-	}), nil
+			return c.Wrap(record, data), nil
+		},
+	)
 }
 
 // Required fields precede optional fields for Starlark's argument binder.
-func (c *constructor) parameterNames() []string {
-	schema := c.catalog.Schemas[c.name]
-	names := workflow.DeterministicKeys(c.catalog.fields(schema))
-	required := c.catalog.required(schema)
+func parameterNames(fields map[string]*Schema, required []string) []string {
+	names := workflow.DeterministicKeys(fields)
 
 	slices.SortStableFunc(names, func(a, b string) int {
 		aRequired := slices.Contains(required, a)

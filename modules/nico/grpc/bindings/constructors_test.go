@@ -236,13 +236,13 @@ func TestMessageConstructorDocumentation(t *testing.T) {
 	if field == nil {
 		t.Fatal("registered message metadata is missing rack_id")
 	}
-	if fieldType, fieldTypeErr := field.StarType(runtime); fieldTypeErr != nil || fieldType != "nico.grpc.RackId" {
+	if fieldType, fieldTypeErr := scriptrt.TypeName(runtime, field); fieldTypeErr != nil || fieldType != "nico.grpc.RackId" {
 		t.Errorf("rack_id type = %q, %v; expected nico.grpc.RackId", fieldType, fieldTypeErr)
 	}
 	constructor := runtime.StarModules()["nico"].Types["nico.grpc"].Attrs()["MachineSearchConfig"].(scriptrt.StarFn)
-	params, err := constructor.Params(runtime)
+	params, err := scriptrt.ParamTypes(runtime, constructor)
 	if err != nil {
-		t.Fatalf("Params() error = %v", err)
+		t.Fatalf("ParamTypes error = %v", err)
 	}
 	if len(params) != len(typeInfo.Attrs()) {
 		t.Errorf("constructor documents %d parameters, expected %d fields", len(params), len(typeInfo.Attrs()))
@@ -252,9 +252,9 @@ func TestMessageConstructorDocumentation(t *testing.T) {
 			t.Errorf("constructor parameter lacks documentation or optional None default: %+v", param)
 		}
 	}
-	returns, err := constructor.Returns(runtime)
+	returns, err := scriptrt.ReturnTypes(runtime, constructor)
 	if err != nil {
-		t.Fatalf("Returns() error = %v", err)
+		t.Fatalf("ReturnTypes error = %v", err)
 	}
 	if len(returns) != 1 || returns[0].Type != "nico.grpc.MachineSearchConfig" || returns[0].Doc == "" {
 		t.Errorf("constructor return metadata = %v; expected documented MachineSearchConfig", returns)

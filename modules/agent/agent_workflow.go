@@ -103,7 +103,7 @@ func (mod *Module) agentWorkflowImpl(ctx workflow.Context, args AgentWorkflowArg
 		}
 		ctx = scriptrt.WithFunctionHooks(ctx, scriptworkflow.CreateAmbientFeatureFlagHook())
 	}
-	repl := scriptrt.NewREPLSession(mod.runtime, nil)
+	repl := mod.repl.NewSession()
 	execOpts := []scriptrt.REPLExecuteOption{
 		scriptrt.WithExtraBuiltin("choose", choose),
 		scriptrt.WithExtraBuiltin("param", paramFn(unwrappedParams)),
@@ -616,7 +616,7 @@ func (mod *Module) GetAvailableToolsInfo(tools []RegisteredTool) string {
 		}
 	}
 
-	moduleDocs := scriptrt.GetDocsByModuleFunction(mod.runtime, moduleFunctionRefs)
+	moduleDocs := mod.repl.FunctionDocs(moduleFunctionRefs)
 
 	var info strings.Builder
 	info.WriteString("# Available Tools\n")

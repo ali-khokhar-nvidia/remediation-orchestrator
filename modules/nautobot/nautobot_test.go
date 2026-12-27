@@ -19,6 +19,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/starvalue"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/store/mockstore"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
@@ -272,7 +273,7 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 	if !legacy.Configured || legacy.Scope == nil || !slices.Equal(legacy.Scope.Vlans, []string{"legacy-vlan"}) {
 		t.Fatalf("legacy recorded scope decoded as %#v", legacy)
 	}
-	legacyLocations, err := legacy.Scope.Attrs()["locations"].ToStarValue(nil, "locations")
+	legacyLocations, err := scriptrt.ToStarValue(nil, legacy.Scope.Attrs()["locations"], "locations")
 	if err != nil {
 		t.Fatalf("convert legacy locations scope to Starlark: %v", err)
 	}
@@ -347,7 +348,7 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 				if !slices.Equal(scope.Vlans, tc.vlans) {
 					return fmt.Errorf("Vlans = %#v, want %#v", scope.Vlans, tc.vlans)
 				}
-				locationsValue, err := scope.Attrs()["locations"].ToStarValue(nil, "locations")
+				locationsValue, err := scriptrt.ToStarValue(nil, scope.Attrs()["locations"], "locations")
 				if err != nil {
 					return fmt.Errorf("convert locations scope to Starlark: %w", err)
 				}
@@ -360,7 +361,7 @@ func TestNautobot_GetDeviceScope(t *testing.T) {
 						return fmt.Errorf("Starlark locations[%d] = %s, want %q", i, locationsList.Index(i), location)
 					}
 				}
-				vlansValue, err := scope.Attrs()["vlans"].ToStarValue(nil, "vlans")
+				vlansValue, err := scriptrt.ToStarValue(nil, scope.Attrs()["vlans"], "vlans")
 				if err != nil {
 					return fmt.Errorf("convert VLAN scope to Starlark: %w", err)
 				}

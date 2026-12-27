@@ -371,7 +371,7 @@ func TestLocalWorkloadBoundedSteps(t *testing.T) {
 	}
 	partial := localResult(t, "v2\n1 extern 1\nincomplete\n"+systemdDone)
 	for _, r := range []*LocalWorkload{got, partial} {
-		truncated, err := r.Attrs()["truncated"].ToStarValue(nil, "truncated")
+		truncated, err := scriptrt.ToStarValue(nil, r.Attrs()["truncated"], "truncated")
 		if err != nil || bool(truncated.Truth()) != (r == got) {
 			t.Fatalf("truncated=%v for %d omitted steps: %v", truncated, r.OmittedSteps, err)
 		}

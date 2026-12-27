@@ -442,10 +442,10 @@ def invalid():
 		t.Fatalf("module docs: %v", err)
 	}
 	for name, fn := range m.Bindings().Functions() {
-		if _, e := fn.Params(rt); e != nil {
+		if _, e := scriptrt.ParamTypes(rt, fn); e != nil {
 			t.Errorf("%s params: %v", name, e)
 		}
-		if _, e := fn.Returns(rt); e != nil {
+		if _, e := scriptrt.ReturnTypes(rt, fn); e != nil {
 			t.Errorf("%s returns: %v", name, e)
 		}
 	}

@@ -479,7 +479,7 @@ func constructTenantRuntime(
 	additionalModuleSpecConstructors ...ModuleSpecConstructor,
 ) (tenantRuntimeResult, error) {
 	rt := scriptrt.NewRuntime(logger)
-	infra.Runtime = rt
+	infra.SetRuntime(rt)
 
 	l := modules.NewLoader(moduleSpecs(parsed, infra, additionalModuleSpecConstructors...)...)
 	loaded, err := l.LoadAll()

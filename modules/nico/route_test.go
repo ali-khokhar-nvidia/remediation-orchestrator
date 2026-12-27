@@ -563,7 +563,7 @@ func TestEveryNICoBindingLeadsWithRequiredDataHall(t *testing.T) {
 	functions := mod.Bindings().Functions()
 	routed := 0
 	for name, fn := range functions {
-		params, err := fn.Params(rt)
+		params, err := scriptrt.ParamTypes(rt, fn)
 		if err != nil {
 			t.Fatalf("%s Params: %v", name, err)
 		}

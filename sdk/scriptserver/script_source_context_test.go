@@ -137,7 +137,7 @@ func insertScriptSourceTestTenant(t *testing.T, db *pgxstore.PGXStore, id uuid.U
 func newScriptSourceContextMux(t *testing.T, scriptStore store.Store, rt *scriptrt.Runtime) *http.ServeMux {
 	t.Helper()
 	maestro := core.New(scriptStore, rt, worker.NewMockWorker(), nil, workflowexec.NewTenantExecutor(workflowexec.ModeMulti))
-	server, err := NewScriptServer(slogt.New(t), "", "", maestro,
+	server, err := NewScriptServer(slogt.New(t), "", "", maestro, rt,
 		func(context.Context, string, tenant.ConfigRef) (string, error) { return "", nil },
 		func(string) (*scriptrt.Runtime, error) { return rt, nil })
 	if err != nil {

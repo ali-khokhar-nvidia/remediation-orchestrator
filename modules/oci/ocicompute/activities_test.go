@@ -27,6 +27,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/oci"
 	signalstoremod "github.com/dsx-ai-factory/remediation-orchestrator/modules/signalstore"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/worker/workertest"
 )
@@ -1207,7 +1208,7 @@ func TestOciInstanceCustomerReportedHostStatusTag(t *testing.T) {
 			if !ok {
 				t.Fatalf("missing %s attribute", attrName)
 			}
-			value, err := attr.ToStarValue(nil, attrName)
+			value, err := scriptrt.ToStarValue(nil, attr, attrName)
 			if err != nil {
 				t.Fatal(err)
 			}

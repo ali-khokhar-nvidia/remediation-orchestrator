@@ -300,7 +300,7 @@ func (bcmc *ModuleConfig) GetMaxAvailableOciNodesToDeferToRackScaleup(ctx workfl
 	return maxNodes, nil
 }
 
-func NewModule(name string, bcmc *ModuleConfig, w worker.Worker, store store.Store, rt *scriptrt.Runtime, getEntrypoints entrypointpoller.GetEntrypointsFunc, executeWorkflow entrypointpoller.ExecuteWorkflowFunc, ociComputeModule OciComputeProvider, featureFlagsModule FeatureFlagGetter, commandExecutor *command.Module, sshModule *sshmod.Module, datacenter string, cspStore cspdiscovereddomainsstore.CSPDiscoveredDomainsStore, kg knowledge.Graph) (*Module, error) {
+func NewModule(name string, bcmc *ModuleConfig, w worker.Worker, store store.Store, getEntrypoints entrypointpoller.GetEntrypointsFunc, executeWorkflow entrypointpoller.ExecuteWorkflowFunc, ociComputeModule OciComputeProvider, featureFlagsModule FeatureFlagGetter, commandExecutor *command.Module, sshModule *sshmod.Module, datacenter string, cspStore cspdiscovereddomainsstore.CSPDiscoveredDomainsStore, kg knowledge.Graph) (*Module, error) {
 	if bcmc == nil {
 		return nil, nil
 	}
@@ -407,7 +407,7 @@ func NewModule(name string, bcmc *ModuleConfig, w worker.Worker, store store.Sto
 	m.isSlurmConfigFrozenFn = temporalutil.RegisterActivity(w, name, "is_slurm_config_frozen", withBCMActivitySession(bcma, bcma.isSlurmConfigFrozen), temporalutil.DefaultFastTimeout)
 	m.getCategoriesFn = temporalutil.RegisterActivity(w, name, "get_categories", withBCMActivitySession(bcma, bcma.getCategories), temporalutil.DefaultFastTimeout)
 
-	if bcmc.PollOciNodesInterval != "" && getEntrypoints != nil && executeWorkflow != nil && rt != nil {
+	if bcmc.PollOciNodesInterval != "" && getEntrypoints != nil && executeWorkflow != nil {
 		pollInterval, err := time.ParseDuration(bcmc.PollOciNodesInterval)
 		if err != nil {
 			return nil, fmt.Errorf("invalid poll oci nodes interval: %w", err)

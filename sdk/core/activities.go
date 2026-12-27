@@ -26,7 +26,6 @@ import (
 
 type activities struct {
 	store   store.Store
-	runtime *scriptrt.Runtime
 	maestro *Maestro
 }
 

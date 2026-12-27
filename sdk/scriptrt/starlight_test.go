@@ -60,7 +60,7 @@ func TestBigIntegerConversion(t *testing.T) {
 	positive := new(big.Int).Lsh(big.NewInt(1), 80)
 	negative := new(big.Int).Neg(positive)
 	for _, original := range []*big.Int{positive, negative, nil} {
-		value, err := MakeStarValue("", original).ToStarValue(nil, "result")
+		value, err := MakeStarValue("", original).toValue(nil, "result")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +106,7 @@ func TestRuntime_ToStarValue(t *testing.T) {
 	someStruct := &someStructType{SomeString: someStringAlias, Other: someString}
 	someAttrs := make(map[string]starlark.Value)
 	for k, v := range someStruct.Attrs() {
-		starVal, err := v.ToStarValue(rt, k)
+		starVal, err := v.toValue(rt, k)
 		if err != nil {
 			t.Fatalf("failed to convert some struct attr %q to starlark value: %v", k, err)
 		}
@@ -117,7 +117,7 @@ func TestRuntime_ToStarValue(t *testing.T) {
 	someNestedStruct := &someNestedStructType{Something: someString, Other: someStruct}
 	someNestedAttrs := make(map[string]starlark.Value)
 	for k, v := range someNestedStruct.Attrs() {
-		starVal, err := v.ToStarValue(rt, "")
+		starVal, err := v.toValue(rt, "")
 		if err != nil {
 			t.Fatalf("failed to convert some nested struct attr %q to starlark value: %v", k, err)
 		}
@@ -524,7 +524,7 @@ func TestRuntime_FromStarValue(t *testing.T) {
 	someStruct := &someStructType{SomeString: someStringAlias, Other: someString}
 	someAttrs := make(map[string]starlark.Value)
 	for k, v := range someStruct.Attrs() {
-		starVal, err := v.ToStarValue(rt, k)
+		starVal, err := v.toValue(rt, k)
 		if err != nil {
 			t.Fatalf("failed to convert some struct attr %q to starlark value: %v", k, err)
 		}
@@ -535,7 +535,7 @@ func TestRuntime_FromStarValue(t *testing.T) {
 	someNestedStruct := &someNestedStructType{Something: someString, Other: someStruct}
 	someNestedAttrs := make(map[string]starlark.Value)
 	for k, v := range someNestedStruct.Attrs() {
-		starVal, err := v.ToStarValue(rt, k)
+		starVal, err := v.toValue(rt, k)
 		if err != nil {
 			t.Fatalf("failed to convert some nested struct attr %q to starlark value: %v", k, err)
 		}
@@ -801,7 +801,7 @@ func TestStarFnOptionalConversionOrder(t *testing.T) {
 		{Name: "first", Doc: "First.", Optional: true, Default: ""},
 		{Name: "second", Doc: "Second.", Optional: true, Default: ""},
 	}, nil, func(first, second string) error { return nil })
-	builtin, err := fn.ToStarValue(NewRuntime(slogt.New(t)), "example")
+	builtin, err := fn.toValue(NewRuntime(slogt.New(t)), "example")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -887,6 +887,108 @@ func TestRuntime_RequiredKeywordArguments(t *testing.T) {
 				t.Errorf("result = %v, want %q", result, test.want)
 			}
 		})
+	}
+}
+
+func TestObjectInAMixedListOrMapKeepsItsType(t *testing.T) {
+	rt := NewRuntime(slogt.New(t))
+	rt.registerStarType("scriptrt", MakeStarType("Some struct.", &someStructType{}))
+	rt.indexStarTypes()
+
+	for name, value := range map[string]any{
+		"list": []any{&someStructType{}},
+		"map":  map[string]any{"item": &someStructType{}},
+	} {
+		converted, err := ToStarValue(rt, MakeStarValue("", value), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var item starlark.Value
+		switch converted := converted.(type) {
+		case *starlark.List:
+			item = converted.Index(0)
+		case *starlark.Dict:
+			item, _, _ = converted.Get(starlark.String("item"))
+		}
+		if item == nil || item.Type() != "scriptrt.SomeStructType" {
+			t.Errorf("%s: item is %v, want a scriptrt.SomeStructType", name, item)
+		}
+	}
+}
+
+func TestObjectThatAFunctionReturnsAsAnyKeepsItsType(t *testing.T) {
+	load := func(types ...StarType) error {
+		_, err := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Objects.", func() StarDict {
+			return StarDict{
+				"get": MakeStarFn("Get an object.", nil, []Return{{Name: "object", Doc: "The object."}}, func() (any, error) {
+					return &someStructType{}, nil
+				}),
+			}
+		}, types...)))).LoadScript(&Script{Name: "test.star", Contents: `type(get()) == "scriptrt.SomeStructType" or fail(type(get()))`})
+		return err
+	}
+
+	if err := load(MakeStarType("Some struct.", &someStructType{})); err != nil {
+		t.Error(err)
+	}
+	if err := load(); err == nil || !strings.Contains(err.Error(), "unregistered type: scriptrt.SomeStructType") {
+		t.Errorf("without its type registered: got %v, want an error that names the type", err)
+	}
+}
+
+func TestStarlarkValueInAnAnyStaysAsItIs(t *testing.T) {
+	result := Ok(starlark.String("fine"))
+	rt := NewRuntimeWithModules(slogt.New(t), NewModules(WithBuiltin(ModuleFunc("Results.", func() StarDict {
+		returns := []Return{{Name: "value", Doc: "What holds the result."}}
+		return StarDict{
+			"plain":  MakeStarFn("Get the result.", nil, returns, func() (any, error) { return result, nil }),
+			"listed": MakeStarFn("Get it in a list.", nil, returns, func() ([]any, error) { return []any{result}, nil }),
+			"mapped": MakeStarFn("Get it in a map.", nil, returns, func() (map[string]any, error) { return map[string]any{"r": result}, nil }),
+			"yielded": MakeStarFn("Get it from an iterator.", nil, returns, func() (*ListIterator[any], error) {
+				return NewListIterator(slices.Values([]any{result})), nil
+			}),
+		}
+	}))))
+	for _, call := range []string{"plain()", "listed()[0]", `mapped()["r"]`, "list(yielded())[0]"} {
+		session, err := rt.LoadScript(&Script{Name: "main.star", Contents: "got = " + call + "\nvalue = got.value if got.is_ok() else None"})
+		if err != nil {
+			t.Errorf("%s: %v", call, err)
+			continue
+		}
+		if got, err := session.GetGlobal("value"); err != nil || got != starlark.String("fine") {
+			t.Errorf("%s holds %v, %v, want the result with its value", call, got, err)
+		}
+	}
+}
+
+func TestMapKeysAreSortedByTheirText(t *testing.T) {
+	want := `{1: "", 10: "", 2: "", "a": "", "a b": ""}`
+	for range 20 {
+		converted, err := toStarValue(nil, reflect.ValueOf(map[any]any{"a b": "", 2: "", "a": "", 10: "", 1: ""}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := converted.String(); got != want {
+			t.Fatalf("got %s, want %s", got, want)
+		}
+	}
+}
+
+// labelKey is a string whose type has a text of its own, the same one for every key.
+type labelKey string
+
+func (labelKey) String() string { return "label" }
+
+func TestStringKeysAreSortedByTheStringItself(t *testing.T) {
+	want := `{"a": "", "b": "", "c": ""}`
+	for range 20 {
+		converted, err := toStarValue(nil, reflect.ValueOf(map[labelKey]any{"c": "", "a": "", "b": ""}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := converted.String(); got != want {
+			t.Fatalf("got %s, want %s", got, want)
+		}
 	}
 }
 

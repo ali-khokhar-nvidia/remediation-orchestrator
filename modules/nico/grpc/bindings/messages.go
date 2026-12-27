@@ -23,13 +23,12 @@ func (m messageValue) Attrs() scriptrt.StarDict {
 	attrs := make(scriptrt.StarDict, fields.Len())
 	for i := range fields.Len() {
 		field := fields.Get(i)
-		attrs[string(field.Name())] = &messageField{
-			StarValue:  scriptrt.MakeStarValue(spec.FieldDocumentation[i], nil),
-			catalog:    m.catalog,
-			descriptor: field,
-			value:      message.Get(field),
-			present:    !field.HasPresence() || message.Has(field),
-		}
+		attrs[string(field.Name())] = scriptrt.MakeComputedStarValue(spec.FieldDocumentation[i], m.catalog.fieldType(field), func() (any, error) {
+			if field.HasPresence() && !message.Has(field) {
+				return nil, nil
+			}
+			return m.catalog.fieldValue(field, message.Get(field)), nil
+		})
 	}
 	return attrs
 }

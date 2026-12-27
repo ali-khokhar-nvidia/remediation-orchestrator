@@ -263,6 +263,7 @@ if err != nil {
 - Document all exposed functions with examples
 - Give a module a `Bindings() scriptrt.StarDict` method. ScriptRT calls it when a runtime loads the module, not for each script, and a process can build several runtimes.
 - A function lists what it needs before its script arguments, and ScriptRT supplies it: `workflow.Context` to work in a workflow, `*scriptrt.Declarer` to declare an entrypoint, `*slog.Logger` to log. It never takes `*scriptrt.Session` or `*scriptrt.Runtime`.
+- A module never builds a runtime of its own, except in its tests. Its constructor gets what it needs from `modules.Infra`: `infra.Maestro(w)` or `infra.MaestroCtx(ctx, w)` to start a workflow, and `infra.REPL()` to run code.
 - Take Starlark's values, such as `starvalue.String`, from `sdk/starvalue`. Bazel does not let a module import the `starlark` package, which has the thread. If the build refuses the import, don't add the module to the visibility list. Add a missing value to `sdk/starvalue`, and list anything else that the function needs, such as `workflow.Context`.
 - Take a script's function as `scriptrt.Function` to call it right away, or as `*scriptrt.Callback` to keep it while the script loads and run it later.
 - A module does not keep anything that belongs to one script or one run. Return it to the script instead. The script can pass it to the next call, or keep it with `globals`.

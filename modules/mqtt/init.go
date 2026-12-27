@@ -26,7 +26,7 @@ func init() {
 		var opts []Option
 		// Starting machine-state workflows requires the store, runtime and tenant
 		// workflow executor. Leave the starter disabled when those aren't available.
-		if infra.Store != nil && infra.Runtime != nil {
+		if infra.Store != nil && infra.HasRuntime() {
 			if infra.TenantWorkflowExecutor == nil {
 				return nil, errors.New("mqtt module requires a tenant workflow executor to start machine-state workflows")
 			}

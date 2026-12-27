@@ -40,7 +40,7 @@ func TestMachineProjectsRESTTenantOrganizationSeparatelyFromUUID(t *testing.T) {
 	if host.TenantID != "11111111-1111-4111-8111-111111111111" || host.Tenant == nil || host.Tenant.Org != "tenant-org-1" {
 		t.Fatalf("REST tenant mapping: %+v", host)
 	}
-	value, err := host.Attrs()["tenant_org"].ToStarValue(nil, "tenant_org")
+	value, err := scriptrt.ToStarValue(nil, host.Attrs()["tenant_org"], "tenant_org")
 	if err != nil || value.String() != `"tenant-org-1"` {
 		t.Fatalf("Starlark tenant_org=%v error=%v", value, err)
 	}

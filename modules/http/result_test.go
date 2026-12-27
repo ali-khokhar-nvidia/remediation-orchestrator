@@ -18,6 +18,7 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporalutil"
 	startime "github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/lib/time"
 )
@@ -68,7 +69,7 @@ func TestResponseRetryAfter(t *testing.T) {
 		t.Fatalf("legacy RetryAfter = %s, want zero", legacy.RetryAfter)
 	}
 
-	value, err := (&Response{RetryAfter: 12 * time.Second}).Attrs()["retry_after"].ToStarValue(nil, "retry_after")
+	value, err := scriptrt.ToStarValue(nil, (&Response{RetryAfter: 12 * time.Second}).Attrs()["retry_after"], "retry_after")
 	if err != nil {
 		t.Fatalf("convert retry_after to Starlark: %v", err)
 	}

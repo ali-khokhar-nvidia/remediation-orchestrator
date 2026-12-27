@@ -50,6 +50,7 @@ go_test(
     deps = [
         "//modules/oci",
         "//modules/signalstore",
+        "//sdk/scriptrt",
         "//sdk/temporalutil",
         "//sdk/worker",
         "//sdk/worker/workertest",

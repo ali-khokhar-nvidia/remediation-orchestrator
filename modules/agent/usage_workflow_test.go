@@ -41,7 +41,7 @@ func TestAgentCompletionIndexesWorkflowUsage(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			logger := slogt.New(t)
-			mod, err := NewModule(ModuleConfig{MaxIterations: len(tc.codes), RequireApproval: tc.timeout, WorkflowTimeout: 5 * time.Second}, nil, scriptrt.NewRuntime(logger), logger, internalworker.NewMockWorker(), nil, nil, nil, "", workflowexec.NewTenantExecutor(workflowexec.ModeSingle), AgentWorkflowName)
+			mod, err := NewModule(ModuleConfig{MaxIterations: len(tc.codes), RequireApproval: tc.timeout, WorkflowTimeout: 5 * time.Second}, nil, scriptrt.NewREPL(scriptrt.NewRuntime(logger)), logger, internalworker.NewMockWorker(), nil, nil, nil, "", workflowexec.NewTenantExecutor(workflowexec.ModeSingle), AgentWorkflowName)
 			if err != nil {
 				t.Fatal(err)
 			}

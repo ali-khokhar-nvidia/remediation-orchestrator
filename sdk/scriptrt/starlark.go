@@ -44,10 +44,11 @@ func (d StarDict) Constants() map[string]StarValue {
 // StarValue is a wrapped Starlark value interface that is used to
 // generate both the API documentation and the Starlark values at
 // runtime. Use MakeStarFn() and MakeStarValue() to generate
-// StarValue implementations.
+// StarValue implementations. Only ScriptRT implements it, because the
+// methods get the runtime.
 type StarValue interface {
-	// StarType returns the Starlark type name.
-	StarType(rt *Runtime) (string, error)
+	// typeName returns the Starlark type name.
+	typeName(rt *Runtime) (string, error)
 
 	// ReflectType returns the Go reflection type.
 	ReflectType() reflect.Type
@@ -55,8 +56,8 @@ type StarValue interface {
 	// Doc returns the docstring for this Starlark value.
 	Doc() string
 
-	// ToStarValue returns the Starlark value.
-	ToStarValue(rt *Runtime, name string) (starlark.Value, error)
+	// toValue returns the Starlark value.
+	toValue(rt *Runtime, name string) (starlark.Value, error)
 
 	json.Marshaler
 }
@@ -74,9 +75,24 @@ type StarType interface {
 
 type StarFn interface {
 	StarValue
-	Params(rt *Runtime) ([]ArgType, error)
-	Returns(rt *Runtime) ([]ArgType, error)
+	paramTypes(rt *Runtime) ([]ArgType, error)
+	returnTypes(rt *Runtime) ([]ArgType, error)
 }
+
+// TypeName returns the Starlark type of value.
+func TypeName(rt *Runtime, value StarValue) (string, error) { return value.typeName(rt) }
+
+// ToStarValue converts value to the Starlark value that a script gets. The functions in it are
+// called after name.
+func ToStarValue(rt *Runtime, value StarValue, name string) (starlark.Value, error) {
+	return value.toValue(rt, name)
+}
+
+// ParamTypes returns the parameters of fn.
+func ParamTypes(rt *Runtime, fn StarFn) ([]ArgType, error) { return fn.paramTypes(rt) }
+
+// ReturnTypes returns the results of fn.
+func ReturnTypes(rt *Runtime, fn StarFn) ([]ArgType, error) { return fn.returnTypes(rt) }
 
 type StarModule struct {
 	Name      string
@@ -160,7 +176,7 @@ func (s *starFn) SourceLocation() SourceLocation {
 	return SourceLocation{File: file, Line: line}
 }
 
-func (s *starFn) StarType(rt *Runtime) (string, error) {
+func (s *starFn) typeName(rt *Runtime) (string, error) {
 	return "function", nil
 }
 
@@ -205,7 +221,7 @@ func parseStarFnInputs(fn reflect.Type) starFnInputs {
 	return inputs
 }
 
-func (s *starFn) Params(rt *Runtime) ([]ArgType, error) {
+func (s *starFn) paramTypes(rt *Runtime) ([]ArgType, error) {
 	nDeprecated := 0
 	for _, p := range s.params {
 		if p.Deprecated {
@@ -304,7 +320,7 @@ func canHoldFunction(t reflect.Type) bool {
 	return t == reflect.TypeFor[Function]() || t == reflect.TypeFor[FuncOrValue]() || t == reflect.TypeFor[Dict]()
 }
 
-func (s *starFn) Returns(rt *Runtime) ([]ArgType, error) {
+func (s *starFn) returnTypes(rt *Runtime) ([]ArgType, error) {
 	if s.gofn.Type().NumOut() < 1 {
 		return nil, fmt.Errorf("expected at least 1 output in go function for the error, got %d", s.gofn.Type().NumOut())
 	}
@@ -351,8 +367,8 @@ func (s *starFn) MarshalJSON() ([]byte, error) {
 	return nil, fmt.Errorf("starFn is not serializable")
 }
 
-func (s *starFn) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
-	paramTypes, err := s.Params(rt)
+func (s *starFn) toValue(rt *Runtime, name string) (starlark.Value, error) {
+	paramTypes, err := s.paramTypes(rt)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't get param types for %s: %w", name, err)
 	}
@@ -433,17 +449,58 @@ type docStarFn struct {
 	returns []ArgType
 }
 
-func (d *docStarFn) StarType(_ *Runtime) (string, error)   { return "function", nil }
-func (d *docStarFn) ReflectType() reflect.Type             { return nil }
-func (d *docStarFn) Doc() string                           { return d.doc }
-func (d *docStarFn) Params(_ *Runtime) ([]ArgType, error)  { return d.params, nil }
-func (d *docStarFn) Returns(_ *Runtime) ([]ArgType, error) { return d.returns, nil }
+func (d *docStarFn) typeName(_ *Runtime) (string, error)       { return "function", nil }
+func (d *docStarFn) ReflectType() reflect.Type                 { return nil }
+func (d *docStarFn) Doc() string                               { return d.doc }
+func (d *docStarFn) paramTypes(_ *Runtime) ([]ArgType, error)  { return d.params, nil }
+func (d *docStarFn) returnTypes(_ *Runtime) ([]ArgType, error) { return d.returns, nil }
 func (d *docStarFn) MarshalJSON() ([]byte, error) {
 	return nil, fmt.Errorf("docStarFn is not serializable")
 }
 
-func (d *docStarFn) ToStarValue(_ *Runtime, _ string) (starlark.Value, error) {
+func (d *docStarFn) toValue(_ *Runtime, _ string) (starlark.Value, error) {
 	return starlark.None, nil
+}
+
+// argsStarFn is a function that reads its own arguments.
+type argsStarFn struct {
+	docStarFn
+	fn ArgsFn
+}
+
+func (a *argsStarFn) toValue(rt *Runtime, name string) (starlark.Value, error) {
+	return makeArgsFn(rt, name, a.fn), nil
+}
+
+// MakeArgsStarFn makes a module function that reads its own arguments, for a module that generates
+// its functions and documents their parameters itself.
+func MakeArgsStarFn(doc string, params, returns []ArgType, fn ArgsFn) StarFn {
+	return &argsStarFn{docStarFn: docStarFn{doc: doc, params: params, returns: returns}, fn: fn}
+}
+
+// computedStarValue is a value that a module computes when a script gets it.
+type computedStarValue struct {
+	docStarValue
+	value func() (any, error)
+}
+
+func (c *computedStarValue) toValue(rt *Runtime, name string) (starlark.Value, error) {
+	computed, err := c.value()
+	if err != nil {
+		return nil, err
+	}
+	converted, err := toStarValueWithName(rt, reflect.ValueOf(computed), name)
+	if err != nil {
+		return nil, err
+	}
+	converted.Freeze()
+	return converted, nil
+}
+
+// MakeComputedStarValue makes a value of a type that the module names, such as a field of a
+// generated type, which has a type also when it is not set. A script can't change the value.
+func MakeComputedStarValue(doc, typeName string, value func() (any, error)) StarValue {
+	return &computedStarValue{docStarValue: docStarValue{doc: doc, starType: typeName}, value: value}
 }
 
 // docStarValue is a StarValue implementation for documentation-only constants
@@ -453,10 +510,10 @@ type docStarValue struct {
 	starType string
 }
 
-func (d *docStarValue) StarType(_ *Runtime) (string, error) { return d.starType, nil }
+func (d *docStarValue) typeName(_ *Runtime) (string, error) { return d.starType, nil }
 func (d *docStarValue) ReflectType() reflect.Type           { return nil }
 func (d *docStarValue) Doc() string                         { return d.doc }
-func (d *docStarValue) ToStarValue(_ *Runtime, _ string) (starlark.Value, error) {
+func (d *docStarValue) toValue(_ *Runtime, _ string) (starlark.Value, error) {
 	return starlark.None, nil
 }
 
@@ -475,7 +532,7 @@ func (s *genericStarValue) SourceLocation() SourceLocation {
 	return s.srcLoc
 }
 
-func (s *genericStarValue) StarType(rt *Runtime) (string, error) {
+func (s *genericStarValue) typeName(rt *Runtime) (string, error) {
 	if s.reflectType == reflect.TypeOf(starlark.None) {
 		return "none", nil
 	}
@@ -490,7 +547,7 @@ func (s *genericStarValue) Doc() string {
 	return s.doc
 }
 
-func (s *genericStarValue) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
+func (s *genericStarValue) toValue(rt *Runtime, name string) (starlark.Value, error) {
 	return toStarValueWithName(rt, s.value, name)
 }
 
@@ -542,7 +599,7 @@ func (s *customStarType) SourceLocation() SourceLocation {
 	return s.srcLoc
 }
 
-func (s *customStarType) StarType(rt *Runtime) (string, error) {
+func (s *customStarType) typeName(rt *Runtime) (string, error) {
 	return s.starType, nil
 }
 
@@ -554,10 +611,10 @@ func (s *customStarType) Doc() string {
 	return s.doc
 }
 
-func (s *customStarType) ToStarValue(rt *Runtime, name string) (starlark.Value, error) {
+func (s *customStarType) toValue(rt *Runtime, name string) (starlark.Value, error) {
 	// This is only used to capture information about the type and is never used to
 	// store the value.
-	return starlark.None, fmt.Errorf("customStarType does not implement ToStarValue()")
+	return starlark.None, fmt.Errorf("a type has no value of its own")
 }
 
 func (s *customStarType) MarshalJSON() ([]byte, error) {

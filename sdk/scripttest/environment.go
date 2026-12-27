@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -278,7 +277,7 @@ func (e *execution) environment(thread *starlark.Thread, _ *starlark.Builtin, ar
 		if err != nil {
 			return nil, err
 		}
-		value, err := scriptrt.MakeStarValue("", result.Value).ToStarValue(env.Runtime, "result")
+		value, err := scriptrt.ToStarValue(env.Runtime, scriptrt.MakeStarValue("", result.Value), "result")
 		if err != nil {
 			return nil, err
 		}
@@ -359,35 +358,8 @@ func (e *execution) environment(thread *starlark.Thread, _ *starlark.Builtin, ar
 			if name != "" && call.Name != name {
 				continue
 			}
-			// Lists and dicts are converted one value at a time: converting the
-			// []any or map[string]any holding them gives every module type the
-			// name "any".
-			var convert func(field string, value any) (starlark.Value, error)
-			convert = func(field string, value any) (starlark.Value, error) {
-				switch value := value.(type) {
-				case []any:
-					items := make([]starlark.Value, len(value))
-					for i, item := range value {
-						var err error
-						if items[i], err = convert(field, item); err != nil {
-							return nil, err
-						}
-					}
-					return starlark.NewList(items), nil
-				case map[string]any:
-					dict := starlark.NewDict(len(value))
-					for _, key := range slices.Sorted(maps.Keys(value)) {
-						item, err := convert(field, value[key])
-						if err != nil {
-							return nil, err
-						}
-						if err := dict.SetKey(starlark.String(key), item); err != nil {
-							return nil, err
-						}
-					}
-					return dict, nil
-				}
-				converted, err := scriptrt.MakeStarValue("", value).ToStarValue(env.Runtime, field)
+			convert := func(field string, value any) (starlark.Value, error) {
+				converted, err := scriptrt.ToStarValue(env.Runtime, scriptrt.MakeStarValue("", value), field)
 				if err != nil {
 					return nil, fmt.Errorf("convert %s of %s: %w", field, call.Name, err)
 				}
@@ -592,7 +564,7 @@ func sqlBuiltin(env *testenv.Environment, query bool) *starlark.Builtin {
 			}
 			dict := starlark.NewDict(len(data))
 			for i, value := range data {
-				converted, convertErr := scriptrt.MakeStarValue("", normalizeSQLValue(value)).ToStarValue(env.Runtime, "column")
+				converted, convertErr := scriptrt.ToStarValue(env.Runtime, scriptrt.MakeStarValue("", normalizeSQLValue(value)), "column")
 				if convertErr != nil {
 					return nil, convertErr
 				}

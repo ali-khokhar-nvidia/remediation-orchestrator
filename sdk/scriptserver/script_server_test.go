@@ -69,7 +69,7 @@ func setupScriptServerTest(t *testing.T) (*ScriptServer, *mockstore.MockStore, *
 	mockTenantStore.UpsertDefaultTenant(context.Background(), tenant.DefaultTenantUUID, "default", "")
 	tm := tenantmanager.NewTenantManager(mockTenantStore)
 	maestro := core.New(mockStore, rt, worker.NewMockWorker(), nil, workflowexec.NewTenantExecutor(workflowexec.ModeSingle))
-	ss, err := NewScriptServer(logger, "", "", maestro, func(ctx context.Context, tenantID string, _ tenant.ConfigRef) (string, error) {
+	ss, err := NewScriptServer(logger, "", "", maestro, rt, func(ctx context.Context, tenantID string, _ tenant.ConfigRef) (string, error) {
 		return tm.GetDynamicConfig(ctx, tenantID)
 	}, nil)
 	if err != nil {
@@ -263,7 +263,7 @@ func TestAddNewScript(t *testing.T) {
 	mockTenantStore := tenantstore.NewMockTenantStore()
 	mockTenantStore.UpsertDefaultTenant(context.Background(), tenant.DefaultTenantUUID, "default", "")
 	tm := tenantmanager.NewTenantManager(mockTenantStore)
-	ss, err := NewScriptServer(logger, "", "", maestro, func(ctx context.Context, tenantID string, _ tenant.ConfigRef) (string, error) {
+	ss, err := NewScriptServer(logger, "", "", maestro, rt, func(ctx context.Context, tenantID string, _ tenant.ConfigRef) (string, error) {
 		return tm.GetDynamicConfig(ctx, tenantID)
 	}, nil)
 	if err != nil {

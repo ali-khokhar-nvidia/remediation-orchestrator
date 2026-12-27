@@ -314,7 +314,7 @@ func newGetEntrypointTestMaestro(t *testing.T, extra ...scriptrt.ModuleOptions) 
 	t.Helper()
 	st := mockstore.NewMockStore(mockstore.MockStoreData{})
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), testScheduleRegistrar(extra...))
-	m := &Maestro{Store: st, Runtime: rt}
+	m := &Maestro{Store: st, runtime: rt}
 	m.getEntrypointsFromStoreFn = temporalutil.NewExecuteActivityFunc[getEntrypointsFromStoreArgs, getEntrypointsFromStoreResult](
 		"core", "get_entrypoints_from_store", nil, temporalutil.DefaultFastTimeout,
 	)
@@ -331,10 +331,10 @@ func TestGetEntrypointIssuesScopedLookupAndResolves(t *testing.T) {
 	ctx := context.Background()
 	cleanupCalls := 0
 	m, st := newGetEntrypointTestMaestro(t, scriptrt.WithModule("cleanup_tracker", cleanupTrackingModule{calls: &cleanupCalls}))
-	persistScheduleEntrypoint(t, ctx, st, m.Runtime, "target.star", "target_entrypoint")
-	persistScheduleEntrypoint(t, ctx, st, m.Runtime, "other.star", "other_entrypoint")
+	persistScheduleEntrypoint(t, ctx, st, m.runtime, "target.star", "target_entrypoint")
+	persistScheduleEntrypoint(t, ctx, st, m.runtime, "other.star", "other_entrypoint")
 
-	a := &activities{store: st, runtime: m.Runtime, maestro: m}
+	a := &activities{store: st, maestro: m}
 	var gotArgs getEntrypointsFromStoreArgs
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.RegisterActivityWithOptions(func(actCtx context.Context, args getEntrypointsFromStoreArgs) (*getEntrypointsFromStoreResult, error) {
@@ -389,8 +389,8 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 					return err
 				},
 			}))
-			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "target.star", "target_entrypoint")
-			persistScheduleEntrypoint(t, t.Context(), st, m.Runtime, "other.star", "other_entrypoint")
+			persistScheduleEntrypoint(t, t.Context(), st, m.runtime, "target.star", "target_entrypoint")
+			persistScheduleEntrypoint(t, t.Context(), st, m.runtime, "other.star", "other_entrypoint")
 
 			env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 			cleanupActivities := 0
@@ -400,7 +400,7 @@ func TestGetEntrypointResolvesFromLegacyUnscopedResult(t *testing.T) {
 			}, activity.RegisterOptions{Name: "test/cleanup"})
 			env.RegisterActivityWithOptions(func(ctx context.Context, _ getEntrypointsFromStoreArgs) (*getEntrypointsFromStoreResult, error) {
 				// Replaying an old history returns the full list even though the new request is scoped.
-				return (&activities{store: st, runtime: m.Runtime, maestro: m}).getEntrypointsFromStore(ctx, getEntrypointsFromStoreArgs{
+				return (&activities{store: st, maestro: m}).getEntrypointsFromStore(ctx, getEntrypointsFromStoreArgs{
 					EntrypointType: scriptrt.EntrypointTypeSchedule,
 				})
 			}, activity.RegisterOptions{Name: getEntrypointsFromStoreActivityName})
@@ -436,7 +436,7 @@ func TestGetEntrypointReturnsNotFoundError(t *testing.T) {
 	t.Parallel()
 
 	m, st := newGetEntrypointTestMaestro(t)
-	a := &activities{store: st, runtime: m.Runtime, maestro: m}
+	a := &activities{store: st, maestro: m}
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	env.RegisterActivityWithOptions(func(actCtx context.Context, args getEntrypointsFromStoreArgs) (*getEntrypointsFromStoreResult, error) {
 		return a.getEntrypointsFromStore(actCtx, args)

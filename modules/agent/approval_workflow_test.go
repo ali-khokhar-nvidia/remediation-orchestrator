@@ -45,7 +45,7 @@ func newApprovalWorkflowFixture(t *testing.T, codes ...string) *approvalWorkflow
 	rt := scriptrt.NewRuntimeWithModules(slogt.New(t), scriptrt.NewModules(scriptrt.WithBuiltin(scriptrt.ModuleFunc("effect counter", func() scriptrt.StarDict {
 		return scriptrt.StarDict{"effect": scriptrt.MakeStarFn("Count actual tool executions", nil, nil, func(_ workflow.Context) error { f.effects++; return nil })}
 	}))))
-	f.mod = &Module{config: ModuleConfig{MaxIterations: len(codes), RequireApproval: true, WorkflowTimeout: 10 * time.Minute}, runtime: rt}
+	f.mod = &Module{config: ModuleConfig{MaxIterations: len(codes), RequireApproval: true, WorkflowTimeout: 10 * time.Minute}, repl: scriptrt.NewREPL(rt)}
 	generate := func(_ context.Context, args generateCodeArgs) (*generateCodeResult, error) {
 		f.lastPrompt = args.Messages[len(args.Messages)-1].Content
 		iteration := (len(args.Messages) - 2) / 2

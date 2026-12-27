@@ -24,10 +24,12 @@ import (
 // module constructor names it and moduleloader imports every module package.
 // A singleton that belongs to one module stays in that module's package.
 type Infra struct {
-	Pool    *pgxpool.Pool
-	Logger  *slog.Logger
-	Store   store.Store
-	Runtime *scriptrt.Runtime
+	Pool   *pgxpool.Pool
+	Logger *slog.Logger
+	Store  store.Store
+	// runtime is the one the module will belong to. A module doesn't get it: Maestro starts
+	// workflows with it, and REPL runs code.
+	runtime *scriptrt.Runtime
 	// TenantWorkflowExecutor resolves the tenant a workflow runs as. Nil is a
 	// wiring bug: workflowexec.MustTenantExecutor panics on it, since a silent
 	// single-tenant default would leave a multitenant process unscoped.
@@ -54,13 +56,33 @@ type Infra struct {
 	MetadataOnly bool
 }
 
+// SetRuntime sets the runtime that the modules are built for. The dynamic loader calls it. The
+// static loader sets Core instead, which has the runtime.
+func (infra *Infra) SetRuntime(rt *scriptrt.Runtime) {
+	infra.runtime = rt
+}
+
+// HasRuntime reports whether the modules are built for a runtime. Without one, Maestro can't start
+// workflows and REPL can't run code.
+func (infra Infra) HasRuntime() bool {
+	return infra.Core != nil || infra.runtime != nil
+}
+
+// REPL runs code with the modules of the runtime that the module will belong to.
+func (infra Infra) REPL() scriptrt.REPL {
+	if infra.Core != nil {
+		return infra.Core.REPL()
+	}
+	return scriptrt.NewREPL(infra.runtime)
+}
+
 // Maestro is the workflow-flavoured Maestro a constructor hands its module:
 // the process one under the static loader, a minimal one otherwise.
 func (infra Infra) Maestro(w worker.Worker) *core.Maestro {
 	if infra.Core != nil {
 		return infra.Core
 	}
-	return core.NewWorkflowMinimal(infra.Store, infra.Runtime, w, infra.TenantWorkflowExecutor)
+	return core.NewWorkflowMinimal(infra.Store, infra.runtime, w, infra.TenantWorkflowExecutor)
 }
 
 // MaestroCtx is Maestro for context-flavoured operations, which need the
@@ -69,7 +91,7 @@ func (infra Infra) MaestroCtx(ctx context.Context, w worker.Worker) *core.Maestr
 	if infra.Core != nil {
 		return infra.Core
 	}
-	return core.NewMinimal(ctx, infra.Store, infra.Runtime, w, infra.TenantWorkflowExecutor)
+	return core.NewMinimal(ctx, infra.Store, infra.runtime, w, infra.TenantWorkflowExecutor)
 }
 
 // GetWorkflowArgs reads a workflow's arguments through the process client when

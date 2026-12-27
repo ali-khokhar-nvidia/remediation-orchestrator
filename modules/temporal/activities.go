@@ -31,14 +31,14 @@ type activities struct{}
 // moduleloader reconciler. Must be called from a Temporal activity context:
 // it uses activity.GetClient(ctx) to obtain the Temporal client and will
 // panic otherwise.
-func createOrUpdateEntrypointSchedule(ctx context.Context, rt *scriptrt.Runtime, tenantWorkflowExecutor *workflowexec.TenantExecutor, taskQueue string, e *scriptrt.Entrypoint) (string, error) {
+func createOrUpdateEntrypointSchedule(ctx context.Context, tenantWorkflowExecutor *workflowexec.TenantExecutor, taskQueue string, e *scriptrt.Entrypoint) (string, error) {
 	scheduleID := fmt.Sprintf("%s-%s", getScheduleIDPrefix(e.ScriptName()), e.Name())
 	physicalScheduleID, err := tenantWorkflowExecutor.ResolveID(ctx, workflowexec.LogicalID(scheduleID))
 	if err != nil {
 		return "", fmt.Errorf("couldn't resolve schedule ID %s: %w", scheduleID, err)
 	}
 
-	wfArgs, err := e.ArgTypes().NewArgsFromMap(rt, e.Args())
+	wfArgs, err := e.WorkflowArgs()
 	if err != nil {
 		return physicalScheduleID, fmt.Errorf("couldn't get workflow args for schedule %s: %w", physicalScheduleID, err)
 	}
@@ -84,7 +84,7 @@ func createOrUpdateEntrypointSchedule(ctx context.Context, rt *scriptrt.Runtime,
 // activity.GetClient(ctx) to obtain the Temporal client. The moduleloader
 // reconciler invokes this from inside its own updateModuleSchedules
 // activity, which is the intended call site.
-func SyncEntrypointSchedules(ctx context.Context, s store.Store, rt *scriptrt.Runtime, tenantWorkflowExecutor *workflowexec.TenantExecutor, taskQueue string, tenantIdentity identity.TenantIdentity) (*core.EntrypointSyncResult, error) {
+func SyncEntrypointSchedules(ctx context.Context, s store.Store, tenantWorkflowExecutor *workflowexec.TenantExecutor, taskQueue string, tenantIdentity identity.TenantIdentity) (*core.EntrypointSyncResult, error) {
 	if tenantIdentity.TenantUUID != "" {
 		ctx = tenantcontext.WithTenantUUIDInContext(ctx, tenantIdentity.TenantUUID)
 	}
@@ -102,7 +102,7 @@ func SyncEntrypointSchedules(ctx context.Context, s store.Store, rt *scriptrt.Ru
 	var scheduleIDs []string
 
 	for _, e := range entrypoints {
-		scheduleID, scheduleErr := createOrUpdateEntrypointSchedule(ctx, rt, tenantWorkflowExecutor, taskQueue, e)
+		scheduleID, scheduleErr := createOrUpdateEntrypointSchedule(ctx, tenantWorkflowExecutor, taskQueue, e)
 		if scheduleID != "" {
 			scheduleIDs = append(scheduleIDs, scheduleID)
 		}

@@ -189,14 +189,14 @@ func TestModule_ExposesSurvivingFunctionSignatures(t *testing.T) {
 			t.Errorf("Bindings()[%q] has type %T, want scriptrt.StarFn", name, value)
 			continue
 		}
-		params, err := fn.Params(nil)
+		params, err := scriptrt.ParamTypes(nil, fn)
 		if err != nil {
-			t.Errorf("%s Params() failed: %v", name, err)
+			t.Errorf("%s ParamTypes failed: %v", name, err)
 			continue
 		}
-		returns, err := fn.Returns(nil)
+		returns, err := scriptrt.ReturnTypes(nil, fn)
 		if err != nil {
-			t.Errorf("%s Returns() failed: %v", name, err)
+			t.Errorf("%s ReturnTypes failed: %v", name, err)
 			continue
 		}
 		gotSignature := functionSignature{
@@ -211,7 +211,7 @@ func TestModule_ExposesSurvivingFunctionSignatures(t *testing.T) {
 
 func TestNewModule_RegistersSurvivingActivities(t *testing.T) {
 	w := workertest.NewRecordingWorker()
-	if _, err := NewModule(ModuleConfig{}, nil, nil, nil, w); err != nil {
+	if _, err := NewModule(ModuleConfig{}, nil, nil, w); err != nil {
 		t.Fatalf("NewModule() failed: %v", err)
 	}
 	want := []string{
@@ -287,12 +287,10 @@ func TestModule_AnalyzeLogsActivity(t *testing.T) {
 			llmModule := newTestLLMModule(t, chatHandler("Mock analysis response"))
 
 			w := worker.NewMockWorker()
-			rt := scriptrt.NewRuntime(slog.New(slog.NewTextHandler(os.Stdout, nil)))
 
 			m, err := NewModule(
 				ModuleConfig{}.WithDefaults(),
 				llmModule,
-				rt,
 				slog.New(slog.NewTextHandler(os.Stdout, nil)),
 				w,
 			)
@@ -374,7 +372,7 @@ func TestModule_AnalyzeLogsActivity_OwnerPrompt(t *testing.T) {
 			llmModule := newTestLLMModuleWithConfig(t, llm.ModuleConfig{
 				DefaultModel: "test-model",
 			}, recordingChatHandler("Mock analysis response", requests))
-			mod, err := NewModule(ModuleConfig{}, llmModule, nil, nil, worker.NewMockWorker())
+			mod, err := NewModule(ModuleConfig{}, llmModule, nil, worker.NewMockWorker())
 			if err != nil {
 				t.Fatalf("NewModule() failed: %v", err)
 			}
@@ -433,7 +431,7 @@ func TestModule_AnalyzeLogsActivity_ModelResolution(t *testing.T) {
 					"standard": {"ladder-primary", "ladder-secondary"},
 				},
 			}, recordingChatHandler("Mock analysis response", requests))
-			mod, err := NewModule(ModuleConfig{DefaultModel: tt.analysisModel}, llmModule, nil, nil, worker.NewMockWorker())
+			mod, err := NewModule(ModuleConfig{DefaultModel: tt.analysisModel}, llmModule, nil, worker.NewMockWorker())
 			if err != nil {
 				t.Fatalf("NewModule() failed: %v", err)
 			}

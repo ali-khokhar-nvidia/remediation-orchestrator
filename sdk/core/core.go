@@ -37,7 +37,7 @@ var (
 
 type Maestro struct {
 	Store                   store.Store
-	Runtime                 *scriptrt.Runtime
+	runtime                 *scriptrt.Runtime
 	Worker                  worker.Worker
 	Client                  client.Client
 	MaterializedViewManager *MaterializedViewManager
@@ -45,7 +45,7 @@ type Maestro struct {
 	metrics                 *metrics
 
 	// tenantRuntimeBuilder, when set, returns a per-tenant *scriptrt.Runtime
-	// for non-default tenants. The default tenant always uses Runtime.
+	// for non-default tenants. The default tenant always uses runtime.
 	tenantRuntimeBuilder func(context.Context, string) (*scriptrt.Runtime, error)
 
 	// configRefRuntimeBuilder, when set, builds a per-tenant runtime pinned to a
@@ -80,7 +80,7 @@ type Maestro struct {
 func NewMinimal(ctx context.Context, s store.Store, rt *scriptrt.Runtime, w worker.Worker, tenantWorkflowExecutor *workflowexec.TenantExecutor) *Maestro {
 	m := &Maestro{
 		Store:                  s,
-		Runtime:                rt,
+		runtime:                rt,
 		Worker:                 w,
 		Client:                 temporalutil.ClientFromContext(ctx),
 		metrics:                NewMetrics(),
@@ -104,7 +104,7 @@ func NewMinimal(ctx context.Context, s store.Store, rt *scriptrt.Runtime, w work
 func NewWorkflowMinimal(s store.Store, rt *scriptrt.Runtime, w worker.Worker, tenantWorkflowExecutor *workflowexec.TenantExecutor) *Maestro {
 	m := &Maestro{
 		Store:                  s,
-		Runtime:                rt,
+		runtime:                rt,
 		Worker:                 w,
 		metrics:                NewMetrics(),
 		TenantWorkflowExecutor: tenantWorkflowExecutor,
@@ -128,14 +128,14 @@ func NewWorkflowMinimal(s store.Store, rt *scriptrt.Runtime, w worker.Worker, te
 func New(s store.Store, rt *scriptrt.Runtime, w worker.Worker, tc client.Client, tenantWorkflowExecutor *workflowexec.TenantExecutor) *Maestro {
 	m := &Maestro{
 		Store:                  s,
-		Runtime:                rt,
+		runtime:                rt,
 		Worker:                 w,
 		Client:                 tc,
 		metrics:                NewMetrics(),
 		TenantWorkflowExecutor: tenantWorkflowExecutor,
 	}
 
-	a := &activities{store: s, runtime: rt, maestro: m}
+	a := &activities{store: s, maestro: m}
 
 	m.getLatestScriptFn = temporalutil.RegisterActivity(w, "core", "get_latest_script", a.getLatestScript, temporalutil.DefaultFastTimeout)
 	m.getScriptByIDFn = temporalutil.RegisterActivity(w, "core", "get_script_by_id", a.getScriptByID, temporalutil.DefaultFastTimeout)
@@ -150,10 +150,15 @@ func New(s store.Store, rt *scriptrt.Runtime, w worker.Worker, tc client.Client,
 	return m
 }
 
+// REPL runs code with the modules of this Maestro's runtime.
+func (m *Maestro) REPL() scriptrt.REPL {
+	return scriptrt.NewREPL(m.runtime)
+}
+
 // SetTenantRuntimeBuilder injects a function that builds a per-tenant
 // *scriptrt.Runtime from a tenant ID. Used by script-load paths to give
 // non-default tenants a runtime with their modules. The default tenant always
-// uses m.Runtime; this builder is only consulted for non-default tenants.
+// uses m.runtime; this builder is only consulted for non-default tenants.
 func (m *Maestro) SetTenantRuntimeBuilder(rb func(context.Context, string) (*scriptrt.Runtime, error)) {
 	m.tenantRuntimeBuilder = rb
 }
@@ -168,13 +173,13 @@ func (m *Maestro) SetConfigRefRuntimeBuilder(rb func(context.Context, string, te
 }
 
 // runtimeForTenant returns the runtime used to load scripts for the given
-// tenant. The default tenant uses m.Runtime; non-default tenants get a
+// tenant. The default tenant uses m.runtime; non-default tenants get a
 // per-tenant runtime built from their TOML config via the injected builder.
 // Errors when called for a non-default tenant without a builder configured —
 // that combination indicates a wiring bug rather than a runtime decision.
 func (m *Maestro) runtimeForTenant(ctx context.Context, tenantID string) (*scriptrt.Runtime, error) {
 	if tenantID == "" || tenantID == tenant.DefaultTenantID || tenantID == tenant.DefaultTenantUUID.String() {
-		return m.Runtime, nil
+		return m.runtime, nil
 	}
 	if m.tenantRuntimeBuilder == nil {
 		return nil, fmt.Errorf("no tenant runtime builder configured but request is for non-default tenant %q", tenantID)
@@ -361,7 +366,7 @@ func loadEntrypointsWithDeps(
 		if deps == nil {
 			deps = map[string]*scriptrt.Script{}
 		}
-		s, err := m.Runtime.LoadScript(e.Script,
+		s, err := m.runtime.LoadScript(e.Script,
 			scriptrt.WithWorkflowContext(ctx),
 			scriptrt.WithDependencyScripts(deps),
 		)

@@ -76,7 +76,7 @@ func resolveHelpModule(rt *Runtime, modules map[string]*StarModule, path string)
 		if !exists {
 			return nil, false
 		}
-		typeName, err := value.StarType(rt)
+		typeName, err := value.typeName(rt)
 		if err != nil {
 			return nil, false
 		}
@@ -217,7 +217,7 @@ func generateModuleHelp(rt *Runtime, module *StarModule) string {
 		sb.WriteString("---------\n\n")
 
 		for name, constant := range wfutil.Iterate(module.Constants) {
-			starType, _ := constant.StarType(rt)
+			starType, _ := constant.typeName(rt)
 			fmt.Fprintf(&sb, "  %s (%s)\n", name, starType)
 			if constant.Doc() != "" {
 				fmt.Fprintf(&sb, "    %s\n", constant.Doc())
@@ -253,7 +253,7 @@ func generateFunctionSignatureHelp(rt *Runtime, moduleName, fnName string, fn St
 	var sb strings.Builder
 
 	// Build function signature
-	params, _ := fn.Params(rt)
+	params, _ := fn.paramTypes(rt)
 	paramStrs := make([]string, 0, len(params))
 	for _, p := range params {
 		paramStr := p.Name
@@ -292,7 +292,7 @@ func generateFunctionSignatureHelp(rt *Runtime, moduleName, fnName string, fn St
 	}
 
 	// Returns
-	returns, _ := fn.Returns(rt)
+	returns, _ := fn.returnTypes(rt)
 	if len(returns) > 0 {
 		sb.WriteString("\n    Returns:\n")
 		for _, r := range returns {

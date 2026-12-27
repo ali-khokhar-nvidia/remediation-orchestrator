@@ -71,7 +71,7 @@ func TestAgentGenerationProductionRetries(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			mod, err := NewModule(ModuleConfig{MaxIterations: test.maxIterations}, model, scriptrt.NewRuntime(slogt.New(t)), slogt.New(t), worker.NewMockWorker(), nil, nil, nil, "", workflowexec.NewTenantExecutor(workflowexec.ModeSingle), "agent-workflow")
+			mod, err := NewModule(ModuleConfig{MaxIterations: test.maxIterations}, model, scriptrt.NewREPL(scriptrt.NewRuntime(slogt.New(t))), slogt.New(t), worker.NewMockWorker(), nil, nil, nil, "", workflowexec.NewTenantExecutor(workflowexec.ModeSingle), "agent-workflow")
 			if err != nil {
 				t.Fatal(err)
 			}

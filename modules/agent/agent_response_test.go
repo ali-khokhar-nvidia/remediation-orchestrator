@@ -71,9 +71,9 @@ func TestAgentResponse(t *testing.T) {
 				t.Fatal(err)
 			}
 			mod := &Module{
-				config:  ModuleConfig{MaxIterations: 2},
-				runtime: scriptrt.NewRuntime(slogt.New(t)),
-				llm:     llmModule,
+				config: ModuleConfig{MaxIterations: 2},
+				repl:   scriptrt.NewREPL(scriptrt.NewRuntime(slogt.New(t))),
+				llm:    llmModule,
 			}
 			// Bypass activity retries to reach the workflow's extraction-failure feedback.
 			mod.generateCode = temporalutil.NewExecuteActivityFunc(ModuleName, "generate_code", mod.generateCodeActivity,

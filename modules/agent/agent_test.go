@@ -28,7 +28,7 @@ type customParam struct {
 }
 
 func TestNewModuleRequiresTenantWorkflowExecutor(t *testing.T) {
-	_, err := NewModule(ModuleConfig{}, nil, nil, nil, nil, nil, nil, nil, "", nil, "")
+	_, err := NewModule(ModuleConfig{}, nil, scriptrt.REPL{}, nil, nil, nil, nil, nil, "", nil, "")
 	if err == nil || err.Error() != "tenant workflow executor is required" {
 		t.Fatalf("NewModule() error = %v, want tenant workflow executor is required", err)
 	}
