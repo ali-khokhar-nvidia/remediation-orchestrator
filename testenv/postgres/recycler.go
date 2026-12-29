@@ -47,9 +47,9 @@ func NewRecycler(cfg Config) *Recycler {
 	}
 }
 
-// Start returns a database equal to the template. Its server belongs to the
-// calling process group, so that whatever stops the group stops the server too.
-// The caller owns Close and must close database clients first.
+// Start returns a database equal to the template. Its server also stops when the
+// calling process ends in any way. The caller owns Close and must close database
+// clients first.
 func (r *Recycler) Start(ctx context.Context) (*Instance, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -105,7 +105,7 @@ func (r *Recycler) take() (*dataDirectory, error) {
 
 // startServer runs PostgreSQL on an existing data directory. It does not use
 // pg_ctl, which only checks every 100ms whether the server started or stopped,
-// and which moves the server to its own process group.
+// and whose server keeps running when this process is killed.
 func startServer(ctx context.Context, binaries, data string, port int) (stop func() error, _ error) {
 	arguments := []string{"-D", data, "-p", strconv.Itoa(port), "-c", "unix_socket_directories="}
 	for name, value := range serverParameters {
@@ -116,10 +116,22 @@ func startServer(ctx context.Context, binaries, data string, port int) (stop fun
 		return nil, err
 	}
 	defer log.Close()
-	server := exec.Command(filepath.Join(binaries, "bin", "postgres"), arguments...)
-	server.Stdout, server.Stderr = log, log
-	if err := server.Start(); err != nil {
+	// The kernel closes alive when this process ends in any way. The shell then
+	// tells the server to shut down at once, which discards its changes.
+	watched, alive, err := os.Pipe()
+	if err != nil {
 		return nil, err
+	}
+	defer watched.Close()
+	command := []string{"-c", `(read -r _ <&3; kill -QUIT 0) & exec "$@" 3<&-`, "sh", filepath.Join(binaries, "bin", "postgres")}
+	server := exec.Command("/bin/sh", append(command, arguments...)...)
+	server.Stdout, server.Stderr = log, log
+	server.ExtraFiles = []*os.File{watched}
+	// A server that is killed leaves its shared memory behind, so whatever kills
+	// this process's group must not reach it.
+	server.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := server.Start(); err != nil {
+		return nil, errors.Join(err, alive.Close())
 	}
 	exited := make(chan struct{})
 	go func() {
@@ -127,8 +139,7 @@ func startServer(ctx context.Context, binaries, data string, port int) (stop fun
 		_ = server.Wait()
 	}()
 	stop = func() error {
-		// An immediate shutdown, because the caller discards the changes.
-		if err := server.Process.Signal(syscall.SIGQUIT); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		if err := alive.Close(); err != nil {
 			return err
 		}
 		<-exited
@@ -139,7 +150,7 @@ func startServer(ctx context.Context, binaries, data string, port int) (stop fun
 		select {
 		case <-exited:
 			output, err := os.ReadFile(log.Name())
-			return nil, errors.Join(fmt.Errorf("server exited: %s", output), err)
+			return nil, errors.Join(fmt.Errorf("server exited: %s", output), err, stop())
 		case <-ctx.Done():
 			return nil, errors.Join(ctx.Err(), stop())
 		case <-timeout:

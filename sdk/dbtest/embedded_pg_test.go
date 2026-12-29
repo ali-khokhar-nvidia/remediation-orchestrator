@@ -4,15 +4,20 @@
 package dbtest
 
 import (
+	"bufio"
 	"context"
+	"errors"
+	"fmt"
+	"io"
 	"log"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -139,28 +144,51 @@ func TestNewMaestroTestDBReusesDirectory(t *testing.T) {
 	}
 }
 
-// Bazel stops a test's process group when the test ends in any way, so a server
-// in that group can't outlive a test that crashed or timed out.
+// A server that is killed together with its test leaves its shared memory
+// behind, and macOS has room for only 32 such segments.
 func TestNewMaestroTestDBServerEndsWithTestProcess(t *testing.T) {
-	var directory string
-	if err := NewMaestroTestDB(t).QueryRow(t.Context(), "SHOW data_directory").Scan(&directory); err != nil {
-		t.Fatal(err)
+	const helper = "DBTEST_KILLED_PROCESS"
+	if os.Getenv(helper) != "" {
+		var directory string
+		if err := NewMaestroTestDB(t).QueryRow(t.Context(), "SHOW data_directory").Scan(&directory); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintln(os.NewFile(4, "running"), directory)
+		<-t.Context().Done()
 	}
-	content, err := os.ReadFile(filepath.Join(directory, "postmaster.pid"))
+	ended, running, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	line, _, _ := strings.Cut(string(content), "\n")
-	pid, err := strconv.Atoi(line)
-	if err != nil {
+	defer ended.Close()
+	command := exec.Command(os.Args[0], "-test.run=^TestNewMaestroTestDBServerEndsWithTestProcess$")
+	command.Env = append(os.Environ(), helper+"=1")
+	command.Stdout, command.Stderr = os.Stdout, os.Stderr
+	// Every process that the helper starts inherits descriptor 4, so reading ends
+	// when the last one has exited. The server's own pipe replaces descriptor 3.
+	command.ExtraFiles = []*os.File{nil, running}
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err = errors.Join(command.Start(), running.Close()); err != nil {
 		t.Fatal(err)
 	}
-	group, err := syscall.Getpgid(pid)
-	if err != nil {
+	if err = ended.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if group != syscall.Getpgrp() {
-		t.Errorf("the server is in process group %d, want the test's group %d", group, syscall.Getpgrp())
+	output := bufio.NewReader(ended)
+	directory, readErr := output.ReadString('\n')
+	if err = syscall.Kill(-command.Process.Pid, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	_ = command.Wait() // reports the kill
+	if readErr != nil {
+		t.Fatalf("the helper did not start a database: %v", readErr)
+	}
+	if _, err = io.Copy(io.Discard, output); err != nil {
+		t.Fatalf("the server still runs: %v", err)
+	}
+	// PostgreSQL removes this file only after its shared memory.
+	if _, err = os.Stat(filepath.Join(strings.TrimSpace(directory), "postmaster.pid")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the server did not shut down cleanly: %v", err)
 	}
 }
 
