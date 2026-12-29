@@ -91,6 +91,11 @@ func TestNewMaestroTestDB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to query scripts table: %v", err)
 	}
+
+	// This fails if the cached database lacks one of its empty directories.
+	if _, err := pool.Exec(ctx, "CHECKPOINT"); err != nil {
+		t.Errorf("failed to write a checkpoint: %v", err)
+	}
 }
 
 func TestNewMaestroTestDBIsOwnCopy(t *testing.T) {

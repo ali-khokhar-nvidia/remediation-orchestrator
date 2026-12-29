@@ -135,32 +135,18 @@ func main() {
 		log.Fatalf("failed to set permissions on output directory: %v", err)
 	}
 
-	// PostgreSQL needs certain empty directories to exist
-	// Create marker files to ensure Bazel includes them
-	requiredDirs := []string{
-		"pg_commit_ts",
-		"pg_dynshmem",
-		"pg_notify",
-		"pg_replslot",
-		"pg_serial",
-		"pg_snapshots",
-		"pg_stat_tmp",
-		"pg_tblspc",
-		"pg_twophase",
-	}
-
-	for _, dir := range requiredDirs {
-		dirPath := filepath.Join(*outputPath, dir)
-		// Ensure directory exists
-		if err := os.MkdirAll(dirPath, 0o700); err != nil {
-			continue
+	// PostgreSQL needs its empty directories, and Bazel only passes on files.
+	if err := filepath.WalkDir(*outputPath, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || !entry.IsDir() {
+			return err
 		}
-
-		// Create a marker file so Bazel includes the directory
-		markerPath := filepath.Join(dirPath, ".keep")
-		if err := os.WriteFile(markerPath, []byte("# This file ensures the directory is included by Bazel\n"), 0o600); err != nil {
-			continue
+		content, err := os.ReadDir(path)
+		if err != nil || len(content) > 0 {
+			return err
 		}
+		return os.WriteFile(filepath.Join(path, ".keep"), nil, 0o600)
+	}); err != nil {
+		log.Fatalf("failed to mark empty directories: %v", err)
 	}
 
 	log.Print("Pre-migrated database created successfully")
