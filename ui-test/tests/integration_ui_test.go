@@ -40,6 +40,17 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenantstore"
 )
 
+// TestMain removes the databases, because Bazel keeps the files of tests that
+// run without a sandbox.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if err := os.RemoveAll(os.Getenv("TEST_TMPDIR")); err != nil {
+		fmt.Fprintln(os.Stderr, "remove test files:", err)
+		code = 1
+	}
+	os.Exit(code)
+}
+
 // TestFileMapping is the JSON structure written for Playwright to consume.
 type TestFileMapping struct {
 	TestFiles map[string]TestFileConfig `json:"testFiles"`

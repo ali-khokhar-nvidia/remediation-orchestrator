@@ -58,7 +58,8 @@ func newTestPostgresInternal(t *testing.T, useCached bool) *TestPG {
 		t.Fatal(err)
 	}
 	start := func(ctx context.Context) (*TestPG, error) { return postgres.Start(ctx, cfg) }
-	// Bazel removes TEST_TMPDIR, so without it nothing would remove the directories.
+	// The directories stay in TEST_TMPDIR, which is removed after the test. Without
+	// it, nothing would remove them.
 	if cfg.TempDir != "" {
 		databases := empty
 		if cfg.TemplatePath != "" {
