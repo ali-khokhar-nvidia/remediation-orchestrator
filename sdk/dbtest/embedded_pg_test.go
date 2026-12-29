@@ -160,7 +160,8 @@ func TestNewMaestroTestDBServerEndsWithTestProcess(t *testing.T) {
 			t.Fatal(err)
 		}
 		fmt.Fprintln(os.NewFile(4, "running"), directory)
-		<-t.Context().Done()
+		_, _ = io.Copy(io.Discard, os.Stdin) // ends with the parent test
+		return
 	}
 	ended, running, err := os.Pipe()
 	if err != nil {
@@ -174,6 +175,11 @@ func TestNewMaestroTestDBServerEndsWithTestProcess(t *testing.T) {
 	// when the last one has exited. The server's own pipe replaces descriptor 3.
 	command.ExtraFiles = []*os.File{nil, running}
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	input, err := command.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
 	if err = errors.Join(command.Start(), running.Close()); err != nil {
 		t.Fatal(err)
 	}
@@ -181,14 +187,14 @@ func TestNewMaestroTestDBServerEndsWithTestProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := bufio.NewReader(ended)
-	directory, readErr := output.ReadString('\n')
+	directory, err := output.ReadString('\n')
+	if err != nil {
+		t.Fatalf("the helper did not start a database: %v", err)
+	}
 	if err = syscall.Kill(-command.Process.Pid, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
 	_ = command.Wait() // reports the kill
-	if readErr != nil {
-		t.Fatalf("the helper did not start a database: %v", readErr)
-	}
 	if _, err = io.Copy(io.Discard, output); err != nil {
 		t.Fatalf("the server still runs: %v", err)
 	}
