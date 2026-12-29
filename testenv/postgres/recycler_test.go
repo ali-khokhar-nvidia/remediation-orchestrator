@@ -130,13 +130,7 @@ func TestRecyclerStartStopsBeforeCopyingWhenCanceled(t *testing.T) {
 }
 
 func TestStartServerReportsExitWithoutWaiting(t *testing.T) {
-	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, "bin"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "bin/postgres"), []byte("#!/bin/sh\necho port is taken >&2\nexit 1\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	root := fakePostgres(t, "echo port is taken >&2; exit 1")
 	start := time.Now()
 	_, err := startServer(t.Context(), root, filepath.Join(root, "data"), 1)
 	if err == nil || !strings.Contains(err.Error(), "port is taken") {
@@ -145,6 +139,38 @@ func TestStartServerReportsExitWithoutWaiting(t *testing.T) {
 	if took := time.Since(start); took > startTimeout/2 {
 		t.Errorf("startServer took %v to notice that the server exited", took)
 	}
+}
+
+func TestStopReportsServerThatExited(t *testing.T) {
+	root := fakePostgres(t, `mkdir "$2"; echo out of memory >&2
+printf '%s\n\n\n\n\n\n\nready\n' $$ > "$2/postmaster.pid"
+exec sleep 60`)
+	started, err := startServer(t.Context(), root, filepath.Join(root, "data"), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = started.process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	<-started.exited
+	for _, clean := range []bool{true, false} {
+		if err = started.stop(clean); err == nil || !strings.Contains(err.Error(), "out of memory") {
+			t.Errorf("stop(%v) error = %v, want the server's own message", clean, err)
+		}
+	}
+}
+
+// fakePostgres returns a folder of binaries whose server runs script.
+func fakePostgres(t *testing.T, script string) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "bin"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "bin/postgres"), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return root
 }
 
 // contents maps each file and folder below root to its mode and content.

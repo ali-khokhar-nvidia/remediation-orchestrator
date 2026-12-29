@@ -13,9 +13,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
+	"syscall"
 	"time"
-
-	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/freeport"
 )
@@ -64,7 +63,7 @@ type Config struct {
 type Instance struct {
 	ConnectionURL string
 	directory     string
-	stop          func() error
+	stop          func(clean bool) error
 	release       func() error // replaces removing directory
 	mu            sync.Mutex
 	stopped       bool
@@ -76,7 +75,7 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	for _, name := range []string{"pg_ctl", "initdb", "postgres"} {
+	for _, name := range []string{"initdb", "postgres"} {
 		path := filepath.Join(cfg.BinariesPath, "bin", name)
 		info, err := os.Stat(path)
 		if err != nil {
@@ -96,49 +95,16 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 			resultErr = errors.Join(resultErr, instance.Close())
 		}
 	}()
-	cachePath := filepath.Join(directory, "cache")
-	runtimePath := filepath.Join(directory, "runtime")
 	databasePath := filepath.Join(directory, "data")
 	if cfg.TemplatePath != "" {
 		if err := copyTemplate(cfg.TemplatePath, databasePath); err != nil {
 			return nil, fmt.Errorf("copy PostgreSQL template: %w", err)
 		}
+	} else if err := createDatabase(cfg.BinariesPath, databasePath); err != nil {
+		return nil, err
 	}
-	cleanupFailed := false
-	startErr := freeport.Find(func(port int) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		c := embeddedpostgres.Config{}
-		c = c.Version(embeddedpostgres.PostgresVersion("16.8.0"))
-		c = c.CachePath(cachePath)
-		c = c.RuntimePath(runtimePath)
-		c = c.DataPath(databasePath)
-		c = c.BinariesPath(cfg.BinariesPath)
-		c = c.Port(uint32(port))
-		c = c.Password("postgres")
-		c = c.Database("postgres")
-		c = c.Username("postgres")
-		c = c.StartTimeout(10 * time.Second)
-		c = c.StartParameters(serverParameters)
-		pg := embeddedpostgres.NewDatabase(c)
-		instance.stop = func() error {
-			return stopDatabase(pg, cfg.BinariesPath, databasePath)
-		}
-		if err := pg.Start(); err != nil {
-			// Do not retry while an earlier attempt might still own a live server.
-			if stopErr := instance.stop(); stopErr != nil {
-				cleanupFailed = true
-				return errors.Join(err, stopErr)
-			}
-			instance.stop = nil
-			return err
-		}
-		instance.ConnectionURL = c.GetConnectionURL()
-		return nil
-	}, freeport.RetryIf(func(error) bool { return !cleanupFailed && ctx.Err() == nil }))
-	if startErr != nil {
-		return nil, fmt.Errorf("start PostgreSQL: %w", startErr)
+	if err := instance.start(ctx, cfg.BinariesPath, databasePath); err != nil {
+		return nil, fmt.Errorf("start PostgreSQL: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -146,13 +112,13 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 	return instance, nil
 }
 
-// Stop stops the server and keeps its data directory, which can then be another
-// instance's TemplatePath. Close still removes it.
+// Stop stops the server and keeps its data directory, which can be another
+// instance's TemplatePath until Close.
 func (instance *Instance) Stop() (string, error) {
 	instance.mu.Lock()
 	defer instance.mu.Unlock()
 	if !instance.stopped && instance.stop != nil {
-		if err := instance.stop(); err != nil {
+		if err := instance.stop(true); err != nil {
 			return "", fmt.Errorf("stop PostgreSQL in %s: %w", instance.directory, err)
 		}
 	}
@@ -166,7 +132,7 @@ func (instance *Instance) Close() error {
 	defer instance.mu.Unlock()
 	if !instance.stopped {
 		if instance.stop != nil {
-			if err := instance.stop(); err != nil {
+			if err := instance.stop(false); err != nil {
 				return fmt.Errorf("stop PostgreSQL in %s: %w", instance.directory, err)
 			}
 		}
@@ -185,24 +151,37 @@ func (instance *Instance) Close() error {
 	return nil
 }
 
-func stopDatabase(pg *embeddedpostgres.EmbeddedPostgres, binariesPath, databasePath string) error {
-	err := pg.Stop()
-	if !errors.Is(err, embeddedpostgres.ErrServerNotStarted) {
+// startTimeout only limits a server that hangs, because one that exits is
+// noticed at once. A busy machine can need many seconds.
+const startTimeout = time.Minute
+
+// start runs the server on a free port. The limit covers all attempts, because a
+// server that hangs would do so on any port.
+func (instance *Instance) start(ctx context.Context, binaries, data string) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, startTimeout, fmt.Errorf("server is not ready after %v", startTimeout))
+	defer cancel()
+	return freeport.Find(func(port int) error {
+		started, err := startServer(ctx, binaries, data, port)
+		if err != nil {
+			return err
+		}
+		instance.stop = started.stop
+		instance.ConnectionURL = fmt.Sprintf("postgresql://postgres:postgres@localhost:%d/postgres", port)
+		return nil
+	}, freeport.RetryIf(func(error) bool { return ctx.Err() == nil }))
+}
+
+func createDatabase(binaries, data string) error {
+	password := data + ".password"
+	if err := os.WriteFile(password, []byte("postgres"), 0o600); err != nil {
 		return err
 	}
-	// A startup failure can occur after pg_ctl launches the server but before
-	// embedded-postgres records it as started. Never remove a live data directory.
-	if _, statErr := os.Stat(filepath.Join(databasePath, "postmaster.pid")); errors.Is(statErr, os.ErrNotExist) {
-		return nil
-	} else if statErr != nil {
-		return statErr
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	output, stopErr := exec.CommandContext(ctx, filepath.Join(binariesPath, "bin", "pg_ctl"),
-		"stop", "-w", "-t", "5", "-m", "immediate", "-D", databasePath).CombinedOutput()
-	if stopErr != nil {
-		return fmt.Errorf("stop partially started PostgreSQL: %w: %s", stopErr, output)
+	command := exec.Command(filepath.Join(binaries, "bin", "initdb"), "-A", "password", "-U", "postgres", "-D", data, "--pwfile="+password)
+	// Killed halfway, it would leave shared memory behind, so whatever kills this
+	// process's group must not reach it. It ends by itself.
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if output, err := command.CombinedOutput(); err != nil {
+		return fmt.Errorf("create PostgreSQL database: %w: %s", err, output)
 	}
 	return nil
 }

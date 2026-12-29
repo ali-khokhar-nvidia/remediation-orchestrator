@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/schema"
+	"github.com/dsx-ai-factory/remediation-orchestrator/testenv/postgres"
 )
 
 func TestMain(m *testing.M) {
@@ -217,6 +218,43 @@ func TestNewMaestroTestDBNoMigrateReusesDirectory(t *testing.T) {
 	}
 	if directories[0] != directories[1] {
 		t.Errorf("the second database got %s, want the first one's %s", directories[1], directories[0])
+	}
+}
+
+func TestStoppedDatabaseIsTemplate(t *testing.T) {
+	stopped := newTestPostgresEmpty(t)
+	conn, err := pgx.Connect(t.Context(), stopped.ConnectionURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.Exec(t.Context(), "CREATE TABLE last_change (id int)"); err != nil {
+		t.Fatal(err)
+	}
+	if err = conn.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := PostgresConfig(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TemplatePath, err = stopped.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	started, err := postgres.Start(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := started.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if conn, err = pgx.Connect(t.Context(), started.ConnectionURL); err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(t.Context())
+	if _, err = conn.Exec(t.Context(), "SELECT FROM last_change"); err != nil {
+		t.Errorf("the copy lacks the last change before Stop: %v", err)
 	}
 }
 

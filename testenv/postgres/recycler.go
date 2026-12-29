@@ -16,13 +16,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/freeport"
 )
-
-// startTimeout only limits a server that hangs, because one that exits is
-// noticed at once. A busy machine can need many seconds.
-const startTimeout = time.Minute
 
 // Recycler starts databases from one template. Each gets the data directory of
 // one that has closed, if there is any: putting back the few files a database
@@ -59,11 +53,7 @@ func (r *Recycler) Start(ctx context.Context) (*Instance, error) {
 		return nil, fmt.Errorf("copy PostgreSQL template: %w", err)
 	}
 	instance := &Instance{directory: filepath.Dir(data.path)}
-	err = freeport.Find(func(port int) (startErr error) {
-		instance.ConnectionURL = fmt.Sprintf("postgresql://postgres:postgres@localhost:%d/postgres", port)
-		instance.stop, startErr = startServer(ctx, r.config.BinariesPath, data.path, port)
-		return startErr
-	}, freeport.RetryIf(func(error) bool { return ctx.Err() == nil }))
+	err = instance.start(ctx, r.config.BinariesPath, data.path)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("start PostgreSQL: %w", err), os.RemoveAll(instance.directory))
 	}
@@ -103,10 +93,18 @@ func (r *Recycler) take() (*dataDirectory, error) {
 	return data, nil
 }
 
+// server is a PostgreSQL process that ends when this process does.
+type server struct {
+	process *os.Process
+	log     string
+	alive   *os.File
+	exited  chan struct{}
+}
+
 // startServer runs PostgreSQL on an existing data directory. It does not use
 // pg_ctl, which only checks every 100ms whether the server started or stopped,
 // and whose server keeps running when this process is killed.
-func startServer(ctx context.Context, binaries, data string, port int) (stop func() error, _ error) {
+func startServer(ctx context.Context, binaries, data string, port int) (*server, error) {
 	arguments := []string{"-D", data, "-p", strconv.Itoa(port), "-c", "unix_socket_directories="}
 	for name, value := range serverParameters {
 		arguments = append(arguments, "-c", name+"="+value)
@@ -123,42 +121,54 @@ func startServer(ctx context.Context, binaries, data string, port int) (stop fun
 		return nil, err
 	}
 	defer watched.Close()
-	command := []string{"-c", `(read -r _ <&3; kill -QUIT 0) & exec "$@" 3<&-`, "sh", filepath.Join(binaries, "bin", "postgres")}
-	server := exec.Command("/bin/sh", append(command, arguments...)...)
-	server.Stdout, server.Stderr = log, log
-	server.ExtraFiles = []*os.File{watched}
+	shell := []string{"-c", `(read -r _ <&3; kill -QUIT 0) & exec "$@" 3<&-`, "sh", filepath.Join(binaries, "bin", "postgres")}
+	command := exec.Command("/bin/sh", append(shell, arguments...)...)
+	command.Stdout, command.Stderr = log, log
+	command.ExtraFiles = []*os.File{watched}
 	// A server that is killed leaves its shared memory behind, so whatever kills
 	// this process's group must not reach it.
-	server.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := server.Start(); err != nil {
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := command.Start(); err != nil {
 		return nil, errors.Join(err, alive.Close())
 	}
-	exited := make(chan struct{})
+	started := &server{process: command.Process, log: log.Name(), alive: alive, exited: make(chan struct{})}
 	go func() {
-		defer close(exited)
-		_ = server.Wait()
+		defer close(started.exited)
+		_ = command.Wait()
 	}()
-	stop = func() error {
-		if err := alive.Close(); err != nil {
-			return err
-		}
-		<-exited
-		return nil
-	}
-	timeout := time.After(startTimeout)
-	for !serverReady(data, server.Process.Pid) {
+	for !serverReady(data, command.Process.Pid) {
 		select {
-		case <-exited:
-			output, err := os.ReadFile(log.Name())
-			return nil, errors.Join(fmt.Errorf("server exited: %s", output), err, stop())
+		case <-started.exited:
+			return nil, started.stop(false)
 		case <-ctx.Done():
-			return nil, errors.Join(ctx.Err(), stop())
-		case <-timeout:
-			return nil, errors.Join(fmt.Errorf("server is not ready after %v", startTimeout), stop())
+			return nil, errors.Join(context.Cause(ctx), started.stop(false))
 		case <-time.After(5 * time.Millisecond):
 		}
 	}
-	return stop, nil
+	return started, nil
+}
+
+// stop fails if the server has already exited. Unless clean, the data directory
+// can lack the latest changes.
+func (s *server) stop(clean bool) error {
+	select {
+	case <-s.exited:
+		_ = s.alive.Close() // an earlier attempt may have closed it
+		output, err := os.ReadFile(s.log)
+		return errors.Join(fmt.Errorf("server exited: %s", output), err)
+	default:
+	}
+	if clean {
+		if err := s.process.Signal(syscall.SIGINT); err != nil {
+			return err
+		}
+		<-s.exited
+	}
+	if err := s.alive.Close(); err != nil {
+		return err
+	}
+	<-s.exited
+	return nil
 }
 
 // serverReady reads the file in which PostgreSQL publishes its state, as pg_ctl

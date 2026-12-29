@@ -38,7 +38,6 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//sdk/freeport",
-        "@com_github_fergusstrange_embedded_postgres//:embedded-postgres",
     ] + select({
         "@rules_go//go/platform:darwin": [
             "@org_golang_x_sys//unix",

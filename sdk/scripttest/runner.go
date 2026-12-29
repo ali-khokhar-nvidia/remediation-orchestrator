@@ -79,7 +79,7 @@ func Run(ctx context.Context, opts Options, output io.Writer) (resultErr error) 
 			return err
 		}
 		defer func() {
-			// A case killed while migrating the template leaves its PostgreSQL running.
+			// The PostgreSQL of a case killed while migrating the template can outlive it.
 			if stopErr := stopOwnedPostgres(template, opts.PostgreSQLBinaries); stopErr != nil {
 				resultErr = errors.Join(resultErr, stopErr, fmt.Errorf("preserved template directory %s", template))
 				return
@@ -145,8 +145,8 @@ func runCaseProcess(ctx context.Context, opts Options, template string, test Cas
 		return
 	}
 	defer func() {
-		// pg_ctl may detach PostgreSQL from the worker's process group. After a
-		// forced exit, stop databases in this case's own directory before removing it.
+		// PostgreSQL runs outside the worker's process group and can outlive it for a
+		// moment. Stop databases in this case's own directory before removing it.
 		if stopErr := stopOwnedPostgres(dir, opts.PostgreSQLBinaries); stopErr != nil {
 			result.Error = errors.Join(errorText(result.Error), stopErr).Error()
 			result.Log += "\nPreserved case directory: " + dir
@@ -230,7 +230,8 @@ func stopOwnedPostgres(dir, binaries string) error {
 		command.Env = append(os.Environ(), "TMPDIR="+dir)
 		output, err := command.CombinedOutput()
 		cancel()
-		if err != nil {
+		// pg_ctl also fails if the server has just stopped by itself.
+		if _, statErr := os.Stat(pidFile); err != nil && !errors.Is(statErr, os.ErrNotExist) {
 			return fmt.Errorf("stop owned PostgreSQL: %w: %s", err, output)
 		}
 	}
