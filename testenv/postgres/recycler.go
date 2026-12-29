@@ -213,26 +213,28 @@ func cloneTemplate(template, path string) error {
 func (d *dataDirectory) record(name string) error {
 	path := filepath.Join(d.path, name)
 	info, err := os.Lstat(path)
-	if err == nil && !info.IsDir() && !info.ModTime().Equal(unwritten) {
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() && !info.ModTime().Equal(unwritten) {
 		if err = os.Chtimes(path, unwritten, unwritten); err != nil {
 			return err
 		}
-		info, err = os.Lstat(path)
+		if info, err = os.Lstat(path); err != nil {
+			return err
+		}
 	}
 	d.entries[name] = info
-	return err
+	return nil
 }
 
 func (d *dataDirectory) unchanged(name string, entry fs.DirEntry) (bool, error) {
 	original, ok := d.entries[name]
-	if !ok || original.IsDir() || entry.IsDir() {
-		return ok && original.IsDir() && entry.IsDir(), nil
-	}
 	info, err := entry.Info()
-	if err != nil {
+	if err != nil || !ok || original.Mode() != info.Mode() {
 		return false, err
 	}
-	return os.SameFile(original, info) && original.Size() == info.Size() && original.ModTime().Equal(info.ModTime()), nil
+	return info.IsDir() || os.SameFile(original, info) && original.Size() == info.Size() && original.ModTime().Equal(info.ModTime()), nil
 }
 
 // restore replaces what changed since the copy. The server must have exited.

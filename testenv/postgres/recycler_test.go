@@ -33,9 +33,11 @@ func TestDataDirectoryRestore(t *testing.T) {
 			}
 			return os.MkdirAll(filepath.Join(path, "nested"), 0o700)
 		},
-		"file added":     func(root string) error { return os.WriteFile(filepath.Join(root, "base/1/new"), nil, 0o600) },
-		"folder added":   func(root string) error { return os.MkdirAll(filepath.Join(root, "base/2/new"), 0o700) },
-		"folder removed": func(root string) error { return os.RemoveAll(filepath.Join(root, "base")) },
+		"file added":         func(root string) error { return os.WriteFile(filepath.Join(root, "base/1/new"), nil, 0o600) },
+		"folder added":       func(root string) error { return os.MkdirAll(filepath.Join(root, "base/2/new"), 0o700) },
+		"file permissions":   func(root string) error { return os.Chmod(filepath.Join(root, "PG_VERSION"), 0o400) },
+		"folder permissions": func(root string) error { return os.Chmod(root, 0o755) },
+		"folder removed":     func(root string) error { return os.RemoveAll(filepath.Join(root, "base")) },
 	}
 	for form, template := range templates(t) {
 		for change, apply := range changes {
