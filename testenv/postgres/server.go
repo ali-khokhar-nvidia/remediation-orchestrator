@@ -45,20 +45,23 @@ func (s *server) start(ctx context.Context) (string, error) {
 			err = errors.Join(err, s.stop("immediate"))
 		}
 		return err
-		// Do not retry while an earlier attempt might still own a live server.
-	}, func() bool { return !s.hasPIDFile() && ctx.Err() == nil })
+	}, func() bool {
+		// An earlier attempt might still own a live server.
+		return !s.hasPIDFile() && ctx.Err() == nil
+	})
 	return url, err
 }
 
 // findPort calls start with other ports while it fails and again allows it.
 //
 // Every server needs a shared memory segment, and macOS has only 32 for all
-// programs. If they are in use, it waits until another test's server stops.
+// programs. If they are in use, it waits until another test's server stops, but
+// not longer than tests that have a minute can afford.
 func findPort(start func(port int) error, again func() bool) error {
 	noSegment := func(err error) bool {
 		return err != nil && strings.Contains(err.Error(), "could not create shared memory segment: No space left on device")
 	}
-	for deadline := time.Now().Add(time.Minute); ; time.Sleep(100 * time.Millisecond) {
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(100 * time.Millisecond) {
 		err := freeport.Find(start, freeport.RetryIf(func(err error) bool { return !noSegment(err) && again() }))
 		if !noSegment(err) || !again() || time.Now().After(deadline) {
 			return err

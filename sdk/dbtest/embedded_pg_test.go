@@ -369,23 +369,34 @@ func TestCanceledStartLeavesNoServer(t *testing.T) {
 	}
 	cfg.TempDir = t.TempDir()
 	recycler := postgres.NewRecycler(cfg)
-	pattern := filepath.Join(cfg.TempDir, "*", "data", "postmaster.pid")
-	if _, err = recycler.Start(canceledWhile{t.Context(), pattern}); !errors.Is(err, context.Canceled) {
+	ctx := canceledByServer{t.Context(), os.DirFS(cfg.TempDir)}
+	pg, err := recycler.Start(ctx)
+	if !errors.Is(err, context.Canceled) {
 		t.Errorf("Start error = %v, want %v", err, context.Canceled)
 	}
-	if left, globErr := filepath.Glob(pattern); globErr != nil || len(left) != 0 {
-		t.Errorf("Start left %v, %v", left, globErr)
+	if left := ctx.servers(); len(left) != 0 {
+		t.Errorf("Start left %v", left)
+	}
+	if pg != nil {
+		if err = pg.Close(); err != nil {
+			t.Error(err)
+		}
 	}
 }
 
-// canceledWhile is canceled while a file matches the pattern.
-type canceledWhile struct {
+// canceledByServer is canceled while a server runs in one of the directories.
+type canceledByServer struct {
 	context.Context
-	pattern string
+	directories fs.FS
 }
 
-func (c canceledWhile) Err() error {
-	if found, _ := filepath.Glob(c.pattern); len(found) != 0 {
+func (c canceledByServer) servers() []string {
+	found, _ := fs.Glob(c.directories, "*/data/postmaster.pid")
+	return found
+}
+
+func (c canceledByServer) Err() error {
+	if len(c.servers()) != 0 {
 		return context.Canceled
 	}
 	return c.Context.Err()
