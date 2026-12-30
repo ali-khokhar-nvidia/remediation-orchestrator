@@ -46,14 +46,14 @@ func TestCloseDoesNotRemoveDataWhenStopFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := errors.New("stop failed")
-	instance := &Instance{directory: owned, stop: func(bool) error { return want }}
+	instance := &Instance{directory: owned, stop: func() error { return want }}
 	if err := instance.Close(); !errors.Is(err, want) {
 		t.Fatalf("Close error = %v, want %v", err, want)
 	}
 	if _, err := os.Stat(owned); err != nil {
 		t.Fatalf("data removed while server might still be running: %v", err)
 	}
-	instance.stop = func(bool) error { return nil }
+	instance.stop = func() error { return nil }
 	if err := instance.Close(); err != nil {
 		t.Fatal(err)
 	}

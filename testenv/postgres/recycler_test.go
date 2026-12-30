@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestDataDirectoryRestore(t *testing.T) {
@@ -94,10 +93,10 @@ func TestDataDirectoryRestoreKeepsUnchangedFiles(t *testing.T) {
 	}
 }
 
-func TestCloseRetriesFailedRelease(t *testing.T) {
+func TestCloseRetriesFailedRecycling(t *testing.T) {
 	failure := errors.New("disk full")
 	calls := 0
-	instance := &Instance{release: func() error {
+	instance := &Instance{directory: t.TempDir(), recycle: func() error {
 		if calls++; calls == 1 {
 			return failure
 		}
@@ -108,8 +107,11 @@ func TestCloseRetriesFailedRelease(t *testing.T) {
 			t.Errorf("Close %d returned %v, want %v", i+1, err, want)
 		}
 	}
+	if _, err := os.Stat(instance.directory); err != nil {
+		t.Errorf("Close removed a directory that another database can own: %v", err)
+	}
 	if calls != 2 {
-		t.Errorf("released %d times, want 2", calls)
+		t.Errorf("recycled %d times, want 2", calls)
 	}
 }
 
@@ -127,50 +129,6 @@ func TestRecyclerStartStopsBeforeCopyingWhenCanceled(t *testing.T) {
 	if entries, err := os.ReadDir(directory); err != nil || len(entries) != 0 {
 		t.Errorf("Start left %v (%v), want an empty directory", entries, err)
 	}
-}
-
-func TestStartServerReportsExitWithoutWaiting(t *testing.T) {
-	root := fakePostgres(t, "echo port is taken >&2; exit 1")
-	start := time.Now()
-	_, err := startServer(t.Context(), root, filepath.Join(root, "data"), 1)
-	if err == nil || !strings.Contains(err.Error(), "port is taken") {
-		t.Errorf("startServer error = %v, want the server's own message", err)
-	}
-	if took := time.Since(start); took > startTimeout/2 {
-		t.Errorf("startServer took %v to notice that the server exited", took)
-	}
-}
-
-func TestStopReportsServerThatExited(t *testing.T) {
-	root := fakePostgres(t, `mkdir "$2"; echo out of memory >&2
-printf '%s\n\n\n\n\n\n\nready\n' $$ > "$2/postmaster.pid"
-exec sleep 60`)
-	started, err := startServer(t.Context(), root, filepath.Join(root, "data"), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = started.process.Kill(); err != nil {
-		t.Fatal(err)
-	}
-	<-started.exited
-	for _, clean := range []bool{true, false} {
-		if err = started.stop(clean); err == nil || !strings.Contains(err.Error(), "out of memory") {
-			t.Errorf("stop(%v) error = %v, want the server's own message", clean, err)
-		}
-	}
-}
-
-// fakePostgres returns a folder of binaries whose server runs script.
-func fakePostgres(t *testing.T, script string) string {
-	t.Helper()
-	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, "bin"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "bin/postgres"), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	return root
 }
 
 // contents maps each file and folder below root to its mode and content.

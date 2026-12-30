@@ -9,12 +9,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -41,9 +37,8 @@ func NewRecycler(cfg Config) *Recycler {
 	}
 }
 
-// Start returns a database equal to the template. Its server also stops when the
-// calling process ends in any way. The caller owns Close and must close database
-// clients first.
+// Start returns a database equal to the template. The caller owns Close and must
+// close database clients first.
 func (r *Recycler) Start(ctx context.Context) (*Instance, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -52,14 +47,28 @@ func (r *Recycler) Start(ctx context.Context) (*Instance, error) {
 	if err != nil {
 		return nil, fmt.Errorf("copy PostgreSQL template: %w", err)
 	}
-	instance := &Instance{directory: filepath.Dir(data.path)}
-	err = instance.start(ctx, r.config.BinariesPath, data.path)
+	directory := filepath.Dir(data.path)
+	running := &server{binaries: r.config.BinariesPath, data: data.path}
+	url, err := running.start(ctx)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("start PostgreSQL: %w", err), os.RemoveAll(instance.directory))
+		err = fmt.Errorf("start PostgreSQL: %w", err)
+		if running.hasPIDFile() { // never remove the data of a live server
+			return nil, err
+		}
+		return nil, errors.Join(err, os.RemoveAll(directory))
 	}
-	instance.release = func() error {
+	instance := &Instance{ConnectionURL: url, directory: directory}
+	instance.stop = func() error { return running.stop("fast") }
+	instance.recycle = func() error {
+		if !instance.stopped {
+			// restore undoes what a clean shutdown would still write.
+			if err := running.stop("immediate"); err != nil {
+				return err
+			}
+			instance.stopped = true
+		}
 		if err := data.restore(); err != nil {
-			return fmt.Errorf("restore PostgreSQL directory: %w", err)
+			return err
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -91,95 +100,6 @@ func (r *Recycler) take() (*dataDirectory, error) {
 		return nil, errors.Join(err, os.RemoveAll(directory))
 	}
 	return data, nil
-}
-
-// server is a PostgreSQL process that ends when this process does.
-type server struct {
-	process *os.Process
-	log     string
-	alive   *os.File
-	exited  chan struct{}
-}
-
-// startServer runs PostgreSQL on an existing data directory. It does not use
-// pg_ctl, which only checks every 100ms whether the server started or stopped,
-// and whose server keeps running when this process is killed.
-func startServer(ctx context.Context, binaries, data string, port int) (*server, error) {
-	arguments := []string{"-D", data, "-p", strconv.Itoa(port), "-c", "unix_socket_directories="}
-	for name, value := range serverParameters {
-		arguments = append(arguments, "-c", name+"="+value)
-	}
-	log, err := os.Create(data + ".log")
-	if err != nil {
-		return nil, err
-	}
-	defer log.Close()
-	// The kernel closes alive when this process ends in any way. The shell then
-	// tells the server to shut down at once, which discards its changes.
-	watched, alive, err := os.Pipe()
-	if err != nil {
-		return nil, err
-	}
-	defer watched.Close()
-	shell := []string{"-c", `(read -r _ <&3; kill -QUIT 0) & exec "$@" 3<&-`, "sh", filepath.Join(binaries, "bin", "postgres")}
-	command := exec.Command("/bin/sh", append(shell, arguments...)...)
-	command.Stdout, command.Stderr = log, log
-	command.ExtraFiles = []*os.File{watched}
-	// A server that is killed leaves its shared memory behind, so whatever kills
-	// this process's group must not reach it.
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := command.Start(); err != nil {
-		return nil, errors.Join(err, alive.Close())
-	}
-	started := &server{process: command.Process, log: log.Name(), alive: alive, exited: make(chan struct{})}
-	go func() {
-		defer close(started.exited)
-		_ = command.Wait()
-	}()
-	for !serverReady(data, command.Process.Pid) {
-		select {
-		case <-started.exited:
-			return nil, started.stop(false)
-		case <-ctx.Done():
-			return nil, errors.Join(context.Cause(ctx), started.stop(false))
-		case <-time.After(5 * time.Millisecond):
-		}
-	}
-	return started, nil
-}
-
-// stop fails if the server has already exited. Unless clean, the data directory
-// can lack the latest changes.
-func (s *server) stop(clean bool) error {
-	select {
-	case <-s.exited:
-		_ = s.alive.Close() // an earlier attempt may have closed it
-		output, err := os.ReadFile(s.log)
-		return errors.Join(fmt.Errorf("server exited: %s", output), err)
-	default:
-	}
-	if clean {
-		if err := s.process.Signal(syscall.SIGINT); err != nil {
-			return err
-		}
-		<-s.exited
-	}
-	if err := s.alive.Close(); err != nil {
-		return err
-	}
-	<-s.exited
-	return nil
-}
-
-// serverReady reads the file in which PostgreSQL publishes its state, as pg_ctl
-// does: https://github.com/postgres/postgres/blob/REL_16_STABLE/src/include/utils/pidfile.h
-func serverReady(data string, pid int) bool {
-	content, err := os.ReadFile(filepath.Join(data, "postmaster.pid"))
-	if err != nil {
-		return false
-	}
-	lines := strings.Split(string(content), "\n")
-	return len(lines) >= 8 && lines[0] == strconv.Itoa(pid) && strings.TrimSpace(lines[7]) == "ready"
 }
 
 // dataDirectory is a copy of a template that can be made equal to it again.

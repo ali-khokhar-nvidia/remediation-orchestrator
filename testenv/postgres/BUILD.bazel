@@ -13,6 +13,7 @@ go_test(
         "clone_darwin_test.go",
         "postgres_test.go",
         "recycler_test.go",
+        "server_test.go",
     ],
     embed = [":postgres"],
     deps = select({
@@ -33,11 +34,14 @@ go_library(
         "clone_other.go",
         "postgres.go",
         "recycler.go",
+        "server.go",
     ],
     importpath = "github.com/dsx-ai-factory/remediation-orchestrator/testenv/postgres",
     visibility = ["//visibility:public"],
     deps = [
         "//sdk/freeport",
+        "@com_github_fergusstrange_embedded_postgres//:embedded-postgres",
+        "@com_github_jackc_pgx_v5//:pgx",
     ] + select({
         "@rules_go//go/platform:darwin": [
             "@org_golang_x_sys//unix",

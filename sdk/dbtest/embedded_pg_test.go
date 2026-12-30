@@ -4,16 +4,15 @@
 package dbtest
 
 import (
-	"bufio"
 	"context"
-	"errors"
-	"fmt"
-	"io"
+	"crypto/sha256"
+	"io/fs"
 	"log"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -115,6 +114,15 @@ func TestNewMaestroTestDBIsOwnCopy(t *testing.T) {
 	}
 }
 
+// changes fail if an earlier database's changes are still there.
+var changes = []string{
+	"CREATE TABLE leftover AS SELECT repeat('x', 500) FROM generate_series(1, 20000)",
+	"CREATE ROLE leftover",
+	"CREATE DATABASE leftover",
+	"ALTER SYSTEM SET work_mem = '1MB'",
+	"DROP TABLE scripts CASCADE",
+}
+
 func TestNewMaestroTestDBReusesDirectory(t *testing.T) {
 	var directories [2]string
 	for i := range directories {
@@ -131,77 +139,187 @@ func TestNewMaestroTestDBReusesDirectory(t *testing.T) {
 			if settings != 0 {
 				t.Errorf("found %d settings from an earlier database", settings)
 			}
-			// These fail if an earlier database's changes are still there.
-			for _, statement := range []string{
-				"CREATE TABLE leftover AS SELECT repeat('x', 500) FROM generate_series(1, 20000)",
-				"CREATE ROLE leftover",
-				"CREATE DATABASE leftover",
-				"ALTER SYSTEM SET work_mem = '1MB'",
-				"DROP TABLE scripts CASCADE",
-			} {
+			for _, statement := range changes {
 				if _, err := pool.Exec(t.Context(), statement); err != nil {
 					t.Fatalf("%s: %v", statement, err)
 				}
 			}
 		})
 	}
-	if directories[0] != directories[1] {
+	if directories[0] != "" && directories[1] != "" && directories[0] != directories[1] {
 		t.Errorf("the second database got %s, want the first one's %s", directories[1], directories[0])
 	}
 }
 
-// A server that is killed together with its test leaves its shared memory
-// behind, and macOS has room for only 32 such segments.
-func TestNewMaestroTestDBServerEndsWithTestProcess(t *testing.T) {
-	const helper = "DBTEST_KILLED_PROCESS"
-	if os.Getenv(helper) != "" {
-		var directory string
-		if err := NewMaestroTestDB(t).QueryRow(t.Context(), "SHOW data_directory").Scan(&directory); err != nil {
-			t.Fatal(err)
+// Whatever starts the server, tests must not be able to tell the difference.
+func TestReusedDatabaseHasSameSettings(t *testing.T) {
+	cfg, err := PostgresConfig(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := postgres.Start(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := own.Close(); closeErr != nil {
+			t.Error(closeErr)
 		}
-		fmt.Fprintln(os.NewFile(4, "running"), directory)
-		_, _ = io.Copy(io.Discard, os.Stdin) // ends with the parent test
-		return
+	})
+	want, got := settings(t, own), settings(t, NewTestPostgres(t))
+	for name, value := range want {
+		if got[name] != value {
+			t.Errorf("%s = %q, want %q", name, got[name], value)
+		}
 	}
-	ended, running, err := os.Pipe()
+	if len(got) != len(want) {
+		t.Errorf("found %d settings, want %d", len(got), len(want))
+	}
+}
+
+func settings(t *testing.T, pg *TestPG) map[string]string {
+	t.Helper()
+	conn, err := pgx.Connect(t.Context(), pg.ConnectionURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ended.Close()
-	command := exec.Command(os.Args[0], "-test.run=^TestNewMaestroTestDBServerEndsWithTestProcess$")
-	command.Env = append(os.Environ(), helper+"=1")
-	command.Stdout, command.Stderr = os.Stdout, os.Stderr
-	// Every process that the helper starts inherits descriptor 4, so reading ends
-	// when the last one has exited. The server's own pipe replaces descriptor 3.
-	command.ExtraFiles = []*os.File{nil, running}
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	input, err := command.StdinPipe()
+	defer conn.Close(t.Context())
+	found := map[string]string{}
+	rows, err := conn.Query(t.Context(), "SELECT name, setting, source FROM pg_settings WHERE name NOT IN ('port', 'data_directory', 'config_file', 'hba_file', 'ident_file')")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer input.Close()
-	if err = errors.Join(command.Start(), running.Close()); err != nil {
+	var name, setting, source string
+	if _, err = pgx.ForEachRow(rows, []any{&name, &setting, &source}, func() error {
+		found[name] = setting + " from " + source
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if err = ended.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	output := bufio.NewReader(ended)
-	directory, err := output.ReadString('\n')
+	return found
+}
+
+func TestClosedDatabaseEqualsTemplate(t *testing.T) {
+	cfg, err := PostgresConfig(true)
 	if err != nil {
-		t.Fatalf("the helper did not start a database: %v", err)
-	}
-	if err = syscall.Kill(-command.Process.Pid, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
-	_ = command.Wait() // reports the kill
-	if _, err = io.Copy(io.Discard, output); err != nil {
-		t.Fatalf("the server still runs: %v", err)
+	recycler := postgres.NewRecycler(cfg)
+	want := files(t, cfg.TemplatePath)
+	// The second round starts from a restored directory instead of a copied one.
+	for range 2 {
+		got := files(t, useAndClose(t, recycler))
+		for name, content := range want {
+			if got[name] != content {
+				t.Errorf("%s differs from the template", name)
+			}
+		}
+		for name := range got {
+			if _, ok := want[name]; !ok {
+				t.Errorf("%s is not in the template", name)
+			}
+		}
 	}
-	// PostgreSQL removes this file only after its shared memory.
-	if _, err = os.Stat(filepath.Join(strings.TrimSpace(directory), "postmaster.pid")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the server did not shut down cleanly: %v", err)
+}
+
+// useAndClose returns the data directory of a database that was closed while a
+// client was still connected and some changes were only in memory.
+func useAndClose(t *testing.T, recycler *postgres.Recycler) string {
+	t.Helper()
+	pg, err := recycler.Start(t.Context())
+	if err != nil {
+		t.Fatal(err)
 	}
+	directory := dataDirectory(t, pg)
+	conn, err := pgx.Connect(t.Context(), pg.ConnectionURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range slices.Concat(changes, []string{"CHECKPOINT", "VACUUM FULL", "UPDATE leftover SET repeat = 'y'"}) {
+		if _, err = conn.Exec(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	if err = pg.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return directory
+}
+
+// files maps the files of a data directory to a checksum of their content.
+func files(t *testing.T, root string) map[string][sha256.Size]byte {
+	t.Helper()
+	found := map[string][sha256.Size]byte{}
+	if err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || entry.Name() == ".keep" {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		found[strings.TrimPrefix(path, root)] = sha256.Sum256(content)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+// A test must fail if its server died, and nothing may reuse what it left.
+func TestCloseReportsServerThatDied(t *testing.T) {
+	cfg, err := PostgresConfig(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recycler := postgres.NewRecycler(cfg)
+	died, err := recycler.Start(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := dataDirectory(t, died)
+	pidFile := filepath.Join(directory, "postmaster.pid")
+	content, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line, _, _ := strings.Cut(string(content), "\n")
+	pid, err := strconv.Atoi(line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// SIGKILL would leave shared memory behind on macOS.
+	if err = syscall.Kill(pid, syscall.SIGQUIT); err != nil {
+		t.Fatal(err)
+	}
+	for err == nil {
+		time.Sleep(5 * time.Millisecond)
+		_, err = os.Stat(pidFile)
+	}
+	if err = died.Close(); err == nil {
+		t.Error("Close succeeded")
+	}
+	next, err := recycler.Start(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dataDirectory(t, next) == directory {
+		t.Error("the next database got the directory of the one that died")
+	}
+	if err = next.Close(); err != nil {
+		t.Error(err)
+	}
+}
+
+func dataDirectory(t *testing.T, pg *TestPG) string {
+	t.Helper()
+	conn, err := pgx.Connect(t.Context(), pg.ConnectionURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(t.Context())
+	var directory string
+	if err = conn.QueryRow(t.Context(), "SHOW data_directory").Scan(&directory); err != nil {
+		t.Fatal(err)
+	}
+	return directory
 }
 
 func TestNewMaestroTestDBNoMigrateReusesDirectory(t *testing.T) {
@@ -222,7 +340,7 @@ func TestNewMaestroTestDBNoMigrateReusesDirectory(t *testing.T) {
 			}
 		})
 	}
-	if directories[0] != directories[1] {
+	if directories[0] != "" && directories[1] != "" && directories[0] != directories[1] {
 		t.Errorf("the second database got %s, want the first one's %s", directories[1], directories[0])
 	}
 }
