@@ -130,7 +130,11 @@ func NewTestEnvironment(t *testing.T, opts ...TestOption) *TestEnvironment {
 	cfg := *env.Config.Config
 	var err error
 	if !cfg.MockDB {
-		cfg.Database = dbtest.NewTestPostgres(t)
+		cfg.PostgreSQL, err = dbtest.PostgresConfig(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.StartPostgreSQL = dbtest.StartPostgres
 	}
 	cfg.TemporalServer, err = temporaltest.GetSharedServer(t.Context(), env.logger)
 	if err != nil {

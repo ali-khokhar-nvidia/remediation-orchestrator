@@ -75,6 +75,9 @@ func (r *Recycler) Start(ctx context.Context) (*Instance, error) {
 		r.idle = append(r.idle, data)
 		return nil
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, errors.Join(err, instance.Close())
+	}
 	return instance, nil
 }
 

@@ -22,6 +22,7 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/tenant"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/workflowexec"
+	"github.com/dsx-ai-factory/remediation-orchestrator/testenv/postgres"
 )
 
 func TestEnvironmentExecutesAndReplaysFunction(t *testing.T) {
@@ -314,9 +315,19 @@ func TestCloseClosesConnectionsWithoutRequests(t *testing.T) {
 	}
 }
 
-func TestEnvironmentBorrowsDatabase(t *testing.T) {
-	database := dbtest.NewTestPostgres(t)
-	env, err := New(t.Context(), slogt.New(t), Config{TestName: t.Name(), Database: database, TempDir: t.TempDir()})
+func TestEnvironmentClosesStartedDatabase(t *testing.T) {
+	cfg, err := dbtest.PostgresConfig(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var database *postgres.Instance
+	env, err := New(t.Context(), slogt.New(t), Config{
+		TestName: t.Name(), PostgreSQL: cfg, TempDir: t.TempDir(),
+		StartPostgreSQL: func(ctx context.Context, cfg postgres.Config) (_ *postgres.Instance, startErr error) {
+			database, startErr = dbtest.StartPostgres(ctx, cfg)
+			return database, startErr
+		},
+	})
 	if env != nil {
 		t.Cleanup(func() {
 			if closeErr := env.Close(); closeErr != nil {
@@ -333,12 +344,33 @@ func TestEnvironmentBorrowsDatabase(t *testing.T) {
 	if err = env.Close(); err != nil {
 		t.Fatal(err)
 	}
-	conn, err := pgx.Connect(t.Context(), database.ConnectionURL)
-	if err != nil {
-		t.Fatalf("closing the environment stopped the borrowed database: %v", err)
+	if conn, connectErr := pgx.Connect(t.Context(), database.ConnectionURL); connectErr == nil {
+		_ = conn.Close(t.Context())
+		t.Error("the database still runs after the environment closed")
 	}
-	if err = conn.Close(t.Context()); err != nil {
-		t.Error(err)
+}
+
+func TestEnvironmentClosesListenerIfDatabaseFails(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	databaseErr := errors.New("injected database failure")
+	_, err = New(t.Context(), slogt.New(t), Config{
+		TestName: t.Name(), TempDir: t.TempDir(), HTTPListener: listener,
+		StartPostgreSQL: func(ctx context.Context, _ postgres.Config) (*postgres.Instance, error) {
+			if _, ok := ctx.Deadline(); !ok {
+				t.Error("the environment's timeout does not cover the database")
+			}
+			return nil, databaseErr
+		},
+	})
+	if !errors.Is(err, databaseErr) {
+		t.Fatalf("New error = %v, want %v", err, databaseErr)
+	}
+	if err = listener.Close(); !errors.Is(err, net.ErrClosed) {
+		t.Errorf("closing the listener again = %v, want %v", err, net.ErrClosed)
 	}
 }
 

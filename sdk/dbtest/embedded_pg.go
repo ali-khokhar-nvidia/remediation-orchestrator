@@ -21,29 +21,6 @@ var postgresPath string
 
 type TestPG = postgres.Instance
 
-// migrated serves every migrated database of the test process.
-var migrated = sync.OnceValues(func() (*postgres.Recycler, error) {
-	cfg, err := PostgresConfig(true)
-	return postgres.NewRecycler(cfg), err
-})
-
-// empty serves every unmigrated database of the test process. Its template is a
-// new database, because creating one takes longer than copying it.
-var empty = sync.OnceValues(func() (*postgres.Recycler, error) {
-	cfg, err := PostgresConfig(false)
-	if err != nil {
-		return nil, err
-	}
-	instance, err := postgres.Start(context.Background(), cfg)
-	if err != nil {
-		return nil, err
-	}
-	if cfg.TemplatePath, err = instance.Stop(); err != nil {
-		return nil, errors.Join(err, instance.Close())
-	}
-	return postgres.NewRecycler(cfg), nil
-})
-
 // NewTestPostgres reuses the Bazel-cached, migrated database for Go tests.
 func NewTestPostgres(t *testing.T) *TestPG {
 	t.Helper()
@@ -61,19 +38,7 @@ func newTestPostgresInternal(t *testing.T, useCached bool) *TestPG {
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := func(ctx context.Context) (*TestPG, error) { return postgres.Start(ctx, cfg) }
-	if sandboxed.MatchString(cfg.TempDir) {
-		databases := empty
-		if cfg.TemplatePath != "" {
-			databases = migrated
-		}
-		recycler, recyclerErr := databases()
-		if recyclerErr != nil {
-			t.Fatal(recyclerErr)
-		}
-		start = recycler.Start
-	}
-	pg, err := start(t.Context())
+	pg, err := StartPostgres(t.Context(), cfg)
 	if err != nil {
 		t.Fatalf("start PostgreSQL: %v", err)
 	}
@@ -83,6 +48,38 @@ func newTestPostgresInternal(t *testing.T, useCached bool) *TestPG {
 		}
 	})
 	return pg
+}
+
+// StartPostgres is postgres.Start, but reuses closed databases of the same Config
+// where Bazel removes them after the test.
+func StartPostgres(ctx context.Context, cfg postgres.Config) (*TestPG, error) {
+	if !sandboxed.MatchString(cfg.TempDir) {
+		return postgres.Start(ctx, cfg)
+	}
+	create, _ := recyclers.LoadOrStore(cfg, sync.OnceValues(func() (*postgres.Recycler, error) { return newRecycler(cfg) }))
+	recycler, err := create.(func() (*postgres.Recycler, error))()
+	if err != nil {
+		return nil, err
+	}
+	return recycler.Start(ctx)
+}
+
+// recyclers has a function for each postgres.Config that returns its Recycler.
+var recyclers sync.Map
+
+func newRecycler(cfg postgres.Config) (*postgres.Recycler, error) {
+	if cfg.TemplatePath != "" {
+		return postgres.NewRecycler(cfg), nil
+	}
+	// Creating a new database takes longer than copying one.
+	instance, err := postgres.Start(context.Background(), cfg)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.TemplatePath, err = instance.Stop(); err != nil {
+		return nil, errors.Join(err, instance.Close())
+	}
+	return postgres.NewRecycler(cfg), nil
 }
 
 // sandboxed matches a TEST_TMPDIR in Bazel's sandbox, which Bazel removes after

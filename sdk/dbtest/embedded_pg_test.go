@@ -6,6 +6,7 @@ package dbtest
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -359,6 +360,35 @@ func TestCloseReportsServerThatDied(t *testing.T) {
 	if dataDirectory(t, next) == directory {
 		t.Error("the next database got the directory of the one that died")
 	}
+}
+
+func TestCanceledStartLeavesNoServer(t *testing.T) {
+	cfg, err := PostgresConfig(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.TempDir = t.TempDir()
+	recycler := postgres.NewRecycler(cfg)
+	pattern := filepath.Join(cfg.TempDir, "*", "data", "postmaster.pid")
+	if _, err = recycler.Start(canceledWhile{t.Context(), pattern}); !errors.Is(err, context.Canceled) {
+		t.Errorf("Start error = %v, want %v", err, context.Canceled)
+	}
+	if left, globErr := filepath.Glob(pattern); globErr != nil || len(left) != 0 {
+		t.Errorf("Start left %v, %v", left, globErr)
+	}
+}
+
+// canceledWhile is canceled while a file matches the pattern.
+type canceledWhile struct {
+	context.Context
+	pattern string
+}
+
+func (c canceledWhile) Err() error {
+	if found, _ := filepath.Glob(c.pattern); len(found) != 0 {
+		return context.Canceled
+	}
+	return c.Context.Err()
 }
 
 func dataDirectory(t *testing.T, pg *TestPG) string {

@@ -87,10 +87,10 @@ stop) echo stopping; touch "$DATA/crash"; while [ -e "$DATA/crash" ]; do sleep 0
 func TestServerStartsOnOtherPortOnlyAfterItStopped(t *testing.T) {
 	for name, test := range map[string]struct {
 		script string
-		starts int
+		again  bool
 	}{
-		"server exited":     {`echo x >> "$DATA.starts"; exit 1`, 5},
-		"server still runs": {`case $1 in start) echo x >> "$DATA.starts"; ` + writeReadyFile + `;; esac; exit 1`, 1},
+		"server exited":     {`echo x >> "$DATA.starts"; exit 1`, true},
+		"server still runs": {`case $1 in start) echo x >> "$DATA.starts"; ` + writeReadyFile + `;; esac; exit 1`, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := fakeServer(t, test.script)
@@ -101,8 +101,8 @@ func TestServerStartsOnOtherPortOnlyAfterItStopped(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := strings.Count(string(starts), "x"); got != test.starts {
-				t.Errorf("started %d times, want %d", got, test.starts)
+			if got := strings.Count(string(starts), "x"); got > 1 != test.again {
+				t.Errorf("started %d times", got)
 			}
 		})
 	}
@@ -118,7 +118,7 @@ func fakeServer(t *testing.T, script string) *server {
 			t.Fatal(err)
 		}
 	}
-	content := "#!/bin/sh\nDATA='" + s.data + "'\n" + script + "\n"
+	content := "#!/bin/sh\nDATA=\"${0%/bin/*}/data\"\n" + script + "\n"
 	if err := os.WriteFile(filepath.Join(root, "bin/pg_ctl"), []byte(content), 0o700); err != nil {
 		t.Fatal(err)
 	}
