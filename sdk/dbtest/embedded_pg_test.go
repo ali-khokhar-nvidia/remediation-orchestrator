@@ -123,7 +123,53 @@ var changes = []string{
 	"DROP TABLE scripts CASCADE",
 }
 
+func TestRemovedAfterTest(t *testing.T) {
+	for directory, want := range map[string]bool{
+		"": false,
+		"/home/me/.cache/bazel/1f/sandbox/processwrapper-sandbox/7/execroot/_main/_tmp/2e": true,
+		"/Users/me/.cache/bazel/1f/sandbox/darwin-sandbox/7/execroot/_main/_tmp/2e":        true,
+		"/dev/shm/bazel-sandbox.1f/linux-sandbox/7/execroot/_main/_tmp/2e":                 true,
+		"/home/me/.cache/bazel/1f/execroot/_main/_tmp/2e":                                  false,
+		"/worker/operations/7/_tmp/2e":                                                     true,
+	} {
+		if got := removedAfterTest(directory); got != want {
+			t.Errorf("removedAfterTest(%q) = %v", directory, got)
+		}
+	}
+}
+
+// Bazel keeps the files of a test that runs without a sandbox.
+func TestDatabaseIsRemovedWithoutSandbox(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "execroot", "_main", "_tmp")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_TMPDIR", directory)
+	for name, start := range map[string]func(*testing.T) *TestPG{"migrated": NewTestPostgres, "empty": newTestPostgresEmpty} {
+		t.Run(name, func(t *testing.T) {
+			if data := dataDirectory(t, start(t)); !strings.HasPrefix(data, directory) {
+				t.Errorf("the database is in %s", data)
+			}
+		})
+	}
+	left, err := os.ReadDir(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) != 0 {
+		t.Errorf("the closed databases left %v", left)
+	}
+}
+
+func skipWithoutReuse(t *testing.T) {
+	t.Helper()
+	if !removedAfterTest(os.Getenv("TEST_TMPDIR")) {
+		t.Skip("databases are only reused in Bazel's sandbox")
+	}
+}
+
 func TestNewMaestroTestDBReusesDirectory(t *testing.T) {
+	skipWithoutReuse(t)
 	var directories [2]string
 	for i := range directories {
 		// The subtest closes its database before the next one starts.
@@ -204,6 +250,7 @@ func TestClosedDatabaseEqualsTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.TempDir = t.TempDir()
 	recycler := postgres.NewRecycler(cfg)
 	want := files(t, cfg.TemplatePath)
 	// The second round starts from a restored directory instead of a copied one.
@@ -230,6 +277,7 @@ func useAndClose(t *testing.T, recycler *postgres.Recycler) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = pg.Close() }) // if the test fails before it closes
 	directory := dataDirectory(t, pg)
 	conn, err := pgx.Connect(t.Context(), pg.ConnectionURL)
 	if err != nil {
@@ -249,8 +297,12 @@ func useAndClose(t *testing.T, recycler *postgres.Recycler) string {
 // files maps the files of a data directory to a checksum of their content.
 func files(t *testing.T, root string) map[string][sha256.Size]byte {
 	t.Helper()
+	root, err := filepath.EvalSymlinks(root) // Bazel can link to the template
+	if err != nil {
+		t.Fatal(err)
+	}
 	found := map[string][sha256.Size]byte{}
-	if err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	if err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || entry.Name() == ".keep" {
 			return err
 		}
@@ -269,11 +321,13 @@ func TestCloseReportsServerThatDied(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.TempDir = t.TempDir()
 	recycler := postgres.NewRecycler(cfg)
 	died, err := recycler.Start(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = died.Close() }) // if the test fails before it dies
 	directory := dataDirectory(t, died)
 	pidFile := filepath.Join(directory, "postmaster.pid")
 	content, err := os.ReadFile(pidFile)
@@ -300,11 +354,13 @@ func TestCloseReportsServerThatDied(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if closeErr := next.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	if dataDirectory(t, next) == directory {
 		t.Error("the next database got the directory of the one that died")
-	}
-	if err = next.Close(); err != nil {
-		t.Error(err)
 	}
 }
 
@@ -323,6 +379,7 @@ func dataDirectory(t *testing.T, pg *TestPG) string {
 }
 
 func TestNewMaestroTestDBNoMigrateReusesDirectory(t *testing.T) {
+	skipWithoutReuse(t)
 	var directories [2]string
 	for i := range directories {
 		// The subtest closes its database before the next one starts.

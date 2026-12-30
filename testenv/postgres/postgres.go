@@ -146,8 +146,8 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 	return instance, nil
 }
 
-// Stop stops the server and keeps its data directory, which can then be another
-// instance's TemplatePath. Close still removes it.
+// Stop stops the server and keeps its data directory until Close. Until then, it
+// can be another instance's TemplatePath.
 func (instance *Instance) Stop() (string, error) {
 	instance.mu.Lock()
 	defer instance.mu.Unlock()
