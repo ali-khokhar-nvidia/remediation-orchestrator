@@ -38,6 +38,12 @@ sync_nodes_interval = "1h"
 cr_status_polling_interval = "30s"
 
 [modules.launchlayer]
+base_url = "https://compute.example.com"
+org_id = "docs-org"
+ssa_token_url = "https://identity.example.com/token"
+client_id = "docs-client"
+client_secret_path = "/example/launchlayer/client-secret"
+scope = "docs-scope"
 
 [modules.llm]
 api_key = "docs-token"

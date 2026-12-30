@@ -18,11 +18,11 @@ Inspects compute instances and submits and tracks lifecycle operations. Check th
 ### Prerequisites
 
 - Access to the LaunchLayer Compute API and an authorized SSA client.
-- Operator-managed worker environment settings keyed by NRO tenant UUID.
+- An organization ID and an SSA client secret accessible to the tenant runtime.
 
 ### Setup
 
-- Enable `[modules.launchlayer]` and configure the worker environment. See the [LaunchLayer guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/launchlayer/README.md).
+- Configure the Compute gateway, organization and SSA credentials in `[modules.launchlayer]`. See the [LaunchLayer guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/launchlayer/README.md).
 
 <Note>
 This module must be enabled in your Remediation Orchestrator config before it is available to scripts.
@@ -34,7 +34,9 @@ Inspect LaunchLayer instances and submit or track Compute API lifecycle operatio
 
 - [get_instance](#get_instance)
 - [get_operation](#get_operation)
+- [power_cycle_instance](#power_cycle_instance)
 - [resolve_instance](#resolve_instance)
+- [restart_instance](#restart_instance)
 - [submit_operation](#submit_operation)
 - [wait_for_operation](#wait_for_operation)
 
@@ -69,6 +71,23 @@ Read an operation by its retry key. NEEDS\_ATTENTION means the provider outcome 
 
 </StarlarkMember>
 
+## power_cycle_instance
+
+<StarlarkMember signature="launchlayer.power_cycle_instance(instance_id, operation_id, reason)">
+Request an asynchronous power cycle on supported bare-metal instances. Check instance health after the operation succeeds.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="instance_id" type="string">LaunchLayer Compute instance ID.</StarlarkParam>
+<StarlarkParam name="operation_id" type="string">Caller-chosen operation ID. Use a new ID for each new operation. Retry a submission with the same instance ID, operation ID, action, and reason.</StarlarkParam>
+<StarlarkParam name="reason" type="string">Non-empty reason for the power cycle.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="operation" type="launchlayer.Operation">Current lifecycle operation state.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
 ## resolve_instance
 
 <StarlarkMember signature="launchlayer.resolve_instance(serial?, machine_id?)">
@@ -85,16 +104,33 @@ Resolve a non-terminated Compute instance in the configured organization by its 
 
 </StarlarkMember>
 
-## submit_operation
+## restart_instance
 
-<StarlarkMember signature="launchlayer.submit_operation(instance_id, operation_id, action, reason?)">
-Submit a lifecycle action. Acceptance starts an asynchronous operation. Use get\_operation to check its outcome.
+<StarlarkMember signature="launchlayer.restart_instance(instance_id, operation_id, reason?)">
+Request an asynchronous restart of a VM or bare-metal instance. Use get\_operation to check the outcome.
 
 <StarlarkParams label="Parameters">
 <StarlarkParam name="instance_id" type="string">LaunchLayer Compute instance ID.</StarlarkParam>
 <StarlarkParam name="operation_id" type="string">Caller-chosen operation ID. Use a new ID for each new operation. Retry a submission with the same instance ID, operation ID, action, and reason.</StarlarkParam>
-<StarlarkParam name="action" type="string">RESTART or POWER\_CYCLE. VMs support RESTART only.</StarlarkParam>
-<StarlarkParam name="reason" type="string" optional>Required for POWER\_CYCLE.</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Reason for the restart.</StarlarkParam>
+</StarlarkParams>
+
+<StarlarkParams label="Returns">
+<StarlarkParam name="operation" type="launchlayer.Operation">Current lifecycle operation state.</StarlarkParam>
+</StarlarkParams>
+
+</StarlarkMember>
+
+## submit_operation
+
+<StarlarkMember signature="launchlayer.submit_operation(instance_id, operation_id, action, reason?)">
+Retired. Only recorded workflows can replay this call. Use restart\_instance or power\_cycle\_instance.
+
+<StarlarkParams label="Parameters">
+<StarlarkParam name="instance_id" type="string">LaunchLayer Compute instance ID.</StarlarkParam>
+<StarlarkParam name="operation_id" type="string">Caller-chosen operation ID. Use a new ID for each new operation. Retry a submission with the same instance ID, operation ID, action, and reason.</StarlarkParam>
+<StarlarkParam name="action" type="string">Recorded lifecycle action.</StarlarkParam>
+<StarlarkParam name="reason" type="string" optional>Recorded reason.</StarlarkParam>
 </StarlarkParams>
 
 <StarlarkParams label="Returns">

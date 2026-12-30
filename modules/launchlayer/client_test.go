@@ -109,7 +109,7 @@ func TestResolveInstanceByHardware(t *testing.T) {
 			wantErr: "multiple LaunchLayer instances",
 		},
 		{
-			name:    "matching hardware outside the profile organization",
+			name:    "matching hardware outside the configured organization",
 			args:    resolveInstanceArgs{Serial: "SN-42"},
 			records: `{"instance_id":"foreign","serial":"SN-42","status":"RUNNING","owner":{"org_id":"other-org"}}`,
 			wantErr: "instance organization does not match",
@@ -129,7 +129,7 @@ func TestResolveInstanceByHardware(t *testing.T) {
 				io.WriteString(w, `{"instances":[`+test.records+`]}`)
 			}))
 			t.Cleanup(server.Close)
-			api := newClient(profileConfig{BaseURL: server.URL, OrgID: "test-org"}, fixedToken("test-token"))
+			api := newClient(ModuleConfig{BaseURL: server.URL, OrgID: "test-org"}, fixedToken("test-token"))
 			got, err := api.resolveInstance(t.Context(), test.args)
 			if test.wantErr != "" {
 				var appErr *temporal.ApplicationError
@@ -207,19 +207,19 @@ func TestComputeLifecycleContractWithSSA(t *testing.T) {
 	t.Cleanup(server.Close)
 	secretPath := filepath.Join(t.TempDir(), "client_secret")
 	w := workertest.NewRecordingWorker()
-	api, err := clientForProfile(profileConfig{
+	api, err := newConfiguredClient(ModuleConfig{
 		BaseURL: server.URL + "/compute/", OrgID: orgID, SSATokenURL: server.URL + "/token",
 		ClientID: clientID, ClientSecretPath: secretPath, Scope: scope,
 	})
 	if err != nil {
 		t.Fatalf("construct module before the worker secret is available: %v", err)
 	}
-	newModule(w, func(context.Context) (*client, error) { return api, nil })
+	newModule(w, api)
 	if writeErr := os.WriteFile(secretPath, []byte(clientSecret+"\n"), 0o600); writeErr != nil {
 		t.Fatal(writeErr)
 	}
 	getInstance := w.Activities["launchlayer/get_instance"].(func(context.Context, instanceArgs) (*Instance, error))
-	submitOperation := w.Activities["launchlayer/submit_operation"].(func(context.Context, submitArgs) (*Operation, error))
+	submitOperation := w.Activities["launchlayer/submit_instance_action"].(func(context.Context, submitArgs) (*Operation, error))
 	getOperation := w.Activities["launchlayer/get_operation"].(func(context.Context, operationArgs) (*Operation, error))
 	ctx := t.Context()
 
@@ -304,7 +304,7 @@ func TestComputeOperationRefusal(t *testing.T) {
 				io.WriteString(w, test.body)
 			}))
 			t.Cleanup(server.Close)
-			api := newClient(profileConfig{BaseURL: server.URL, OrgID: "test-org"}, fixedToken("test-token"))
+			api := newClient(ModuleConfig{BaseURL: server.URL, OrgID: "test-org"}, fixedToken("test-token"))
 			_, err := api.submitOperation(t.Context(), submitArgs{
 				Operation: operationArgs{InstanceID: "instance-123", OperationID: "cycle-001"},
 				Request:   operationRequest{Action: "POWER_CYCLE", Reason: "host unresponsive"},
@@ -354,14 +354,14 @@ func TestSSAExchangeFailures(t *testing.T) {
 				}
 			}
 			w := workertest.NewRecordingWorker()
-			api, err := clientForProfile(profileConfig{
+			api, err := newConfiguredClient(ModuleConfig{
 				BaseURL: server.URL, OrgID: "test-org", SSATokenURL: server.URL + "/token",
 				ClientID: "test-client", ClientSecretPath: secretPath, Scope: "test-scope",
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			newModule(w, func(context.Context) (*client, error) { return api, nil })
+			newModule(w, api)
 			getInstance := w.Activities["launchlayer/get_instance"].(func(context.Context, instanceArgs) (*Instance, error))
 			_, err = getInstance(t.Context(), instanceArgs{InstanceID: "instance-123"})
 			if err == nil || strings.Contains(err.Error(), "private upstream response") {
@@ -382,7 +382,7 @@ func TestSSAExchangeFailures(t *testing.T) {
 }
 
 func TestInvalidOperationDoesNotContactCompute(t *testing.T) {
-	api := newClient(profileConfig{}, nil)
+	api := newClient(ModuleConfig{}, nil)
 	args := operationArgs{InstanceID: "instance-123", OperationID: "restart-001"}
 	for _, test := range []struct {
 		name string

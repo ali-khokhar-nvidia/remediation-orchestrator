@@ -329,6 +329,110 @@
     "Dependencies": null
   },
   {
+    "ModuleName": "launchlayer",
+    "DisplayName": "LaunchLayer",
+    "Description": "Inspect instances and manage lifecycle operations in one LaunchLayer organization",
+    "FieldGroups": [
+      {
+        "Label": "",
+        "Rows": [
+          {
+            "Fields": [
+              {
+                "ID": "launchlayer-base-url",
+                "JSONPath": "base_url",
+                "Label": "Compute API base URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Includes the Compute gateway path before /v1.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "launchlayer-org-id",
+                "JSONPath": "org_id",
+                "Label": "Organization ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Scopes inventory lookups and lifecycle operations.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "launchlayer-ssa-token-url",
+                "JSONPath": "ssa_token_url",
+                "Label": "SSA token URL",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Must be trusted to receive the client credentials.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "launchlayer-client-id",
+                "JSONPath": "client_id",
+                "Label": "SSA client ID",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Identifies the SSA client authorized for this organization.",
+                "Required": true
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "launchlayer-client-secret",
+                "JSONPath": "client_secret",
+                "Label": "Client Secret",
+                "Type": "text",
+                "Placeholder": "e.g. {env:LAUNCHLAYER_CLIENT_SECRET}",
+                "HelpText": "Accepts a secret reference. Leave blank when using a secret file.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "launchlayer-client-secret-path",
+                "JSONPath": "client_secret_path",
+                "Label": "Client Secret Path",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Points to a plain secret file read at each token refresh. Leave blank when using a secret reference.",
+                "Required": false
+              }
+            ]
+          },
+          {
+            "Fields": [
+              {
+                "ID": "launchlayer-scope",
+                "JSONPath": "scope",
+                "Label": "SSA scope",
+                "Type": "text",
+                "Placeholder": "",
+                "HelpText": "Must match the grant assigned to the SSA client.",
+                "Required": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Dependencies": null
+  },
+  {
     "ModuleName": "llm",
     "DisplayName": "LLM",
     "Description": "Chat completions client that scripts and the analysis modules call",

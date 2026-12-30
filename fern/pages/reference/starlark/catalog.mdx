@@ -632,11 +632,11 @@ Inspects compute instances and submits and tracks lifecycle operations. Check th
 #### Prerequisites
 
 - Access to the LaunchLayer Compute API and an authorized SSA client.
-- Operator-managed worker environment settings keyed by NRO tenant UUID.
+- An organization ID and an SSA client secret accessible to the tenant runtime.
 
 #### Setup
 
-- Enable `[modules.launchlayer]` and configure the worker environment. See the [LaunchLayer guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/launchlayer/README.md).
+- Configure the Compute gateway, organization and SSA credentials in `[modules.launchlayer]`. See the [LaunchLayer guide](https://github.com/dsx-ai-factory/remediation-orchestrator/blob/main/modules/launchlayer/README.md).
 
 ### llm
 
