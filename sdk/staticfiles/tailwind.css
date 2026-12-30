@@ -145,9 +145,7 @@ nve-chat-message[color='gray-denim'] {
     --background: var(--nve-ref-color-gray-denim-500);
 }
 
-@plugin "@nvidia/foundations-tailwind-plugin" {
-    log-level: 'silent';
-}
+@plugin './foundations-plugin.js';
 
 @import './themes/solarized.css';
 @import './themes/vscode.css';

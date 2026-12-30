@@ -11,8 +11,6 @@
 @import '@nvidia-elements/styles/typography.css';
 @import '@nvidia-elements/styles/layout.css';
 
-@plugin "@nvidia/foundations-tailwind-plugin" {
-    log-level: 'silent';
-}
+@plugin './foundations-plugin.js';
 
 @source './components';

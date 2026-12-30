@@ -174,6 +174,7 @@ jq(
 npm_package(
     name = "package",
     srcs = [
+        "foundations-plugin.js",
         "frontend.css",
         "frontend-register.ts",
         "frontend-types.d.ts",
@@ -328,6 +329,7 @@ vite_bin.vite_binary(
 filegroup(
     name = "tailwind_css_files",
     srcs = glob(["themes/*.css"]) + [
+        "foundations-plugin.js",
         "maestro-markdown.css",
         "tailwind.css",
         "//:node_modules/@nvidia-elements/styles",
