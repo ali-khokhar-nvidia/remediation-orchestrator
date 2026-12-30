@@ -123,27 +123,24 @@ var changes = []string{
 	"DROP TABLE scripts CASCADE",
 }
 
-func TestRemovedAfterTest(t *testing.T) {
+func TestSandboxed(t *testing.T) {
 	for directory, want := range map[string]bool{
 		"": false,
 		"/home/me/.cache/bazel/1f/sandbox/processwrapper-sandbox/7/execroot/_main/_tmp/2e": true,
 		"/Users/me/.cache/bazel/1f/sandbox/darwin-sandbox/7/execroot/_main/_tmp/2e":        true,
 		"/dev/shm/bazel-sandbox.1f/linux-sandbox/7/execroot/_main/_tmp/2e":                 true,
 		"/home/me/.cache/bazel/1f/execroot/_main/_tmp/2e":                                  false,
-		"/worker/operations/7/_tmp/2e":                                                     true,
+		"/home/me/test_tmpdir/_tmp/2e":                                                     false,
 	} {
-		if got := removedAfterTest(directory); got != want {
-			t.Errorf("removedAfterTest(%q) = %v", directory, got)
+		if got := sandboxed.MatchString(directory); got != want {
+			t.Errorf("sandboxed matches %q: %v", directory, got)
 		}
 	}
 }
 
 // Bazel keeps the files of a test that runs without a sandbox.
 func TestDatabaseIsRemovedWithoutSandbox(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "execroot", "_main", "_tmp")
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	directory := t.TempDir()
 	t.Setenv("TEST_TMPDIR", directory)
 	for name, start := range map[string]func(*testing.T) *TestPG{"migrated": NewTestPostgres, "empty": newTestPostgresEmpty} {
 		t.Run(name, func(t *testing.T) {
@@ -163,7 +160,7 @@ func TestDatabaseIsRemovedWithoutSandbox(t *testing.T) {
 
 func skipWithoutReuse(t *testing.T) {
 	t.Helper()
-	if !removedAfterTest(os.Getenv("TEST_TMPDIR")) {
+	if !sandboxed.MatchString(os.Getenv("TEST_TMPDIR")) {
 		t.Skip("databases are only reused in Bazel's sandbox")
 	}
 }

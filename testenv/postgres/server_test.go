@@ -4,6 +4,7 @@
 package postgres
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,7 @@ const writeReadyFile = `printf '1\n\n\n\n\n\n\nready   \n' > "$DATA/postmaster.p
 func TestServerDoesNotWaitForPgCtl(t *testing.T) {
 	s := fakeServer(t, `case $1 in start) `+writeReadyFile+`;; stop) rm "$DATA/postmaster.pid";; esac; exec sleep 60`)
 	began := time.Now()
-	if err := s.startOn(1); err != nil {
+	if err := s.startOn(0); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.stop("immediate"); err != nil {
@@ -29,8 +30,25 @@ func TestServerDoesNotWaitForPgCtl(t *testing.T) {
 
 func TestServerWaitsUntilReady(t *testing.T) {
 	s := fakeServer(t, `printf '1\n\n\n\n\n\n\nstarting\n' > "$DATA/postmaster.pid"; sleep 0.3; echo no space left >&2; exit 1`)
-	if err := s.startOn(1); err == nil || !strings.Contains(err.Error(), "no space left") {
+	if err := s.startOn(0); err == nil || !strings.Contains(err.Error(), "no space left") {
 		t.Errorf("startOn error = %v, want the server's own message", err)
+	}
+}
+
+// PostgreSQL would start on the IPv6 address alone, and get connections that
+// are meant for the other program.
+func TestServerLeavesPortOfOtherProgramAlone(t *testing.T) {
+	other, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	s := fakeServer(t, writeReadyFile)
+	if err = s.startOn(other.Addr().(*net.TCPAddr).Port); err == nil {
+		t.Error("startOn succeeded")
+	}
+	if s.hasPIDFile() {
+		t.Error("the server started")
 	}
 }
 
@@ -38,7 +56,7 @@ func TestServerStopReportsWhatPgCtlReports(t *testing.T) {
 	for name, prepare := range map[string]string{"server exited": "true", "server was killed": writeReadyFile} {
 		t.Run(name, func(t *testing.T) {
 			s := fakeServer(t, `case $1 in start) `+prepare+`;; stop) echo no such process >&2; exit 1;; esac`)
-			if err := s.startOn(1); err != nil {
+			if err := s.startOn(0); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.stop("immediate"); err == nil || !strings.Contains(err.Error(), "no such process") {
@@ -52,7 +70,7 @@ func TestServerLogKeepsServerAndPgCtlMessages(t *testing.T) {
 	// The server keeps the log open that pg_ctl got when it started it.
 	s := fakeServer(t, `case $1 in start) (while [ ! -e "$DATA/crash" ]; do sleep 0.01; done; echo out of memory; rm "$DATA/crash") & ;;
 stop) echo stopping; touch "$DATA/crash"; while [ -e "$DATA/crash" ]; do sleep 0.01; done; echo no such process; exit 1;; esac`)
-	if err := s.startOn(1); err != nil {
+	if err := s.startOn(0); err != nil {
 		t.Fatal(err)
 	}
 	err := s.stop("immediate")

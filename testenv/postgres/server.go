@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,7 +38,7 @@ func (s *server) start(ctx context.Context) (string, error) {
 		url = fmt.Sprintf("postgresql://postgres:postgres@localhost:%d/postgres", port)
 		err := s.startOn(port)
 		if err == nil {
-			// Another program can have the port on one of localhost's addresses.
+			// Another program can have the port on localhost's IPv6 address.
 			err = ping(url)
 		}
 		if err != nil && s.hasPIDFile() {
@@ -50,13 +51,22 @@ func (s *server) start(ctx context.Context) (string, error) {
 }
 
 func (s *server) startOn(port int) error {
+	// PostgreSQL also starts if it only gets localhost's IPv6 address. As in
+	// embedded-postgres, this fails if another program has the IPv4 one.
+	listener, err := net.Listen("tcp", net.JoinHostPort("localhost", strconv.Itoa(port)))
+	if err != nil {
+		return err
+	}
+	if err = listener.Close(); err != nil {
+		return err
+	}
 	options := []string{"-p", strconv.Itoa(port)}
 	for name, value := range serverParameters {
 		options = append(options, "-c", name+"="+value)
 	}
 	// The last server can still write to its log after it removed its PID file.
 	log := s.data + ".log"
-	if err := os.Remove(log); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err = os.Remove(log); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	output, err := os.OpenFile(log, os.O_CREATE|os.O_EXCL|os.O_APPEND|os.O_WRONLY, 0o600)

@@ -7,8 +7,7 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
-	"strings"
+	"regexp"
 	"sync"
 	"testing"
 
@@ -63,7 +62,7 @@ func newTestPostgresInternal(t *testing.T, useCached bool) *TestPG {
 		t.Fatal(err)
 	}
 	start := func(ctx context.Context) (*TestPG, error) { return postgres.Start(ctx, cfg) }
-	if removedAfterTest(cfg.TempDir) {
+	if sandboxed.MatchString(cfg.TempDir) {
 		databases := empty
 		if cfg.TemplatePath != "" {
 			databases = migrated
@@ -86,13 +85,10 @@ func newTestPostgresInternal(t *testing.T, useCached bool) *TestPG {
 	return pg
 }
 
-// removedAfterTest reports whether Bazel removes a test's TEST_TMPDIR, which is
-// where reused databases stay. Without a sandbox, such as with bazel run, the
-// folder is in Bazel's own execroot, which it keeps.
-func removedAfterTest(directory string) bool {
-	parent, _, local := strings.Cut(directory, "/execroot/")
-	return directory != "" && (!local || strings.HasSuffix(filepath.Dir(parent), "-sandbox"))
-}
+// sandboxed matches a TEST_TMPDIR in Bazel's sandbox, which Bazel removes after
+// the test. Reused databases stay there until then. Without a sandbox, such as
+// with bazel run, Bazel keeps the folder.
+var sandboxed = regexp.MustCompile(`-sandbox/\d+/execroot/[^/]+/_tmp/[^/]+$`)
 
 // PostgresConfig confines Bazel asset lookup to the Go-test adapter.
 func PostgresConfig(useCached bool) (postgres.Config, error) {
