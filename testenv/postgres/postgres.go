@@ -16,8 +16,6 @@ import (
 	"time"
 
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
-
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/freeport"
 )
 
 // serverParameters suit databases that are discarded after the test.
@@ -105,7 +103,7 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 		}
 	}
 	cleanupFailed := false
-	startErr := freeport.Find(func(port int) error {
+	startErr := findPort(func(port int) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -136,7 +134,7 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 		}
 		instance.ConnectionURL = c.GetConnectionURL()
 		return nil
-	}, freeport.RetryIf(func(error) bool { return !cleanupFailed && ctx.Err() == nil }))
+	}, func() bool { return !cleanupFailed && ctx.Err() == nil })
 	if startErr != nil {
 		return nil, fmt.Errorf("start PostgreSQL: %w", startErr)
 	}

@@ -31,7 +31,7 @@ type server struct {
 // unless its PID file still exists.
 func (s *server) start(ctx context.Context) (string, error) {
 	var url string
-	err := freeport.Find(func(port int) error {
+	err := findPort(func(port int) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -46,8 +46,24 @@ func (s *server) start(ctx context.Context) (string, error) {
 		}
 		return err
 		// Do not retry while an earlier attempt might still own a live server.
-	}, freeport.RetryIf(func(error) bool { return !s.hasPIDFile() && ctx.Err() == nil }))
+	}, func() bool { return !s.hasPIDFile() && ctx.Err() == nil })
 	return url, err
+}
+
+// findPort calls start with other ports while it fails and again allows it.
+//
+// Every server needs a shared memory segment, and macOS has only 32 for all
+// programs. If they are in use, it waits until another test's server stops.
+func findPort(start func(port int) error, again func() bool) error {
+	noSegment := func(err error) bool {
+		return err != nil && strings.Contains(err.Error(), "could not create shared memory segment: No space left on device")
+	}
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(100 * time.Millisecond) {
+		err := freeport.Find(start, freeport.RetryIf(func(err error) bool { return !noSegment(err) && again() }))
+		if !noSegment(err) || !again() || time.Now().After(deadline) {
+			return err
+		}
+	}
 }
 
 func (s *server) startOn(port int) error {

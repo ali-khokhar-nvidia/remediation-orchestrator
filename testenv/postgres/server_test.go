@@ -4,6 +4,7 @@
 package postgres
 
 import (
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -105,6 +106,26 @@ func TestServerStartsOnOtherPortOnlyAfterItStopped(t *testing.T) {
 				t.Errorf("started %d times", got)
 			}
 		})
+	}
+}
+
+func TestFindPortWaitsForSharedMemory(t *testing.T) {
+	s := fakeServer(t, `echo x >> "$DATA.starts"
+if [ "$(wc -l < "$DATA.starts")" -gt 7 ]; then `+writeReadyFile+`; exit; fi
+echo 'FATAL:  could not create shared memory segment: No space left on device' >&2; exit 1`)
+	if err := findPort(s.startOn, func() bool { return true }); err != nil {
+		t.Errorf("findPort gave up: %v", err)
+	}
+}
+
+func TestFindPortStopsWaiting(t *testing.T) {
+	attempts := 0
+	err := findPort(func(int) error {
+		attempts++
+		return errors.New("could not create shared memory segment: No space left on device")
+	}, func() bool { return attempts < 7 })
+	if err == nil || attempts != 7 {
+		t.Errorf("findPort = %v after %d attempts, want an error after 7", err, attempts)
 	}
 }
 
