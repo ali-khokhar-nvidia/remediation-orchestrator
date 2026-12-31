@@ -4,6 +4,7 @@
 package postgres
 
 import (
+	"context"
 	"errors"
 	"net"
 	"os"
@@ -132,14 +133,16 @@ func TestFindPortStopsWaiting(t *testing.T) {
 
 func TestFindPortWaitsInVainOnlyOnce(t *testing.T) {
 	t.Cleanup(func() { gaveUp.Store(false) })
+	shortage := errors.New("could not create shared memory segment: No space left on device")
 	synctest.Test(t, func(t *testing.T) {
-		for _, want := range []time.Duration{30 * time.Second, 0} {
+		for i, start := range []struct {
+			result error
+			wait   time.Duration
+		}{{shortage, 10 * time.Second}, {shortage, time.Second}, {context.Canceled, 0}, {shortage, time.Second}, {nil, 0}, {shortage, 10 * time.Second}} {
 			began := time.Now()
-			err := findPort(func(int) error {
-				return errors.New("could not create shared memory segment: No space left on device")
-			}, func() bool { return true })
-			if waited := time.Since(began).Round(time.Second); err == nil || waited != want {
-				t.Errorf("findPort = %v after %v, want an error after %v", err, waited, want)
+			err := findPort(func(int) error { return start.result }, func() bool { return !errors.Is(start.result, context.Canceled) })
+			if waited := time.Since(began).Truncate(time.Second); !errors.Is(err, start.result) || waited != start.wait {
+				t.Errorf("start %d: findPort = %v after %v, want %v after %v", i+1, err, waited, start.result, start.wait)
 			}
 		}
 	})
