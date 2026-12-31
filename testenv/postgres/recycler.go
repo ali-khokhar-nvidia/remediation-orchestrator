@@ -20,22 +20,17 @@ import (
 //
 // The directories stay in the configured TempDir, which the caller removes.
 type Recycler struct {
-	config   Config
-	template func() (string, error) // what new directories copy
+	config Config
+
+	copying  sync.Mutex
+	template string // what new directories copy, empty until it exists
 
 	mu   sync.Mutex
 	idle []*dataDirectory
 }
 
 // NewRecycler requires a TemplatePath and a TempDir.
-func NewRecycler(cfg Config) *Recycler {
-	return &Recycler{
-		config: cfg,
-		template: sync.OnceValues(func() (string, error) {
-			return cloneableTemplate(cfg.TemplatePath, cfg.TempDir)
-		}),
-	}
-}
+func NewRecycler(cfg Config) *Recycler { return &Recycler{config: cfg} }
 
 // Start returns a database equal to the template. The caller owns Close and must
 // close database clients first.
@@ -90,7 +85,7 @@ func (r *Recycler) take() (*dataDirectory, error) {
 		return data, nil
 	}
 	r.mu.Unlock()
-	template, err := r.template()
+	template, err := r.cloneableTemplate()
 	if err != nil {
 		return nil, err
 	}
@@ -103,6 +98,16 @@ func (r *Recycler) take() (*dataDirectory, error) {
 		return nil, errors.Join(err, os.RemoveAll(directory))
 	}
 	return data, nil
+}
+
+func (r *Recycler) cloneableTemplate() (string, error) {
+	r.copying.Lock()
+	defer r.copying.Unlock()
+	var err error
+	if r.template == "" {
+		r.template, err = cloneableTemplate(r.config.TemplatePath, r.config.TempDir)
+	}
+	return r.template, err
 }
 
 // dataDirectory is a copy of a template that can be made equal to it again.

@@ -93,6 +93,27 @@ func TestDataDirectoryRestoreKeepsUnchangedFiles(t *testing.T) {
 	}
 }
 
+func TestRecyclerRetriesFailedCopy(t *testing.T) {
+	root := t.TempDir()
+	cfg := Config{TemplatePath: filepath.Join(root, "template"), TempDir: filepath.Join(root, "databases")}
+	if err := os.Mkdir(cfg.TempDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	recycler := NewRecycler(cfg)
+	if _, err := recycler.take(); err == nil {
+		t.Fatal("copied a missing template")
+	}
+	if left, err := os.ReadDir(cfg.TempDir); err != nil || len(left) != 0 {
+		t.Errorf("the failed copy left %v, %v", left, err)
+	}
+	if err := os.CopyFS(cfg.TemplatePath, os.DirFS(templates(t)["Bazel"])); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recycler.take(); err != nil {
+		t.Errorf("the next copy also failed: %v", err)
+	}
+}
+
 func TestCloseRetriesFailedRecycling(t *testing.T) {
 	failure := errors.New("disk full")
 	calls := 0

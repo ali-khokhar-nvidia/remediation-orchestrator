@@ -22,7 +22,7 @@ func cloneableTemplate(template, directory string) (string, error) {
 	// Clones keep the modification times that newDataDirectory sets.
 	data, err := newDataDirectory(template, filepath.Join(parent, "data"), copyTemplate)
 	if err != nil {
-		return "", err
+		return "", errors.Join(err, os.RemoveAll(parent))
 	}
 	return data.path, nil
 }
