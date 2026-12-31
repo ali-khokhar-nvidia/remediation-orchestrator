@@ -138,6 +138,10 @@ func newDataDirectory(template, path string, create func(template, path string) 
 		if err != nil {
 			return err
 		}
+		// pg_ctl stop would signal the process named by the template.
+		if name == "postmaster.pid" {
+			return errors.New("PostgreSQL template contains postmaster.pid")
+		}
 		return data.record(name)
 	})
 }

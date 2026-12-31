@@ -194,8 +194,12 @@ func stopDatabase(pg *embeddedpostgres.EmbeddedPostgres, binariesPath, databaseP
 	if !errors.Is(err, embeddedpostgres.ErrServerNotStarted) {
 		return err
 	}
-	// A startup failure can occur after pg_ctl launches the server but before
-	// embedded-postgres records it as started. Never remove a live data directory.
+	return stopAfterFailedStart(binariesPath, databasePath)
+}
+
+// A start can fail after pg_ctl launches the server. Cleanup needs its own
+// deadline because the caller's context may already have expired.
+func stopAfterFailedStart(binariesPath, databasePath string) error {
 	if _, statErr := os.Stat(filepath.Join(databasePath, "postmaster.pid")); errors.Is(statErr, os.ErrNotExist) {
 		return nil
 	} else if statErr != nil {

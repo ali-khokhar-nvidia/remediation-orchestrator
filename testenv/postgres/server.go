@@ -31,7 +31,7 @@ type server struct {
 // unless its PID file still exists.
 func (r *Recycler) startServer(ctx context.Context, s *server) (string, error) {
 	var url string
-	err := r.findPort(func(port int) error {
+	err := r.findPort(ctx, func(port int) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -41,13 +41,13 @@ func (r *Recycler) startServer(ctx context.Context, s *server) (string, error) {
 			// Another program can have the port on localhost's IPv6 address.
 			err = ping(url)
 		}
-		if err != nil && s.hasPIDFile() {
-			err = errors.Join(err, s.stop("immediate"))
+		if err != nil {
+			return errors.Join(err, stopAfterFailedStart(s.binaries, s.data))
 		}
-		return err
+		return nil
 	}, func() bool {
 		// An earlier attempt might still own a live server.
-		return !s.hasPIDFile() && ctx.Err() == nil
+		return !s.hasPIDFile()
 	})
 	return url, err
 }
@@ -55,12 +55,14 @@ func (r *Recycler) startServer(ctx context.Context, s *server) (string, error) {
 // Each server needs a shared memory segment and macOS only has 32. After a
 // full wait, repeating it for every test can exhaust the whole target's timeout.
 // Use the usual port retries until a server starts and proves capacity is back.
-func (r *Recycler) findPort(start func(port int) error, again func() bool) error {
+func (r *Recycler) findPort(ctx context.Context, start func(port int) error, again func() bool) error {
 	noSegment := func(err error) bool {
 		return err != nil && strings.Contains(err.Error(), "could not create shared memory segment: No space left on device")
 	}
 	wait := !r.memoryExhausted.Load()
-	retry := freeport.RetryIf(func(err error) bool { return (!wait || !noSegment(err)) && again() })
+	retry := freeport.RetryIf(func(err error) bool {
+		return ctx.Err() == nil && (!wait || !noSegment(err)) && again()
+	})
 	var shortage error
 	for deadline := time.Now().Add(30 * time.Second); ; {
 		err := freeport.Find(start, retry)
@@ -76,7 +78,11 @@ func (r *Recycler) findPort(start func(port int) error, again func() bool) error
 			return err
 		}
 		shortage = err
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return errors.Join(err, ctx.Err())
+		case <-time.After(100 * time.Millisecond):
+		}
 		if !again() {
 			return err
 		}

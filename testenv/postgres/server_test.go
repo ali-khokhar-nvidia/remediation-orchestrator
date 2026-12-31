@@ -87,6 +87,39 @@ stop) echo stopping; touch "$DATA/crash"; while [ -e "$DATA/crash" ]; do sleep 0
 	}
 }
 
+func TestRecyclerRejectsTemplateWithPIDFile(t *testing.T) {
+	s := fakeServer(t, `echo "$1" >> "$0.called"; exit 1`)
+	template := templates(t)["PostgreSQL"]
+	pid := filepath.Join(template, "postmaster.pid")
+	if err := os.WriteFile(pid, []byte("99999999\n\n1\n\n\n\n\nready\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{BinariesPath: s.binaries, TemplatePath: template, TempDir: t.TempDir()}
+	if _, err := NewRecycler(cfg).Start(t.Context()); err == nil || !strings.Contains(err.Error(), "postmaster.pid") {
+		t.Errorf("Start error = %v, want rejection of postmaster.pid", err)
+	}
+	if calls, err := os.ReadFile(filepath.Join(s.binaries, "bin", "pg_ctl.called")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("pg_ctl calls = %q (%v), want none", calls, err)
+	}
+}
+
+func TestServerLimitsCleanupAfterFailedStart(t *testing.T) {
+	s := fakeServer(t, `case "$1" in
+start) echo 99999999 > "$DATA/postmaster.pid"; exit 1 ;;
+stop) echo "$@" > "$DATA.stop"; exit 1 ;;
+esac`)
+	if _, err := new(Recycler).startServer(t.Context(), s); err == nil {
+		t.Fatal("start succeeded")
+	}
+	args, err := os.ReadFile(s.data + ".stop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(args), "-t 5 ") || !strings.Contains(string(args), "-m immediate ") {
+		t.Errorf("pg_ctl %s, want immediate stop with a five-second timeout", args)
+	}
+}
+
 func TestServerStartsOnOtherPortOnlyAfterItStopped(t *testing.T) {
 	for name, test := range map[string]struct {
 		script string
@@ -115,7 +148,7 @@ func TestFindPortWaitsForSharedMemory(t *testing.T) {
 	s := fakeServer(t, `echo x >> "$DATA.starts"
 if [ "$(wc -l < "$DATA.starts")" -gt 7 ]; then `+writeReadyFile+`; exit; fi
 echo 'FATAL:  could not create shared memory segment: No space left on device' >&2; exit 1`)
-	if err := new(Recycler).findPort(s.startOn, func() bool { return true }); err != nil {
+	if err := new(Recycler).findPort(t.Context(), s.startOn, func() bool { return true }); err != nil {
 		t.Errorf("findPort gave up: %v", err)
 	}
 }
@@ -126,7 +159,7 @@ func TestFindPortCanceledOnRetry(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		attempts := 0
-		err := new(Recycler).findPort(func(int) error {
+		err := new(Recycler).findPort(ctx, func(int) error {
 			attempts++
 			if attempts == 1 {
 				return shortage
@@ -134,7 +167,7 @@ func TestFindPortCanceledOnRetry(t *testing.T) {
 			// Cancellation can arrive after the retry check, before the next start.
 			cancel()
 			return ctx.Err()
-		}, func() bool { return ctx.Err() == nil })
+		}, func() bool { return true })
 		if !errors.Is(err, shortage) || !errors.Is(err, context.Canceled) {
 			t.Errorf("findPort = %v, want the shared memory error and cancellation", err)
 		}
@@ -150,24 +183,28 @@ func TestFindPortStopsWaiting(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), limit)
 			defer cancel()
 			began := time.Now()
-			err := r.findPort(func(int) error {
+			err := r.findPort(ctx, func(int) error {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
 				return shortage
-			}, func() bool { return ctx.Err() == nil })
-			if waited := time.Since(began).Truncate(time.Second); !errors.Is(err, shortage) || waited != want {
+			}, func() bool { return true })
+			if ctx.Err() != nil && !errors.Is(err, ctx.Err()) {
+				t.Errorf("findPort = %v, want context error %v too", err, ctx.Err())
+			}
+			if waited := time.Since(began); !errors.Is(err, shortage) || waited != want {
 				t.Errorf("findPort = %v after %v, want %v after %v", err, waited, shortage, want)
 			}
 		}
 		// Only a full wait should affect the next test.
+		checkWait(50*time.Millisecond, 50*time.Millisecond)
 		checkWait(5*time.Second, 5*time.Second)
 		checkWait(time.Hour, 30*time.Second)
 		checkWait(time.Hour, 0)
 
 		// The usual quick retries can still succeed and restore the wait.
 		attempts := 0
-		err := r.findPort(func(int) error {
+		err := r.findPort(t.Context(), func(int) error {
 			attempts++
 			if attempts == 1 {
 				return shortage
