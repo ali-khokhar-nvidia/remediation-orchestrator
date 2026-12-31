@@ -196,6 +196,9 @@ func TestNewMaestroTestDBReusesDirectory(t *testing.T) {
 // Whatever makes the database and starts the server, tests must not be able to
 // tell the difference.
 func TestReusedDatabaseHasSameSettings(t *testing.T) {
+	// As in Bazel's tests, also with "bazel run". Some settings depend on them.
+	t.Setenv("TZ", "UTC")
+	t.Setenv("LC_ALL", "C")
 	for name, start := range map[string]func(*testing.T) *TestPG{"migrated": NewTestPostgres, "empty": newTestPostgresEmpty} {
 		t.Run(name, func(t *testing.T) {
 			cfg, err := PostgresConfig(name == "migrated")
