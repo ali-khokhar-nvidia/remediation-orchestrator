@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -27,6 +28,8 @@ type Recycler struct {
 
 	mu   sync.Mutex
 	idle []*dataDirectory
+
+	memoryExhausted atomic.Bool
 }
 
 // NewRecycler requires a TemplatePath and a TempDir.
@@ -44,7 +47,7 @@ func (r *Recycler) Start(ctx context.Context) (*Instance, error) {
 	}
 	directory := filepath.Dir(data.path)
 	running := &server{binaries: r.config.BinariesPath, data: data.path}
-	url, err := running.start(ctx)
+	url, err := r.startServer(ctx, running)
 	if err != nil {
 		err = fmt.Errorf("start PostgreSQL: %w", err)
 		if running.hasPIDFile() { // never remove the data of a live server

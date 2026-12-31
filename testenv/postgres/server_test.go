@@ -97,7 +97,7 @@ func TestServerStartsOnOtherPortOnlyAfterItStopped(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := fakeServer(t, test.script)
-			if _, err := s.start(t.Context()); err == nil {
+			if _, err := new(Recycler).startServer(t.Context(), s); err == nil {
 				t.Fatal("start succeeded")
 			}
 			starts, err := os.ReadFile(s.data + ".starts")
@@ -115,29 +115,69 @@ func TestFindPortWaitsForSharedMemory(t *testing.T) {
 	s := fakeServer(t, `echo x >> "$DATA.starts"
 if [ "$(wc -l < "$DATA.starts")" -gt 7 ]; then `+writeReadyFile+`; exit; fi
 echo 'FATAL:  could not create shared memory segment: No space left on device' >&2; exit 1`)
-	if err := findPort(s.startOn, func() bool { return true }); err != nil {
+	if err := new(Recycler).findPort(s.startOn, func() bool { return true }); err != nil {
 		t.Errorf("findPort gave up: %v", err)
 	}
+}
+
+func TestFindPortCanceledOnRetry(t *testing.T) {
+	shortage := errors.New("could not create shared memory segment: No space left on device")
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		attempts := 0
+		err := new(Recycler).findPort(func(int) error {
+			attempts++
+			if attempts == 1 {
+				return shortage
+			}
+			// Cancellation can arrive after the retry check, before the next start.
+			cancel()
+			return ctx.Err()
+		}, func() bool { return ctx.Err() == nil })
+		if !errors.Is(err, shortage) || !errors.Is(err, context.Canceled) {
+			t.Errorf("findPort = %v, want the shared memory error and cancellation", err)
+		}
+	})
 }
 
 func TestFindPortStopsWaiting(t *testing.T) {
 	shortage := errors.New("could not create shared memory segment: No space left on device")
 	synctest.Test(t, func(t *testing.T) {
-		for _, limit := range []time.Duration{time.Hour, 5 * time.Second, time.Hour} {
+		var r Recycler
+		checkWait := func(limit, want time.Duration) {
+			t.Helper()
 			ctx, cancel := context.WithTimeout(t.Context(), limit)
 			defer cancel()
 			began := time.Now()
-			err := findPort(func(int) error {
+			err := r.findPort(func(int) error {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
 				return shortage
 			}, func() bool { return ctx.Err() == nil })
-			want := min(limit, 30*time.Second)
 			if waited := time.Since(began).Truncate(time.Second); !errors.Is(err, shortage) || waited != want {
 				t.Errorf("findPort = %v after %v, want %v after %v", err, waited, shortage, want)
 			}
 		}
+		// Only a full wait should affect the next test.
+		checkWait(5*time.Second, 5*time.Second)
+		checkWait(time.Hour, 30*time.Second)
+		checkWait(time.Hour, 0)
+
+		// The usual quick retries can still succeed and restore the wait.
+		attempts := 0
+		err := r.findPort(func(int) error {
+			attempts++
+			if attempts == 1 {
+				return shortage
+			}
+			return nil
+		}, func() bool { return true })
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkWait(time.Hour, 30*time.Second)
 	})
 }
 

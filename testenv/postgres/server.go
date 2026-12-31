@@ -27,11 +27,11 @@ type server struct {
 	data     string
 }
 
-// start returns the URL of the database. If it fails, the server has stopped
+// startServer returns the URL of the database. If it fails, the server has stopped
 // unless its PID file still exists.
-func (s *server) start(ctx context.Context) (string, error) {
+func (r *Recycler) startServer(ctx context.Context, s *server) (string, error) {
 	var url string
-	err := findPort(func(port int) error {
+	err := r.findPort(func(port int) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -52,22 +52,36 @@ func (s *server) start(ctx context.Context) (string, error) {
 	return url, err
 }
 
-// findPort calls start with other ports while it fails and again allows it.
-//
-// Every server needs a shared memory segment, and macOS has only 32 for all
-// programs. If they are in use, it waits until another test's server stops, but
-// not longer than tests that have a minute can afford.
-func findPort(start func(port int) error, again func() bool) error {
+// Each server needs a shared memory segment and macOS only has 32. After a
+// full wait, repeating it for every test can exhaust the whole target's timeout.
+// Use the usual port retries until a server starts and proves capacity is back.
+func (r *Recycler) findPort(start func(port int) error, again func() bool) error {
 	noSegment := func(err error) bool {
 		return err != nil && strings.Contains(err.Error(), "could not create shared memory segment: No space left on device")
 	}
+	wait := !r.memoryExhausted.Load()
+	retry := freeport.RetryIf(func(err error) bool { return (!wait || !noSegment(err)) && again() })
+	var shortage error
 	for deadline := time.Now().Add(30 * time.Second); ; {
-		err := freeport.Find(start, freeport.RetryIf(func(err error) bool { return !noSegment(err) && again() }))
-		if !noSegment(err) {
+		err := freeport.Find(start, retry)
+		if err == nil {
+			r.memoryExhausted.Store(false)
+			return nil
+		}
+		// Cancellation can arrive between the retry check and the next start.
+		if shortage != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+			return errors.Join(err, shortage)
+		}
+		if !wait || !noSegment(err) {
 			return err
 		}
+		shortage = err
 		time.Sleep(100 * time.Millisecond)
-		if !again() || !time.Now().Before(deadline) {
+		if !again() {
+			return err
+		}
+		if !time.Now().Before(deadline) {
+			r.memoryExhausted.Store(true)
 			return err
 		}
 	}
