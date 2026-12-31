@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -52,6 +53,10 @@ func (s *server) start(ctx context.Context) (string, error) {
 	return url, err
 }
 
+// gaveUp is set once a start waited in vain for shared memory. Later ones don't
+// wait, or a test process with many databases would run out of time.
+var gaveUp atomic.Bool
+
 // findPort calls start with other ports while it fails and again allows it.
 //
 // Every server needs a shared memory segment, and macOS has only 32 for all
@@ -61,9 +66,17 @@ func findPort(start func(port int) error, again func() bool) error {
 	noSegment := func(err error) bool {
 		return err != nil && strings.Contains(err.Error(), "could not create shared memory segment: No space left on device")
 	}
-	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+	wait := 30 * time.Second
+	if gaveUp.Load() {
+		wait = 0
+	}
+	for deadline := time.Now().Add(wait); ; time.Sleep(100 * time.Millisecond) {
 		err := freeport.Find(start, freeport.RetryIf(func(err error) bool { return !noSegment(err) && again() }))
-		if !noSegment(err) || !again() || time.Now().After(deadline) {
+		if !noSegment(err) || !again() {
+			return err
+		}
+		if time.Now().After(deadline) {
+			gaveUp.Store(true)
 			return err
 		}
 	}

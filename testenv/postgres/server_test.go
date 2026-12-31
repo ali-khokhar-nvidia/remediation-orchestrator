@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -127,6 +128,21 @@ func TestFindPortStopsWaiting(t *testing.T) {
 	if err == nil || attempts != 7 {
 		t.Errorf("findPort = %v after %d attempts, want an error after 7", err, attempts)
 	}
+}
+
+func TestFindPortWaitsInVainOnlyOnce(t *testing.T) {
+	t.Cleanup(func() { gaveUp.Store(false) })
+	synctest.Test(t, func(t *testing.T) {
+		for _, want := range []time.Duration{30 * time.Second, 0} {
+			began := time.Now()
+			err := findPort(func(int) error {
+				return errors.New("could not create shared memory segment: No space left on device")
+			}, func() bool { return true })
+			if waited := time.Since(began).Round(time.Second); err == nil || waited != want {
+				t.Errorf("findPort = %v after %v, want an error after %v", err, waited, want)
+			}
+		}
+	})
 }
 
 // fakeServer has a pg_ctl that runs script, which finds the data directory in DATA.

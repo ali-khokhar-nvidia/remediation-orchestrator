@@ -11,13 +11,11 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
-	"syscall"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -281,6 +279,7 @@ func useAndClose(t *testing.T, recycler *postgres.Recycler) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer conn.Close(t.Context())
 	for _, statement := range slices.Concat(changes, []string{"CHECKPOINT", "VACUUM FULL", "UPDATE leftover SET repeat = 'y'"}) {
 		if _, err = conn.Exec(t.Context(), statement); err != nil {
 			t.Fatalf("%s: %v", statement, err)
@@ -327,23 +326,10 @@ func TestCloseReportsServerThatDied(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = died.Close() }) // if the test fails before it dies
 	directory := dataDirectory(t, died)
-	pidFile := filepath.Join(directory, "postmaster.pid")
-	content, err := os.ReadFile(pidFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	line, _, _ := strings.Cut(string(content), "\n")
-	pid, err := strconv.Atoi(line)
-	if err != nil {
-		t.Fatal(err)
-	}
 	// SIGKILL would leave shared memory behind on macOS.
-	if err = syscall.Kill(pid, syscall.SIGQUIT); err != nil {
-		t.Fatal(err)
-	}
-	for err == nil {
-		time.Sleep(5 * time.Millisecond)
-		_, err = os.Stat(pidFile)
+	kill := exec.Command(filepath.Join(cfg.BinariesPath, "bin", "pg_ctl"), "stop", "-w", "-m", "immediate", "-D", directory)
+	if output, killErr := kill.CombinedOutput(); killErr != nil {
+		t.Fatalf("%v: %s", killErr, output)
 	}
 	if err = died.Close(); err == nil {
 		t.Error("Close succeeded")
@@ -459,6 +445,10 @@ func TestStoppedDatabaseIsTemplate(t *testing.T) {
 	if cfg.TemplatePath, err = stopped.Stop(); err != nil {
 		t.Fatal(err)
 	}
+	// initdb sets this limit if it finds no shared memory to try higher ones.
+	if err = os.WriteFile(filepath.Join(cfg.TemplatePath, "postgresql.auto.conf"), []byte("max_connections = 20\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	started, err := postgres.Start(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -474,6 +464,9 @@ func TestStoppedDatabaseIsTemplate(t *testing.T) {
 	defer conn.Close(t.Context())
 	if _, err = conn.Exec(t.Context(), "SELECT FROM last_change"); err != nil {
 		t.Errorf("the copy lacks the last change before Stop: %v", err)
+	}
+	if got, want := settings(t, started)["max_connections"], "100 from command line"; got != want {
+		t.Errorf("max_connections = %s, want %s", got, want)
 	}
 }
 

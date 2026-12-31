@@ -24,6 +24,9 @@ var serverParameters = map[string]string{
 	"work_mem":             "64MB",
 	"maintenance_work_mem": "128MB",
 
+	// initdb picks a lower limit if it finds no shared memory to try this one
+	"max_connections": "100",
+
 	// durability off
 	"fsync":              "off",
 	"synchronous_commit": "off",
