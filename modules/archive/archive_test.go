@@ -5,6 +5,8 @@ package archive
 
 import (
 	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 	"sync"
 	"testing"
 	"testing/iotest"
+	"testing/synctest"
 	"time"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
@@ -121,7 +124,7 @@ func createArchive(name string, files map[string]*scriptrt.File) (*archiveCreato
 	}
 
 	// Create a file reference to the archive
-	archiveFile, err := ac.toFile(nil)
+	archiveFile, err := ac.toFile(time.Time{})
 	if err != nil {
 		return ac, nil, err
 	}
@@ -381,7 +384,7 @@ func TestErrorHandling(t *testing.T) {
 		}
 
 		// Finalizing an empty archive should fail
-		_, err := ac.toFile(nil)
+		_, err := ac.toFile(time.Time{})
 		if err == nil {
 			t.Error("toFile() succeeded with empty archive, expected an error")
 		}
@@ -462,7 +465,7 @@ func TestErrorHandling(t *testing.T) {
 
 		// Try to stream the failing file
 		acs := &ArchiveCreatorSource{}
-		err := acs.streamFileToTar(ctx, tw, "failing.txt", failingFile)
+		err := acs.streamFileToTar(ctx, tw, "failing.txt", failingFile, time.Time{})
 
 		// Should return an error
 		if err == nil {
@@ -499,6 +502,57 @@ func TestFilepathMatch(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestArchiveBytesStableAcrossReads(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		creator := &archiveCreator{
+			name: "inner.tar.gz",
+			files: map[string]*scriptrt.File{
+				"dir/file.txt": scriptrt.NewFile("file.txt", "mock_source", "file"),
+			},
+		}
+		created := time.Unix(1700000000, 0)
+		file, createErr := creator.toFile(created)
+		if createErr != nil {
+			t.Fatal(createErr)
+		}
+		read := func() []byte {
+			t.Helper()
+			rc, err := file.Open(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rc.Close()
+			data, err := io.ReadAll(rc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return data
+		}
+
+		first := read()
+		<-time.After(time.Second)
+		if !bytes.Equal(first, read()) {
+			t.Error("archive bytes changed when only the clock advanced")
+		}
+
+		gz, err := gzip.NewReader(bytes.NewReader(first))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gz.Close()
+		tr := tar.NewReader(gz)
+		for _, name := range []string{"dir/", "dir/file.txt"} {
+			h, err := tr.Next()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if h.Name != name || !h.ModTime.Equal(created) {
+				t.Errorf("got %q modified %v, want %q modified %v", h.Name, h.ModTime, name, created)
+			}
+		}
+	})
 }
 
 // TestNestedArchives tests the handling of complex nested archive structures

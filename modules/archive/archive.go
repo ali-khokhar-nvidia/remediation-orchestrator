@@ -285,8 +285,9 @@ type ArchiveFileInfo struct {
 
 // ArchiveCreatorID represents the JSON structure for archive creator internal ID
 type ArchiveCreatorID struct {
-	Files []*ArchiveFileInfo `json:"files"`
-	Name  string             `json:"name"`
+	ModTime time.Time          `json:"mod_time,omitzero"`
+	Files   []*ArchiveFileInfo `json:"files"`
+	Name    string             `json:"name"`
 }
 
 // ArchiveExtractorID represents the JSON structure for archive extractor internal ID
@@ -380,7 +381,9 @@ func (s *safeReadCloser) Close() error {
 	return s.ReadCloser.Close()
 }
 
-// createArchiveStream creates the tar.gz archive and writes it to the provided writer
+// createArchiveStream writes the files in archiveInfo to writer as a gzipped tar archive.
+// Keep file and directory timestamps stable across reads. Even a timestamp change
+// can alter the compressed size when this archive is embedded in another tar.
 func (acs *ArchiveCreatorSource) createArchiveStream(ctx context.Context, archiveInfo ArchiveCreatorID, writer io.Writer) error {
 	// Create gzip and tar writers
 	gw := gzip.NewWriter(writer)
@@ -422,7 +425,7 @@ func (acs *ArchiveCreatorSource) createArchiveStream(ctx context.Context, archiv
 			Name:     dir + "/", // Add trailing slash to indicate directory
 			Mode:     0o755,
 			Typeflag: tar.TypeDir,
-			ModTime:  time.Now(),
+			ModTime:  archiveInfo.ModTime,
 		}
 		if err := tw.WriteHeader(dirHeader); err != nil {
 			return fmt.Errorf("failed to write directory header for %s: %w", dir, err)
@@ -431,7 +434,7 @@ func (acs *ArchiveCreatorSource) createArchiveStream(ctx context.Context, archiv
 
 	// Third pass: add all files in sorted order with retry logic
 	for _, path := range filePaths {
-		if err := acs.streamFileToTarWithRetry(ctx, tw, path, fileMap[path]); err != nil {
+		if err := acs.streamFileToTarWithRetry(ctx, tw, path, fileMap[path], archiveInfo.ModTime); err != nil {
 			return fmt.Errorf("failed to add file %s to archive: %w", path, err)
 		}
 	}
@@ -448,7 +451,7 @@ func (acs *ArchiveCreatorSource) createArchiveStream(ctx context.Context, archiv
 }
 
 // streamFileToTarWithRetry attempts to add a file to the tar with retry logic for transient errors
-func (acs *ArchiveCreatorSource) streamFileToTarWithRetry(ctx context.Context, tw *tar.Writer, path string, file *scriptrt.File) error {
+func (acs *ArchiveCreatorSource) streamFileToTarWithRetry(ctx context.Context, tw *tar.Writer, path string, file *scriptrt.File, modTime time.Time) error {
 	const maxRetries = 3
 	var lastErr error
 
@@ -458,7 +461,7 @@ func (acs *ArchiveCreatorSource) streamFileToTarWithRetry(ctx context.Context, t
 			time.Sleep(time.Duration(50*attempt) * time.Millisecond)
 		}
 
-		err := acs.streamFileToTar(ctx, tw, path, file)
+		err := acs.streamFileToTar(ctx, tw, path, file, modTime)
 		if err == nil {
 			return nil
 		}
@@ -476,8 +479,9 @@ func (acs *ArchiveCreatorSource) streamFileToTarWithRetry(ctx context.Context, t
 }
 
 // streamFileToTar writes a file to the tar writer
-func (acs *ArchiveCreatorSource) streamFileToTar(ctx context.Context, tw *tar.Writer, path string, file *scriptrt.File) error {
-	// Determine file size if not already known
+func (acs *ArchiveCreatorSource) streamFileToTar(ctx context.Context, tw *tar.Writer, path string, file *scriptrt.File, modTime time.Time) error {
+	// Tar needs the size before the first byte of content. DetermineSize reads
+	// and discards the stream, so opening a generated archive below rebuilds it.
 	size := file.Size
 	if size <= 0 {
 		var err error
@@ -499,7 +503,7 @@ func (acs *ArchiveCreatorSource) streamFileToTar(ctx context.Context, tw *tar.Wr
 		Name:    path,
 		Mode:    0o644,
 		Size:    size,
-		ModTime: time.Now(),
+		ModTime: modTime,
 	}
 
 	// Write the header
@@ -650,7 +654,9 @@ func (ac *archiveCreator) Attrs() scriptrt.StarDict {
 			[]scriptrt.Return{
 				{Name: "file", Doc: "A reference to the archive."},
 			},
-			ac.toFile,
+			func(ctx workflow.Context) (*scriptrt.File, error) {
+				return ac.toFile(workflow.Now(ctx).Truncate(time.Second))
+			},
 		),
 	}
 }
@@ -672,15 +678,16 @@ func (ac *archiveCreator) addFile(_ *starlark.Thread, file *scriptrt.File, pathI
 	return nil
 }
 
-func (ac *archiveCreator) toFile(_ *starlark.Thread) (*scriptrt.File, error) {
+func (ac *archiveCreator) toFile(modTime time.Time) (*scriptrt.File, error) {
 	if len(ac.files) == 0 {
 		return nil, errors.New("no files added to archive")
 	}
 
 	// Create the archive info structure
 	archiveInfo := ArchiveCreatorID{
-		Name:  ac.name,
-		Files: make([]*ArchiveFileInfo, 0, len(ac.files)),
+		ModTime: modTime,
+		Name:    ac.name,
+		Files:   make([]*ArchiveFileInfo, 0, len(ac.files)),
 	}
 
 	// Add each file to the archive info
