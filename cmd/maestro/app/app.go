@@ -1109,38 +1109,34 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 		pprofMux.HandleFunc("GET /debug/pprof/symbol", pprof.Symbol)
 		pprofMux.HandleFunc("GET /debug/pprof/trace", pprof.Trace)
 
-		var pprofListener net.Listener
-		g.Add(func() error {
-			var err error
-			pprofListener, err = net.Listen("tcp", pprofListenAddress)
-			if err != nil {
-				return fmt.Errorf("failed to listen for runtime profiling on %s: %w", pprofListenAddress, err)
-			}
+		// Bound before g.Run, which can call interrupt before execute has started.
+		pprofListener, err := net.Listen("tcp", pprofListenAddress)
+		if err != nil {
+			return fmt.Errorf("failed to listen for runtime profiling on %s: %w", pprofListenAddress, err)
+		}
 
-			logger.Info("runtime profiling enabled", slog.String("address", pprofListenAddress))
+		logger.Info("runtime profiling enabled", slog.String("address", pprofListenAddress))
+		g.Add(func() error {
 			if err := http.Serve(pprofListener, pprofMux); err != nil {
 				return fmt.Errorf("failed to serve runtime profiles: %w", err)
 			}
 			return nil
 		}, func(err error) {
-			if pprofListener != nil {
-				pprofListener.Close()
-			}
+			pprofListener.Close()
 		})
 	}
 	{
-		var httpListener net.Listener
+		listenPort := maestroConfig.MaestroListenPort
+		listenAddress := maestroHTTPListenAddress(maestroConfig)
+		// Bound before g.Run, which can call interrupt before execute has started.
+		httpListener, err := net.Listen("tcp", listenAddress)
+		if err != nil {
+			return fmt.Errorf("error listening on %s: %w", listenAddress, err)
+		}
+
+		logger.Info("listening on port %d", slog.Int("port", listenPort))
+
 		g.Add(func() error {
-			var err error
-			listenPort := maestroConfig.MaestroListenPort
-			listenAddress := maestroHTTPListenAddress(maestroConfig)
-			httpListener, err = net.Listen("tcp", listenAddress)
-			if err != nil {
-				return fmt.Errorf("error listening on %s: %w", listenAddress, err)
-			}
-
-			logger.Info("listening on port %d", slog.Int("port", listenPort))
-
 			telemetryHandler := otelhttp.NewHandler(handler, "server")
 			compressedHandler := gzhttp.GzipHandler(telemetryHandler)
 			httpServer := &http.Server{
@@ -1149,16 +1145,13 @@ func realMain(ctx context.Context, logger *slog.Logger, logHandler *loglevels.Ha
 					router.WithRecoveryHandler(logger, compressedHandler)),
 			}
 
-			err = httpServer.Serve(httpListener)
-			if err != nil {
+			if err := httpServer.Serve(httpListener); err != nil {
 				return fmt.Errorf("error while serving http server: %w", err)
 			}
 			return nil
 		}, func(err error) {
 			statusServer.Close()
-			if httpListener != nil {
-				httpListener.Close()
-			}
+			httpListener.Close()
 		})
 	}
 
