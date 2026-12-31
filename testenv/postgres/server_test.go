@@ -121,28 +121,21 @@ echo 'FATAL:  could not create shared memory segment: No space left on device' >
 }
 
 func TestFindPortStopsWaiting(t *testing.T) {
-	attempts := 0
-	err := findPort(func(int) error {
-		attempts++
-		return errors.New("could not create shared memory segment: No space left on device")
-	}, func() bool { return attempts < 7 })
-	if err == nil || attempts != 7 {
-		t.Errorf("findPort = %v after %d attempts, want an error after 7", err, attempts)
-	}
-}
-
-func TestFindPortWaitsInVainOnlyOnce(t *testing.T) {
-	t.Cleanup(func() { gaveUp.Store(false) })
 	shortage := errors.New("could not create shared memory segment: No space left on device")
 	synctest.Test(t, func(t *testing.T) {
-		for i, start := range []struct {
-			result error
-			wait   time.Duration
-		}{{shortage, 10 * time.Second}, {shortage, time.Second}, {context.Canceled, 0}, {shortage, time.Second}, {nil, 0}, {shortage, 10 * time.Second}} {
+		for _, limit := range []time.Duration{time.Hour, 5 * time.Second, time.Hour} {
+			ctx, cancel := context.WithTimeout(t.Context(), limit)
+			defer cancel()
 			began := time.Now()
-			err := findPort(func(int) error { return start.result }, func() bool { return !errors.Is(start.result, context.Canceled) })
-			if waited := time.Since(began).Truncate(time.Second); !errors.Is(err, start.result) || waited != start.wait {
-				t.Errorf("start %d: findPort = %v after %v, want %v after %v", i+1, err, waited, start.result, start.wait)
+			err := findPort(func(int) error {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				return shortage
+			}, func() bool { return ctx.Err() == nil })
+			want := min(limit, 30*time.Second)
+			if waited := time.Since(began).Truncate(time.Second); !errors.Is(err, shortage) || waited != want {
+				t.Errorf("findPort = %v after %v, want %v after %v", err, waited, shortage, want)
 			}
 		}
 	})
