@@ -193,29 +193,34 @@ func TestNewMaestroTestDBReusesDirectory(t *testing.T) {
 	}
 }
 
-// Whatever starts the server, tests must not be able to tell the difference.
+// Whatever makes the database and starts the server, tests must not be able to
+// tell the difference.
 func TestReusedDatabaseHasSameSettings(t *testing.T) {
-	cfg, err := PostgresConfig(true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	own, err := postgres.Start(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if closeErr := own.Close(); closeErr != nil {
-			t.Error(closeErr)
-		}
-	})
-	want, got := settings(t, own), settings(t, NewTestPostgres(t))
-	for name, value := range want {
-		if got[name] != value {
-			t.Errorf("%s = %q, want %q", name, got[name], value)
-		}
-	}
-	if len(got) != len(want) {
-		t.Errorf("found %d settings, want %d", len(got), len(want))
+	for name, start := range map[string]func(*testing.T) *TestPG{"migrated": NewTestPostgres, "empty": newTestPostgresEmpty} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := PostgresConfig(name == "migrated")
+			if err != nil {
+				t.Fatal(err)
+			}
+			own, err := postgres.Start(t.Context(), cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if closeErr := own.Close(); closeErr != nil {
+					t.Error(closeErr)
+				}
+			})
+			want, got := settings(t, own), settings(t, start(t))
+			for name, value := range want {
+				if got[name] != value {
+					t.Errorf("%s = %q, want %q", name, got[name], value)
+				}
+			}
+			if len(got) != len(want) {
+				t.Errorf("found %d settings, want %d", len(got), len(want))
+			}
+		})
 	}
 }
 

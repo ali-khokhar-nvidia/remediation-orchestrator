@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Rules for creating pre-migrated postgres databases."""
+"""Rules for creating postgres databases before the tests that use them."""
 
 def _premigrated_postgres_impl(ctx):
     """Creates a pre-migrated postgres database directory."""
@@ -21,11 +21,13 @@ def _premigrated_postgres_impl(ctx):
 set -e
 {tool} \
   --postgres-path {postgres_dir} \
-  --output-path {output_dir}
+  --output-path {output_dir} \
+  --migrate={migrate}
 """.format(
             tool = ctx.executable._premigrate_tool.path,
             postgres_dir = postgres_dir,
             output_dir = output_dir.path,
+            migrate = str(ctx.attr.migrate).lower(),
         ),
         is_executable = True,
     )
@@ -43,8 +45,9 @@ set -e
             wrapper_script.path,
         ],
         tools = [ctx.executable._premigrate_tool],
+        env = {"TZ": "UTC"},  # as in tests, because initdb saves the time zone
         mnemonic = "PremigrateDB",
-        progress_message = "Creating pre-migrated database %s" % ctx.attr.name,
+        progress_message = "Creating test database %s" % ctx.attr.name,
     )
 
     return [
@@ -61,6 +64,10 @@ premigrated_postgres = rule(
             mandatory = True,
             allow_files = True,
             doc = "The postgres binaries to use",
+        ),
+        "migrate": attr.bool(
+            default = True,
+            doc = "Whether to apply all migrations. The database is empty otherwise.",
         ),
         "_premigrate_tool": attr.label(
             default = "//sdk/dbtest/cmd/premigrate",
