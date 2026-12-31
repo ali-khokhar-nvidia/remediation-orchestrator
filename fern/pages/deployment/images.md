@@ -144,7 +144,7 @@ architecture:
 | Local Docker load | The host's architecture: `linux/arm64` on an ARM64 host, `linux/amd64` on an x86-64 host, including macOS hosts |
 | Registry push | Both `linux/amd64` and `linux/arm64` |
 
-The application source module registers hermetic Zig cross-compilers for both Linux
+The application source module registers hermetic LLVM cross-compilers for both Linux
 architectures. Use the checkout's toolchain configuration. Do not assume that your host
 compiler targets Linux. Helm render tests do not check image builds or host-platform
 compatibility.
