@@ -70,6 +70,10 @@ func (r *Recycler) findPort(ctx context.Context, start func(port int) error, aga
 			r.memoryExhausted.Store(false)
 			return nil
 		}
+		// A running pg_ctl can fail without seeing the caller's cancellation.
+		if ctxErr := ctx.Err(); ctxErr != nil && !errors.Is(err, ctxErr) {
+			return errors.Join(err, ctxErr, shortage)
+		}
 		// Cancellation can arrive between the retry check and the next start.
 		if shortage != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 			return errors.Join(err, shortage)

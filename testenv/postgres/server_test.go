@@ -88,18 +88,27 @@ stop) echo stopping; touch "$DATA/crash"; while [ -e "$DATA/crash" ]; do sleep 0
 }
 
 func TestRecyclerRejectsTemplateWithPIDFile(t *testing.T) {
-	s := fakeServer(t, `echo "$1" >> "$0.called"; exit 1`)
-	template := templates(t)["PostgreSQL"]
-	pid := filepath.Join(template, "postmaster.pid")
-	if err := os.WriteFile(pid, []byte("99999999\n\n1\n\n\n\n\nready\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg := Config{BinariesPath: s.binaries, TemplatePath: template, TempDir: t.TempDir()}
-	if _, err := NewRecycler(cfg).Start(t.Context()); err == nil || !strings.Contains(err.Error(), "postmaster.pid") {
-		t.Errorf("Start error = %v, want rejection of postmaster.pid", err)
-	}
-	if calls, err := os.ReadFile(filepath.Join(s.binaries, "bin", "pg_ctl.called")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("pg_ctl calls = %q (%v), want none", calls, err)
+	for _, name := range []string{"postmaster.pid", "POSTMASTER.PID"} {
+		t.Run(name, func(t *testing.T) {
+			s := fakeServer(t, `echo "$1" >> "$0.called"; exit 1`)
+			template := templates(t)["PostgreSQL"]
+			pid := filepath.Join(template, name)
+			if err := os.WriteFile(pid, []byte("99999999\n\n1\n\n\n\n\nready\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(filepath.Join(template, "postmaster.pid")); errors.Is(err, os.ErrNotExist) {
+				t.Skip("filesystem treats POSTMASTER.PID as a different file")
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			cfg := Config{BinariesPath: s.binaries, TemplatePath: template, TempDir: t.TempDir()}
+			if _, err := NewRecycler(cfg).Start(t.Context()); err == nil || !strings.Contains(err.Error(), "postmaster.pid") {
+				t.Errorf("Start error = %v, want rejection of postmaster.pid", err)
+			}
+			if calls, err := os.ReadFile(filepath.Join(s.binaries, "bin", "pg_ctl.called")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("pg_ctl calls = %q (%v), want none", calls, err)
+			}
+		})
 	}
 }
 
@@ -153,25 +162,37 @@ echo 'FATAL:  could not create shared memory segment: No space left on device' >
 	}
 }
 
-func TestFindPortCanceledOnRetry(t *testing.T) {
+func TestFindPortCanceledDuringStart(t *testing.T) {
 	shortage := errors.New("could not create shared memory segment: No space left on device")
-	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		attempts := 0
-		err := new(Recycler).findPort(ctx, func(int) error {
-			attempts++
-			if attempts == 1 {
-				return shortage
-			}
-			// Cancellation can arrive after the retry check, before the next start.
-			cancel()
-			return ctx.Err()
-		}, func() bool { return true })
-		if !errors.Is(err, shortage) || !errors.Is(err, context.Canceled) {
-			t.Errorf("findPort = %v, want the shared memory error and cancellation", err)
-		}
-	})
+	failed := errors.New("pg_ctl failed")
+	for name, attempts := range map[string][]error{
+		"during first attempt": {failed},
+		"before retry":         {shortage, context.Canceled},
+		"during retry":         {shortage, failed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				started := 0
+				err := new(Recycler).findPort(ctx, func(int) error {
+					if ctx.Err() != nil {
+						t.Fatal("retried after cancellation")
+					}
+					started++
+					if started == len(attempts) {
+						cancel()
+					}
+					return attempts[started-1]
+				}, func() bool { return true })
+				for _, want := range append(attempts, context.Canceled) {
+					if !errors.Is(err, want) {
+						t.Errorf("findPort = %v, want it to include %v", err, want)
+					}
+				}
+			})
+		})
+	}
 }
 
 func TestFindPortStopsWaiting(t *testing.T) {

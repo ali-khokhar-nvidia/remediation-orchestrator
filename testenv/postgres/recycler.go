@@ -129,6 +129,13 @@ func newDataDirectory(template, path string, create func(template, path string) 
 	if err := create(template, path); err != nil {
 		return nil, err
 	}
+	// pg_ctl stop would signal the process named by the template. The filesystem
+	// may resolve postmaster.pid even if the directory entry has different case.
+	if _, err := os.Lstat(filepath.Join(path, "postmaster.pid")); err == nil {
+		return nil, errors.New("PostgreSQL template contains postmaster.pid")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
 	data := &dataDirectory{template: template, path: path, entries: map[string]fs.FileInfo{}}
 	return data, filepath.WalkDir(path, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -137,10 +144,6 @@ func newDataDirectory(template, path string, create func(template, path string) 
 		name, err := filepath.Rel(data.path, path)
 		if err != nil {
 			return err
-		}
-		// pg_ctl stop would signal the process named by the template.
-		if name == "postmaster.pid" {
-			return errors.New("PostgreSQL template contains postmaster.pid")
 		}
 		return data.record(name)
 	})
