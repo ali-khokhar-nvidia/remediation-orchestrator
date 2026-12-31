@@ -43,7 +43,7 @@ func Acquire(ctx context.Context, s Store, in AcquireArgs) (*AcquireResult, erro
 		return nil, temporal.NewNonRetryableApplicationError("Nexus dependency tenant does not match caller", "NexusTenantMismatch", nil)
 	}
 	info := activity.GetInfo(ctx)
-	err := s.Acquire(ctx, in.Tenant, in.Service, Execution{Namespace: info.WorkflowNamespace, WorkflowID: info.WorkflowExecution.ID, RunID: info.WorkflowExecution.RunID})
+	err := s.Acquire(ctx, in.Tenant, in.Service, Execution{Namespace: info.Namespace, WorkflowID: info.WorkflowExecution.ID, RunID: info.WorkflowExecution.RunID})
 	if errors.Is(err, ErrUnavailable) {
 		return nil, temporal.NewNonRetryableApplicationError(err.Error(), "NexusDependencyUnavailable", err)
 	}

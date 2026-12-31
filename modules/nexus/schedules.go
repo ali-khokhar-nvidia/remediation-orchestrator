@@ -33,7 +33,7 @@ func (m *Module) registerMaintenance(w worker.Worker, pool *pgxpool.Pool) {
 		// The shared ID gives concurrent tenant maintenance runs one discovery execution.
 		// Context propagation supplies the initiating tenant to ordinary dynamic dispatch.
 		_, discoveryErr := workflowexec.Global().SignalWithStart(ctx, tc, workflowexec.GlobalStartRequest{ID: DiscoveryWorkflowID, Options: client.StartWorkflowOptions{TaskQueue: info.TaskQueue}}, discoveryRegister, m.policy.Services, DiscoveryWorkflowID, discoveryState{})
-		_, reconcileErr := nexuslifecycle.Reconcile(ctx, nexuslifecycle.Store{Pool: pool}, tc, info.WorkflowNamespace, tenantcontext.ExecutionTenantIdentityFromContext(ctx).TenantUUID)
+		_, reconcileErr := nexuslifecycle.Reconcile(ctx, nexuslifecycle.Store{Pool: pool}, tc, info.Namespace, tenantcontext.ExecutionTenantIdentityFromContext(ctx).TenantUUID)
 		return &struct{}{}, errors.Join(reconcileErr, discoveryErr)
 	}, temporalutil.Timeout{StartToClose: 30 * time.Second, ScheduleToClose: time.Minute})
 	w.RegisterWorkflow(MaintenanceWorkflow, func(ctx workflow.Context) error { _, err := maintain(ctx, struct{}{}).Get(ctx); return err })

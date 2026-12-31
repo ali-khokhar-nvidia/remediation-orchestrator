@@ -4,8 +4,8 @@
 
 set -xeuo pipefail
 
-CURRENT_VERSION=v0.59.0
-NEW_VERSION=v0.59.0
+CURRENT_VERSION=v0.65.0
+NEW_VERSION=v0.65.0
 TEMP_DIR=/tmp/rules_go
 SCRIPT_DIR=$(dirname $0)
 # full path to the patch file

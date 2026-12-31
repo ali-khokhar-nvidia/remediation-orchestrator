@@ -49,7 +49,7 @@ func observeChild(ctx workflow.Context) (*childObservation, error) {
 	info := workflow.GetInfo(ctx)
 	obs := &childObservation{
 		WorkflowID:       info.WorkflowExecution.ID,
-		SearchAttributes: len(info.SearchAttributes.GetIndexedFields()),
+		SearchAttributes: workflow.GetTypedSearchAttributes(ctx).Size(),
 		TenantUUID:       tenantcontext.FromWorkflowContext(ctx),
 		TenantID:         tenantcontext.TenantIDFromWorkflowContext(ctx),
 	}

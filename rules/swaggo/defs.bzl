@@ -56,7 +56,7 @@ def _go_swag_impl(ctx):
     stdout = ctx.actions.declare_file("{}.out.log".format(ctx.label.name))
     stderr = ctx.actions.declare_file("{}.err.log".format(ctx.label.name))
 
-    inputs = [ctx.file.swag_tool, go_ctx.go] + (
+    inputs = [ctx.file.swag_tool, go_ctx.sdk.go] + (
         ctx.attr.gopath_dep.files.to_list()
     )
 
@@ -94,7 +94,7 @@ export GOFLAGS=-e
   --parseDependency
 cp swagger.json {out}
 """.format(
-            godir = go_ctx.go.path[:-1 - len(go_ctx.go.basename)],
+            godir = go_ctx.sdk.go.path[:-1 - len(go_ctx.sdk.go.basename)],
             gopath = gopath,
             out = ctx.outputs.out.path,
             swaggo_dirs = ",".join(swaggo_dirs),

@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 diff --git a/go/private/rules/test.bzl b/go/private/rules/test.bzl
-index 233df117..9d5dbbc5 100644
+index d607c81a..644cf1ce 100644
 --- a/go/private/rules/test.bzl
 +++ b/go/private/rules/test.bzl
-@@ -183,7 +183,7 @@ def _go_test_impl(ctx):
+@@ -184,7 +184,7 @@ def _go_test_impl(ctx):
          generated_srcs = [main_go],
          coverage_instrumented = False,
      )
@@ -14,8 +14,8 @@ index 233df117..9d5dbbc5 100644
          go,
          name = ctx.label.name,
          source = test_go_info,
-@@ -193,6 +193,87 @@ def _go_test_impl(ctx):
-         info_file = ctx.info_file,
+@@ -197,6 +197,87 @@ def _go_test_impl(ctx):
+         link_exec_group = "go_link",
      )
  
 +    # Create a wrapper script that runs the test and formats output with xunit-viewer
@@ -102,7 +102,7 @@ index 233df117..9d5dbbc5 100644
      env = {
          # The test binary uses this to decide
          # whether it was invoked by Bazel or directly.
-@@ -465,6 +546,12 @@ _go_test_kwargs = {
+@@ -474,6 +555,12 @@ _go_test_kwargs = {
              providers = [GoInfo],
              default = ["//go/tools/bzltestutil"],
          ),

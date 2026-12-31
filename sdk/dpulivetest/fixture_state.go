@@ -147,7 +147,7 @@ func (f *fixture) physicalSnapshot(ctx context.Context, tc Case) (Snapshot, erro
 		if m == nil || m.GetMachineType() != nicopb.MachineType_DPU || !slices.Contains(scope, id) {
 			return s, errors.New("authoritative DPU identity mismatch")
 		}
-		a, b := m.GetAssociatedHostMachineId().GetId(), m.GetStatus().GetAssociatedHostMachineId().GetId()
+		a, b := m.GetAssociatedHostMachineId().GetId(), m.GetStatus().GetAssociatedHostMachineId().GetId() //nolint:SA1019 // The check covers the old and the new field.
 		if (a == "" && b == "") || (a != "" && a != tc.HostID) || (b != "" && b != tc.HostID) {
 			return s, errors.New("authoritative DPU/host relationship mismatch")
 		}

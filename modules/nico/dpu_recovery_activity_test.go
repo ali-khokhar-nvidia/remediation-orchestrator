@@ -74,13 +74,13 @@ func TestReadDpuRecoveryVerifiesHostScopeAndOnlyReads(t *testing.T) {
 						}
 						dpu := &nicopb.Machine{Id: &nicopb.MachineId{Id: "dpu-1"}, MachineType: nicopb.MachineType_DPU, State: "Ready", Status: &nicopb.MachineStatus{AssociatedHostMachineId: &nicopb.MachineId{Id: "host-1"}, LastObservationTime: timestamppb.New(now)}}
 						if tt.topOnly || tt.both {
-							dpu.AssociatedHostMachineId = &nicopb.MachineId{Id: "host-1"}
+							dpu.AssociatedHostMachineId = &nicopb.MachineId{Id: "host-1"} //nolint:SA1019 // The check covers the old and the new field.
 						}
 						if tt.topOnly || tt.missingRelation {
 							dpu.Status.AssociatedHostMachineId = nil
 						}
 						if tt.conflictingTop {
-							dpu.AssociatedHostMachineId = &nicopb.MachineId{Id: "other-host"}
+							dpu.AssociatedHostMachineId = &nicopb.MachineId{Id: "other-host"} //nolint:SA1019 // The check covers the old and the new field.
 						}
 						if tt.extraDpu {
 							host.Status.AssociatedDpuMachineIds = append(host.Status.AssociatedDpuMachineIds, &nicopb.MachineId{Id: "dpu-2"})

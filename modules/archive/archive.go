@@ -185,10 +185,7 @@ func extractFileActivity(ctx context.Context, extractInfo extractFileInput) (*sc
 	}
 
 	// If we found the size, include it in the file reference
-	extractorInfo := ArchiveExtractorID{
-		ArchiveFile:   extractInfo.ArchiveFile,
-		PathInArchive: extractInfo.PathInArchive,
-	}
+	extractorInfo := ArchiveExtractorID(extractInfo)
 
 	// JSON encode the extraction info to use as the internal ID
 	internalID, err := json.Marshal(extractorInfo)

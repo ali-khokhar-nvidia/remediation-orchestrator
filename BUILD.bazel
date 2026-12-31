@@ -12,6 +12,8 @@ load("@rules_go//go:def.bzl", "go_library")
 # gazelle:map_kind go_binary go_binary //rules/go:defs.bzl
 # gazelle:map_kind go_test go_test //rules/go:defs.bzl
 # gazelle:resolve go github.com/bazelbuild/rules_go/go/runfiles @rules_go//go/runfiles
+# gazelle:resolve go github.com/bazel-contrib/bazel-gazelle/v2/label @gazelle//v2/label
+# gazelle:resolve go github.com/bazel-contrib/bazel-gazelle/v2/rule @gazelle//v2/rule
 # gazelle:map_kind proto_library proto_library @protobuf//bazel:proto_library.bzl
 # gazelle:go_grpc_compilers @rules_go//proto:go_grpc
 

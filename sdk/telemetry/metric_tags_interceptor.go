@@ -115,7 +115,7 @@ func withAttributeTags(handler client.MetricsHandler, attrs []attribute.KeyValue
 	}
 	tags := make(map[string]string, len(attrs))
 	for _, kv := range attrs {
-		tags[string(kv.Key)] = kv.Value.Emit()
+		tags[string(kv.Key)] = kv.Value.String()
 	}
 	return handler.WithTags(tags)
 }

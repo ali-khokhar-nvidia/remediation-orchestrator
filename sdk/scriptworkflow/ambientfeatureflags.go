@@ -203,7 +203,7 @@ func resolveTemporalNamespace(ctx context.Context, namespace string) string {
 	}
 
 	if activity.IsActivity(ctx) {
-		return activity.GetInfo(ctx).WorkflowNamespace
+		return activity.GetInfo(ctx).Namespace
 	}
 
 	if rtc, ok := temporalutil.TemporalRuntimeContextFromContext(ctx); ok && rtc.Namespace != "" {

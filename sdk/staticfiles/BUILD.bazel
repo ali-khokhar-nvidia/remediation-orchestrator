@@ -274,8 +274,11 @@ vite_bin.vite(
     ] + FRONTEND_NPM_DEPS,
     args = ["build --config vite.config.ts"],
     chdir = package_name(),
+    # Vite resolves the sandbox symlinks to their real paths and fails. As a tag,
+    # this would also reach the generated copy target, whose actions would then
+    # conflict with other targets that copy the same files.
+    execution_requirements = {"no-sandbox": "1"},
     out_dirs = ["dist"],
-    tags = ["no-sandbox"],
     visibility = ["//visibility:public"],
 )
 
@@ -290,11 +293,12 @@ vite_bin.vite(
     ] + FRONTEND_NPM_DEPS,
     args = ["build --config vite.config.ts --mode=bundle-report"],
     chdir = package_name(),
+    # Vite resolves the sandbox symlinks to their real paths and fails. As a tag,
+    # this would also reach the generated copy target, whose actions would then
+    # conflict with other targets that copy the same files.
+    execution_requirements = {"no-sandbox": "1"},
     out_dirs = ["bundle-report-dist"],
-    tags = [
-        "manual",
-        "no-sandbox",
-    ],
+    tags = ["manual"],
 )
 
 # View bundle visualizer report:
@@ -323,7 +327,6 @@ vite_bin.vite_binary(
         "PNPM_BIN": "$(rootpath @pnpm)",
     },
     fixed_args = ["--config vite.config.ts"],
-    tags = ["no-sandbox"],
 )
 
 filegroup(

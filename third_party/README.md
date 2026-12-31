@@ -72,7 +72,7 @@ Projected paths:
 
 - `tools/go/ruleguard/third_party/dsl`
 
-## rules_go v0.59.0
+## rules_go v0.65.0
 
 Upstream: [rules_go](https://github.com/bazel-contrib/rules_go)  
 License: **Apache-2.0**

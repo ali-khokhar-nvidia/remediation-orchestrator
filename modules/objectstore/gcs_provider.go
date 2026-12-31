@@ -106,7 +106,7 @@ func newGCSObjectStoreProvider(client GCSClient) ObjectStoreProvider {
 func newGCSObjectStoreProviderFromConfig(ctx context.Context, mc *ModuleConfig) (ObjectStoreProvider, error) {
 	clientOptions := []option.ClientOption{}
 	if mc.CredentialsFile != "" {
-		clientOptions = append(clientOptions, option.WithCredentialsFile(mc.CredentialsFile))
+		clientOptions = append(clientOptions, option.WithCredentialsFile(mc.CredentialsFile)) //nolint:SA1019 // The replacement accepts only one credential type.
 	}
 	client, err := storage.NewClient(ctx, clientOptions...)
 	if err != nil {
@@ -151,7 +151,7 @@ func newLazyGCSIAMSignerWithCredentials(serviceAccountEmail, credentialsFile str
 func newGCSIAMSignBlobFunc(ctx context.Context, credentialsFile string) (gcsSignBlobFunc, error) {
 	clientOptions := []option.ClientOption{}
 	if credentialsFile != "" {
-		clientOptions = append(clientOptions, option.WithCredentialsFile(credentialsFile))
+		clientOptions = append(clientOptions, option.WithCredentialsFile(credentialsFile)) //nolint:SA1019 // The replacement accepts only one credential type.
 	}
 	client, err := credentials.NewIamCredentialsClient(ctx, clientOptions...)
 	if err != nil {

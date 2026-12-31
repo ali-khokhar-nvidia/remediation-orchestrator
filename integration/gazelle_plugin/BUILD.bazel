@@ -16,11 +16,11 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "@gazelle//config",
-        "@gazelle//label",
         "@gazelle//language",
         "@gazelle//repo",
         "@gazelle//resolve",
-        "@gazelle//rule",
+        "@gazelle//v2/label",
+        "@gazelle//v2/rule",
     ],
 )
 
@@ -28,5 +28,5 @@ go_test(
     name = "stable_integration_buckets_test",
     srcs = ["stable_integration_buckets_test.go"],
     embed = [":gazelle_plugin"],
-    deps = ["@gazelle//rule"],
+    deps = ["@gazelle//v2/rule"],
 )

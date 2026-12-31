@@ -60,9 +60,6 @@ type mockTemporalClient struct {
 	// ListArchivedWorkflow mocks
 	ListArchivedWorkflowFunc func(ctx context.Context, request *workflowservice.ListArchivedWorkflowExecutionsRequest) (*workflowservice.ListArchivedWorkflowExecutionsResponse, error)
 
-	// ScanWorkflow mocks
-	ScanWorkflowFunc func(ctx context.Context, request *workflowservice.ScanWorkflowExecutionsRequest) (*workflowservice.ScanWorkflowExecutionsResponse, error)
-
 	// CountWorkflow mocks
 	CountWorkflowFunc func(ctx context.Context, request *workflowservice.CountWorkflowExecutionsRequest) (*workflowservice.CountWorkflowExecutionsResponse, error)
 
@@ -105,21 +102,6 @@ type mockTemporalClient struct {
 	// GetWorkflowUpdateHandle mocks
 	GetWorkflowUpdateHandleFunc func(ref client.GetWorkflowUpdateHandleOptions) client.WorkflowUpdateHandle
 
-	// UpdateWorkerBuildIdCompatibility mocks
-	UpdateWorkerBuildIdCompatibilityFunc func(ctx context.Context, options *client.UpdateWorkerBuildIdCompatibilityOptions) error
-
-	// GetWorkerBuildIdCompatibility mocks
-	GetWorkerBuildIdCompatibilityFunc func(ctx context.Context, options *client.GetWorkerBuildIdCompatibilityOptions) (*client.WorkerBuildIDVersionSets, error)
-
-	// GetWorkerTaskReachability mocks
-	GetWorkerTaskReachabilityFunc func(ctx context.Context, options *client.GetWorkerTaskReachabilityOptions) (*client.WorkerTaskReachability, error)
-
-	// UpdateWorkerVersioningRules mocks
-	UpdateWorkerVersioningRulesFunc func(ctx context.Context, options client.UpdateWorkerVersioningRulesOptions) (*client.WorkerVersioningRules, error)
-
-	// GetWorkerVersioningRules mocks
-	GetWorkerVersioningRulesFunc func(ctx context.Context, options client.GetWorkerVersioningOptions) (*client.WorkerVersioningRules, error)
-
 	// ScheduleClient mocks
 	ScheduleClientFunc func() client.ScheduleClient
 
@@ -128,9 +110,6 @@ type mockTemporalClient struct {
 
 	// OperatorService mocks
 	OperatorServiceFunc func() operatorservice.OperatorServiceClient
-
-	// DeploymentClient mocks
-	DeploymentClientFunc func() client.DeploymentClient
 
 	// WorkerDeploymentClient mocks
 	WorkerDeploymentClientFunc func() client.WorkerDeploymentClient
@@ -252,14 +231,6 @@ func (m *mockTemporalClient) ListArchivedWorkflow(ctx context.Context, request *
 	return nil, nil
 }
 
-// ScanWorkflow scans workflows
-func (m *mockTemporalClient) ScanWorkflow(ctx context.Context, request *workflowservice.ScanWorkflowExecutionsRequest) (*workflowservice.ScanWorkflowExecutionsResponse, error) {
-	if m.ScanWorkflowFunc != nil {
-		return m.ScanWorkflowFunc(ctx, request)
-	}
-	return nil, nil
-}
-
 // CountWorkflow counts workflows
 func (m *mockTemporalClient) CountWorkflow(ctx context.Context, request *workflowservice.CountWorkflowExecutionsRequest) (*workflowservice.CountWorkflowExecutionsResponse, error) {
 	if m.CountWorkflowFunc != nil {
@@ -372,46 +343,6 @@ func (m *mockTemporalClient) GetWorkflowUpdateHandle(ref client.GetWorkflowUpdat
 	return nil
 }
 
-// UpdateWorkerBuildIdCompatibility updates worker build ID compatibility
-func (m *mockTemporalClient) UpdateWorkerBuildIdCompatibility(ctx context.Context, options *client.UpdateWorkerBuildIdCompatibilityOptions) error {
-	if m.UpdateWorkerBuildIdCompatibilityFunc != nil {
-		return m.UpdateWorkerBuildIdCompatibilityFunc(ctx, options)
-	}
-	return nil
-}
-
-// GetWorkerBuildIdCompatibility gets worker build ID compatibility
-func (m *mockTemporalClient) GetWorkerBuildIdCompatibility(ctx context.Context, options *client.GetWorkerBuildIdCompatibilityOptions) (*client.WorkerBuildIDVersionSets, error) {
-	if m.GetWorkerBuildIdCompatibilityFunc != nil {
-		return m.GetWorkerBuildIdCompatibilityFunc(ctx, options)
-	}
-	return nil, nil
-}
-
-// GetWorkerTaskReachability gets worker task reachability
-func (m *mockTemporalClient) GetWorkerTaskReachability(ctx context.Context, options *client.GetWorkerTaskReachabilityOptions) (*client.WorkerTaskReachability, error) {
-	if m.GetWorkerTaskReachabilityFunc != nil {
-		return m.GetWorkerTaskReachabilityFunc(ctx, options)
-	}
-	return nil, nil
-}
-
-// UpdateWorkerVersioningRules updates worker versioning rules
-func (m *mockTemporalClient) UpdateWorkerVersioningRules(ctx context.Context, options client.UpdateWorkerVersioningRulesOptions) (*client.WorkerVersioningRules, error) {
-	if m.UpdateWorkerVersioningRulesFunc != nil {
-		return m.UpdateWorkerVersioningRulesFunc(ctx, options)
-	}
-	return nil, nil
-}
-
-// GetWorkerVersioningRules gets worker versioning rules
-func (m *mockTemporalClient) GetWorkerVersioningRules(ctx context.Context, options client.GetWorkerVersioningOptions) (*client.WorkerVersioningRules, error) {
-	if m.GetWorkerVersioningRulesFunc != nil {
-		return m.GetWorkerVersioningRulesFunc(ctx, options)
-	}
-	return nil, nil
-}
-
 // ScheduleClient returns a schedule client
 func (m *mockTemporalClient) ScheduleClient() client.ScheduleClient {
 	if m.ScheduleClientFunc != nil {
@@ -432,14 +363,6 @@ func (m *mockTemporalClient) WorkflowService() workflowservice.WorkflowServiceCl
 func (m *mockTemporalClient) OperatorService() operatorservice.OperatorServiceClient {
 	if m.OperatorServiceFunc != nil {
 		return m.OperatorServiceFunc()
-	}
-	return nil
-}
-
-// DeploymentClient creates a new deployment client
-func (m *mockTemporalClient) DeploymentClient() client.DeploymentClient {
-	if m.DeploymentClientFunc != nil {
-		return m.DeploymentClientFunc()
 	}
 	return nil
 }

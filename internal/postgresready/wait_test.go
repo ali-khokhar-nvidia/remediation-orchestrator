@@ -36,7 +36,7 @@ func TestWaitRetriesUntilAuthenticatedSelectSucceeds(t *testing.T) {
 			Timeout: 3 * time.Second, Wait: 20 * time.Second, Interval: 2 * time.Second,
 		}, &output, func(ctx context.Context, _ *pgx.ConnConfig) (connection, error) {
 			deadline, ok := ctx.Deadline()
-			if !ok || deadline.Sub(time.Now()) != 3*time.Second {
+			if !ok || time.Until(deadline) != 3*time.Second {
 				t.Fatalf("attempt deadline = %v, want 3s remaining", deadline)
 			}
 			conn := &testConnection{value: 1}
@@ -84,7 +84,7 @@ func TestWaitBoundsAttemptsAndFinalPause(t *testing.T) {
 					if !ok {
 						t.Fatal("missing attempt deadline")
 					}
-					budgets = append(budgets, deadline.Sub(time.Now()))
+					budgets = append(budgets, time.Until(deadline))
 					if tc.block {
 						<-ctx.Done()
 					}

@@ -54,7 +54,7 @@ quasilyte/go-ruleguard/dsl v0.3.23
   Projected paths:
     - tools/go/ruleguard/third_party/dsl
 
-rules_go v0.59.0
+rules_go v0.65.0
   Source: https://github.com/bazel-contrib/rules_go
   License: Apache-2.0
   Projected paths:
@@ -90,7 +90,7 @@ Applies to:
   - Databricks Zerobus SDK for Go v1.1.1
   - Dex v0.0.0-20260805084507-3b2ad9a2169e
   - LUCI docstring parser
-  - rules_go v0.59.0
+  - rules_go v0.65.0
   - sluongng/nogo-analyzer v0.0.0-20260723125808-cd483053fba7
 License text from: canonical Apache-2.0 template embedded in the projection tooling
 ================================================================================

@@ -226,7 +226,7 @@ func (a *activities) ReadDpuRecoveryActivity(ctx context.Context, args DpuRecove
 	for _, id := range args.DpuMachineIDs {
 		machine := byID[id]
 		statusHostID := machine.GetStatus().GetAssociatedHostMachineId().GetId()
-		topHostID := machine.GetAssociatedHostMachineId().GetId()
+		topHostID := machine.GetAssociatedHostMachineId().GetId() //nolint:SA1019 // The check covers the old and the new field.
 		if machine == nil || machine.GetMachineType() != nicopb.MachineType_DPU || (statusHostID == "" && topHostID == "") ||
 			(statusHostID != "" && statusHostID != args.HostMachineID) || (topHostID != "" && topHostID != args.HostMachineID) {
 			return nil, dpuSafetyError("recovery DPU identity or host relation is mismatched")

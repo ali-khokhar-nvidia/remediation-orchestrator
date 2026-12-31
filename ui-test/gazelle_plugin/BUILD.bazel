@@ -10,10 +10,10 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "@gazelle//config",
-        "@gazelle//label",
         "@gazelle//language",
         "@gazelle//repo",
         "@gazelle//resolve",
-        "@gazelle//rule",
+        "@gazelle//v2/label",
+        "@gazelle//v2/rule",
     ],
 )

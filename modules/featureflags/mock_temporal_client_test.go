@@ -89,10 +89,6 @@ func (m *mockTemporalClient) ListArchivedWorkflow(_ context.Context, _ *workflow
 	return nil, nil
 }
 
-func (m *mockTemporalClient) ScanWorkflow(_ context.Context, _ *workflowservice.ScanWorkflowExecutionsRequest) (*workflowservice.ScanWorkflowExecutionsResponse, error) {
-	return nil, nil
-}
-
 func (m *mockTemporalClient) CountWorkflow(_ context.Context, _ *workflowservice.CountWorkflowExecutionsRequest) (*workflowservice.CountWorkflowExecutionsResponse, error) {
 	return nil, nil
 }
@@ -149,25 +145,6 @@ func (m *mockTemporalClient) GetWorkflowUpdateHandle(_ client.GetWorkflowUpdateH
 	return nil
 }
 
-func (m *mockTemporalClient) UpdateWorkerBuildIdCompatibility(_ context.Context, _ *client.UpdateWorkerBuildIdCompatibilityOptions) error {
-	return nil
-}
-
-func (m *mockTemporalClient) GetWorkerBuildIdCompatibility(_ context.Context, _ *client.GetWorkerBuildIdCompatibilityOptions) (*client.WorkerBuildIDVersionSets, error) {
-	return nil, nil
-}
-
-func (m *mockTemporalClient) GetWorkerTaskReachability(_ context.Context, _ *client.GetWorkerTaskReachabilityOptions) (*client.WorkerTaskReachability, error) {
-	return nil, nil
-}
-
-func (m *mockTemporalClient) UpdateWorkerVersioningRules(_ context.Context, _ client.UpdateWorkerVersioningRulesOptions) (*client.WorkerVersioningRules, error) {
-	return nil, nil
-}
-
-func (m *mockTemporalClient) GetWorkerVersioningRules(_ context.Context, _ client.GetWorkerVersioningOptions) (*client.WorkerVersioningRules, error) {
-	return nil, nil
-}
 func (m *mockTemporalClient) ScheduleClient() client.ScheduleClient { return nil }
 func (m *mockTemporalClient) WorkflowService() workflowservice.WorkflowServiceClient {
 	if m.StartBatchOperationFunc == nil {
@@ -176,7 +153,6 @@ func (m *mockTemporalClient) WorkflowService() workflowservice.WorkflowServiceCl
 	return &mockWorkflowService{startBatch: m.StartBatchOperationFunc}
 }
 func (m *mockTemporalClient) OperatorService() operatorservice.OperatorServiceClient { return nil }
-func (m *mockTemporalClient) DeploymentClient() client.DeploymentClient              { return nil }
 func (m *mockTemporalClient) WorkerDeploymentClient() client.WorkerDeploymentClient  { return nil }
 func (m *mockTemporalClient) CheckHealth(_ context.Context, _ *client.CheckHealthRequest) (*client.CheckHealthResponse, error) {
 	return nil, nil

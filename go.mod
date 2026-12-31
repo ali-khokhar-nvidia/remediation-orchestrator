@@ -25,9 +25,10 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.42.0
 	github.com/aws/smithy-go v1.27.6
 	github.com/aws/smithy-go/metrics/smithyotelmetrics v1.0.10
-	github.com/bazelbuild/bazel-gazelle v0.45.0
-	github.com/bazelbuild/buildtools v0.0.0-20240918101019-be1c24cc9a44
-	github.com/bazelbuild/rules_go v0.59.0
+	github.com/bazel-contrib/bazel-gazelle/v2 v2.0.0-2
+	github.com/bazelbuild/bazel-gazelle v0.51.3
+	github.com/bazelbuild/buildtools v0.0.0-20250930140053-2eb4fccefb52
+	github.com/bazelbuild/rules_go v0.65.0
 	github.com/bmatcuk/doublestar/v4 v4.10.2
 	github.com/chzyer/readline v1.5.1
 	github.com/containerd/errdefs v1.0.0

@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 diff --git a/go/tools/bzltestutil/xml.go b/go/tools/bzltestutil/xml.go
-index c652d94b..4ecebfb5 100644
+index 0a3b7679..a8ca30fe 100644
 --- a/go/tools/bzltestutil/xml.go
 +++ b/go/tools/bzltestutil/xml.go
-@@ -17,9 +17,11 @@
+@@ -15,11 +15,13 @@
+ package bzltestutil
+ 
  import (
 +	"bytes"
  	"encoding/json"
@@ -17,11 +19,10 @@ index c652d94b..4ecebfb5 100644
  	"sort"
  	"strings"
  	"time"
-@@ -80,6 +82,29 @@ const (
+@@ -107,6 +109,29 @@ const (
  	timeoutPanicPrefix = "panic: test timed out after "
  )
--
-+
+ 
 +// ansiEscapeRe matches ANSI escape sequences: CSI sequences (\x1b[...X),
 +// OSC sequences (\x1b]...ST), and two-byte escapes (\x1bX).
 +var ansiEscapeRe = regexp.MustCompile(`\x1b(?:\[[0-9;]*[a-zA-Z]|\][^\x07]*(?:\x07|\x1b\\)|[^[\]])`)
@@ -48,7 +49,7 @@ index c652d94b..4ecebfb5 100644
  // json2xml converts test2json's output into an xml output readable by Bazel.
  // http://windyroad.com.au/dl/Open%20Source/JUnit.xsd
  func json2xml(r io.Reader, pkgName string) ([]byte, error) {
-@@ -218,19 +243,19 @@ func toXML(pkgName string, testcases map[string]*testCase) *xmlTestSuites {
+@@ -252,19 +277,19 @@ func toXML(pkgName string, testcases map[string]*testCase) *xmlTestSuites {
  			suite.Skipped++
  			newCase.Skipped = &xmlMessage{
  				Message:  "Skipped",
@@ -71,7 +72,7 @@ index c652d94b..4ecebfb5 100644
  			}
  		case "pass":
  			break
-@@ -238,7 +263,7 @@ func toXML(pkgName string, testcases map[string]*testCase) *xmlTestSuites {
+@@ -272,7 +297,7 @@ func toXML(pkgName string, testcases map[string]*testCase) *xmlTestSuites {
  			suite.Errors++
  			newCase.Error = &xmlMessage{
  				Message:  "No pass/skip/fail event found for test",

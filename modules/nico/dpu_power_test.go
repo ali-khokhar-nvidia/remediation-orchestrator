@@ -111,7 +111,7 @@ func TestDpuPowerActivityUsesExistingAdminRPC(t *testing.T) {
 							response.(*nicopb.MachineList).Machines = response.(*nicopb.MachineList).Machines[:1]
 						}
 						if tt.conflictingRelation {
-							response.(*nicopb.MachineList).Machines[1].AssociatedHostMachineId = &nicopb.MachineId{Id: "other-host"}
+							response.(*nicopb.MachineList).Machines[1].AssociatedHostMachineId = &nicopb.MachineId{Id: "other-host"} //nolint:SA1019 // The check covers the old and the new field.
 						}
 					case nicopb.Forge_FindInstanceByMachineID_FullMethodName:
 						if tt.assigned || tt.ambiguous {

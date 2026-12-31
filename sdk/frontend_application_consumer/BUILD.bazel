@@ -36,8 +36,11 @@ vite_bin.vite(
     ] + CONSUMER_DEPS,
     args = ["build --config vite.config.mts"],
     chdir = package_name(),
+    # Vite resolves the sandbox symlinks to their real paths and fails. As a tag,
+    # this would also reach the generated copy target, whose actions would then
+    # conflict with other targets that copy the same files.
+    execution_requirements = {"no-sandbox": "1"},
     out_dirs = ["dist"],
-    tags = ["no-sandbox"],
 )
 
 # consumerRoot differs from the Vite action's cwd in this build.
@@ -49,11 +52,12 @@ vite_bin.vite(
     ] + CONSUMER_DEPS,
     args = ["build --config vite.report.config.mts --mode=bundle-report"],
     chdir = package_name(),
+    # Vite resolves the sandbox symlinks to their real paths and fails. As a tag,
+    # this would also reach the generated copy target, whose actions would then
+    # conflict with other targets that copy the same files.
+    execution_requirements = {"no-sandbox": "1"},
     out_dirs = ["report-output/bundle-report-dist"],
-    tags = [
-        "manual",
-        "no-sandbox",
-    ],
+    tags = ["manual"],
 )
 
 js_test(

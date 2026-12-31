@@ -91,6 +91,8 @@ def nogo_config(name, out, prefix = "", default = {}, override = {}):
         "exclude_files": {
             # Other external dependencies are outside the go_sdk.nogo includes in MODULE.bazel.
             prefix + "third_party/": "third_party",
+            # gazelle_generation_test compiles this file of Gazelle into our own test targets.
+            "external/gazelle\\+/internal/generationtest/": "third_party",
 
             # We want to avoid using mock generator, these listed below are exceptions and eventually we should migrate
             # them to simulator/test container.

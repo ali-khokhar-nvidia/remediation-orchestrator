@@ -6,6 +6,5 @@ exports_files([
     "README.md",
     "add_xunit_viewer_to_go_test.patch",
     "add_xunit_viewer_to_go_test_generate.sh",
-    "go_1_27_cgo.patch",
     "strip_illegal_xml_chars.patch",
 ])

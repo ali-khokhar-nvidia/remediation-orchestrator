@@ -186,7 +186,7 @@ func (a *activities) dpuPreservingRepair(ctx context.Context, args dpuPreserving
 	if len(byID) != 2 || coreHost.GetMachineType() != nicopb.MachineType_HOST || dpu.GetMachineType() != nicopb.MachineType_DPU || !strings.HasPrefix(coreHost.GetState(), "Assigned/Failed") || coreHost.GetStateVersion() != args.HostStateVersion || !strings.HasPrefix(dpu.GetState(), "Assigned/Failed") {
 		return nil, dpuSafetyError("preserving repair requires the unchanged failed DPU target")
 	}
-	relation, top := dpu.GetStatus().GetAssociatedHostMachineId().GetId(), dpu.GetAssociatedHostMachineId().GetId()
+	relation, top := dpu.GetStatus().GetAssociatedHostMachineId().GetId(), dpu.GetAssociatedHostMachineId().GetId() //nolint:SA1019 // The check covers the old and the new field.
 	if relation == "" && top == "" || relation != "" && relation != args.HostMachineID || top != "" && top != args.HostMachineID {
 		return nil, dpuSafetyError("preserving repair DPU association changed")
 	}

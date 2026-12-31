@@ -478,7 +478,7 @@ func (c *connectionImpl) IssueSearchJQL(ctx context.Context, jql string, fields 
 		startAtInt = 0
 	}
 
-	v2Result, resp, err := v2Client.Issue.Search.Post(ctx, jql, fields, expand, startAtInt, maxResults, "")
+	v2Result, resp, err := v2Client.Issue.Search.Post(ctx, jql, fields, expand, startAtInt, maxResults, "") //nolint:SA1019 // Older Jira Server versions lack the newer search.
 	if err != nil {
 		return nil, resp, err
 	}

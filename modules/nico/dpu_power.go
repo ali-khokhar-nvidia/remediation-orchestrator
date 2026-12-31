@@ -88,7 +88,7 @@ func (a *adminClient) validateDpuPowerTarget(ctx context.Context, rest *client, 
 		return dpuSafetyError("NICo host or DPU identity is missing or mismatched")
 	}
 	statusHostID := dpu.GetStatus().GetAssociatedHostMachineId().GetId()
-	topHostID := dpu.GetAssociatedHostMachineId().GetId()
+	topHostID := dpu.GetAssociatedHostMachineId().GetId() //nolint:SA1019 // The check covers the old and the new field.
 	if (statusHostID == "" && topHostID == "") || (statusHostID != "" && statusHostID != req.HostMachineID) || (topHostID != "" && topHostID != req.HostMachineID) {
 		return dpuSafetyError("NICo DPU host relation is missing or mismatched")
 	}
@@ -126,7 +126,8 @@ func (a *adminClient) validateDpuPowerTarget(ctx context.Context, rest *client, 
 }
 
 func hostUpdateHeld(host *nicopb.Machine) bool {
-	for _, alert := range host.GetHealth().GetAlerts() {
+	alerts := host.GetHealth().GetAlerts() //nolint:SA1019 // The update hold is read from these alerts.
+	for _, alert := range alerts {
 		if alert.GetId() == "HostUpdateInProgress" && slices.Contains(alert.GetClassifications(), "PreventAllocations") {
 			return true
 		}
