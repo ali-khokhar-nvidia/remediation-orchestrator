@@ -97,32 +97,6 @@ func AssertDBVersionMatchesFullyMigrated(t *testing.T, pool *pgxpool.Pool) {
 	}
 }
 
-// NewMaestroTestDBWithMigrations creates a test database and runs migrations from scratch.
-// This is slower than NewMaestroTestDB but useful for testing migration logic.
-// For most tests, use NewMaestroTestDB instead for better performance.
-func NewMaestroTestDBWithMigrations(t *testing.T) *pgxpool.Pool {
-	ctx := t.Context()
-
-	pg := newTestPostgresEmpty(t)
-	t.Cleanup(func() {
-		pg.Close()
-	})
-
-	pool, err := pgxpool.New(ctx, pg.ConnectionURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		pool.Close()
-	})
-
-	if err := schema.Migrate(ctx, slog.New(slog.DiscardHandler), pg.ConnectionURL); err != nil {
-		t.Fatal(err)
-	}
-
-	return pool
-}
-
 // NewMaestroLocalDB sets up a database connection against a locally running instance of Postgres.
 // To avoid name conflict, it generates a random name for the database and deletes it upon exit.
 // It expects the admin user to be "maestro" with password "maestro" and for Postgres to run on the default port 5432.

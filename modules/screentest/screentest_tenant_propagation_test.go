@@ -32,7 +32,7 @@ import (
 // TestActivities_TenantPropagation_RunSummary proves the results read wrapper
 // forwards ctx: a summary stored under tenant A is not returned to tenant B.
 func TestActivities_TenantPropagation_RunSummary(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	sta := &screentestActivities{module: &Module{
 		pool:         pool,
 		logger:       slogt.New(t),
@@ -67,7 +67,7 @@ func TestActivities_TenantPropagation_RunSummary(t *testing.T) {
 // that resolves the tenant inline (not just via a store) is tenant-scoped:
 // tenant B cannot mark tenant A's node-health row processed.
 func TestActivities_TenantPropagation_MarkNodeProcessed(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	sta := &screentestActivities{module: &Module{
 		pool:         pool,
 		logger:       slogt.New(t),

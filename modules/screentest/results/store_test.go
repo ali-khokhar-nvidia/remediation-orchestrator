@@ -1732,7 +1732,7 @@ func TestStore_GetFailureCategorySummary(t *testing.T) {
 
 func TestGetScreenTestProcessStatuses(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	store := NewStore(pool, nil)
 
 	// Seed the screentest_node_health snapshot table
@@ -3290,7 +3290,7 @@ func TestStore_GetTests_TagFilteringViaParentBridge(t *testing.T) {
 
 func TestStore_InsertNodeHealthHistory_NilInput(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	store := NewStore(pool, nil)
 
 	ids, err := store.InsertNodeHealthHistory(ctx, nil)
@@ -3304,7 +3304,7 @@ func TestStore_InsertNodeHealthHistory_NilInput(t *testing.T) {
 
 func TestStore_InsertNodeHealthHistory_EmptySlice(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	store := NewStore(pool, nil)
 
 	ids, err := store.InsertNodeHealthHistory(ctx, []*NodeHealthHistory{})
@@ -3318,7 +3318,7 @@ func TestStore_InsertNodeHealthHistory_EmptySlice(t *testing.T) {
 
 func TestStore_InsertNodeHealthHistory_SuccessWithReason(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	store := NewStore(pool, nil)
 
 	reason := "NCCL bandwidth below threshold"
@@ -3362,7 +3362,7 @@ func TestStore_InsertNodeHealthHistory_SuccessWithReason(t *testing.T) {
 
 func TestStore_InsertNodeHealthHistory(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	store := NewStore(pool, nil)
 
 	reasonBatch := "batch test"
@@ -4411,7 +4411,7 @@ func TestStore_GetNodeHealthHistory_TenantIsolation(t *testing.T) {
 }
 
 func TestStore_InsertNodeHealthHistory_TenantIsolation(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	store := NewStore(pool, nil)
 
 	tenantA, tenantB := uuid.New(), uuid.New()
@@ -4553,7 +4553,7 @@ func TestStore_UpsertNodeHealth_TenantIsolation(t *testing.T) {
 }
 
 func TestGetScreenTestProcessStatuses_TenantIsolation(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	store := NewStore(pool, nil)
 
 	tenantA, tenantB := uuid.New(), uuid.New()

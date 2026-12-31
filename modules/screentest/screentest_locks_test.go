@@ -28,7 +28,7 @@ import (
 func TestAcquireNodeLocks(t *testing.T) {
 	ctx := context.Background()
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	tests := []struct {
 		name                string
@@ -263,7 +263,7 @@ func TestAcquireNodeLocks(t *testing.T) {
 func TestReleaseNodeLocks(t *testing.T) {
 	ctx := context.Background()
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	tests := []struct {
 		name                 string
@@ -412,7 +412,7 @@ func TestReleaseNodeLocks(t *testing.T) {
 func TestNodeLocksConcurrency(t *testing.T) {
 	ctx := context.Background()
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	// Clean up locks and runs before test
 	_, err := pool.Exec(ctx, "DELETE FROM screentest_node_locks")
@@ -502,7 +502,7 @@ func TestNodeLocksConcurrency(t *testing.T) {
 func TestClearInactiveNodeLocks(t *testing.T) {
 	ctx := context.Background()
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	tests := []struct {
 		name                     string
@@ -776,7 +776,7 @@ func TestClearInactiveNodeLocks(t *testing.T) {
 
 func TestListLockedNodes(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	// clear locks and runs before test
 	_, err := pool.Exec(ctx, "DELETE FROM screentest_node_locks")
@@ -858,7 +858,7 @@ func TestListLockedNodes(t *testing.T) {
 
 func TestCheckNodeConflicts_TenantIsolation(t *testing.T) {
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	tenantA, tenantB := uuid.New(), uuid.New()
 	ctxA := tenantcontext.WithTenantUUIDInContext(context.Background(), tenantA.String())
@@ -890,7 +890,7 @@ func TestCheckNodeConflicts_TenantIsolation(t *testing.T) {
 
 func TestListLockedNodesDB_TenantIsolation(t *testing.T) {
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	tenantA, tenantB := uuid.New(), uuid.New()
 	ctxA := tenantcontext.WithTenantUUIDInContext(context.Background(), tenantA.String())
@@ -935,7 +935,7 @@ func TestListLockedNodesDB_TenantIsolation(t *testing.T) {
 
 func TestAcquireNodeLocksDB_TenantIsolation(t *testing.T) {
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	tenantA, tenantB := uuid.New(), uuid.New()
 	ctxA := tenantcontext.WithTenantUUIDInContext(context.Background(), tenantA.String())
@@ -970,7 +970,7 @@ func TestAcquireNodeLocksDB_TenantIsolation(t *testing.T) {
 
 func TestReleaseNodeLocksDB_TenantIsolation(t *testing.T) {
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	tenantA, tenantB := uuid.New(), uuid.New()
 	ctxA := tenantcontext.WithTenantUUIDInContext(context.Background(), tenantA.String())
@@ -1013,7 +1013,7 @@ func TestReleaseNodeLocksDB_TenantIsolation(t *testing.T) {
 
 func TestClearInactiveNodeLocksDB_TenantIsolation(t *testing.T) {
 	logger := slogt.New(t)
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 
 	tenantA, tenantB := uuid.New(), uuid.New()
 	ctxA := tenantcontext.WithTenantUUIDInContext(context.Background(), tenantA.String())

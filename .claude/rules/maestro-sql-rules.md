@@ -70,7 +70,7 @@ item, err := pgx.CollectExactlyOneRow(rows,
 pool := dbtest.NewMaestroTestDB(t)
 ```
 
-- For migration tests, use `dbtest.NewMaestroTestDBNoMigrate(t)` for an empty database or `dbtest.NewMaestroTestDBWithMigrations(t)` to apply migrations from scratch.
+- For migration tests, start with `dbtest.NewMaestroTestDBNoMigrate(t)`. Use `schematest.MigrateTo` to reach a specific version or `schema.Migrate` to apply all migrations.
 - Use transactions for test isolation
 - Implement proper table cleanup between tests
 

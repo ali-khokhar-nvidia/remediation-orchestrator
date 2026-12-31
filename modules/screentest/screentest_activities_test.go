@@ -1497,7 +1497,7 @@ func TestCreateRunRecord_RequestedByRemainsEmptyWhenActorIdentityIsInvalidAndOpt
 
 func TestGetScreenTestProcessStatus(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	logger := slogt.New(t)
 
 	nr := newMockNodeRegistryProvider()
@@ -1587,7 +1587,7 @@ func TestGetScreenTestProcessStatus(t *testing.T) {
 
 func TestMarkNodeState(t *testing.T) {
 	ctx := context.Background()
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	logger := slogt.New(t)
 
 	mockNR := newMockNodeRegistryProvider().

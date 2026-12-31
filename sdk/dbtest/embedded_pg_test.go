@@ -47,6 +47,9 @@ func TestEmbeddedPG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to migrate postgres: %v", err)
 	}
+	if err := schema.CheckVersion(t.Context(), pg.ConnectionURL); err != nil {
+		t.Fatalf("check migrated schema version: %v", err)
+	}
 }
 
 func TestNewMaestroTestDB(t *testing.T) {
@@ -77,24 +80,6 @@ func TestNewMaestroTestDB(t *testing.T) {
 	err = pool.QueryRow(ctx, "SELECT COUNT(*) FROM scripts").Scan(&scriptCount)
 	if err != nil {
 		t.Fatalf("failed to query scripts table: %v", err)
-	}
-}
-
-func TestNewMaestroTestDBWithMigrations(t *testing.T) {
-	// Test creating database with fresh migrations
-	pool := NewMaestroTestDBWithMigrations(t)
-	// pool.Close() is handled by t.Cleanup()
-
-	// Test that we can query the database
-	ctx := context.Background()
-	var count int
-	err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM db_version").Scan(&count)
-	if err != nil {
-		t.Fatalf("failed to query db_version: %v", err)
-	}
-
-	if count == 0 {
-		t.Fatal("expected migrations to be applied")
 	}
 }
 

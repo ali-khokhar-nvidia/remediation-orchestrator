@@ -16,7 +16,7 @@ import (
 )
 
 func TestHandleDomainNoteLifecycle(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	m := &Module{pool: pool}
 
 	post := func(t *testing.T, body string) *httptest.ResponseRecorder {
@@ -69,7 +69,7 @@ func TestHandleDomainNoteLifecycle(t *testing.T) {
 }
 
 func TestHandleDomainNoteValidation(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	m := &Module{pool: pool}
 
 	call := func(t *testing.T, body string) int {

@@ -31,7 +31,7 @@ func mustGet(t *testing.T, ctx context.Context, pool *pgxpool.Pool, domain strin
 }
 
 func TestUpsertOverwritesInPlace(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	ctx := context.Background()
 
 	if got := mustGet(t, ctx, pool, "domain-a"); got != nil {
@@ -54,7 +54,7 @@ func TestUpsertOverwritesInPlace(t *testing.T) {
 }
 
 func TestGetForDomains(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	ctx := context.Background()
 
 	mustUpsert(t, ctx, pool, "d1", "note1", "u1")
@@ -84,7 +84,7 @@ func TestGetForDomains(t *testing.T) {
 }
 
 func TestDeleteRemovesNote(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	ctx := context.Background()
 
 	mustUpsert(t, ctx, pool, "d1", "note1", "u1")
@@ -102,7 +102,7 @@ func TestDeleteRemovesNote(t *testing.T) {
 }
 
 func TestNotesAreTenantScoped(t *testing.T) {
-	pool := dbtest.NewMaestroTestDBWithMigrations(t)
+	pool := dbtest.NewMaestroTestDB(t)
 	ctxA := tenantcontext.WithTenantUUIDInContext(context.Background(), uuid.New().String())
 	ctxB := tenantcontext.WithTenantUUIDInContext(context.Background(), uuid.New().String())
 
