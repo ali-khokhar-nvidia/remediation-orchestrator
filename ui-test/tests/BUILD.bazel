@@ -356,6 +356,8 @@ test_suite(
         ":monitor-teleport-ui-test",
         ":monitor-ui-test",
         ":navigation-ui-test",
+        ":onboarding-modules-ui-test",
+        ":onboarding-resume-ui-test",
         ":onboarding-ui-test",
         ":provider-recidivism-ui-test",
         ":screen-test-compare-ui-test",
@@ -548,4 +550,18 @@ ui_spec_test(
     srcs = [":ui-test-binary"],
     data = ["//validation/schemas/2.1.0:examples"],
     spec_file = "screen-test-v2-report.spec.ts",
+)
+
+ui_spec_test(
+    name = "onboarding-modules-ui-test",
+    srcs = [":ui-test-binary"],
+    flaky = True,
+    spec_file = "onboarding-modules.spec.ts",
+)
+
+ui_spec_test(
+    name = "onboarding-resume-ui-test",
+    srcs = [":ui-test-binary"],
+    flaky = True,
+    spec_file = "onboarding-resume.spec.ts",
 )
