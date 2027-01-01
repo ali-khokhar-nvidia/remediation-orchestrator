@@ -251,7 +251,6 @@ func upsertScriptBucketRule(f *rule.File, name string, bucket *testBucket, testT
 	timeout := bucketTimeout(bucket.tests)
 	setStringListAttr(r, "args", scriptBucketArgs(bucket.tests, timeout, testTimeouts))
 	setStringListAttr(r, "tags", mergedTags(bucket.tests))
-	r.SetAttr("shard_count", len(bucket.tests))
 
 	if timeout != "" {
 		r.SetAttr("timeout", timeout)

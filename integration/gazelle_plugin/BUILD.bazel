@@ -28,8 +28,5 @@ go_test(
     name = "stable_integration_buckets_test",
     srcs = ["stable_integration_buckets_test.go"],
     embed = [":gazelle_plugin"],
-    deps = [
-        "@com_github_bazelbuild_buildtools//build",
-        "@gazelle//rule",
-    ],
+    deps = ["@gazelle//rule"],
 )

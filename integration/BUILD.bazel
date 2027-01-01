@@ -1948,7 +1948,6 @@ go_test(
     ],
     data = ["//mcs/testdata:breakfix.star"],
     embed = [":integration"],
-    shard_count = 10,
     tags = [
         "cpu:2",
         "no-remote",
@@ -1994,7 +1993,6 @@ go_test(
         "-test.timeout=3590s",
     ],
     embed = [":integration"],
-    shard_count = 10,
     tags = ["no-remote"],
     deps = [
         "//mcs",
