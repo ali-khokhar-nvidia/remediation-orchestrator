@@ -784,8 +784,9 @@ func getTemporalServerInternal(ctx context.Context, dbPath string, frontendPort,
 	// without waiting for the production interval.
 	dynConf[nexusoperations.RetryPolicyInitialInterval.Key()] = 100 * time.Millisecond
 	// The server runs a namespace's schedules only after this refresh. Tests use a
-	// new namespace each, so at the default 2s every test would wait for it.
-	dynConf[dynamicconfig.NamespaceCacheRefreshInterval.Key()] = 50 * time.Millisecond
+	// new namespace each, so at the default 2s every test would wait for it. A
+	// shorter interval costs CPU, because every test process runs its own server.
+	dynConf[dynamicconfig.NamespaceCacheRefreshInterval.Key()] = 100 * time.Millisecond
 	// Applied last so a caller can override any of the defaults above.
 	for _, option := range options {
 		option(dynConf)
