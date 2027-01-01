@@ -125,6 +125,9 @@ jobs:
       - name: Set up Bazel with APT downloads
         uses: ./.github/actions/setup-bazel-apt-cache
 
+      - name: Keep Docker's storage in memory
+        uses: ./.github/actions/keep-docker-in-memory
+
       - name: Show Bazel version
         run: |
           "${RUNNER_TEMP}/bazelisk" version
@@ -139,7 +142,7 @@ jobs:
             while true; do
               date --utc --iso-8601=seconds
               free -h
-              df -h /
+              df -h / /var/lib/docker /var/lib/containerd
               df -ih /
               ps -eo pid,ppid,stat,pcpu,pmem,rss,vsz,comm --sort=-rss | head -20
               sleep 15
@@ -446,6 +449,9 @@ jobs:
       - name: Set up Bazel with APT downloads
         uses: ./.github/actions/setup-bazel-apt-cache
 
+      - name: Keep Docker's storage in memory
+        uses: ./.github/actions/keep-docker-in-memory
+
       - name: Show Bazel version
         run: |
           "${RUNNER_TEMP}/bazelisk" version
@@ -471,7 +477,7 @@ jobs:
             while true; do
               date --utc --iso-8601=seconds
               free -h
-              df -h /
+              df -h / /var/lib/docker /var/lib/containerd
               df -ih /
               ps -eo pid,ppid,stat,pcpu,pmem,rss,vsz,comm --sort=-rss | head -20
               sleep 15

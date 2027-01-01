@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Keep Docker's storage in memory
+description: Move Docker's storage off the disk that Bazel writes to.
+runs:
+  using: composite
+  steps:
+    # Docker unmounts an overlay whenever it creates or removes a container, and
+    # Linux then writes out everything still waiting for the filesystem under it.
+    # On the runner's only disk that is gigabytes of Bazel output, which held up
+    # every container test for minutes. In memory there is nothing to write out.
+    - name: Restart Docker on tmpfs
+      shell: bash
+      run: |
+        sudo systemctl stop docker.socket docker.service containerd.service
+        # Image and container layers are in one or the other, depending on
+        # Docker's image store. tmpfs only takes up what is stored in it.
+        for dir in /var/lib/docker /var/lib/containerd; do
+          sudo mkdir -p "${dir}"
+          sudo mount -t tmpfs -o size=32G,mode=0710 tmpfs "${dir}"
+        done
+        sudo systemctl start containerd.service docker.service
+        df -h /var/lib/docker /var/lib/containerd
+        docker info --format 'Docker {{.ServerVersion}}, {{.Driver}}, {{.DockerRootDir}}'
