@@ -16,7 +16,6 @@ import (
 	"github.com/oracle/oci-go-sdk/v65/common"
 	"github.com/oracle/oci-go-sdk/v65/core"
 	"go.temporal.io/api/enums/v1"
-	"go.temporal.io/api/workflowservice/v1"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/bcmsim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/oci/ocicomputesim"
@@ -652,15 +651,7 @@ ocicompute.on_maintenance("on_maintenance_event_test", wf, exclude_event_fn=excl
 	}
 
 	// check that the workflow was not launched again
-	executions, err := env.TemporalService.GetClient().ListWorkflow(t.Context(), &workflowservice.ListWorkflowExecutionsRequest{
-		Query: fmt.Sprintf("WorkflowId = '%s'", wfID),
-	})
-	if err != nil {
-		t.Fatalf("failed to list workflow executions: %v", err)
-	}
-	if len(executions.Executions) != 1 {
-		t.Fatalf("expected 1 workflow execution, got %d", len(executions.Executions))
-	}
+	RequireWorkflowExecutions(t, env, fmt.Sprintf("WorkflowId = '%s'", wfID), 1)
 }
 
 func TestOCICompute_DynamicOnMaintenance(t *testing.T) {

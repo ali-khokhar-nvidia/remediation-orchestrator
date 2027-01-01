@@ -400,7 +400,7 @@ func GetSharedServer(ctx context.Context, logger *slog.Logger) (*Server, error) 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	server, err := StartServer(context.Background(), logger)
+	server, err := StartServer(context.Background(), logger, WithFastScheduling())
 	if err != nil {
 		return nil, err
 	}

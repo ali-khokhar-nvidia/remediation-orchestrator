@@ -4,6 +4,7 @@
 package integration
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/temporal"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/llmsim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/sshsim"
@@ -1634,13 +1636,9 @@ require_approval = false`),
 func TestAgentReconciliation_TerminatedWorkflow(t *testing.T) {
 	t.Parallel()
 
-	// Agent that runs forever until terminated
+	// The agent's tool never returns, so the agent runs until it is terminated.
 	responses := []string{
 		"Checking...\n\n```starlark\ncheck()\n```",
-		"Still checking...\n\n```starlark\ncheck()\n```",
-		"Keep checking...\n\n```starlark\ncheck()\n```",
-		"More checking...\n\n```starlark\ncheck()\n```",
-		"Even more...\n\n```starlark\ncheck()\n```",
 	}
 
 	llmSim, err := llmsim.NewLLMSimulator(responses)
@@ -1656,6 +1654,7 @@ func TestAgentReconciliation_TerminatedWorkflow(t *testing.T) {
 	script := `
 def check():
 	'''Check something'''
+	sleep("1h")
 	return "still_running"
 
 def main_fn():
@@ -1690,29 +1689,33 @@ require_approval = false`),
 	// Start workflow (don't wait for completion)
 	wfRun := env.RunWorkflow("test.star", "main_fn", nil)
 
-	// Wait for workflow to start and index itself
-	time.Sleep(500 * time.Millisecond)
-
-	// Verify it's indexed as RUNNING
+	// Wait for the agent to index itself as RUNNING
 	var runID int64
-	var status string
-	for i := 0; i < 10; i++ {
+	var status, agentWorkflowID, agentRunID string
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(25 * time.Millisecond) {
 		err = env.Pool.QueryRow(t.Context(),
-			`SELECT id, status FROM agent_runs WHERE agent_label = 'test-reconcile'`,
-		).Scan(&runID, &status)
-		if err == nil && status == "RUNNING" {
+			`SELECT id, status, workflow_id, run_id FROM agent_runs WHERE agent_label = 'test-reconcile'`,
+		).Scan(&runID, &status, &agentWorkflowID, &agentRunID)
+		if err == nil {
 			break
 		}
-		time.Sleep(200 * time.Millisecond)
+		if time.Now().After(deadline) {
+			t.Fatalf("Agent was not indexed: %v", err)
+		}
 	}
 	if status != "RUNNING" {
 		t.Fatalf("Expected status RUNNING, got %q", status)
 	}
 
-	// Terminate the workflow
-	err = env.TemporalService.GetClient().TerminateWorkflow(t.Context(), wfRun.GetID(), wfRun.GetRunID(), "test termination")
+	// Terminate the workflow, and wait for Temporal to terminate its child, the agent
+	temporalClient := env.TemporalService.GetClient()
+	err = temporalClient.TerminateWorkflow(t.Context(), wfRun.GetID(), wfRun.GetRunID(), "test termination")
 	if err != nil {
 		t.Fatalf("Failed to terminate workflow: %v", err)
+	}
+	err = temporalClient.GetWorkflow(t.Context(), agentWorkflowID, agentRunID).Get(t.Context(), nil)
+	if _, ok := errors.AsType[*temporal.TerminatedError](err); !ok {
+		t.Fatalf("Expected the agent to be terminated, got %v", err)
 	}
 
 	// Make the run appear stale (>1 hour old) so reconciliation picks it up

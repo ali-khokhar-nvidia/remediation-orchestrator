@@ -89,15 +89,7 @@ conn.start_workflow_when("on_request_query_test_nomatch", wf, "issuetype = NotAn
 	}
 	requireKeywordSearchAttributeAbsent(t, DescribeWorkflowExecution(t, env, wfRun), "Hostname")
 
-	executions, err := env.TemporalService.GetClient().ListWorkflow(t.Context(), &workflowservice.ListWorkflowExecutionsRequest{
-		Query: fmt.Sprintf("WorkflowId = '%s'", wfID),
-	})
-	if err != nil {
-		t.Fatalf("failed to list workflow executions: %v", err)
-	}
-	if len(executions.Executions) != 1 {
-		t.Fatalf("expected 1 workflow execution for %s, got %d", wfID, len(executions.Executions))
-	}
+	RequireWorkflowExecutions(t, env, fmt.Sprintf("WorkflowId = '%s'", wfID), 1)
 
 	// We should not have any executions for the nomatch workflow
 	nomatchWfID := "jira-request-query-on_request_query_test_nomatch-TEST-1"

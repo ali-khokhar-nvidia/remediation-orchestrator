@@ -12,9 +12,12 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/neilotoole/slogt"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
 )
 
 func TestStartServerRespectsCancelledContext(t *testing.T) {
@@ -97,6 +100,39 @@ func TestNamespacesUseTheirOwnersLogger(t *testing.T) {
 	}
 	if got := serverMessages.Load(); got != 0 {
 		t.Errorf("shared server received %d namespace messages, want 0", got)
+	}
+}
+
+func TestSharedServerRunsTimersWhenTheyAreDue(t *testing.T) {
+	tc := GetSharedTemporal(t).GetClient()
+	w := worker.New(tc, t.Name(), worker.Options{})
+	const timers = 10
+	w.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
+		for range timers {
+			if err := workflow.Sleep(ctx, time.Millisecond); err != nil {
+				return err
+			}
+		}
+		return nil
+	}, workflow.RegisterOptions{Name: "sleep"})
+	if err := w.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(w.Stop)
+
+	start := time.Now()
+	run, err := tc.ExecuteWorkflow(t.Context(), client.StartWorkflowOptions{TaskQueue: t.Name()}, "sleep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run.Get(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	elapsed := time.Since(start)
+	t.Logf("%d timers of 1ms took %v", timers, elapsed)
+	// Temporal's default settings fire each timer up to a second late.
+	if limit := 3 * time.Second; elapsed > limit {
+		t.Fatalf("%d timers of 1ms took %v, want less than %v", timers, elapsed, limit)
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"go.temporal.io/api/enums/v1"
-	"go.temporal.io/api/workflowservice/v1"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/bcmsim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/bcm"
@@ -481,15 +480,7 @@ bcm_primary.on_available_oci_node("test", wf, exclude_node_fn=exclude_node_fn)
 	})
 
 	// check that it was the only workflow launched for this entrypoint type
-	executions, err := env.TemporalService.GetClient().ListWorkflow(t.Context(), &workflowservice.ListWorkflowExecutionsRequest{
-		Query: fmt.Sprintf("WorkflowId STARTS_WITH '%s'", bcm.OnAvailableOciNode),
-	})
-	if err != nil {
-		t.Fatalf("failed to list workflow executions: %v", err)
-	}
-	if len(executions.Executions) != 1 {
-		t.Fatalf("expected 1 workflow execution, got %d", len(executions.Executions))
-	}
+	RequireWorkflowExecutions(t, env, fmt.Sprintf("WorkflowId STARTS_WITH '%s'", bcm.OnAvailableOciNode), 1)
 }
 
 func TestBCM_GetNodeUUID(t *testing.T) {
