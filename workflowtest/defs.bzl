@@ -41,7 +41,7 @@ def maestro_workflow_test(
         size = "large",
         tags = [
             "cpu:2",
-            "no-remote",
+            "no-remote-exec",
         ],
         timeout = "long",
         use_default_xunit_viewer = True,

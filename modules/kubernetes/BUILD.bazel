@@ -158,7 +158,7 @@ go_test(
     embed = [":kubernetes"],
     tags = [
         "cpu:2",
-        "no-remote",
+        "no-remote-exec",
     ],
     deps = [
         "//modules",
