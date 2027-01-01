@@ -323,6 +323,24 @@ jobs:
           fi
           exit "${bazel_status}"
 
+      # Temporary measurement, to be removed.
+      - name: Keep the Bazel profile
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/profile"
+          out="$("${RUNNER_TEMP}/bazelisk" info --config=download-retries output_base)"
+          cp "${out}/command.profile.gz" "${RUNNER_TEMP}/profile/"
+          find "${out}/execroot" -type f -size +30M -path '*bin*' -printf '%s %P\n' | sort -rn > "${RUNNER_TEMP}/profile/sizes.txt"
+          head -40 "${RUNNER_TEMP}/profile/sizes.txt"
+
+      - name: Upload the Bazel profile
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bazel-profile-ui-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/profile
+
       - name: Collect test reports
         if: ${{ !cancelled() }}
         shell: bash
@@ -500,6 +518,24 @@ jobs:
             docker system df || true
           fi
           exit "${bazel_status}"
+
+      # Temporary measurement, to be removed.
+      - name: Keep the Bazel profile
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/profile"
+          out="$("${RUNNER_TEMP}/bazelisk" info --config=download-retries output_base)"
+          cp "${out}/command.profile.gz" "${RUNNER_TEMP}/profile/"
+          find "${out}/execroot" -type f -size +30M -path '*bin*' -printf '%s %P\n' | sort -rn > "${RUNNER_TEMP}/profile/sizes.txt"
+          head -40 "${RUNNER_TEMP}/profile/sizes.txt"
+
+      - name: Upload the Bazel profile
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bazel-profile-${{ matrix.group }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/profile
 
       - name: Collect test reports
         if: ${{ !cancelled() }}
