@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/bazelbuild/bazel-gazelle/rule"
+	"github.com/bazelbuild/buildtools/build"
 )
 
 func TestUpdateStableIntegrationBucketRules(t *testing.T) {
@@ -223,6 +224,36 @@ func TestScriptBucketedTagTracksFlakyState(t *testing.T) {
 	updateIndividualScriptTestTags(r)
 	if hasTag(r, manualTag) || hasTag(r, scriptBucketedTag) {
 		t.Fatalf("flaky script tags = %v", r.AttrStrings("tags"))
+	}
+}
+
+func TestScriptBucketsRunOneShardPerTestFile(t *testing.T) {
+	dir := t.TempDir()
+	writeTestBazelrc(t, dir)
+	buildPath := filepath.Join(dir, integrationBuildPath)
+	if err := os.MkdirAll(filepath.Dir(buildPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := rule.EmptyFile(buildPath, "integration")
+	for i := range maxBucketSourceFiles + 3 {
+		addTestRule(t, f, fmt.Sprintf("script_%02d_test", i), fmt.Sprintf("script_%02d_test.go", i), fmt.Sprintf("Script%02d", i))
+	}
+
+	updateScriptBucketRules(f)
+
+	for i, want := range []string{"10", "3"} {
+		name := fmt.Sprintf("%s%d_test", scriptBucketPrefix, i+1)
+		bucket := findRule(f, "go_test", name)
+		if bucket == nil {
+			t.Fatalf("%s was not generated", name)
+		}
+		shards, ok := bucket.Attr("shard_count").(*build.LiteralExpr)
+		if !ok {
+			t.Fatalf("%s does not set shard_count", name)
+		}
+		if shards.Token != want {
+			t.Errorf("%s shard_count = %s, want %s", name, shards.Token, want)
+		}
 	}
 }
 
