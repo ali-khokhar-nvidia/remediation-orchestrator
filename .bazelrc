@@ -39,6 +39,10 @@ build:ci --incompatible_remote_local_fallback_for_remote_cache
 # Upload locally executed action results to the remote cache.
 # Docs: https://bazel.build/reference/command-line-reference#flag--remote_upload_local_results
 build:ci --remote_upload_local_results
+# A no-remote tag makes a test run every time, but Bazel copies it to the steps
+# that build the test too. Take it off those, so only the test itself runs again.
+# Docs: https://bazel.build/reference/command-line-reference#flag--modify_execution_info
+build:ci --modify_execution_info=(Go.*|RunNogo|ValidateNogo)=-no-remote
 build:ci --verbose_failures
 build:ci --remote_download_outputs=minimal
 build:ci --nobuild_runfile_links
