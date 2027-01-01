@@ -80,7 +80,7 @@ go_test(
     flaky = True,
     tags = [
         "cpu:2",
-        "no-remote",
+        "no-remote-exec",
     ],
     deps = [
         "//modules/screentest",
