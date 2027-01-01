@@ -4,7 +4,6 @@
 package scripttest
 
 import (
-	"io"
 	"testing"
 	"time"
 )
@@ -32,7 +31,7 @@ def test_exec():
     assert.fails(lambda: test.exec(["true"], files={"../escape": ""}), "relative paths")
     assert.fails(lambda: test.exec(["/nonexistent/program"]), "test.exec /nonexistent/program")
 `)
-	err := Execute(t.Context(), Case{File: "exec_test.star", Name: "test_exec", Timeout: time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "exec_test.star", Name: "test_exec", Timeout: time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}

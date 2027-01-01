@@ -4,7 +4,6 @@
 package scripttest
 
 import (
-	"io"
 	"testing"
 	"time"
 )
@@ -74,7 +73,7 @@ base_endpoint = "%s"
     assert.fails(lambda: test.s3(objects={"a": {"length": 1}}), "unknown object field")
     assert.fails(lambda: bucket.put("", "body"), "non-empty string")
 `)
-	err := Execute(t.Context(), Case{File: "s3_test.star", Name: "test_s3", Timeout: time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "s3_test.star", Name: "test_s3", Timeout: time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}

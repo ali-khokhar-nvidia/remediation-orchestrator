@@ -17,6 +17,7 @@ import (
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/scriptrt"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/testenv"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlarkstruct"
@@ -35,7 +36,10 @@ type Execution struct {
 	// PreparePostgreSQL installs binaries on demand, under the template lock
 	// when cases share a migrated database.
 	PreparePostgreSQL func(context.Context, io.Writer) error
-	Log               io.Writer
+	// TemporalServer is shared by the cases, each environment in its own
+	// namespace. Nil starts one for each environment.
+	TemporalServer *temporaltest.Server
+	Log            io.Writer
 	// GRPCFakes lists the modules test.environment can point at a
 	// test.grpc_fake through its grpc_fakes argument.
 	GRPCFakes GRPCFakes

@@ -5,7 +5,6 @@ package scripttest
 
 import (
 	"crypto/tls"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -52,7 +51,7 @@ def test_manifest():
 	if err != nil || len(cases) != 1 {
 		t.Fatalf("discover excluded tests: %v, %v", cases, err)
 	}
-	err = Execute(t.Context(), cases[0], Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err = Execute(t.Context(), cases[0], sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +151,7 @@ def test_calls():
     assert.eq([c.name for c in env.calls() if c.name.startswith("stringutils.")], ["stringutils.to_lower", "stringutils.to_lower", "stringutils.to_title", "stringutils.to_lower"])
     assert.true(lowered[0].time <= lowered[2].time)
 `)
-	err := Execute(t.Context(), Case{File: "calls_test.star", Name: "test_calls", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "calls_test.star", Name: "test_calls", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +213,7 @@ def test_handler():
     for node, text in zip(["n1", "n2"], recorded):
         assert.true(text.startswith(node + " ") and "failing " + node in text and text.endswith(" 1"), text)
 `)
-	err := Execute(t.Context(), Case{File: "handler_test.star", Name: "test_handler", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "handler_test.star", Name: "test_handler", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +262,7 @@ def test_retries():
     assert.true(str(retry).startswith("http.RetryPolicy("), str(retry))
     assert.true("maximum_attempts = 2" in str(retry), str(retry))
 `)
-	err := Execute(t.Context(), Case{File: "retries_test.star", Name: "test_retries", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "retries_test.star", Name: "test_retries", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +298,7 @@ def test_arguments():
     assert.eq(json.decode(json.encode(struct(a = [1]))), {"a": [1]})
     assert.eq(math.floor(1.5), 1)
 `)
-	err := Execute(t.Context(), Case{File: "arguments_test.star", Name: "test_arguments", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "arguments_test.star", Name: "test_arguments", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +326,9 @@ def test_grpc_fakes():
 		clientTLS = append(clientTLS, tlsConfig)
 		return nil
 	}}
-	err := Execute(t.Context(), Case{File: "grpc_fakes_test.star", Name: "test_grpc_fakes", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard, GRPCFakes: fakes})
+	opts := sharedExecution(t, root)
+	opts.GRPCFakes = fakes
+	err := Execute(t.Context(), Case{File: "grpc_fakes_test.star", Name: "test_grpc_fakes", Timeout: 2 * time.Minute}, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,13 +369,13 @@ def test_later_failure():
     assert.fails(lambda: env.call("broken.star", "outer"), "broken.star:.*: in inner")
     env.call("broken.star", "other")
 `)
-	err := Execute(t.Context(), Case{File: "backtrace_test.star", Name: "test_backtrace", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "backtrace_test.star", Name: "test_backtrace", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// A later failure with the same message shows only its own backtrace.
-	err = Execute(t.Context(), Case{File: "backtrace_test.star", Name: "test_later_failure", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err = Execute(t.Context(), Case{File: "backtrace_test.star", Name: "test_later_failure", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err == nil || !strings.Contains(err.Error(), "in other") || strings.Contains(err.Error(), "in inner") {
 		t.Fatalf("later failure = %v, want only the backtrace through other", err)
 	}
@@ -430,12 +431,12 @@ def test_raise():
     env.on_activity("http/get", lambda call: fail("callback broke"))
     assert.fails(lambda: env.call("get.star", "get", args={"url": api.url + "/items"}), "callback broke")
 `)
-	err := Execute(t.Context(), Case{File: "hook_test.star", Name: "test_hook", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "hook_test.star", Name: "test_hook", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A callback error fails the test even when the test catches the call's error.
-	err = Execute(t.Context(), Case{File: "hook_test.star", Name: "test_raise", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err = Execute(t.Context(), Case{File: "hook_test.star", Name: "test_raise", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err == nil || !strings.Contains(err.Error(), "env.on_activity http/get") || !strings.Contains(err.Error(), "callback broke") {
 		t.Fatalf("got %v, want the callback's error", err)
 	}
@@ -463,7 +464,7 @@ def test_sleep():
     assert.eq([c.args for c in sleeps], [["30m0s"]] * 3)
     assert.eq(int((sleeps[2].time - sleeps[0].time).seconds), 3600)
 `)
-	err := Execute(t.Context(), Case{File: "sleep_test.star", Name: "test_sleep", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "sleep_test.star", Name: "test_sleep", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
