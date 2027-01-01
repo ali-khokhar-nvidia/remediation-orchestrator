@@ -74,7 +74,13 @@ func TestDataDirectoryRestoreKeepsUnchangedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	unchanged := filepath.Join(data.path, "PG_VERSION")
-	before, err := os.Lstat(unchanged)
+	// Linux can give a new file the inode number of a deleted one, unless that is open.
+	open, err := os.Open(unchanged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer open.Close()
+	before, err := open.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
