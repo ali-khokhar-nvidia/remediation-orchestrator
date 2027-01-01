@@ -671,15 +671,18 @@ jobs:
         shell: bash
         # The Documentation workflow builds the static site and generated
         # references with Pages routing. Keep this job focused on runtime targets.
+        # Leave out the tests, because the test jobs build them. A test suite
+        # brings its tests back in, so the suites have to go too.
         run: |
+          tests="$("${RUNNER_TEMP}/bazelisk" query --config=download-retries --repository_cache="${BAZEL_APT_CACHE}" "tests(//...) + kind(test_suite, //...)")"
           "${RUNNER_TEMP}/bazelisk" build --config=ci --repository_cache="${BAZEL_APT_CACHE}" \
             -- \
             //... \
             -//docs:build \
-            -//docs:docusaurus_test \
             -//docs:gen_fern_reference \
             -//docs:docusynx_build \
-            -//docs:publish
+            -//docs:publish \
+            $(sed 's/^/-/' <<< "${tests}")
 
   # Manual image targets are not included in bazel test //... or bazel build //... .
   # Build both architectures without pushing or requiring a local Docker daemon.
