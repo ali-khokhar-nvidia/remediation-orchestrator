@@ -145,10 +145,9 @@ test('only one step body is open at a time within configure stage', async ({
     for (const openName of moduleNames) {
         await steps[openName].locator('.step-header').click()
         await expect(steps[openName].locator('.step-body')).toBeVisible()
-        for (const otherName of moduleNames) {
-            if (otherName === openName) continue
-            await expect(steps[otherName].locator('.step-body')).toBeHidden()
-        }
+        await expect(
+            configureStage.locator('.step-body').filter({ visible: true })
+        ).toHaveCount(1)
     }
 })
 
