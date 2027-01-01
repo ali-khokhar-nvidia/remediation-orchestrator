@@ -66,7 +66,6 @@ go_library(
         "@com_github_jackc_pgx_v5//pgxpool",
         "@io_temporal_go_api//common/v1:common",
         "@io_temporal_go_api//enums/v1:enums",
-        "@io_temporal_go_api//workflow/v1:workflow",
         "@io_temporal_go_api//workflowservice/v1:workflowservice",
         "@io_temporal_go_sdk//activity",
         "@io_temporal_go_sdk//client",

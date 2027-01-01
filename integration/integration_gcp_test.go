@@ -10,7 +10,6 @@ import (
 
 	"cloud.google.com/go/compute/apiv1/computepb"
 	"github.com/neilotoole/slogt"
-	"go.temporal.io/api/workflowservice/v1"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/bcmsim"
@@ -513,15 +512,7 @@ gcp.on_maintenance_event("on_maintenance_event_test", wf, "machineType=A4X")
 	}
 
 	// check that the workflow was launched again (should have exactly 2 executions)
-	executions, err := env.TemporalService.GetClient().ListWorkflow(t.Context(), &workflowservice.ListWorkflowExecutionsRequest{
-		Query: fmt.Sprintf("WorkflowId = '%s'", wfID),
-	})
-	if err != nil {
-		t.Fatalf("failed to list workflow executions: %v", err)
-	}
-	if len(executions.Executions) != 2 {
-		t.Fatalf("expected 2 workflow execution, got %d", len(executions.Executions))
-	}
+	RequireWorkflowExecutions(t, env, fmt.Sprintf("WorkflowId = '%s'", wfID), 2)
 }
 
 func TestGCP_ListReservationSubBlocks(t *testing.T) {

@@ -16,6 +16,7 @@ import (
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
 	workflowpb "go.temporal.io/api/workflow/v1"
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/testsuite"
@@ -93,19 +94,13 @@ func TestHydratedAgentUsagePersistence(t *testing.T) {
 				t.Fatal(err)
 			}
 			end := &historypb.HistoryEvent{EventType: tc.terminal, EventTime: timestamppb.Now()}
-			status := enumspb.WORKFLOW_EXECUTION_STATUS_COMPLETED
-			switch tc.terminal {
-			case enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED:
+			if tc.terminal == enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED {
 				body := tc.result[:len(tc.result)-1] + `,"description":"` + strings.Repeat("result ", 100) + `"}`
 				payload, err := dc.ToPayload(json.RawMessage(body))
 				if err != nil {
 					t.Fatal(err)
 				}
 				end.Attributes = &historypb.HistoryEvent_WorkflowExecutionCompletedEventAttributes{WorkflowExecutionCompletedEventAttributes: &historypb.WorkflowExecutionCompletedEventAttributes{Result: &commonpb.Payloads{Payloads: []*commonpb.Payload{payload}}}}
-			case enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED:
-				status = enumspb.WORKFLOW_EXECUTION_STATUS_FAILED
-			case enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT:
-				status = enumspb.WORKFLOW_EXECUTION_STATUS_TIMED_OUT
 			}
 			c := &usageHistoryClient{events: []*historypb.HistoryEvent{
 				{EventType: enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED, EventTime: timestamppb.New(time.Now().Add(-time.Minute)), Attributes: &historypb.HistoryEvent_WorkflowExecutionStartedEventAttributes{WorkflowExecutionStartedEventAttributes: &historypb.WorkflowExecutionStartedEventAttributes{Input: &commonpb.Payloads{Payloads: []*commonpb.Payload{input}}}}},
@@ -121,7 +116,7 @@ func TestHydratedAgentUsagePersistence(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestActivityEnvironment()
 			env.SetWorkerOptions(worker.Options{Interceptors: []interceptor.WorkerInterceptor{temporaltest.ActivityClient(c)}})
 			hydrate := func(ctx context.Context) error {
-				return mod.hydrateOneWorkflow(ctx, "usage", "run", &workflowpb.WorkflowExecutionInfo{Status: status})
+				return mod.hydrateOneWorkflow(ctx, "usage", "run")
 			}
 			env.RegisterActivity(hydrate)
 			check := func(want AgentRunUsage) {
@@ -150,9 +145,72 @@ func TestHydratedAgentUsagePersistence(t *testing.T) {
 	}
 }
 
+// Temporal's workflow list lags behind a run's history, so it can still show a closed run as running.
+func TestHydratedAgentStatusComesFromHistory(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		closeEvent enumspb.EventType
+		want       string
+	}{
+		{"completed", enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED, "COMPLETED"},
+		{"failed", enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED, "FAILED"},
+		{"timed out", enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT, "TIMED_OUT"},
+		{"canceled", enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_CANCELED, "CANCELLED"},
+		{"terminated", enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED, "TERMINATED"},
+		{"running", enumspb.EVENT_TYPE_UNSPECIFIED, "RUNNING"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := NewAgentIndexStore(dbtest.NewMaestroTestDB(t))
+			mod := &Module{indexStore: store, logger: slogt.New(t)}
+			input, err := temporalcodec.NewDataConverter(true).ToPayload(AgentWorkflowArgs{InitialPrompt: "test", Label: "status"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := &usageHistoryClient{
+				listed: []*workflowpb.WorkflowExecutionInfo{{
+					Execution: &commonpb.WorkflowExecution{WorkflowId: "status", RunId: "run"},
+					Status:    enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING,
+				}},
+				events: []*historypb.HistoryEvent{
+					{EventType: enumspb.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED, EventTime: timestamppb.New(time.Now().Add(-time.Minute)), Attributes: &historypb.HistoryEvent_WorkflowExecutionStartedEventAttributes{WorkflowExecutionStartedEventAttributes: &historypb.WorkflowExecutionStartedEventAttributes{Input: &commonpb.Payloads{Payloads: []*commonpb.Payload{input}}}}},
+				},
+			}
+			if tc.closeEvent != enumspb.EVENT_TYPE_UNSPECIFIED {
+				c.events = append(c.events, &historypb.HistoryEvent{EventType: tc.closeEvent, EventTime: timestamppb.Now()})
+			}
+			env := (&testsuite.WorkflowTestSuite{}).NewTestActivityEnvironment()
+			env.SetWorkerOptions(worker.Options{Interceptors: []interceptor.WorkerInterceptor{temporaltest.ActivityClient(c)}})
+			env.RegisterActivity(mod.hydratePageActivity)
+			encoded, err := env.ExecuteActivity(mod.hydratePageActivity, hydratePageArgs{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var page hydratePageResult
+			if err := encoded.Get(&page); err != nil {
+				t.Fatal(err)
+			}
+			if page.ProcessedCount != 1 {
+				t.Fatalf("hydrated page = %+v, want one processed run", page)
+			}
+			var got string
+			if err := store.Pool().QueryRow(t.Context(), `SELECT status FROM agent_runs WHERE workflow_id='status' AND run_id='run'`).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Fatalf("hydrated status = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 type usageHistoryClient struct {
 	client.Client
+	listed []*workflowpb.WorkflowExecutionInfo
 	events []*historypb.HistoryEvent
+}
+
+func (c *usageHistoryClient) ListWorkflow(context.Context, *workflowservice.ListWorkflowExecutionsRequest) (*workflowservice.ListWorkflowExecutionsResponse, error) {
+	return &workflowservice.ListWorkflowExecutionsResponse{Executions: c.listed}, nil
 }
 
 func (c *usageHistoryClient) GetWorkflowHistory(context.Context, string, string, bool, enumspb.HistoryEventFilterType) client.HistoryEventIterator {

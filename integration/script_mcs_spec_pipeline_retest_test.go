@@ -243,7 +243,9 @@ func setupSpecRetestEnv(t *testing.T, sim *specSimCluster, spec specRetestSpec) 
 func specRetestSeedFailuresAfter(t *testing.T, env *TestEnvironment, test specSimTest, hostname, domain string, count int, startAt time.Time) {
 	t.Helper()
 	for i := 0; i < count; i++ {
-		at := startAt.Add(time.Duration(i+1) * time.Second)
+		// barely after startAt, so the failures are already in the past when the
+		// test writes its next record
+		at := startAt.Add(time.Duration(i+1) * time.Microsecond)
 		seeded := seedSpecEvidence(t, env, screentest.E2ETouchlessPipelineTag, test, []string{hostname}, domain, screentesthistory.EventTypeFailed, at, 1)
 		if err := screentesthistory.Insert(specSimTenantContext(t), env.Pool, &screentesthistory.ScreenTestHistory{
 			OccurredAt:      at.UTC(),

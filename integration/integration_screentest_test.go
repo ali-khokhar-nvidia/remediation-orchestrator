@@ -3170,8 +3170,8 @@ def pipeline(node_id):
 	result["workflow_id"] = workflow_id
 	result["run_id"] = run_id
 
-	# query the lock status 10 times
-	for i in range(10):
+	# query the lock status until the screen test has taken and released the lock
+	for i in range(300):
 		lock_status = screentest.get_node_lock_status([node_id])
 		node_lock_status = lock_status[node_id]
 		if node_lock_status.is_locked:

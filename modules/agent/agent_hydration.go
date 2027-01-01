@@ -14,7 +14,6 @@ import (
 
 	"github.com/google/uuid"
 	"go.temporal.io/api/enums/v1"
-	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/workflow"
@@ -155,7 +154,7 @@ func (mod *Module) hydratePageActivity(ctx context.Context, args hydratePageArgs
 		workflowID := exec.Execution.WorkflowId
 		runID := exec.Execution.RunId
 
-		err := mod.hydrateOneWorkflow(ctx, workflowID, runID, exec)
+		err := mod.hydrateOneWorkflow(ctx, workflowID, runID)
 		if err != nil {
 			mod.logger.Warn("Failed to hydrate workflow", "workflow_id", workflowID, "error", err)
 			result.ErrorCount++
@@ -168,11 +167,14 @@ func (mod *Module) hydratePageActivity(ctx context.Context, args hydratePageArgs
 }
 
 // hydrateOneWorkflow processes a single workflow execution.
-func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID string, exec *workflowpb.WorkflowExecutionInfo) error {
+func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID string) error {
 	// Get workflow input args from history
 	var wfArgs AgentWorkflowArgs
 	historyIter := temporalstorage.GetWorkflowHistory(ctx, activity.GetClient(ctx), workflowID, runID, false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 
+	// Status comes from the closing event: the workflow list this run was found
+	// in lags behind its history and can still show a closed run as running.
+	status := "RUNNING"
 	var startTime time.Time
 	var completedAt *time.Time
 	var wfResult *AgentWorkflowResults
@@ -299,6 +301,7 @@ func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID str
 			}
 
 		case enums.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED:
+			status = "COMPLETED"
 			attrs := event.GetWorkflowExecutionCompletedEventAttributes()
 			if attrs != nil && attrs.Result != nil && len(attrs.Result.Payloads) > 0 {
 				var err error
@@ -325,13 +328,21 @@ func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID str
 			}
 
 		case enums.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT:
+			status = "TIMED_OUT"
 			if event.EventTime != nil {
 				t := event.EventTime.AsTime()
 				completedAt = &t
 			}
 			wfResult = &AgentWorkflowResults{Choice: "TIMEOUT", Description: "Workflow timed out"}
 
+		case enums.EVENT_TYPE_WORKFLOW_EXECUTION_CANCELED:
+			status = "CANCELLED"
+
+		case enums.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED:
+			status = "TERMINATED"
+
 		case enums.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED:
+			status = "FAILED"
 			if event.EventTime != nil {
 				t := event.EventTime.AsTime()
 				completedAt = &t
@@ -361,21 +372,6 @@ func (mod *Module) hydrateOneWorkflow(ctx context.Context, workflowID, runID str
 	agentLabel := wfArgs.Label
 	if agentLabel == "" {
 		agentLabel = "failure_handler"
-	}
-
-	// Determine status from Temporal execution info
-	status := "RUNNING"
-	switch exec.Status {
-	case enums.WORKFLOW_EXECUTION_STATUS_COMPLETED:
-		status = "COMPLETED"
-	case enums.WORKFLOW_EXECUTION_STATUS_FAILED:
-		status = "FAILED"
-	case enums.WORKFLOW_EXECUTION_STATUS_TIMED_OUT:
-		status = "TIMED_OUT"
-	case enums.WORKFLOW_EXECUTION_STATUS_CANCELED:
-		status = "CANCELLED"
-	case enums.WORKFLOW_EXECUTION_STATUS_TERMINATED:
-		status = "TERMINATED"
 	}
 
 	// Get iteration count and errors from result if available

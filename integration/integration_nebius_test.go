@@ -5,17 +5,17 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
 	"github.com/neilotoole/slogt"
 	enums "go.temporal.io/api/enums/v1"
-	workflowservice "go.temporal.io/api/workflowservice/v1"
+	"go.temporal.io/api/serviceerror"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/integration/sim/nebiussim"
 	"github.com/dsx-ai-factory/remediation-orchestrator/moduleloader"
 	"github.com/dsx-ai-factory/remediation-orchestrator/modules/nebius"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/core"
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 )
 
@@ -75,9 +75,9 @@ func TestNebiusMaintenanceEvent(t *testing.T) {
 	t.Parallel()
 
 	testCases := []struct {
-		name              string
-		script            string
-		expectedWorkflows int
+		name          string
+		script        string
+		expectStarted bool
 	}{
 		{
 			name: "no_filter_function",
@@ -103,7 +103,7 @@ def handle_maintenance_event(instance):
 
 maintenance_wf = register_workflow(handle_maintenance_event)
 nebius.on_maintenance_event("maintenance_callback", maintenance_wf)`,
-			expectedWorkflows: 1,
+			expectStarted: true,
 		},
 		{
 			name: "with_filter_excluding_gpu_worker",
@@ -140,7 +140,6 @@ def instance_filter(instance):
 
 maintenance_wf = register_workflow(handle_maintenance_event)
 nebius.on_maintenance_event("maintenance_callback", maintenance_wf, instance_filter_fn=instance_filter)`,
-			expectedWorkflows: 0,
 		},
 		{
 			name: "with_exclude_instance_fn_excluding_gpu_worker",
@@ -177,7 +176,6 @@ def exclude_instance(instance):
 
 maintenance_wf = register_workflow(handle_maintenance_event)
 nebius.on_maintenance_event("maintenance_callback", maintenance_wf, exclude_instance_fn=exclude_instance)`,
-			expectedWorkflows: 0,
 		},
 	}
 
@@ -207,31 +205,27 @@ nebius.on_maintenance_event("maintenance_callback", maintenance_wf, exclude_inst
 				t.Fatalf("failed to get scheduled workflow for %s: %v", scheduleID, err)
 			}
 
-			// check that the expected number of workflows was triggered
-			workflows, err := env.TemporalService.GetClient().ListWorkflow(context.Background(), &workflowservice.ListWorkflowExecutionsRequest{
-				PageSize: 100,
-				Query:    fmt.Sprintf("WorkflowType = '%s' AND ExecutionStatus = %d", core.ScriptWorkflowName, enums.WORKFLOW_EXECUTION_STATUS_RUNNING),
-			})
-			if err != nil {
-				t.Fatalf("failed to list workflows: %v", err)
-			}
-			for _, workflow := range workflows.Executions {
-				t.Logf("Workflow: %s, %s, %s", workflow.Execution.WorkflowId, workflow.Status, workflow.ExecutionTime)
-			}
-			if len(workflows.Executions) != tc.expectedWorkflows {
-				t.Fatalf("expected %d workflows to be running, got %d", tc.expectedWorkflows, len(workflows.Executions))
-			}
-			if tc.expectedWorkflows > 0 {
-				RequireKeywordSearchAttributes(t, describeWorkflowRun(t, env, workflows.Executions[0].Execution.WorkflowId, workflows.Executions[0].Execution.RunId), map[string]string{
-					"Hostname": "gpu-worker-01",
-				})
-			}
-
-			// Unpause the workflow if any were started
-			if tc.expectedWorkflows > 0 {
-				if err := env.RunWorkflow("nebius_test.star", "unset_pause_flag", nil).Get(context.Background(), nil); err != nil {
-					t.Fatalf("Failed to unset pause_maintenance_workflow flag: %v", err)
+			// The finished poller has already started the handler, if it was going to.
+			wfID := "nebius-maintenance-maintenance_callback-gpu-worker-01"
+			execution, err := env.TemporalService.GetClient().DescribeWorkflowExecution(t.Context(), wfID, "")
+			if !tc.expectStarted {
+				if _, ok := errors.AsType[*serviceerror.NotFound](err); !ok {
+					t.Fatalf("expected workflow not found error for %s, got %v", wfID, err)
 				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("failed to describe workflow %s: %v", wfID, err)
+			}
+			if status := execution.WorkflowExecutionInfo.Status; status != enums.WORKFLOW_EXECUTION_STATUS_RUNNING {
+				t.Fatalf("expected workflow %s to be running, got %s", wfID, status)
+			}
+			RequireKeywordSearchAttributes(t, execution, map[string]string{
+				"Hostname": "gpu-worker-01",
+			})
+
+			if err := env.RunWorkflow("nebius_test.star", "unset_pause_flag", nil).Get(context.Background(), nil); err != nil {
+				t.Fatalf("Failed to unset pause_maintenance_workflow flag: %v", err)
 			}
 		})
 	}

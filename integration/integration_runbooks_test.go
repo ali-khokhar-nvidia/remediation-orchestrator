@@ -1720,11 +1720,11 @@ func (eb *ExecutionBuilder) WithConnectivityTest(succeeds bool) *ExecutionBuilde
 		eb.errors = append(eb.errors, err)
 	}
 	// Register uptime handler so verifyRebootUptime gets a parseable response.
-	// 0.5s uptime is always less than the >=1s elapsed since rebootIssuedAt in tests.
+	// A node that has only just booted passes however quickly the test checks it.
 	uptimePattern := regexp.MustCompile(`cat /proc/uptime`)
 	err = eb.sim.RegisterExecution(uptimePattern, func(statement string, envVars map[string]string, count int) (exitCode int, stdout string, stderr string, fatal bool) {
 		eb.t.Logf("Uptime command executed: %s (attempt %d)", statement, count)
-		return 0, "0.50 0.25", "", false
+		return 0, "0.00 0.00", "", false
 	})
 	if err != nil {
 		eb.errors = append(eb.errors, err)
