@@ -4,7 +4,6 @@
 package scripttest
 
 import (
-	"io"
 	"testing"
 	"time"
 )
@@ -48,7 +47,7 @@ proxy_address = "%s"
     assert.fails(lambda: test.teleport_fake(nodes=[{"hostname": "node3", "addr": "x"}]), "unknown node field")
     assert.fails(lambda: test.teleport_fake(nodes=[{"hostname": "node3", "labels": {"env": 1}}]), "labels must map strings to strings, got string: int")
 `)
-	err := Execute(t.Context(), Case{File: "teleport_test.star", Name: "test_teleport", Timeout: time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "teleport_test.star", Name: "test_teleport", Timeout: time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}

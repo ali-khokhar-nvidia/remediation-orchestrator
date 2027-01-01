@@ -214,6 +214,7 @@ func (e *execution) environment(thread *starlark.Thread, _ *starlark.Builtin, ar
 		TempDir: e.Directory, Timeout: timeout, HTTPListener: listener, SkipSleep: skipSleep,
 		PostgreSQL: postgres.Config{BinariesPath: e.PostgreSQLBinaries, TemplatePath: template, TempDir: e.Directory}, ActivityHook: callbacks.hook,
 		ShortRetries:      true,
+		TemporalServer:    e.TemporalServer,
 		FastScheduling:    true,
 		ModuleLoadOptions: loadOptions,
 		Simulators:        simulators,

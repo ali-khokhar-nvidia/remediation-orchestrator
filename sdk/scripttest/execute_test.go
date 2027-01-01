@@ -9,19 +9,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/neilotoole/slogt"
+	"go.temporal.io/api/workflowservice/v1"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/dbtest"
+	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/temporaltest"
 	"github.com/dsx-ai-factory/remediation-orchestrator/testenv/postgres"
 	"github.com/dsx-ai-factory/remediation-orchestrator/third_party/starlark-go/starlark"
 )
@@ -60,6 +64,22 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
+}
+
+// temporalServer is never stopped, because each stop waits a second. It ends
+// with the test process.
+var temporalServer = sync.OnceValues(func() (*temporaltest.Server, error) {
+	return temporaltest.StartServer(context.Background(), slog.New(slog.DiscardHandler), temporaltest.WithFastScheduling())
+})
+
+// sharedExecution runs a case's environments on the server all tests share.
+func sharedExecution(t *testing.T, root string) Execution {
+	t.Helper()
+	server, err := temporalServer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Execution{Root: root, Directory: t.TempDir(), TemporalServer: server, Log: io.Discard}
 }
 
 func TestRunPostgresIsolationAndCrashCleanup(t *testing.T) {
@@ -275,9 +295,21 @@ def broken():
     assert.fails(lambda: env.sql.query("select 1"), "PostgreSQL-backed")
     env.close()
 `)
-	err := Execute(t.Context(), Case{File: "runtime_test.star", Name: "test_runtime", Timeout: time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	opts := sharedExecution(t, root)
+	namespaces := func() int {
+		response, err := opts.TemporalServer.GetClient().WorkflowService().ListNamespaces(t.Context(), &workflowservice.ListNamespacesRequest{PageSize: 1000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(response.Namespaces)
+	}
+	before := namespaces()
+	err := Execute(t.Context(), Case{File: "runtime_test.star", Name: "test_runtime", Timeout: time.Minute}, opts)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := namespaces() - before; got != 1 {
+		t.Fatalf("the environment added %d namespaces to the shared server, want 1", got)
 	}
 }
 

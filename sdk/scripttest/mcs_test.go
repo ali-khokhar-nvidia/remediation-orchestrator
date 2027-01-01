@@ -512,19 +512,20 @@ drain_reason = "from a scenario directory"
 		t.Fatal(err)
 	}
 	defer logFile.Close()
-	err = Execute(t.Context(), Case{File: "tests/mcs_test.star", Name: "test_mcs", Timeout: 2 * time.Minute},
-		Execution{Root: root, Directory: t.TempDir(), PostgreSQLBinaries: assets.BinariesPath, Log: logFile})
+	opts := sharedExecution(t, root)
+	opts.PostgreSQLBinaries = assets.BinariesPath
+	opts.PostgreSQLTemplates = t.TempDir()
+	opts.Log = logFile
+	err = Execute(t.Context(), Case{File: "tests/mcs_test.star", Name: "test_mcs", Timeout: 2 * time.Minute}, opts)
 	if err != nil {
 		log, _ := os.ReadFile(logPath)
 		t.Fatalf("%v\n%s", err, log)
 	}
-	err = Execute(t.Context(), Case{File: "tests/mcs_test.star", Name: "test_mcs_handler_error", Timeout: 2 * time.Minute},
-		Execution{Root: root, Directory: t.TempDir(), PostgreSQLBinaries: assets.BinariesPath, Log: logFile})
+	err = Execute(t.Context(), Case{File: "tests/mcs_test.star", Name: "test_mcs_handler_error", Timeout: 2 * time.Minute}, opts)
 	if err == nil || !strings.Contains(err.Error(), "handler boom") || !strings.Contains(err.Error(), "mcs.on_render handler: unknown response field") || !strings.Contains(err.Error(), "disconnect") {
 		t.Fatalf("handler error = %v, want callback and disconnect errors", err)
 	}
-	err = Execute(t.Context(), Case{File: "tests/mcs_test.star", Name: "test_mcs_handler_assertion", Timeout: time.Minute},
-		Execution{Root: root, Directory: t.TempDir(), PostgreSQLBinaries: assets.BinariesPath, Log: logFile})
+	err = Execute(t.Context(), Case{File: "tests/mcs_test.star", Name: "test_mcs_handler_assertion", Timeout: time.Minute}, opts)
 	if err == nil || !strings.Contains(err.Error(), "renderer assertion recorded") {
 		t.Fatalf("handler assertion = %v, want a failed test after a successful command", err)
 	}

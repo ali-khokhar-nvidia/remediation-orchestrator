@@ -157,7 +157,7 @@ def test_http():
     assert.fails(lambda: test.environment(mock_db=True, scripts={"calls.star": SCRIPT}, forwards={"node1": bmc}), "host:port")
     assert.fails(lambda: test.environment(mock_db=True, scripts={"calls.star": SCRIPT}, forwards={"node1:443": "fake"}), "test.http_fake")
 `)
-	err := Execute(t.Context(), Case{File: "http_test.star", Name: "test_http", Timeout: 2 * time.Minute}, Execution{Root: root, Directory: t.TempDir(), Log: io.Discard})
+	err := Execute(t.Context(), Case{File: "http_test.star", Name: "test_http", Timeout: 2 * time.Minute}, sharedExecution(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
