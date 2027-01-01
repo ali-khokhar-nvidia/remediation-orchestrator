@@ -7,15 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/freeport"
 )
@@ -35,15 +32,10 @@ func (r *Recycler) startServer(ctx context.Context, s *server) (string, error) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		url = fmt.Sprintf("postgresql://postgres:postgres@localhost:%d/postgres", port)
-		err := s.startOn(port)
-		if err == nil {
-			// Another program can have the port on localhost's IPv6 address.
-			err = ping(url)
-		}
-		if err != nil {
+		if err := s.startOn(port); err != nil {
 			return errors.Join(err, stopAfterFailedStart(s.binaries, s.data))
 		}
+		url = connectionURL(port)
 		return nil
 	}, func() bool {
 		// An earlier attempt might still own a live server.
@@ -98,22 +90,13 @@ func (r *Recycler) findPort(ctx context.Context, start func(port int) error, aga
 }
 
 func (s *server) startOn(port int) error {
-	// PostgreSQL also starts if it only gets localhost's IPv6 address. As in
-	// embedded-postgres, this fails if another program has the IPv4 one.
-	listener, err := net.Listen("tcp", net.JoinHostPort("localhost", strconv.Itoa(port)))
-	if err != nil {
-		return err
-	}
-	if err = listener.Close(); err != nil {
-		return err
-	}
 	options := []string{"-p", strconv.Itoa(port)}
 	for name, value := range serverParameters {
 		options = append(options, "-c", name+"="+value)
 	}
 	// The last server can still write to its log after it removed its PID file.
 	log := s.data + ".log"
-	if err = os.Remove(log); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(log); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	output, err := os.OpenFile(log, os.O_CREATE|os.O_EXCL|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -187,13 +170,3 @@ func (s *server) hasPIDFile() bool {
 }
 
 func (s *server) pidFile() string { return filepath.Join(s.data, "postmaster.pid") }
-
-func ping(url string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	conn, err := pgx.Connect(ctx, url)
-	if err != nil {
-		return err
-	}
-	return conn.Close(ctx)
-}
