@@ -41,7 +41,6 @@ go_library(
     deps = [
         "//sdk/freeport",
         "@com_github_fergusstrange_embedded_postgres//:embedded-postgres",
-        "@com_github_jackc_pgx_v5//:pgx",
     ] + select({
         "@rules_go//go/platform:darwin": [
             "@org_golang_x_sys//unix",

@@ -214,10 +214,20 @@ func TestReusedDatabaseHasSameSettings(t *testing.T) {
 					t.Error(closeErr)
 				}
 			})
-			want, got := settings(t, own), settings(t, start(t))
+			reused := start(t)
+			want, got := settings(t, own), settings(t, reused)
 			for name, value := range want {
 				if got[name] != value {
 					t.Errorf("%s = %q, want %q", name, got[name], value)
+				}
+			}
+			// With localhost, which is two addresses, another program can have one.
+			if address := want["listen_addresses"]; address != "127.0.0.1 from command line" {
+				t.Errorf("the servers listen on %q, want only 127.0.0.1", address)
+			}
+			for _, pg := range []*TestPG{own, reused} {
+				if !strings.Contains(pg.ConnectionURL, "@127.0.0.1:") {
+					t.Errorf("clients connect to %s, want 127.0.0.1", pg.ConnectionURL)
 				}
 			}
 			if len(got) != len(want) {

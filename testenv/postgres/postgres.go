@@ -20,8 +20,19 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/freeport"
 )
 
+// address is not localhost, because that is two addresses. PostgreSQL starts even
+// if another program has the port on one of them, and clients can then reach that
+// program.
+const address = "127.0.0.1"
+
+func connectionURL(port int) string {
+	return fmt.Sprintf("postgresql://postgres:postgres@%s:%d/postgres", address, port)
+}
+
 // serverParameters suit databases that are discarded after the test.
 var serverParameters = map[string]string{
+	"listen_addresses": address,
+
 	"shared_buffers":       "256MB",
 	"work_mem":             "64MB",
 	"maintenance_work_mem": "128MB",
@@ -137,7 +148,7 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 			instance.stop = nil
 			return err
 		}
-		instance.ConnectionURL = c.GetConnectionURL()
+		instance.ConnectionURL = connectionURL(port)
 		return nil
 	}, freeport.RetryIf(func(error) bool { return !cleanupFailed && ctx.Err() == nil }))
 	if startErr != nil {
