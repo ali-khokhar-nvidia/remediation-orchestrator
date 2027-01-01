@@ -11,8 +11,7 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//schema",
-        "//sdk/freeport",
-        "@com_github_fergusstrange_embedded_postgres//:embedded-postgres",
+        "//testenv/postgres",
         "@com_github_jackc_pgx_v5//:pgx",
     ],
 )

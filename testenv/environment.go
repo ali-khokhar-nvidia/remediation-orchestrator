@@ -145,6 +145,8 @@ type Call struct {
 type Config struct {
 	TempDir    string
 	PostgreSQL postgres.Config
+	// StartPostgreSQL lets Go suites reuse databases. Nil means postgres.Start.
+	StartPostgreSQL func(context.Context, postgres.Config) (*postgres.Instance, error)
 	// TemporalServer is borrowed by Go suites that share a server. Nil owns a new server.
 	TemporalServer *temporaltest.Server
 	// MetricsHandler receives Temporal and script execution metrics. The caller

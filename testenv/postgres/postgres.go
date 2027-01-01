@@ -20,6 +20,41 @@ import (
 	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/freeport"
 )
 
+// serverParameters suit databases that are discarded after the test.
+var serverParameters = map[string]string{
+	"shared_buffers":       "256MB",
+	"work_mem":             "64MB",
+	"maintenance_work_mem": "128MB",
+
+	// initdb picks a lower limit if it finds no shared memory to try this one
+	"max_connections": "100",
+
+	// durability off
+	"fsync":              "off",
+	"synchronous_commit": "off",
+	"full_page_writes":   "off",
+
+	// WAL volume reduction: no archiving or replication in tests
+	"wal_level":       "minimal",
+	"max_wal_senders": "0",
+
+	"autovacuum": "off",
+
+	// Statistics (disable for performance)
+	"track_activities":     "off",
+	"track_counts":         "off",
+	"track_io_timing":      "off",
+	"track_wal_io_timing":  "off",
+	"update_process_title": "off",
+
+	// Logging (minimal)
+	"log_checkpoints":    "off",
+	"log_connections":    "off",
+	"log_disconnections": "off",
+	"log_duration":       "off",
+	"log_statement":      "none",
+}
+
 // Config supplies native assets rather than relying on Bazel runfiles.
 // TemplatePath is optional; an empty value creates a fresh, unmigrated database.
 type Config struct {
@@ -33,6 +68,7 @@ type Instance struct {
 	ConnectionURL string
 	directory     string
 	stop          func() error
+	recycle       func() error // set by a Recycler, does all that Close must do
 	mu            sync.Mutex
 	stopped       bool
 }
@@ -67,14 +103,8 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 	runtimePath := filepath.Join(directory, "runtime")
 	databasePath := filepath.Join(directory, "data")
 	if cfg.TemplatePath != "" {
-		if err := os.MkdirAll(databasePath, 0o700); err != nil {
-			return nil, err
-		}
-		if err := copyDirContents(cfg.TemplatePath, databasePath); err != nil {
+		if err := copyTemplate(cfg.TemplatePath, databasePath); err != nil {
 			return nil, fmt.Errorf("copy PostgreSQL template: %w", err)
-		}
-		if err := removeMarkerFiles(databasePath); err != nil {
-			return nil, err
 		}
 	}
 	cleanupFailed := false
@@ -93,36 +123,7 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 		c = c.Database("postgres")
 		c = c.Username("postgres")
 		c = c.StartTimeout(10 * time.Second)
-		c = c.StartParameters(map[string]string{
-			"shared_buffers":       "256MB",
-			"work_mem":             "64MB",
-			"maintenance_work_mem": "128MB",
-
-			// durability off
-			"fsync":              "off",
-			"synchronous_commit": "off",
-			"full_page_writes":   "off",
-
-			// WAL volume reduction: no archiving or replication in tests
-			"wal_level":       "minimal",
-			"max_wal_senders": "0",
-
-			"autovacuum": "off",
-
-			// Statistics (disable for performance)
-			"track_activities":     "off",
-			"track_counts":         "off",
-			"track_io_timing":      "off",
-			"track_wal_io_timing":  "off",
-			"update_process_title": "off",
-
-			// Logging (minimal)
-			"log_checkpoints":    "off",
-			"log_connections":    "off",
-			"log_disconnections": "off",
-			"log_duration":       "off",
-			"log_statement":      "none",
-		})
+		c = c.StartParameters(serverParameters)
 		pg := embeddedpostgres.NewDatabase(c)
 		instance.stop = func() error {
 			return stopDatabase(pg, cfg.BinariesPath, databasePath)
@@ -148,8 +149,8 @@ func Start(ctx context.Context, cfg Config) (_ *Instance, resultErr error) {
 	return instance, nil
 }
 
-// Stop stops the server and keeps its data directory, which can then be another
-// instance's TemplatePath. Close still removes it.
+// Stop stops the server and keeps its data directory until Close. Until then, it
+// can be another instance's TemplatePath.
 func (instance *Instance) Stop() (string, error) {
 	instance.mu.Lock()
 	defer instance.mu.Unlock()
@@ -166,6 +167,14 @@ func (instance *Instance) Stop() (string, error) {
 func (instance *Instance) Close() error {
 	instance.mu.Lock()
 	defer instance.mu.Unlock()
+	if instance.recycle != nil {
+		if err := instance.recycle(); err != nil {
+			return fmt.Errorf("recycle PostgreSQL in %s: %w", instance.directory, err)
+		}
+		// Another instance can own the directory from here on.
+		instance.recycle = func() error { return nil }
+		return nil
+	}
 	if !instance.stopped {
 		if instance.stop != nil {
 			if err := instance.stop(); err != nil {
@@ -185,8 +194,12 @@ func stopDatabase(pg *embeddedpostgres.EmbeddedPostgres, binariesPath, databaseP
 	if !errors.Is(err, embeddedpostgres.ErrServerNotStarted) {
 		return err
 	}
-	// A startup failure can occur after pg_ctl launches the server but before
-	// embedded-postgres records it as started. Never remove a live data directory.
+	return stopAfterFailedStart(binariesPath, databasePath)
+}
+
+// A start can fail after pg_ctl launches the server. Cleanup needs its own
+// deadline because the caller's context may already have expired.
+func stopAfterFailedStart(binariesPath, databasePath string) error {
 	if _, statErr := os.Stat(filepath.Join(databasePath, "postmaster.pid")); errors.Is(statErr, os.ErrNotExist) {
 		return nil
 	} else if statErr != nil {
@@ -200,6 +213,17 @@ func stopDatabase(pg *embeddedpostgres.EmbeddedPostgres, binariesPath, databaseP
 		return fmt.Errorf("stop partially started PostgreSQL: %w: %s", stopErr, output)
 	}
 	return nil
+}
+
+// copyTemplate creates database as a writable copy of template.
+func copyTemplate(template, database string) error {
+	if err := os.MkdirAll(database, 0o700); err != nil {
+		return err
+	}
+	if err := copyDirContents(template, database); err != nil {
+		return err
+	}
+	return removeMarkerFiles(database)
 }
 
 // copyDirContents copies the contents of src into dst (not src itself)

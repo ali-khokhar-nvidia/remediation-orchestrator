@@ -6,24 +6,24 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"time"
 
-	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/dsx-ai-factory/remediation-orchestrator/schema"
-	"github.com/dsx-ai-factory/remediation-orchestrator/sdk/freeport"
+	"github.com/dsx-ai-factory/remediation-orchestrator/testenv/postgres"
 )
 
 func main() {
 	var (
 		postgresPath = flag.String("postgres-path", "", "Path to postgres binaries")
-		outputPath   = flag.String("output-path", "", "Path to output the migrated database")
+		outputPath   = flag.String("output-path", "", "Path to output the database")
+		migrate      = flag.Bool("migrate", true, "Whether to apply all migrations")
 	)
 	flag.Parse()
 
@@ -69,59 +69,22 @@ func main() {
 	}
 	defer os.RemoveAll(tmpDir)
 
-	cachePath := filepath.Join(tmpDir, "postgres_cache")
-	runtimePath := filepath.Join(tmpDir, "postgres_runtime")
-	databasePath := filepath.Join(tmpDir, "postgres_database")
-
-	var pg *embeddedpostgres.EmbeddedPostgres
-	var connStr string
-
-	err = freeport.Find(func(port int) error {
-		c := embeddedpostgres.Config{}
-		c = c.Version(embeddedpostgres.PostgresVersion("16.8.0"))
-		c = c.CachePath(cachePath)
-		c = c.RuntimePath(runtimePath)
-		c = c.DataPath(databasePath)
-		c = c.BinariesPath(actualPostgresPath)
-		c = c.Port(uint32(port))
-		c = c.Password("postgres")
-		c = c.Database("postgres")
-		c = c.Username("postgres")
-		c = c.StartTimeout(30 * time.Second)
-
-		pg = embeddedpostgres.NewDatabase(c)
-		connStr = c.GetConnectionURL()
-		return pg.Start()
-	})
+	pg, err := postgres.Start(ctx, postgres.Config{BinariesPath: actualPostgresPath, TempDir: tmpDir})
 	if err != nil {
 		log.Fatalf("failed to start postgres: %v", err)
 	}
-	if err = schema.Migrate(ctx, slog.Default(), connStr); err != nil {
-		pg.Stop()
-		log.Fatalf("failed to run migrations: %v", err)
+	if *migrate {
+		if err = migrateDatabase(ctx, pg.ConnectionURL); err != nil {
+			pg.Close()
+			log.Fatal(err)
+		}
 	}
-
-	// Verify migrations succeeded
-	conn, err := pgx.Connect(ctx, connStr)
+	databasePath, err := pg.Stop()
 	if err != nil {
-		pg.Stop()
-		log.Fatalf("failed to connect to verify migrations: %v", err)
-	}
-
-	var count int
-	err = conn.QueryRow(ctx, "SELECT COUNT(*) FROM db_version").Scan(&count)
-	conn.Close(ctx)
-	if err != nil {
-		pg.Stop()
-		log.Fatalf("failed to verify migrations: %v", err)
-	}
-
-	// Stop postgres cleanly
-	if err := pg.Stop(); err != nil {
 		log.Fatalf("failed to stop postgres: %v", err)
 	}
 
-	// Copy the migrated database to output
+	// Copy the database to output
 	if err := os.RemoveAll(*outputPath); err != nil && !os.IsNotExist(err) {
 		log.Fatalf("failed to remove existing output: %v", err)
 	}
@@ -135,35 +98,38 @@ func main() {
 		log.Fatalf("failed to set permissions on output directory: %v", err)
 	}
 
-	// PostgreSQL needs certain empty directories to exist
-	// Create marker files to ensure Bazel includes them
-	requiredDirs := []string{
-		"pg_commit_ts",
-		"pg_dynshmem",
-		"pg_notify",
-		"pg_replslot",
-		"pg_serial",
-		"pg_snapshots",
-		"pg_stat_tmp",
-		"pg_tblspc",
-		"pg_twophase",
+	// PostgreSQL needs its empty directories, and Bazel only passes on files.
+	if err := filepath.WalkDir(*outputPath, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || !entry.IsDir() {
+			return err
+		}
+		content, err := os.ReadDir(path)
+		if err != nil || len(content) > 0 {
+			return err
+		}
+		return os.WriteFile(filepath.Join(path, ".keep"), nil, 0o600)
+	}); err != nil {
+		log.Fatalf("failed to mark empty directories: %v", err)
 	}
 
-	for _, dir := range requiredDirs {
-		dirPath := filepath.Join(*outputPath, dir)
-		// Ensure directory exists
-		if err := os.MkdirAll(dirPath, 0o700); err != nil {
-			continue
-		}
+	log.Print("Database created successfully")
+}
 
-		// Create a marker file so Bazel includes the directory
-		markerPath := filepath.Join(dirPath, ".keep")
-		if err := os.WriteFile(markerPath, []byte("# This file ensures the directory is included by Bazel\n"), 0o600); err != nil {
-			continue
-		}
+func migrateDatabase(ctx context.Context, url string) error {
+	if err := schema.Migrate(ctx, slog.Default(), url); err != nil {
+		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 
-	log.Print("Pre-migrated database created successfully")
+	// Verify migrations succeeded
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		return fmt.Errorf("failed to connect to verify migrations: %w", err)
+	}
+	defer conn.Close(ctx)
+	if _, err = conn.Exec(ctx, "SELECT FROM db_version"); err != nil {
+		return fmt.Errorf("failed to verify migrations: %w", err)
+	}
+	return nil
 }
 
 // copyDirWithStructure ensures all directories and files are copied, including empty ones

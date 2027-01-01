@@ -164,7 +164,11 @@ func (env *Environment) initialize(clusterID, datacenterID string) error {
 			if pgConfig.TempDir == "" {
 				pgConfig.TempDir = env.Config.TempDir
 			}
-			pg, startErr := postgres.Start(env.ctx, pgConfig)
+			start := env.Config.StartPostgreSQL
+			if start == nil {
+				start = postgres.Start
+			}
+			pg, startErr := start(env.ctx, pgConfig)
 			if startErr != nil {
 				return startErr
 			}
